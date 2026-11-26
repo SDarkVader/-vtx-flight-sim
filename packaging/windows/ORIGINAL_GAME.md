@@ -6,6 +6,6 @@ Extract the entire ZIP and open **Launch VTX.cmd**. This opens the original cock
 
 Flight records and the Edge profile are under the new **%LOCALAPPDATA%\VTX\original-game-road-v1** folder. The launcher uses loopback port 55944 and refuses to replace an occupied session. Keep the launcher console open during play.
 
-The game opens on High without a software cap. Add **--fps 144** to either launcher in Command Prompt to cap rendering at 144 FPS. **--fps 0** restores the uncapped option. Add **--check** to verify the launch setup without opening a cockpit.
+Both launchers open on High without a software cap. Add **--quality ultra** in Command Prompt to use Ultra. The preset choices are **low**, **lite**, **medium**, **high** and **ultra**. Every preset is uncapped through these launchers unless you specify a cap, such as **--fps 144**. To request uncapped rendering explicitly, use **--fps 0**. Add **--check** to verify the launch setup without opening a cockpit.
 
 BUILD_MANIFEST.json identifies the shipped frontend, physics runtime and both world fingerprints.

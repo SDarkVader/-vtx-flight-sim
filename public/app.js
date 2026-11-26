@@ -140,7 +140,9 @@ const viewport=$('viewport'),scene=new THREE.Scene();const mobile=matchMedia('(p
 // Phones default to the lighter display path. The physics and model are unchanged.
 const lightweightView=mobile||new URLSearchParams(location.search).has('lite');
 // ?fps=N caps the browser's frame rate (for example on a shared or battery-powered machine); otherwise desktop High draws every display frame.
-const frameCapMs=(n=>Number.isFinite(n)&&n>0?1000/n:null)(Number(new URLSearchParams(location.search).get('fps')));
+const fpsParameter=new URLSearchParams(location.search).get('fps');
+const requestedFps=fpsParameter?.trim()?Number(fpsParameter):NaN;
+const frameCapMs=Number.isFinite(requestedFps)&&requestedFps>=0?(requestedFps===0?0:1000/requestedFps):null;
 // Rendering quality tier (visual only; physics unaffected): phone low, ?lite lite, desktop high, ?quality= overrides.
 import {resolveQuality} from './vtx-env/quality.js?v=20261121-frame-pacing';import {createGround} from './vtx-env/ground.js?v=gfx-20261103-1';import {createLightPool} from './vtx-env/light-pool.js?v=gfx-20261103-1';import {dressWorld} from './vtx-env/world-dressing.js?v=gfx-20261103-1';
 import {createPost} from './vtx-env/post.js?v=2';import {createTimeOfDay} from './vtx-env/time-of-day.js?v=2';import {buildAirfieldKit} from './vtx-env/airfield-kit.js?v=1';

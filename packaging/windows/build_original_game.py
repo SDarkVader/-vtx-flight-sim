@@ -13,6 +13,7 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from native import build_windows as stock
+from scripts.launch_unified import ROAD_GAME_QUALITIES
 
 REVIEWED_ROAD = "274d125e00fe47d859a54c63472fb40890978e5b"
 REVIEWED_ROAD_RENDERER = "15c006ecc09b8c4c8431151383891fb2955a488f"
@@ -37,7 +38,10 @@ launcher = importlib.import_module('launch_unified')
 registry = launcher.road_game_registry()
 port = 55944
 assert launcher.cockpit_url(port, road_game=True) == f'http://127.0.0.1:{port}/?quality=high'
-assert launcher.cockpit_url(port, road_game=True, fps=0) == launcher.cockpit_url(port, road_game=True)
+assert launcher.cockpit_url(port) == f'http://127.0.0.1:{port}/'
+assert launcher.cockpit_url(port, road_game=True, fps=0).endswith('?quality=high&fps=0')
+assert launcher.cockpit_url(port, road_game=True, quality='ultra').endswith('?quality=ultra&fps=0')
+assert launcher.cockpit_url(port, road_game=True, quality='ultra', fps=144).endswith('?quality=ultra&fps=144')
 assert launcher.cockpit_url(port, road_game=True, fps=144).endswith('?quality=high&fps=144')
 
 from vtx import live_server
@@ -108,6 +112,9 @@ def check_staged_runtime(stage, receipts, runtime_pin):
                "--road-game", mode, "--check", "--data-root", str(check_data),
                "--desktop-profile", str(check_edge)]
         check = subprocess.check_output(cmd, cwd=game, text=True)
+        ultra_check = subprocess.check_output([*cmd, "--quality", "ultra"], cwd=game, text=True)
+        if "?quality=ultra&fps=0;" not in ultra_check:
+            raise ValueError("The Ultra preset did not request uncapped rendering.")
         if check_data.exists() or check_edge.exists():
             raise ValueError("The offline launch check unexpectedly created a profile.")
         env = dict(os.environ, VTX_DATA_ROOT=str(receipts / f"parked-{mode}"), VTX_ENFORCE_RELEASE="0",
@@ -115,7 +122,8 @@ def check_staged_runtime(stage, receipts, runtime_pin):
         cmd = [str(python), "-B", "-c", OFFLINE_PROBE, str(game), mode, runtime_pin]
         parked = subprocess.check_output([*cmd, 'fresh'], cwd=game, env=env, text=True)
         reopened = subprocess.check_output([*cmd, 'reopen'], cwd=game, env=env, text=True)
-        modes[mode] = {"launch_check": check.splitlines(), "explicit_vehicle_selection": json.loads(parked),
+        modes[mode] = {"launch_check": check.splitlines(), "ultra_uncapped_launch_check": ultra_check.splitlines(),
+                       "explicit_vehicle_selection": json.loads(parked),
                        "reopened_existing_selection": json.loads(reopened)}
     return modes
 
@@ -179,6 +187,7 @@ def main():
         "phantom_visual_sha256": stock.MODEL_SHA256,
         "desktop_window": "Microsoft Edge app mode, dedicated profile",
         "default_quality": "high",
+        "desktop_quality_options": list(ROAD_GAME_QUALITIES),
         "default_software_fps_cap": None,
         "manual_software_fps_cap": "--fps N (0 follows display refresh)",
         "loopback_port": PORT,

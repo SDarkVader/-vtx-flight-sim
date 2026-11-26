@@ -27,6 +27,7 @@ DEFAULT_PORT = 8770
 PORT_SEARCH = 20
 ROAD_GAME_WORLDS = {"standard": "vaderland-33", "playgrounds": "vaderland-33-playgrounds"}
 ROAD_GAME_MODES = ROOT / "native" / "runtime" / "scenarios.json"
+ROAD_GAME_QUALITIES = ("low", "lite", "medium", "high", "ultra")
 
 
 class RevalidateFrontend:
@@ -144,9 +145,12 @@ def verify_road_world(simulator, world, scenario):
         raise RuntimeError(f"The shipped {scenario['title']} world did not match its reviewed identity.")
 
 
-def cockpit_url(port, road_game=False, fps=None):
-    options = {"quality": "high"} if road_game else {}
-    if fps:
+def cockpit_url(port, road_game=False, fps=None, quality=None):
+    selected_quality = quality or ("high" if road_game else None)
+    options = {"quality": selected_quality} if selected_quality else {}
+    if fps is None and road_game and selected_quality != "high":
+        fps = 0
+    if fps is not None:
         options["fps"] = fps
     return f"http://127.0.0.1:{port}/" + (f"?{urlencode(options)}" if options else "")
 
@@ -162,7 +166,8 @@ def main(argv=None):
     parser.add_argument("--road-game", choices=ROAD_GAME_WORLDS,
                         help="Open the original cockpit with a reviewed Vaderland world")
     parser.add_argument("--desktop-profile", type=Path, help="Use a dedicated Microsoft Edge profile")
-    parser.add_argument("--fps", type=int, help="Optional manual render cap in frames per second")
+    parser.add_argument("--quality", choices=ROAD_GAME_QUALITIES, help="Choose the desktop graphics preset")
+    parser.add_argument("--fps", type=int, help="Optional manual render cap in frames per second (0 disables it)")
     parser.add_argument("--check", action="store_true", help="Check configuration without launching")
     args = parser.parse_args(argv)
     if args.fps is not None and args.fps < 0:
@@ -184,7 +189,7 @@ def main(argv=None):
     if checkpoint.exists():
         print(f"Note: an interrupted flight is saved at {checkpoint}; it will be offered for recovery.", flush=True)
     registry = road_game_registry() if args.road_game else None
-    url = cockpit_url(args.port, args.road_game, args.fps)
+    url = cockpit_url(args.port, args.road_game, args.fps, args.quality)
     if args.check:
         if args.road_game:
             print(f"VTX Game ({args.road_game}): {url}; Edge profile: {args.desktop_profile.resolve()}", flush=True)
