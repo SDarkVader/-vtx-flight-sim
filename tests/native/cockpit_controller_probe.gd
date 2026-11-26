@@ -27,7 +27,7 @@ class TestCockpit extends "res://main.gd":
 		bridge = MockBridge.new()
 		world.free()
 		aircraft.free()
-		camera.free()
+		add_child(camera)
 		create_hud()
 		set_process(false)
 		world_ready = true
@@ -50,9 +50,13 @@ func _initialize() -> void:
 
 
 func run() -> void:
-	root.size = Vector2i(1920, 1080)
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(1920, 1080)
+	root.add_child(viewport)
 	var app := TestCockpit.new()
-	root.add_child(app)
+	viewport.add_child(app)
+	for _layout_frame in 5:
+		await process_frame
 	var extended := [0.52, 0.52, 0.52, 0.52]
 	var command := {"leg_extension_m": extended, "collective": 0.4, "booster_throttle": [0.6, 0.6], "stability_mode": "attitude"}
 	var ecu := {"fitted": true, "airbrake": "off"}
@@ -72,7 +76,7 @@ func run() -> void:
 	app.handle_action("arm_pad")
 	app.update_hud()
 	check(app.pilot.pad_armed and "Armed" in app.pad_status.text, "In-flight arm is reflected on the HUD")
-	check("DOWN" in app.configuration.text and "FL 0.31   FR 0.32   RL 0.33   RR 0.34 m" in app.configuration.text,
+	check("Legs target DOWN" in app.configuration.text and "FL 0.31  FR 0.32  RL 0.33  RR 0.34 m" in app.configuration.text,
 			"HUD distinguishes the leg request and four measured extensions")
 	app.handle_action("legs")
 	check(app.bridge.patches.back() == {"leg_extension_m": [0.0, 0.0, 0.0, 0.0]}, "Leg action uses a four-slider request")
@@ -115,20 +119,20 @@ func run() -> void:
 	check(float(resumed.collective) < 0.24 and float(resumed.booster_throttle[0]) <= 0.021, "Subsequent held power adjustment starts from ECU demand")
 	app.handle_action("camera")
 	app.update_hud()
-	check(app.camera_mode == 1 and "Camera  Forward" in app.configuration.text, "Camera change is visible in the HUD")
+	check(app.camera_mode == 1 and "Camera Forward" in app.configuration.text, "Camera change is visible in the HUD")
 	app.handle_action("help")
 	await process_frame
 	await process_frame
 	var panel: Rect2 = app.help_panel.get_global_rect()
-	var viewport := root.get_visible_rect()
-	var fits := app.help_panel.visible and viewport.encloses(panel)
+	var bounds := viewport.get_visible_rect()
+	var fits := app.help_panel.visible and bounds.encloses(panel)
 	for label: Label in app.help_panel.find_children("*", "Label", true, false):
 		fits = fits and panel.encloses(label.get_global_rect()) and label.size.x >= label.get_minimum_size().x
-	check(fits and panel.end.y < app.instruments.get_global_rect().position.y, "Help text fits within the 1920×1080 viewport above instruments")
+	check(fits and panel.end.y < app.footer_panel.get_global_rect().position.y, "Help text fits within the 1920×1080 viewport above the footer")
 	app.handle_action("help")
 	check(not app.help_panel.visible, "Help closes without interrupting controls")
 	app.on_focus_lost()
 	check(not app.pilot.pad_armed and app.bridge.patches.back().get("pitch") == 0.0, "Focus loss neutralizes pitch and disarms the pad")
 	print(JSON.stringify({"passed": failures.is_empty(), "window_focused": root.has_focus(), "checks": checks,
-		"failures": failures, "help_panel": str(panel), "viewport": str(viewport)}))
+		"failures": failures, "help_panel": str(panel), "viewport": str(bounds)}))
 	quit(0 if failures.is_empty() else 1)

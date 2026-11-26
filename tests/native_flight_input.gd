@@ -34,6 +34,13 @@ func key(code: Key, pressed := true, echo := false) -> String:
 	return controls.action_for_event(event)
 
 
+func feedback(time_s: float, supported: bool, pitch: float, yaw: float) -> Dictionary:
+	return {"run_id": "input-fixture", "active": true, "mode": "live", "authority": "manual",
+		"observation": {"t_s": time_s, "weight_on_wheels": supported, "radar_altimeter_m": 4.0,
+			"attitude_deg": {"pitch": pitch, "yaw": yaw}, "body_rates_deg_s": {"q": 0.0, "r": 0.0}},
+		"rendering_truth": {"command": {"stability_mode": "attitude"}, "phantom": {"transition_ecu": {"airbrake": "off"}}}}
+
+
 func _initialize() -> void:
 	check(FlightInput.is_xbox_mapping(true, "Xbox Wireless Controller", ""), "Standard Bluetooth mapping name is eligible")
 	check(FlightInput.is_xbox_mapping(true, "XInput Controller", ""), "Windows XInput mapping name is eligible")
@@ -116,12 +123,14 @@ func _initialize() -> void:
 	controls.sample_state(true, 3, {}, {}, {})
 	check(not controls.pad_armed and controls.get_axis_patch(0.016).is_empty(), "Reconnected pad remains unarmed until instructed")
 	check(controls.arm_pad(), "Explicit centered re-arm succeeds")
+	controls.set_yaw_feedback(feedback(0.0, true, 0.0, 0.0))
 	controls.sample_state(true, 3, {JOY_AXIS_LEFT_Y: -1}, {}, {KEY_E: true})
 	controls.get_axis_patch(0.016)
 	controls.sample_state(false, 3, {JOY_AXIS_LEFT_Y: -1}, {}, {KEY_E: true})
 	patch = controls.get_axis_patch(0.016)
 	check(patch == {"pitch": 0.0, "yaw": 0.0}, "Focus loss neutralizes both input sources")
 	check(button(JOY_BUTTON_Y).is_empty() and key(KEY_C).is_empty(), "Background input cannot invoke actions")
+	controls.sample_state(true, -1, {}, {}, {})
 	controls.sample_state(true, -1, {}, {}, {KEY_S: true, KEY_A: true, KEY_Q: true, KEY_F: true, KEY_Y: true})
 	patch = controls.get_axis_patch(0.1)
 	check(patch.size() == 5, "Keyboard-only sample preserves all five channels")
@@ -130,10 +139,38 @@ func _initialize() -> void:
 	near(patch.get("yaw"), -0.40, "Keyboard yaw limit")
 	near(patch.get("collective"), 0.958, "F reduces collective at its existing rate")
 	near(patch.booster_throttle[1], 0.96, "Y reduces boosters at their existing rate")
-	for code in FlightInput.KEY_ACTIONS:
-		var expected: String = FlightInput.KEY_ACTIONS[code]
-		check(key(code) == expected, "Keyboard equivalent: " + expected)
-		check(key(code, true, true).is_empty(), "OS repeat is silent: " + expected)
-		check(key(code, false).is_empty(), "Key release is silent: " + expected)
+	for action: String in FlightInput.DEFAULT_KEY_BINDINGS:
+		var code: Key = FlightInput.DEFAULT_KEY_BINDINGS[action]
+		if action in FlightInput.AXIS_ACTIONS:
+			check(key(code).is_empty(), "Held axis is sampled separately: " + action)
+		else:
+			check(key(code) == action, "Keyboard equivalent: " + action)
+		check(key(code, true, true).is_empty(), "OS repeat is silent: " + action)
+		check(key(code, false).is_empty(), "Key release is silent: " + action)
+	controls.sample_state(true, -1, {}, {}, {})
+	controls.get_axis_patch(0.016)
+	controls.sample_state(true, -1, {}, {}, {KEY_SPACE: true, KEY_J: true})
+	patch = controls.get_axis_patch(0.016, true, true)
+	near(patch.get("pitch"), 0.70, "Runway rotation requests the verified pitch demand")
+	check(patch.get("wheel_drive") == [1.0, 1.0, 1.0, 1.0], "Held wheel drive commands four tyres")
+	controls.set_pitch_feedback(feedback(1.0, false, 8.0, 0.0))
+	controls.sample_state(true, -1, {}, {}, {})
+	patch = controls.get_axis_patch(0.016, false, true)
+	near(controls.pitch_hold_angle_deg, 8.0, "Space release captures the measured airborne pitch")
+	check(not patch.has("pitch") and patch.get("wheel_drive") == [0.0, 0.0, 0.0, 0.0], "Leaving ground releases drive without a pitch step")
+	controls.set_pitch_feedback(feedback(1.1, false, 7.8, 0.0))
+	patch = controls.get_axis_patch(0.1, false, true)
+	check(patch.get("pitch", 0.0) > 0.70 and patch.pitch <= 0.718, "Measured pitch error slews through the existing attitude channel")
+	controls.set_manual_pitch(0.60)
+	near(controls.get_axis_patch(0.016).get("pitch"), 0.60, "Manual pitch takes ownership of the command")
+	check(controls.pitch_hold_angle_deg == null and not controls.get_axis_patch(0.016).has("pitch"), "Slider demand remains set after takeover")
+	controls.set_yaw_feedback(feedback(1.1, false, 7.8, 0.0))
+	controls.sample_state(true, -1, {}, {}, {KEY_E: true})
+	patch = controls.get_axis_patch(0.016)
+	near(controls.yaw_trim_heading_deg, 92.0, "One airborne E press selects the next heading")
+	check(patch.get("yaw", 0.0) > 0.0, "Airborne heading correction requests nose-right yaw")
+	controls.sample_state(true, -1, {}, {}, {})
+	controls.get_axis_patch(0.016)
+	near(controls.yaw_trim_heading_deg, 92.0, "Airborne heading holds after key release")
 	print(JSON.stringify({"test": "injected_godot_input", "checks": checks, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)

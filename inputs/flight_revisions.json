@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "f8d72ab7215faab5d3e22b926d65c1a902314f3ba582ca3e40375e7e1566e078",
+  "integrated_runtime_sha256": "5cb840cabb5136f90f176f63df0d1425c77415df2c86eef8737ec2afc7630002",
   "previous_integrated_runtimes": [
     {
       "sha256": "e861234423ec2110e63f9e27779743fe58baeeb7c3553d88618713e6c150abb7",
@@ -89,6 +89,13 @@
       "superseded": "2026-11-26",
       "reason": "Retained V33 baseline for the isolated Phase II engineering candidate. The historical presets keep their prior default spawn convention. Offline comparisons matched all 1,601 runway and 2,001 VTOL integration states, checkpoint vectors, model XML and configuration hashes with the V33 source. Both cases continued for 400 steps with identical qpos after same-runtime restore.",
       "previous_model": "The V33 registry, runtime and replay configuration remain available at the named commit. Checkpoint recovery continues to require the original runtime and registry fingerprints."
+    },
+    {
+      "sha256": "f8d72ab7215faab5d3e22b926d65c1a902314f3ba582ca3e40375e7e1566e078",
+      "commit": "0e99ce3fc8f716ca51fe076e6f55f05a33af8702",
+      "superseded": "2026-11-26",
+      "reason": "The isolated Phase II RC-01 candidate adds opt-in planing and hydrofoil profiles and changes the harbour water boundary. The retained Phantom runway and vertical presets reproduced all 3,602 integration states, configuration and model XML hashes, and their checkpoint vectors on Windows. Both cases continued for 400 steps with identical qpos after same-runtime restore.",
+      "previous_model": "The published Phase II baseline and its full registry remain available at the named commit. Older flight and harbour checkpoints retain their original runtime identities."
     }
   ],
   "text_dependencies_sha256_lf": {

@@ -7,7 +7,7 @@
   },
   "functions": {
     "vercel_app.py": {
-      "includeFiles": "{inputs/vercel_frontend.zip,public/assets/ricochet-concept-a.glb}"
+      "includeFiles": "{inputs/**,docs/phantom/**,docs/ricochet/components/components.json,evidence/source/airframe_ledger*.json,experiments/ricochet/rc01_f03/model/RC01_F03_cad_stations.npz,public/assets/ricochet-concept-a.glb}"
     }
   },
   "git": {

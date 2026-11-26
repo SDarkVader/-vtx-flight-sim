@@ -53,12 +53,19 @@ func run() -> void:
 		var event := InputEventKey.new()
 		event.physical_keycode = code
 		event.pressed = true
-		root.push_input(event)
-		await process_frame
+		check(radio.handle_shortcut(event), "visible radio accepts its shortcut")
 	check(radio.index == 1 and not radio.powered, "keys change song and switch off")
-	var outside: float = radio.player.volume_db
+	var toggle := InputEventKey.new()
+	toggle.physical_keycode = KEY_SLASH
+	toggle.pressed = true
+	radio.hide()
+	check(not radio.handle_shortcut(toggle) and not radio.powered, "hidden radio ignores shortcuts")
+	radio.show()
+	toggle.ctrl_pressed = true
+	check(not radio.handle_shortcut(toggle) and not radio.powered, "modified shortcuts leave the radio unchanged")
+	var outside: float = radio.player.volume_linear
 	radio.set_camera_mode(1)
-	check(radio.player.volume_db > outside, "louder in the forward view")
+	check(radio.player.volume_linear > outside, "louder in the forward view")
 	radio.save()
 	var again: PanelContainer = Radio.new()
 	again.settings_path = radio.settings_path
@@ -67,4 +74,11 @@ func run() -> void:
 	check(again.index == 1 and again.folder == music, "remembers folder and song")
 	DirAccess.remove_absolute(radio.settings_path)
 	print("radio checks %d, failures %s, tracks %d" % [checks, str(failures), count])
+	for panel in [radio, again]:
+		panel.player.stop()
+		panel.player.stream = null
+		panel.queue_free()
+	await process_frame
+	AudioServer.remove_bus(AudioServer.get_bus_index(Radio.BUS))
+	await process_frame
 	quit(1 if failures.size() else 0)

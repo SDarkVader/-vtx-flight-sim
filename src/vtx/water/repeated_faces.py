@@ -104,7 +104,10 @@ class RepeatedFaces:
         import math
 
         from vtx.water.datum import RHO_AIR_ISA
-        from vtx.water.shallow_water import _audusse_rusanov_flux_1d as flux
+        from vtx.water.shallow_water import (
+            _audusse_rusanov_flux_1d as flux,
+            _reflective_wall_momentum_flux as wall_flux,
+        )
 
         field = self.field
         h, hu, hv, bed = current
@@ -169,20 +172,26 @@ class RepeatedFaces:
         dhv = np.zeros(k)
         inv_dx = 1.0 / field.dx
         inv_dy = 1.0 / field.dy
+        h0, hu0, hv0 = (layer[cells] for layer in flat[:3])
+        left_wall, right_wall = ~west, ~east
+        bottom_wall, top_wall = ~south, ~north
         dh[east] -= inv_dx * fe_h
         dh[west] += inv_dx * fw_h
         dhu[east] -= inv_dx * (fe_hu - fe_pl)
         dhu[west] += inv_dx * (fw_hu - fw_pr)
         dhv[east] -= inv_dx * fe_hv
         dhv[west] += inv_dx * fw_hv
+        dhu[left_wall] += inv_dx * wall_flux(h0[left_wall], -hu0[left_wall], g, h_dry)
+        dhu[right_wall] -= inv_dx * wall_flux(h0[right_wall], hu0[right_wall], g, h_dry)
         dh[north] -= inv_dy * fn_h
         dh[south] += inv_dy * fs_h
         dhv[north] -= inv_dy * (fn_hv - fn_pl)
         dhv[south] += inv_dy * (fs_hv - fs_pr)
         dhu[north] -= inv_dy * fn_hu
         dhu[south] += inv_dy * fs_hu
+        dhv[bottom_wall] += inv_dy * wall_flux(h0[bottom_wall], -hv0[bottom_wall], g, h_dry)
+        dhv[top_wall] -= inv_dy * wall_flux(h0[top_wall], hv0[top_wall], g, h_dry)
 
-        h0, hu0, hv0 = (layer[cells] for layer in flat[:3])
         h_new = np.maximum(0.0, h0 + dt * dh)
         hu_new = hu0 + dt * dhu
         hv_new = hv0 + dt * dhv

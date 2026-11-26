@@ -1,0 +1,480 @@
+extends PanelContainer
+## Controls the native flight viewport and reports the effective rendering state.
+
+signal appearance_applied(detailed_city: bool, expanded_cockpit: bool)
+
+const Settings = preload("res://graphics/graphics_settings.gd")
+const RenderSizeProbe = preload("res://graphics/render_size_probe.gd")
+const INK := Color("#e8f0ee")
+const SUBDUED := Color("#a5bab8")
+const ACCENT := Color("#94ebd1")
+
+var scale_slider: HSlider
+var msaa_picker: OptionButton
+var anisotropy_picker: OptionButton
+var vsync_toggle: CheckButton
+var cap_picker: OptionButton
+var city_picker: OptionButton
+var cockpit_picker: OptionButton
+var apply_button: Button
+var defaults_button: Button
+var gpu_index_label: Label
+var gpu_next: Button
+var gpu_previous: Button
+
+var _target_viewport: Viewport
+var _probe: RenderSizeProbe
+var _has_render_device := false
+var _gpu_index_supported := false
+var _monitoring := false
+var _draft_gpu_index := -1
+var _saved_gpu_index := -1
+var _launch_gpu_index := -1
+var _active_detailed_city: Variant = null
+var _active_expanded_cockpit: Variant = null
+var _refresh_elapsed := 0.0
+var _device_readout: Label
+var _appearance_readout: Label
+var _buffer_readout: Label
+var _quality_readout: Label
+var _measure_readout: Label
+var _gpu_note: Label
+var _scale_readout: Label
+var _status: Label
+var _close_button: Button
+var _content: VBoxContainer
+var _settings_scroll: ScrollContainer
+var _settings_body: VBoxContainer
+var _dock_end := Vector2.ZERO
+
+
+func _ready() -> void:
+	_build_panel()
+	hide()
+	set_process(false)
+	visibility_changed.connect(_update_monitoring)
+
+
+static func apply_saved_adapter() -> bool:
+	return Settings.apply_saved_adapter()
+
+
+func configure(viewport: Viewport, camera: Camera3D = null) -> void:
+	_target_viewport = viewport
+	_has_render_device = RenderingServer.get_rendering_device() != null
+	_gpu_index_supported = OS.get_name() == "Windows" and _has_render_device
+	if camera != null and _has_render_device:
+		_attach_probe(camera)
+	var saved := Settings.load_settings()
+	_launch_gpu_index = saved.gpu_index
+	_saved_gpu_index = saved.gpu_index
+	Settings.apply(viewport, saved)
+	_read_controls(saved)
+	anisotropy_picker.disabled = not _has_render_device
+	_status.text = "Startup settings loaded."
+	_update_gpu_note()
+	_update_monitoring()
+	_update_effective_values()
+
+
+func set_active_appearance(detailed_city: bool, expanded_cockpit: bool) -> void:
+	_active_detailed_city = detailed_city
+	_active_expanded_cockpit = expanded_cockpit
+	var city := "Detailed" if detailed_city else "Original"
+	var cockpit := "Expanded" if expanded_cockpit else "Original"
+	_appearance_readout.text = "Active city %s   ·   Cockpit %s" % [city, cockpit]
+
+
+func set_appearance_error(message: String) -> void:
+	_status.text = message
+	_status.tooltip_text = message
+
+
+func toggle_panel() -> void:
+	visible = not visible
+	if visible:
+		_close_button.grab_focus()
+
+
+func dock_at(end: Vector2, top_limit: float) -> void:
+	_dock_end = end
+	fit_height(end.y - top_limit)
+	_apply_dock.call_deferred()
+
+
+func _apply_dock() -> void:
+	reset_size()
+	position = _dock_end - size
+
+
+func fit_height(maximum_height: float) -> void:
+	var fixed_height := get_theme_stylebox("panel").get_minimum_size().y
+	fixed_height += _content.get_theme_constant("separation") * (_content.get_child_count() - 1)
+	for child: Control in _content.get_children():
+		if child != _settings_scroll:
+			fixed_height += child.get_combined_minimum_size().y
+	_settings_scroll.custom_minimum_size.y = clampf(
+		maximum_height - fixed_height, 0.0, _settings_body.get_combined_minimum_size().y
+	)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if visible and event.is_action_pressed("ui_cancel"):
+		hide()
+		get_viewport().set_input_as_handled()
+
+
+func effective_settings() -> Dictionary:
+	if not is_instance_valid(_target_viewport):
+		return {}
+	var viewport_size := Vector2i.ZERO
+	var texture := _target_viewport.get_texture()
+	if texture != null and DisplayServer.get_name() != "headless":
+		viewport_size = Vector2i(texture.get_size())
+	var measured_sizes := _probe.snapshot() if _probe != null else {}
+	var measured_output: Vector2i = measured_sizes.get("output", Vector2i.ZERO)
+	if measured_output.x > 0 and measured_output.y > 0:
+		viewport_size = measured_output
+	var gpu_ms := 0.0
+	if _monitoring:
+		gpu_ms = RenderingServer.viewport_get_measured_render_time_gpu(_target_viewport.get_viewport_rid())
+	var vsync := -1
+	if DisplayServer.get_name() != "headless":
+		vsync = DisplayServer.window_get_vsync_mode(_target_viewport.get_window().get_window_id())
+	return {
+		"adapter": RenderingServer.get_video_adapter_name(),
+		"driver": RenderingServer.get_current_rendering_driver_name(),
+		"api_version": RenderingServer.get_video_adapter_api_version(),
+		"renderer": RenderingServer.get_current_rendering_method(),
+		"detailed_city": _active_detailed_city,
+		"expanded_cockpit": _active_expanded_cockpit,
+		"viewport_px": viewport_size,
+		"internal_px": measured_sizes.get("internal", Vector2i.ZERO),
+		"scale": _target_viewport.scaling_3d_scale,
+		"scaling_mode": _target_viewport.scaling_3d_mode,
+		"msaa": _target_viewport.msaa_3d,
+		"anisotropy": _target_viewport.anisotropic_filtering_level,
+		"vsync": vsync,
+		"frame_cap": Engine.max_fps,
+		"fps": Engine.get_frames_per_second(),
+		"gpu_ms": gpu_ms,
+	}
+
+
+func _build_panel() -> void:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.025, 0.058, 0.075, 0.95)
+	style.border_color = Color(0.30, 0.47, 0.50, 0.55)
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	style.content_margin_left = 18
+	style.content_margin_right = 18
+	style.content_margin_top = 11
+	style.content_margin_bottom = 11
+	add_theme_stylebox_override("panel", style)
+	_content = VBoxContainer.new()
+	_content.custom_minimum_size.x = 560
+	_content.add_theme_constant_override("separation", 6)
+	add_child(_content)
+
+	var header := HBoxContainer.new()
+	_content.add_child(header)
+	var title := _label("Advanced graphics", 21, INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	_close_button = _button("Close", hide)
+	header.add_child(_close_button)
+	_device_readout = _label("", 15, ACCENT)
+	_content.add_child(_device_readout)
+	_appearance_readout = _label("Active city loading   ·   Cockpit loading", 14, INK)
+	_content.add_child(_appearance_readout)
+	_buffer_readout = _label("", 14, INK)
+	_content.add_child(_buffer_readout)
+	_quality_readout = _label("", 14, SUBDUED)
+	_content.add_child(_quality_readout)
+	_measure_readout = _label("", 14, SUBDUED)
+	_content.add_child(_measure_readout)
+	_content.add_child(HSeparator.new())
+
+	_settings_scroll = ScrollContainer.new()
+	_settings_scroll.follow_focus = true
+	_settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_content.add_child(_settings_scroll)
+	_settings_body = VBoxContainer.new()
+	_settings_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_settings_body.add_theme_constant_override("separation", 6)
+	_settings_scroll.add_child(_settings_body)
+
+	var options := GridContainer.new()
+	options.columns = 2
+	options.add_theme_constant_override("h_separation", 18)
+	options.add_theme_constant_override("v_separation", 4)
+	_settings_body.add_child(options)
+	options.add_child(_label("3D render scale", 14, SUBDUED))
+	var scale_row := HBoxContainer.new()
+	scale_row.add_theme_constant_override("separation", 8)
+	options.add_child(scale_row)
+	scale_slider = HSlider.new()
+	scale_slider.custom_minimum_size = Vector2(190, 20)
+	scale_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scale_slider.min_value = 50
+	scale_slider.max_value = 150
+	scale_slider.step = 1
+	scale_slider.scrollable = false
+	scale_slider.focus_mode = Control.FOCUS_ALL
+	scale_slider.tooltip_text = "3D-only scale. 100% is native. Smaller values use bilinear upscaling."
+	scale_slider.value_changed.connect(_scale_changed)
+	scale_row.add_child(scale_slider)
+	_scale_readout = _label("100%", 14, INK)
+	_scale_readout.custom_minimum_size.x = 48
+	scale_row.add_child(_scale_readout)
+
+	options.add_child(_label("3D antialiasing", 14, SUBDUED))
+	msaa_picker = _picker(Settings.MSAA_NAMES)
+	msaa_picker.tooltip_text = "Multisample antialiasing of 3D edges. Higher samples cost more GPU time."
+	options.add_child(msaa_picker)
+	options.add_child(_label("Anisotropic limit", 14, SUBDUED))
+	anisotropy_picker = _picker(Settings.ANISOTROPY_NAMES)
+	anisotropy_picker.tooltip_text = "Maximum samples for textures whose materials enable anisotropic filtering."
+	options.add_child(anisotropy_picker)
+	options.add_child(_label("Vertical sync", 14, SUBDUED))
+	vsync_toggle = CheckButton.new()
+	vsync_toggle.focus_mode = Control.FOCUS_ALL
+	vsync_toggle.add_theme_font_size_override("font_size", 14)
+	vsync_toggle.toggled.connect(_vsync_changed)
+	options.add_child(vsync_toggle)
+	options.add_child(_label("Frame cap", 14, SUBDUED))
+	var caps: Array[String] = []
+	for cap in Settings.FRAME_CAPS:
+		caps.append("Uncapped" if cap == 0 else "%d FPS" % cap)
+	cap_picker = _picker(caps)
+	options.add_child(cap_picker)
+	options.add_child(_label("City appearance", 14, SUBDUED))
+	city_picker = _picker(["Original", "Detailed"])
+	city_picker.tooltip_text = "Choose the original city or detailed roads, lamps and facades."
+	options.add_child(city_picker)
+	options.add_child(_label("Cockpit layout", 14, SUBDUED))
+	cockpit_picker = _picker(["Original", "Expanded"])
+	cockpit_picker.tooltip_text = "The expanded layout includes persistent heading and trim instruments."
+	options.add_child(cockpit_picker)
+	_settings_body.add_child(HSeparator.new())
+
+	var gpu_row := HBoxContainer.new()
+	gpu_row.add_theme_constant_override("separation", 6)
+	_settings_body.add_child(gpu_row)
+	var gpu_title := _label("GPU on next launch", 14, SUBDUED)
+	gpu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gpu_row.add_child(gpu_title)
+	gpu_previous = _button("−", _change_gpu_index.bind(-1))
+	gpu_row.add_child(gpu_previous)
+	gpu_index_label = _label("Automatic", 14, INK)
+	gpu_index_label.custom_minimum_size.x = 86
+	gpu_index_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	gpu_row.add_child(gpu_index_label)
+	gpu_next = _button("+", _change_gpu_index.bind(1))
+	gpu_row.add_child(gpu_next)
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 6)
+	_settings_body.add_child(tools)
+	var verbose := _button("Copy device-list launch", _copy_device_list_launch)
+	verbose.tooltip_text = "Copies a VTX launch command with --verbose. Its startup log lists the engine's GPU indices."
+	tools.add_child(verbose)
+	var system_settings := _button("Windows graphics settings", _open_windows_settings)
+	system_settings.disabled = OS.get_name() != "Windows"
+	tools.add_child(system_settings)
+	_gpu_note = _label("", 13, SUBDUED)
+	_content.add_child(_gpu_note)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 6)
+	_content.add_child(actions)
+	_status = _label("", 14, SUBDUED)
+	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	actions.add_child(_status)
+	defaults_button = _button("Defaults", _restore_defaults)
+	actions.add_child(defaults_button)
+	apply_button = _button("Apply", _apply_controls)
+	actions.add_child(apply_button)
+	fit_height(INF)
+
+
+func _label(value: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	return label
+
+
+func _button(value: String, callback: Callable) -> Button:
+	var button := Button.new()
+	button.text = value
+	button.focus_mode = Control.FOCUS_ALL
+	button.add_theme_font_size_override("font_size", 14)
+	button.pressed.connect(callback)
+	return button
+
+
+func _picker(options: Array) -> OptionButton:
+	var picker := OptionButton.new()
+	picker.focus_mode = Control.FOCUS_ALL
+	picker.add_theme_font_size_override("font_size", 14)
+	picker.get_popup().add_theme_font_size_override("font_size", 14)
+	for option: String in options:
+		picker.add_item(option)
+	picker.item_selected.connect(_setting_changed)
+	return picker
+
+
+func _read_controls(values: Dictionary) -> void:
+	scale_slider.set_value_no_signal(values.scale_percent)
+	_scale_readout.text = "%d%%" % int(scale_slider.value)
+	msaa_picker.select(values.msaa)
+	anisotropy_picker.select(values.anisotropy)
+	vsync_toggle.set_pressed_no_signal(values.vsync)
+	vsync_toggle.text = "On" if values.vsync else "Off"
+	cap_picker.select(Settings.FRAME_CAPS.find(values.frame_cap))
+	city_picker.select(int(values.detailed_city))
+	cockpit_picker.select(int(values.expanded_cockpit))
+	_draft_gpu_index = values.gpu_index
+	_update_gpu_control()
+
+
+func _scale_changed(value: float) -> void:
+	_scale_readout.text = "%d%%" % int(value)
+	_setting_changed(value)
+
+
+func _vsync_changed(enabled: bool) -> void:
+	vsync_toggle.text = "On" if enabled else "Off"
+	_setting_changed(enabled)
+
+
+func _setting_changed(_value: Variant) -> void:
+	_status.text = "Changes pending · select Apply"
+	_status.tooltip_text = ""
+
+
+func _change_gpu_index(step: int) -> void:
+	_draft_gpu_index = maxi(-1, _draft_gpu_index + step)
+	_update_gpu_control()
+	_setting_changed(_draft_gpu_index)
+
+
+func _update_gpu_control() -> void:
+	gpu_index_label.text = "Automatic" if _draft_gpu_index < 0 else "Device #%d" % _draft_gpu_index
+	gpu_previous.disabled = not _gpu_index_supported or _draft_gpu_index < 0
+	gpu_next.disabled = not _gpu_index_supported
+
+
+func _update_gpu_note() -> void:
+	var preference := "Automatic" if _saved_gpu_index < 0 else "Device #%d" % _saved_gpu_index
+	if _saved_gpu_index == _launch_gpu_index:
+		_gpu_note.text = "GPU preference %s   ·   Active GPU shown above" % preference
+	else:
+		_gpu_note.text = "Saved GPU preference %s   ·   Applies on reopen" % preference
+
+
+func _restore_defaults() -> void:
+	_read_controls(Settings.DEFAULTS)
+	_apply_controls()
+
+
+func _apply_controls() -> void:
+	if not is_instance_valid(_target_viewport):
+		return
+	var settings := {
+		"scale_percent": int(scale_slider.value),
+		"msaa": msaa_picker.selected,
+		"anisotropy": anisotropy_picker.selected,
+		"vsync": vsync_toggle.button_pressed,
+		"frame_cap": Settings.FRAME_CAPS[cap_picker.selected],
+		"gpu_index": _draft_gpu_index,
+		"detailed_city": city_picker.selected == 1,
+		"expanded_cockpit": cockpit_picker.selected == 1,
+	}
+	var previous_scale := _target_viewport.scaling_3d_scale
+	Settings.apply(_target_viewport, settings)
+	if _probe != null and not is_equal_approx(_target_viewport.scaling_3d_scale, previous_scale):
+		_probe.invalidate()
+	var result := Settings.save_settings(settings)
+	if result == OK:
+		_saved_gpu_index = settings.gpu_index
+		_update_gpu_note()
+	_status.text = "Applied for this session. Could not save." if result != OK else "Applied and saved."
+	_status.tooltip_text = _status.text
+	appearance_applied.emit(settings.detailed_city, settings.expanded_cockpit)
+	_update_effective_values()
+
+
+func _copy_device_list_launch() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	DisplayServer.clipboard_set('"%s" --verbose' % OS.get_executable_path())
+	_status.text = "Copied verbose launch command. Check the startup log for devices."
+
+
+func _open_windows_settings() -> void:
+	if OS.get_name() == "Windows":
+		var result := OS.shell_open("ms-settings:display-advancedgraphics")
+		_status.text = "Windows graphics settings opened." if result == OK else "Windows graphics settings could not open."
+
+
+func _attach_probe(camera: Camera3D) -> void:
+	_probe = RenderSizeProbe.new()
+	var compositor := camera.compositor.duplicate() as Compositor if camera.compositor != null else Compositor.new()
+	var effects := compositor.compositor_effects
+	effects.append(_probe)
+	compositor.compositor_effects = effects
+	camera.compositor = compositor
+
+
+func _update_monitoring() -> void:
+	var should_measure := is_visible_in_tree() and _has_render_device and is_instance_valid(_target_viewport)
+	if _monitoring != should_measure:
+		_monitoring = should_measure
+		if is_instance_valid(_target_viewport):
+			RenderingServer.viewport_set_measure_render_time(_target_viewport.get_viewport_rid(), _monitoring)
+		if _probe != null:
+			_probe.enabled = _monitoring
+	set_process(_monitoring)
+	if _monitoring:
+		_refresh_elapsed = 0.0
+		_update_effective_values()
+
+
+func _process(delta: float) -> void:
+	_refresh_elapsed += delta
+	if _refresh_elapsed >= 0.25:
+		_refresh_elapsed = 0.0
+		_update_effective_values()
+
+
+func _update_effective_values() -> void:
+	var info := effective_settings()
+	if info.is_empty():
+		return
+	var method: String = {"mobile": "Forward Mobile", "forward_plus": "Forward+", "gl_compatibility": "Compatibility"}.get(info.renderer, info.renderer)
+	_device_readout.text = "Active GPU %s   ·   %s %s   ·   %s" % [info.adapter, str(info.driver).capitalize(), info.api_version, method]
+	var internal: Vector2i = info.internal_px
+	var output: Vector2i = info.viewport_px
+	var size := "%d×%d" % [internal.x, internal.y] if internal.x > 0 else "—"
+	var scale := roundi(float(info.scale) * 100.0)
+	var filter := "Bilinear" if scale != 100 else "Native"
+	_buffer_readout.text = "3D buffer %s   ·   Output %d×%d   ·   %d%% %s" % [size, output.x, output.y, scale, filter]
+	var anisotropy: String = Settings.ANISOTROPY_NAMES[info.anisotropy] if _has_render_device else "unavailable"
+	_quality_readout.text = "MSAA %s   ·   Anisotropic limit %s" % [Settings.MSAA_NAMES[info.msaa], anisotropy]
+	var gpu_text := "%.2f ms viewport GPU" % info.gpu_ms if float(info.gpu_ms) > 0.0 else "Viewport GPU —"
+	var cap_text := "%d FPS cap" % info.frame_cap if info.frame_cap > 0 else "No FPS cap"
+	var sync_text: String = {
+		DisplayServer.VSYNC_DISABLED: "VSync off", DisplayServer.VSYNC_ENABLED: "VSync on",
+		DisplayServer.VSYNC_ADAPTIVE: "VSync adaptive", DisplayServer.VSYNC_MAILBOX: "VSync mailbox",
+	}.get(info.vsync, "VSync unavailable")
+	_measure_readout.text = "%s   ·   %d engine FPS   ·   %s   ·   %s" % [gpu_text, info.fps, cap_text, sync_text]
+
+
+func _exit_tree() -> void:
+	if _monitoring and is_instance_valid(_target_viewport):
+		RenderingServer.viewport_set_measure_render_time(_target_viewport.get_viewport_rid(), false)
+	if _probe != null:
+		_probe.enabled = false

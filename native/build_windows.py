@@ -4,6 +4,7 @@ import argparse
 from hashlib import file_digest, sha256
 import json
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -15,6 +16,8 @@ SOURCE = ROOT / "native"
 BASE = "274d125e00fe47d859a54c63472fb40890978e5b"
 RUNTIME_SHA256 = "bed80ec18f8c30fedf7723b05db37ca726e692d6fd8e9d7f75a46fd5e9cdaac5"
 MODEL_SHA256 = "45364301f2950ca57e5b34ac73d29b0abe11471dd82f0fe0e5068da70418a93e"
+RICOCHET_COMPONENT_REGISTER = "docs/ricochet/components/components.json"
+RUNTIME_REGISTRY = "inputs/flight_revisions.json"
 GAME_PATHS = (
     "public", "inputs", "assets", "src/vtx", "docs/phantom", "evidence/source",
     "LICENSE", "VERSION.txt", "experiments/ricochet/rc01_f03/model/RC01_F03_cad_stations.npz",
@@ -36,6 +39,27 @@ def run(*args, **options):
     return subprocess.run(args, cwd=ROOT, check=True, **options)
 
 
+def git_text(*args):
+    return run("git", *args, capture_output=True, encoding="utf-8").stdout.strip()
+
+
+def require_pinned_native_checkout(revision):
+    if git_text("rev-parse", "HEAD") != revision:
+        raise ValueError("The Windows source ref must be checked out at HEAD.")
+    if git_text("status", "--porcelain=v1", "--untracked-files=all", "--", "native"):
+        raise ValueError("The pinned native source has local changes. Build from a clean checkout.")
+
+
+def resolve_source_ref(ref):
+    revision = git_text("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+    require_pinned_native_checkout(revision)
+    registry = json.loads(git_text("show", f"{revision}:{RUNTIME_REGISTRY}"))
+    runtime_sha256 = registry.get("integrated_runtime_sha256")
+    if not isinstance(runtime_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", runtime_sha256):
+        raise ValueError("The pinned commit has no valid integrated runtime SHA-256.")
+    return revision, runtime_sha256
+
+
 def source_hash(directory):
     digest = sha256()
     for path in sorted(directory.rglob("*.py"), key=lambda p: p.relative_to(directory).as_posix()):
@@ -48,33 +72,38 @@ def source_hash(directory):
     return digest.hexdigest()
 
 
-def stage_game(output):
-    # Use the reviewed Windows checkout bytes. Git archive can normalize the
-    # line endings that the simulator includes in its runtime identity.
-    run("git", "diff", "--quiet", BASE, "--", *GAME_PATHS)
-    tracked = run("git", "ls-tree", "-rz", "--name-only", BASE, "--", *GAME_PATHS, capture_output=True)
-    game = output / "game"
+def copy_tracked_files(destination, revision, paths, prefix=None):
+    tracked = run("git", "ls-tree", "-rz", "--name-only", revision, "--", *paths, capture_output=True)
     for name in tracked.stdout.decode("utf-8").split("\0"):
         if not name:
             continue
-        source = ROOT / name
+        relative = Path(name)
+        source = ROOT / relative
         if source.is_symlink():
             raise ValueError(f"Unexpected symlink in portable package: {name}")
-        target = game / name
+        target = destination / (relative.relative_to(prefix) if prefix else relative)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    (game / "BUILD_COMMIT").write_text(BASE + "\n", encoding="ascii")
-    shutil.copy2(SOURCE / "runtime" / "launch_backend.py", game / "launch_backend.py")
-    if source_hash(game / "src" / "vtx") != RUNTIME_SHA256:
+
+
+def stage_game(output, revision, runtime_sha256, game_paths, native_source):
+    # Use the reviewed Windows checkout bytes. Git archive can normalize the
+    # line endings that the simulator includes in its runtime identity.
+    run("git", "diff", "--quiet", revision, "--", *game_paths)
+    game = output / "game"
+    copy_tracked_files(game, revision, game_paths)
+    (game / "BUILD_COMMIT").write_text(revision + "\n", encoding="ascii")
+    shutil.copy2(native_source / "runtime" / "launch_backend.py", game / "launch_backend.py")
+    if source_hash(game / "src" / "vtx") != runtime_sha256:
         raise ValueError("Packaged source bytes do not match the verified Windows runtime.")
     for glb in (game / "public" / "assets" / "phantom-a10b-visual.glb",
-                SOURCE / "flight" / "phantom-a10b-visual.glb"):
+                native_source / "flight" / "phantom-a10b-visual.glb"):
         if file_sha(glb) != MODEL_SHA256:
             raise ValueError(f"Aircraft GLB does not match the reviewed Phantom visual: {glb}")
 
 
-def stage_runtime(output, original):
-    run("git", "diff", "--quiet", "8266b5cc", BASE, "--", "packaging/windows/runtime-win-x64.txt")
+def stage_runtime(output, original, revision):
+    run("git", "diff", "--quiet", "8266b5cc", revision, "--", "packaging/windows/runtime-win-x64.txt")
     built = output / "runtime"
     shutil.copytree(original, built, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     probe = run(str(built / "python.exe"), "-B", "-c",
@@ -87,9 +116,12 @@ def stage_runtime(output, original):
     return probe.stdout.strip()
 
 
-def export_project(temp, output, godot, template):
+def export_project(temp, output, godot, template, source_ref):
     project = temp / "export-project"
-    shutil.copytree(SOURCE, project, ignore=shutil.ignore_patterns(".godot", "__pycache__"))
+    if source_ref:
+        copy_tracked_files(project, source_ref, ("native",), prefix="native")
+    else:
+        shutil.copytree(SOURCE, project, ignore=shutil.ignore_patterns(".godot", "__pycache__"))
     path = project / "export_presets.cfg"
     preset = path.read_text(encoding="utf-8")
     setting = 'custom_template/release=""'
@@ -114,11 +146,11 @@ def make_zip(output, archive):
     with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=3) as package:
         for path in sorted(output.rglob("*")):
             if path.is_file():
-                package.write(path, Path(output.name) / path.relative_to(output))
+                package.write(path, Path("VTX") / path.relative_to(output))
     (archive.parent / "SHA256SUMS.txt").write_text(f"{file_sha(archive)}  {archive.name}\n", encoding="utf-8")
 
 
-def stage_benchmark(output, source):
+def stage_benchmark(output, source, native_source):
     target = output / "benchmark-data"
     target.mkdir()
     fingerprints = {}
@@ -126,7 +158,7 @@ def stage_benchmark(output, source):
         entry = target / filename
         shutil.copy2(source / filename, entry)
         fingerprints[filename] = file_sha(entry)
-    shutil.copy2(SOURCE / "benchmark" / "Run Meridian Graphics Test.cmd", output)
+    shutil.copy2(native_source / "benchmark" / "Run Meridian Graphics Test.cmd", output)
     return fingerprints
 
 
@@ -136,38 +168,55 @@ def main():
     parser.add_argument("--godot", type=Path, required=True, help="Godot 4.7.2 console executable")
     parser.add_argument("--template", type=Path, required=True, help="Matching verified Windows x64 release template")
     parser.add_argument("--runtime-from", type=Path, required=True, help="Verified preview runtime folder")
+    parser.add_argument("--source-ref", help="Build the exact checked-out commit and use its integrated runtime pin")
     parser.add_argument("--benchmark-data", type=Path, help="Verified Meridian world and replay data directory")
     parser.add_argument("--skip-zip", action="store_true", help="Stage an unpacked build for readiness checks.")
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("Build this prototype on Windows.")
+    revision, runtime_sha256 = BASE, RUNTIME_SHA256
+    game_paths = GAME_PATHS
+    if args.source_ref is not None:
+        revision, runtime_sha256 = resolve_source_ref(args.source_ref)
+        game_paths = (*GAME_PATHS, RICOCHET_COMPONENT_REGISTER)
+        if source_hash(ROOT / "src" / "vtx") != runtime_sha256:
+            raise ValueError("Checkout source bytes do not match the integrated runtime pin.")
     workspace = args.output.resolve()
     workspace.mkdir()
-    output = workspace / ("VTX Meridian Graphics" if args.benchmark_data else "VTX Native Flight")
+    output = workspace / ("VTX Meridian Flight Update" if args.benchmark_data else "VTX Native Flight")
     output.mkdir()
     godot = args.godot.resolve(strict=True)
     template = args.template.resolve(strict=True)
     version = run(str(godot), "--version", capture_output=True, text=True).stdout.strip()
     if version != "4.7.2.stable.official.ed1daf0bf":
         parser.error("Expected the pinned Godot 4.7.2 stable editor.")
-    executable = export_project(workspace, output, godot, template)
-    stage_game(output)
-    runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True))
+    template_sha256 = file_sha(template)
+    native_ref = revision if args.source_ref is not None else None
+    executable = export_project(workspace, output, godot, template, native_ref)
+    native_source = workspace / "export-project" if native_ref else SOURCE
+    stage_game(output, revision, runtime_sha256, game_paths, native_source)
+    runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision)
     for name in ("README.md", "GODOT-LICENSE.txt"):
-        shutil.copy2(SOURCE / name, output / name)
+        shutil.copy2(native_source / name, output / name)
+    if file_sha(template) != template_sha256:
+        raise ValueError("The Windows export template changed during the build.")
     identity = {
         "type": "Local unsigned native Windows x64 G1 prototype",
-        "physics_source": BASE, "physics_source_sha256": RUNTIME_SHA256,
+        "physics_source": revision, "physics_source_sha256": runtime_sha256,
         "godot": version, "python_runtime": runtime_versions,
-        "windows_export_template_sha256": file_sha(template),
+        "windows_export_template_sha256": template_sha256,
         "executable_sha256": file_sha(executable), "phantom_visual_sha256": MODEL_SHA256,
     }
+    if native_ref:
+        require_pinned_native_checkout(revision)
+        identity.update(source_git_commit=revision, source_git_tree=git_text("rev-parse", f"{revision}^{{tree}}"),
+                        native_source_tree=git_text("rev-parse", f"{revision}:native"))
     if args.benchmark_data:
-        identity["meridian_benchmark_sha256"] = stage_benchmark(output, args.benchmark_data.resolve(strict=True))
+        identity["meridian_benchmark_sha256"] = stage_benchmark(output, args.benchmark_data.resolve(strict=True),
+                                                               native_source)
     (output / "BUILD_MANIFEST.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     if not args.skip_zip:
-        archive_name = "VTX-Meridian-Graphics-win-x64.zip" if args.benchmark_data else "VTX-Native-Flight-win-x64.zip"
-        make_zip(output, workspace / archive_name)
+        make_zip(output, workspace / "VTX.zip")
     print(executable, flush=True)
 
 

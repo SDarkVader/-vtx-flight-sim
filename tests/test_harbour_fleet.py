@@ -50,23 +50,23 @@ def test_harbour_checkpoint_retry_preserves_atomic_replacement(tmp_path, monkeyp
     "SHARED_WATER_FLEET_DEPENDENCIES",
 ])
 def test_worker_restores_only_the_known_equivalent_checkpoint(monkeypatch, pin):
-    from vtx import harbour_session
-    from vtx.harbour_fleet import dependency_fingerprint
+    from vtx import harbour_fleet, harbour_session
 
     world = harbour_world()
     fleet = HarbourFleet(world)
     state = fleet.serialize()
-    current = dependency_fingerprint()
-    assert harbour_session.CAPSIZE_FLEET_DEPENDENCIES == current
     state["dependencies_sha256"] = previous = getattr(harbour_session, pin)
-    restored = harbour_session._restore_worker_fleet(world, state)
-    assert state["dependencies_sha256"] == previous
-    assert restored.dependencies_sha256 == current
-    np.testing.assert_array_equal(restored._integration_state(), fleet._integration_state())
-
-    monkeypatch.setattr(harbour_session, "CAPSIZE_FLEET_DEPENDENCIES", "0" * 64)
+    # Reflective walls change water dynamics. The old dependency group remains
+    # interchangeable only on its original, force-equivalent runtime.
     with pytest.raises(ValueError, match="physics/assets differ"):
         harbour_session._restore_worker_fleet(world, state)
+
+    capsize_runtime = harbour_session.CAPSIZE_FLEET_DEPENDENCIES
+    monkeypatch.setattr(harbour_fleet, "dependency_fingerprint", lambda: capsize_runtime)
+    restored = harbour_session._restore_worker_fleet(world, state)
+    assert state["dependencies_sha256"] == previous
+    assert restored.dependencies_sha256 == capsize_runtime
+    np.testing.assert_array_equal(restored._integration_state(), fleet._integration_state())
 
 
 def test_capsize_latches_in_solver_state_and_harbour_report():

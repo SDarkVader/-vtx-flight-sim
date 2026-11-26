@@ -2,6 +2,7 @@ extends Node3D
 ## The native view uses the A10-D's pinned visual asset and MuJoCo telemetry.
 
 const VISUAL := preload("res://flight/phantom-a10b-visual.glb")
+const BoosterExhaust = preload("res://flight/booster_exhaust.gd")
 const VARIANT := "phantom-a10d"
 const VISUAL_URI := "/assets/phantom-a10b-visual.glb"
 const CONFIG_SHA256 := "58d12857e3d38b50deeefa982974f4e54bd37f72823218a3e5c31b9000144ba3"
@@ -36,6 +37,7 @@ var articulation_ready := false
 var pose_ready := false
 var _joints: Dictionary[String, Joint] = {}
 var _wheels: Dictionary[String, Wheel] = {}
+var _booster_exhausts: Dictionary[String, BoosterExhaust] = {}
 var _drs: Joint
 var _run_id := ""
 var _snapshot_time := -1.0
@@ -70,6 +72,9 @@ func _ready() -> void:
 	articulation_ready = airframe != null and _joints.size() == 28 and _wheels.size() == 4
 	if not articulation_ready:
 		push_error("The Phantom asset is missing its airframe, 28 joints or four tyre pivots.")
+		return
+	_bind_booster_exhaust(model, "left", "R")
+	_bind_booster_exhaust(model, "right", "L")
 
 
 func update_from_view(view: Dictionary, delta: float) -> void:
@@ -109,6 +114,7 @@ func update_from_view(view: Dictionary, delta: float) -> void:
 		_run_id = run_id
 		_snapshot_time = simulated_time
 		_apply_joints(truth, bodies)
+		_update_booster_exhausts(truth)
 	if snap:
 		_duration = 0.0
 	_elapsed += maxf(0.0, delta)
@@ -118,6 +124,37 @@ func update_from_view(view: Dictionary, delta: float) -> void:
 		global_transform = _from.interpolate_with(_target, clampf(_elapsed / _duration, 0.0, 1.0))
 	pose_ready = true
 	visible = true
+
+
+func _bind_booster_exhaust(model: Node3D, side: String, cad_tag: String) -> void:
+	# The authored CAD tags are reversed relative to the aircraft's physical sides.
+	var liner := model.find_child("POWER_%s_CERAMIC_EXHAUST_LINER" % cad_tag, true, false) as MeshInstance3D
+	if liner == null:
+		return
+	var exhaust := BoosterExhaust.new()
+	exhaust.name = "BoosterExhaust_%s" % side
+	liner.get_parent().add_child(exhaust)
+	exhaust.configure(liner)
+	_booster_exhausts[side] = exhaust
+
+
+func _update_booster_exhausts(truth: Dictionary) -> void:
+	var phantom: Dictionary = truth.get("phantom", {})
+	var maximum := float(phantom.get("booster_thrust_max_n", 0.0))
+	var pitch := deg_to_rad(float(phantom.get("booster_vector_deg", 0.0)))
+	var yaw := deg_to_rad(float(phantom.get("booster_vector_yaw_deg", 0.0)))
+	var fractions := {"left": 0.0, "right": 0.0}
+	var stations: Variant = truth.get("boosters")
+	if maximum > 0.0 and is_finite(maximum) and stations is Array:
+		for station in stations:
+			if not station is Dictionary:
+				continue
+			var side: String = station.get("side", "")
+			var thrust := float(station.get("thrust_n", 0.0))
+			if fractions.has(side) and is_finite(thrust):
+				fractions[side] = clampf(thrust / maximum, 0.0, 1.0)
+	for side in _booster_exhausts:
+		_booster_exhausts[side].update_exhaust(fractions[side], pitch, yaw)
 
 
 func _bind_joint(node: Node3D, extras: Dictionary) -> Joint:

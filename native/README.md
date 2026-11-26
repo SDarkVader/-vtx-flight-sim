@@ -1,6 +1,6 @@
 # VTX Native Flight
 
-Local Windows x64 G1 development prototype. Extract the complete folder, then run VTX Native Flight.exe. The game starts its own bundled Python/MuJoCo simulator on a private loopback port. It saves into a fresh session under the VTX Native Prototype app data folder. The packaged runtime and game folders stay beside the executable.
+Local Windows x64 G1 development prototype. Right-click **VTX.zip**, select **Extract All**, then open **VTX Native Flight.exe** in the extracted **VTX** folder. Use a short destination such as **Downloads**. The game starts its own bundled Python/MuJoCo simulator on a private loopback port. It saves into a fresh session under the VTX Native Prototype app data folder. Keep the packaged runtime and game folders beside the executable.
 
 ## Run the Meridian graphics test
 
@@ -8,17 +8,51 @@ In the Meridian Graphics package, open **Run Meridian Graphics Test.cmd**. It op
 
 The benchmark uses recorded aircraft poses and no running solver. Its timing measures completion of the Godot frame and viewport rendering. A monitor presentation trace and live snapshot delivery and physics metrics require a separate capture.
 
+## Adjust graphics
+
+Select **Graphics** at the bottom right. **Advanced graphics** shows the active GPU, graphics API, output and internal 3D resolution, MSAA, anisotropic filter limit, vertical sync and frame cap. Select **Apply** to use your choices immediately. At 100% the 3D scene renders at native resolution. Below 100% the Vulkan Mobile renderer uses bilinear upscaling and cockpit text stays at native resolution. Select **Defaults** to restore and save the original settings.
+
+For a per-game GPU choice, set **GPU on next launch** and select **Apply**. On the test PC, Vulkan listed the GeForce RTX 4070 Ti SUPER at index 0 and AMD Radeon Graphics at index 1. **Copy device-list launch** copies a verbose launch command to check indices on your PC. The selection applies the next time you open the executable directly. **Windows graphics settings** opens the system page where you can see Windows' app preferences.
+
+VTX starts with the **Detailed** city on a fresh profile. The Ready message shows the city it loaded. Detailed includes Meridian lane markings, street lamps on roads and elevated decks, varied building window lighting, and the Cathedral's violet and amber vault lighting and illuminated track edges. **Original** is available under **City appearance**. Select **Expanded** under **Cockpit layout** to keep the heading, trim and pitch-hold instruments visible. **Apply** updates and saves both choices. Use the Meridian camera to compare the city views. The replay launcher uses the saved city selection.
+
+## Use the cockpit radio
+
+Select **Radio** at the bottom right. Choose **Folder** and point it to a local directory of MP3, OGG or WAV files. Select **Power** to start listening. Use **Prev**, **Next**, or turn the tuner to change tracks. The volume and mute affect the radio only. Closing the panel keeps playback running. The game remembers your folder, track and volume and starts with the radio off.
+
+With the panel open, comma and full stop step tracks and slash toggles power. If you assign those keys to flight actions, your flight bindings take priority. The native folder picker takes window focus, so choose the folder before takeoff.
+
 ## Fly with an Xbox One Bluetooth controller
 
-Connect the controller to Windows and bring the game window into focus. At **Ready**, look for the pad name in the footer, centre both sticks, release the triggers and press **Menu**. This starts the Phantom A10-D in VTOL configuration and arms that pad. If you start with Enter or the mouse, click the left stick to arm. **Y** opens the control card. It stays available in flight.
+The bottom strip shows the selected input device, active keyboard preset and primary flight shortcuts. Select **Controls** on the bottom right to open the full legend. **F1** is the default keyboard shortcut and **Y** opens it on Xbox. Switch between **Keyboard** and **Xbox** to read that device's bindings. Both input methods stay available.
+
+In the **Keyboard** legend, select **Default**, **Arrow keys**, or **Custom**. The arrow preset uses the arrow keys for pitch and roll. Click any listed key and press its replacement. **Escape** cancels a change and each key can be assigned to one action. Rebinding saves your Custom layout locally, so you can switch presets and return to it later.
+
+Connect the controller to Windows and bring the game window into focus. At **Ready**, select the **Xbox** guide and look for the pad name in the footer. Centre both sticks, release the triggers and press **Menu**. This starts the Phantom A10-D in VTOL configuration and arms that pad. If you start with Enter or the mouse, click the left stick to arm. The guide stays available in flight.
+
+For vertical takeoff, start with the legs down and pods vertical. Use **1** or **D-pad up** to return the pods to vertical. Hold **R** or the armed pad's **right trigger** to raise lift collective, and ease it back as the vertical speed rises. **T** or **right bumper** adds forward booster thrust. The HUD shows both settings separately, and the rear exhaust follows the measured booster thrust.
+
+### Runway takeoff with the keyboard
+
+1. At the runway, leave the brakes on and landing legs extended. Press **2** and wait for the pods to show **FORWARD** near **0°**. Then press **L** to tuck the legs onto the tyres and **G** to deploy the wings and canards. Wait for both wings to lock.
+2. Press **K** to release the wheel brakes. Leave lift collective at zero. Hold **J** for wheel drive and **T** to bring up forward boost. Release **T** at full boost to leave it set. The two rear plumes brighten as actual thrust builds.
+3. At about **55 m/s**, choose your nose-up demand with the **Pitch demand** slider or hold **Space** to select +0.70. Release **J** once airborne. Release **Space** after liftoff to capture the current nose angle. The **Pitch hold** readout shows the captured angle.
+
+The Controls legend shows the active keys if you rebind them. Wheel drive is available with the pods forward, legs tucked, brakes released and tyres touching. Runway rotation requires the forward setup and both wings locked.
+
+The **Pitch demand** slider at the bottom sets a manual value from −1.00 to +1.00 and keeps it when you let go. Move the slider, press **W/S**, or move the armed Xbox pitch stick to take over from runway pitch hold. The slider readout shows the pitch command and **Pitch hold** shows the angle captured by releasing Space.
+
+In flight, **Q/E** nudges the compass heading you want the aircraft to hold. **Trim** shows the selected heading and **Release trim** clears it. In the expanded cockpit, **Heading** continuously shows the measured heading and **Set yaw trim** captures it. A bank input or deliberate Xbox yaw input releases heading trim. **Q/E** steers directly on the runway.
 
 | Action | Xbox One | Keyboard |
 | --- | --- | --- |
 | Pitch nose up / down | Left stick back / forward | W / S |
 | Roll left / right | Left stick left / right | A / D |
-| Yaw left / right | Right stick left / right | Q / E |
-| Increase / decrease collective | RT / LT, proportional to squeeze | R / F |
-| Increase / decrease both boosters | Hold RB / LB | Hold T / Y |
+| Yaw left / right or trim heading | Right stick left / right | Q / E |
+| Increase / decrease lift collective | RT / LT, proportional to squeeze | R / F |
+| Increase / decrease forward boosters | Hold RB / LB | Hold T / Y |
+| Wheel drive on the runway | Keyboard | Hold J |
+| Runway rotation | Keyboard | Hold Space |
 | Retract / extend all four landing legs | A | L |
 | Deploy / stow wings and canards | X / D-pad left | G / H |
 | Set pods vertical (90°) / forward (0°) | D-pad up / down | 1 / 2 |
@@ -32,7 +66,7 @@ Connect the controller to Windows and bring the game window into focus. At **Rea
 | Show / hide controls | Y | F1 |
 | Close the app | Window close button | Esc |
 
-Pitch, roll and yaw can be combined with collective and paired boosters. Each stick axis has a 15% centre dead zone and scales to full command beyond it. Triggers have a 5% dead zone. At full input the collective changes by 42 percentage points per second and the boosters by 40. Releasing the controls holds the last power demands. Keyboard pitch, roll and yaw retain their original limits.
+Pitch, roll and yaw can be combined with collective and paired boosters. Each stick axis has a 15% centre dead zone and scales to full command beyond it. Triggers have a 5% dead zone. At full input the collective changes by 42 percentage points per second and the boosters by 40. Releasing the controls holds the last power demands.
 
 The landing-leg readout shows the requested position and each measured extension in metres, front left through rear right. Fully extended is 0.52 m. A mixed leg setting goes to full extension on the next press. Wing and pod actions go through the aircraft’s existing control system. The airbrake engages vertical-speed mode, points the pods down and idles the boosters. Click the right stick or press M to return to direct collective.
 
@@ -40,13 +74,11 @@ After a disconnect, focus loss, pause or telemetry interruption, centre the pad 
 
 The close orbit starts 20 m from the Phantom and also works while paused. Use the wheel to adjust distance from 12 to 60 m.
 
-## Cockpit radio
-
-The Radio panel on the right plays music from your own folder; no audio ships with the game. It starts with MusicVTX AudioVehiclePhantom A10-DSoundsRadio when that exists, or use Music folder. Drag or scroll the knob to change song. Comma and full stop step through songs and slash switches the radio on and off. It is louder in the Forward view. Opening the folder chooser takes window focus, so do it before starting a flight. There are no controller bindings for the radio yet.
-
 ## Build developer notes
 
 Use Godot 4.7.2 with its matching verified Windows x64 export template and the verified CPython 3.14.3/MuJoCo 3.17.0 runtime from the VTX preview staging directory. Run build_windows.py with those paths and a new output directory. It exports and bundles an offline executable with the reviewed simulator files. For editor runs, set VTX_NATIVE_BUNDLE_ROOT to an unpacked bundle.
+
+Use `--source-ref` with the exact checked-out commit to build a Phase II candidate. The exporter checks the committed runtime fingerprint, requires clean native source, and records the commit and tree identities in `BUILD_MANIFEST.json`. Omitting `--source-ref` retains the original G0 runtime pin.
 
 Use --benchmark-data with the verified directory containing world.json, route.json and provenance.json to include the Meridian workload and launcher. The executable also accepts --meridian-benchmark=/absolute/data/path and --graphics-receipt=/absolute/result.json as user arguments after --.
 

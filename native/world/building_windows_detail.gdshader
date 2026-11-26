@@ -1,0 +1,51 @@
+shader_type spatial;
+
+varying vec3 site;
+varying vec3 wall_normal;
+
+float hash_grid(vec2 cell) {
+	vec3 p = fract(vec3(cell.xyx) * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+void vertex() {
+	site = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wall_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	ROUGHNESS = 0.82;
+	if (COLOR.a > 0.20 && abs(wall_normal.y) < 0.32) {
+		float glazed = step(0.51, COLOR.a) * (1.0 - step(0.85, COLOR.a));
+		float commercial = step(0.85, COLOR.a);
+		float longitude = abs(wall_normal.x) > abs(wall_normal.z) ? site.z : site.x;
+		vec2 cells = vec2(longitude, site.y) / vec2(3.55 + 0.38 * commercial, 3.25 + 0.55 * glazed + 0.40 * commercial);
+		vec2 pixel = fract(cells);
+		vec2 footprint = fwidth(cells);
+		vec2 edge = clamp(footprint * 0.62, vec2(0.025), vec2(0.26));
+		vec2 inset = vec2(0.19 - 0.11 * glazed - 0.09 * commercial, 0.32 - 0.16 * glazed - 0.10 * commercial);
+		vec2 opening = smoothstep(inset - edge, inset + edge, pixel)
+			* (1.0 - smoothstep(vec2(1.0) - inset - edge, vec2(1.0) - inset + edge, pixel));
+		vec2 block = floor(site.xz / 26.0);
+		vec2 floor_and_bay = floor(cells);
+		float section = hash_grid(floor(floor_and_bay / vec2(3.0, 2.0)) + block);
+		float room = hash_grid(floor_and_bay + vec2(21.9, 10.4) + block);
+		float region = hash_grid(floor(site.xz / 95.0));
+		float occupied = smoothstep(0.53, 0.76, section * 0.72 + room * 0.28 + 0.14 * commercial);
+		float detail = 1.0 - smoothstep(0.24, 0.64, max(footprint.x, footprint.y));
+		float panes = opening.x * opening.y;
+		float ledge = (1.0 - smoothstep(0.035, 0.035 + edge.y, abs(pixel.y - 0.05))) * detail;
+		float glass_factor = mix(0.23, 0.65, glazed);
+		vec3 sky_glass = mix(vec3(0.075, 0.125, 0.19), vec3(0.21, 0.32, 0.39), region);
+		ALBEDO = mix(ALBEDO * (1.0 - 0.23 * ledge), sky_glass, panes * detail * glass_factor);
+		ROUGHNESS = mix(ROUGHNESS, 0.49, panes * glazed * detail);
+		vec3 amber = vec3(0.96, 0.46, 0.16);
+		vec3 blue = vec3(0.34, 0.60, 0.90);
+		vec3 room_light = mix(amber, blue, smoothstep(0.52, 0.86, region + glazed * 0.19));
+		// Fade single panes before they alias and keep a restrained block light at distance.
+		float light = mix(0.045 + 0.055 * region + 0.035 * glazed, panes * occupied, detail);
+		EMISSION = room_light * light * (1.04 + 0.14 * commercial);
+	}
+}

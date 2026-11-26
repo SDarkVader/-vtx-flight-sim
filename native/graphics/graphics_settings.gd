@@ -1,0 +1,104 @@
+extends RefCounted
+## Local VTX rendering settings. Adapter choice is a startup argument.
+
+const PATH := "user://graphics_settings.cfg"
+const RESTART_MARKER := "--vtx-saved-gpu"
+const DEFAULTS := {
+	"scale_percent": 100, "msaa": 0, "anisotropy": 2, "vsync": true, "frame_cap": 60,
+	"gpu_index": -1, "detailed_city": true, "expanded_cockpit": false,
+}
+const FRAME_CAPS := [0, 30, 45, 60, 75, 90, 120, 144, 165, 240]
+const MSAA_NAMES := ["Off", "2×", "4×"]
+const ANISOTROPY_NAMES := ["Off", "2×", "4×", "8×", "16×"]
+
+
+static func load_settings() -> Dictionary:
+	var config := ConfigFile.new()
+	var values := DEFAULTS.duplicate()
+	if config.load(PATH) != OK:
+		return values
+	for key in values:
+		values[key] = config.get_value("graphics", key, values[key])
+	return validated(values)
+
+
+static func validated(values: Dictionary) -> Dictionary:
+	var config := DEFAULTS.duplicate()
+	var scale: Variant = values.get("scale_percent")
+	if scale is int:
+		config.scale_percent = clampi(scale, 50, 150)
+	var msaa: Variant = values.get("msaa")
+	if msaa is int and msaa >= 0 and msaa < MSAA_NAMES.size():
+		config.msaa = msaa
+	var anisotropy: Variant = values.get("anisotropy")
+	if anisotropy is int and anisotropy >= 0 and anisotropy < ANISOTROPY_NAMES.size():
+		config.anisotropy = anisotropy
+	var vsync: Variant = values.get("vsync")
+	if vsync is bool:
+		config.vsync = vsync
+	var cap: Variant = values.get("frame_cap")
+	if cap is int and FRAME_CAPS.has(cap):
+		config.frame_cap = cap
+	var device: Variant = values.get("gpu_index")
+	if device is int and device >= -1:
+		config.gpu_index = device
+	for option: String in ["detailed_city", "expanded_cockpit"]:
+		var choice: Variant = values.get(option)
+		if choice is bool:
+			config[option] = choice
+	return config
+
+
+static func save_settings(values: Dictionary) -> Error:
+	var config := ConfigFile.new()
+	var normalized := validated(values)
+	for key in normalized:
+		config.set_value("graphics", key, normalized[key])
+	var temporary := "%s.%d.tmp" % [PATH, OS.get_process_id()]
+	var result := config.save(temporary)
+	if result == OK:
+		result = DirAccess.rename_absolute(temporary, PATH)
+	if result != OK and FileAccess.file_exists(temporary):
+		DirAccess.remove_absolute(temporary)
+	return result
+
+
+static func apply(viewport: Viewport, values: Dictionary) -> void:
+	var settings := validated(values)
+	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	viewport.scaling_3d_scale = float(settings.scale_percent) / 100.0
+	viewport.msaa_3d = settings.msaa
+	viewport.anisotropic_filtering_level = settings.anisotropy
+	if DisplayServer.get_name() != "headless":
+		var vsync := DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED
+		DisplayServer.window_set_vsync_mode(vsync, viewport.get_window().get_window_id())
+	Engine.max_fps = settings.frame_cap
+
+
+static func apply_saved_adapter() -> bool:
+	if OS.get_name() != "Windows" or OS.has_feature("editor") or DisplayServer.get_name() == "headless":
+		return false
+	var user_arguments := OS.get_cmdline_user_args()
+	if not user_arguments.is_empty() or not OS.get_cmdline_args().is_empty():
+		return false
+	var method := RenderingServer.get_current_rendering_method()
+	if method != "mobile" and method != "forward_plus":
+		return false
+	var index: int = load_settings().gpu_index
+	if index < 0 or not is_plain_windows_launch():
+		return false
+	OS.set_restart_on_exit(true, PackedStringArray(["--gpu-index", str(index), "--", RESTART_MARKER]))
+	return true
+
+
+static func is_plain_windows_launch() -> bool:
+	# Godot removes handled engine flags from OS.get_cmdline_args(). Check this
+	# process only, and leave explicit Windows invocations as authored.
+	var windows := OS.get_environment("SystemRoot")
+	if windows.is_empty():
+		return false
+	var powershell := windows.path_join("System32/WindowsPowerShell/v1.0/powershell.exe")
+	if not FileAccess.file_exists(powershell):
+		return false
+	var query := "$p=Get-CimInstance Win32_Process -Filter 'ProcessId = %d' -OperationTimeoutSec 2 -ErrorAction SilentlyContinue; if ($p -and $p.ExecutablePath -and $p.CommandLine) {$c=$p.CommandLine.Trim(); if ($c -eq $p.ExecutablePath -or $c -eq (([char]34)+$p.ExecutablePath+([char]34))) {exit 0}}; exit 1" % OS.get_process_id()
+	return OS.execute(powershell, PackedStringArray(["-NoProfile", "-NonInteractive", "-Command", query])) == 0

@@ -6,8 +6,11 @@ const FORWARD_CAMERA := 1
 const OUTSIDE_LEVEL := 0.5
 const DEGREES_PER_SONG := 30.0
 const BUS := &"CockpitRadio"
-const DEFAULT_SUBFOLDER := "VTX Audio/Vehicle/Phantom A10-D/Sounds/Radio"
 const EXTENSIONS := ["mp3", "mpeg", "ogg", "wav"]
+const INK := Color("#e8f0ee")
+const SUBDUED := Color("#a5bab8")
+const ACCENT := Color("#94ebd1")
+const AMBER := Color("#ffbf80")
 
 var settings_path := "user://cockpit_radio.cfg"
 var folder := ""
@@ -15,14 +18,20 @@ var tracks: PackedStringArray = []
 var index := -1
 var powered := false
 var volume := 1.0
+var muted := false
 var in_cockpit := false
 
 var player := AudioStreamPlayer.new()
 var station: Label
+var station_index: Label
+var status: Label
 var power_button: Button
+var mute_button: Button
+var volume_control: HSlider
 var body: VBoxContainer
 var knob: Knob
 var dialog: FileDialog
+var _track_failed := false
 
 
 class Knob extends Control:
@@ -33,19 +42,23 @@ class Knob extends Control:
 	var _dragging := false
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(64, 64)
+		custom_minimum_size = Vector2(56, 56)
 		focus_mode = Control.FOCUS_NONE
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		tooltip_text = "Drag round or scroll to change song"
 
 	func _draw() -> void:
 		var centre := size / 2.0
-		var radius := minf(size.x, size.y) / 2.0 - 3.0
-		draw_circle(centre, radius, Color("#1b3a45"))
-		draw_arc(centre, radius, 0.0, TAU, 48, Color("#8cdce6"), 2.0, true)
+		var radius := minf(size.x, size.y) / 2.0 - 2.0
+		for tick in range(12):
+			var direction := Vector2.from_angle(tick * TAU / 12.0)
+			draw_line(centre + direction * (radius - 3.0), centre + direction * radius, SUBDUED, 1.0, true)
+		draw_circle(centre, radius - 6.0, Color("#24404a"), true, -1.0, true)
+		draw_arc(centre, radius - 6.0, 0.0, TAU, 48, Color("#4f747a"), 1.0, true)
+		draw_circle(centre, radius - 11.0, Color("#152a33"), true, -1.0, true)
 		var angle := deg_to_rad(position_index * DEGREES_PER_SONG - 90.0)
-		draw_line(centre + Vector2.from_angle(angle) * radius * 0.35,
-			centre + Vector2.from_angle(angle) * radius * 0.85, Color("#ffca72"), 4.0, true)
+		draw_line(centre + Vector2.from_angle(angle) * radius * 0.32,
+			centre + Vector2.from_angle(angle) * radius * 0.63, AMBER, 2.5, true)
 
 	## Feed a drag angle in degrees; one song for each 30 degrees turned.
 	func drag_to(angle: float) -> void:
@@ -115,7 +128,9 @@ func _ready() -> void:
 	_make_bus()
 	add_child(player)
 	player.bus = BUS
-	player.finished.connect(func() -> void: change(1))
+	player.finished.connect(func() -> void:
+		if powered:
+			change(1))
 	_make_panel()
 	var saved := ConfigFile.new()
 	var chosen := ""
@@ -124,10 +139,8 @@ func _ready() -> void:
 		chosen = saved.get_value("radio", "folder", "")
 		last = saved.get_value("radio", "track", "")
 		volume = clampf(saved.get_value("radio", "volume", 1.0), 0.0, 3.0)
-		body.visible = saved.get_value("radio", "open", true)
-	if chosen.is_empty():
-		chosen = OS.get_system_dir(OS.SYSTEM_DIR_MUSIC).path_join(DEFAULT_SUBFOLDER)
-	(body.get_node("Volume") as HSlider).set_value_no_signal(volume)
+		muted = saved.get_value("radio", "muted", false)
+	volume_control.set_value_no_signal(volume)
 	use_folder(chosen, last)
 	_apply_level()
 
@@ -148,54 +161,103 @@ func _make_bus() -> void:
 	AudioServer.add_bus_effect(bus, AudioEffectHardLimiter.new())
 
 
+func _plate(fill: Color, border: Color, radius: int, margin: int) -> StyleBoxFlat:
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = fill
+	plate.border_color = border
+	plate.set_border_width_all(1)
+	plate.set_corner_radius_all(radius)
+	plate.content_margin_left = margin
+	plate.content_margin_right = margin
+	plate.content_margin_top = margin
+	plate.content_margin_bottom = margin
+	return plate
+
+
+func _label(text: String, font_size: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	return label
+
+
 func _button(text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
+	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	button.custom_minimum_size.y = 29
+	button.add_theme_font_size_override("font_size", 14)
+	button.add_theme_color_override("font_color", INK)
+	button.add_theme_stylebox_override("normal", _plate(Color("#142832"), Color("#3c555d"), 4, 5))
+	button.add_theme_stylebox_override("hover", _plate(Color("#223c46"), Color("#597b7c"), 4, 5))
+	button.add_theme_stylebox_override("pressed", _plate(Color("#24464b"), ACCENT, 4, 5))
 	button.pressed.connect(action)
 	return button
 
 
 func _make_panel() -> void:
-	custom_minimum_size = Vector2(300, 0)
-	var rows := VBoxContainer.new()
-	add_child(rows)
-	rows.add_child(_button("Radio", func() -> void:
-		body.visible = not body.visible
-		reset_size()
-		save()))
+	custom_minimum_size = Vector2(338, 0)
+	add_theme_stylebox_override("panel", _plate(Color("#101e27"), Color("#425e65"), 8, 10))
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 8)
-	rows.add_child(body)
-	station = Label.new()
+	body.add_theme_constant_override("separation", 6)
+	add_child(body)
+	var heading := HBoxContainer.new()
+	body.add_child(heading)
+	var title := _label("Cockpit radio", 16, INK)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(title)
+	status = _label("", 13, SUBDUED)
+	heading.add_child(status)
+
+	var display := PanelContainer.new()
+	display.add_theme_stylebox_override("panel", _plate(Color("#08161d"), Color("#385258"), 4, 6))
+	body.add_child(display)
+	var tuning_display := HBoxContainer.new()
+	tuning_display.add_theme_constant_override("separation", 10)
+	display.add_child(tuning_display)
+	station = _label("", 17, AMBER)
 	station.name = "Station"
-	station.custom_minimum_size = Vector2(280, 46)
-	station.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	station.add_theme_color_override("font_color", Color("#ffca72"))
-	body.add_child(station)
+	station.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	station.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tuning_display.add_child(station)
+	station_index = _label("", 13, SUBDUED)
+	tuning_display.add_child(station_index)
+
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 10)
+	row.add_theme_constant_override("separation", 7)
 	body.add_child(row)
-	power_button = _button("Off  /", func() -> void: set_power(not powered))
+	power_button = _button("Power", func() -> void: set_power(not powered))
+	power_button.toggle_mode = true
 	row.add_child(power_button)
-	row.add_child(_button("<  ,", func() -> void: change(-1)))
+	row.add_child(_button("Prev", func() -> void: change(-1)))
 	knob = Knob.new()
 	knob.turned.connect(change)
 	row.add_child(knob)
-	row.add_child(_button(".  >", func() -> void: change(1)))
-	var slider := HSlider.new()
-	slider.name = "Volume"
-	slider.max_value = 3.0
-	slider.step = 0.05
-	slider.focus_mode = Control.FOCUS_NONE
-	slider.tooltip_text = "Radio volume"
-	slider.value_changed.connect(func(value: float) -> void:
+	row.add_child(_button("Next", func() -> void: change(1)))
+
+	var level_row := HBoxContainer.new()
+	level_row.add_theme_constant_override("separation", 8)
+	body.add_child(level_row)
+	level_row.add_child(_label("Vol", 13, SUBDUED))
+	volume_control = HSlider.new()
+	volume_control.name = "Volume"
+	volume_control.max_value = 3.0
+	volume_control.step = 0.05
+	volume_control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	volume_control.focus_mode = Control.FOCUS_NONE
+	volume_control.tooltip_text = "Radio volume"
+	volume_control.value_changed.connect(func(value: float) -> void:
 		volume = value
 		_apply_level()
 		save())
-	body.add_child(slider)
-	body.add_child(_button("Music folder…", choose_folder))
+	level_row.add_child(volume_control)
+	mute_button = _button("Mute", func() -> void: set_muted(not muted))
+	mute_button.toggle_mode = true
+	level_row.add_child(mute_button)
+	level_row.add_child(_button("Folder…", choose_folder))
 
 
 func choose_folder() -> void:
@@ -209,14 +271,16 @@ func choose_folder() -> void:
 			use_folder(path, "")
 			save())
 		add_child(dialog)
-	dialog.current_dir = folder
+	dialog.current_dir = folder if DirAccess.dir_exists_absolute(folder) else OS.get_system_dir(OS.SYSTEM_DIR_MUSIC)
 	dialog.popup_centered(Vector2i(900, 600))
 
 
 func use_folder(path: String, last: String) -> void:
-	set_power(false)
+	powered = false
+	player.stop()
+	_track_failed = false
 	folder = path
-	tracks = scan(path)
+	tracks = scan(path) if not path.is_empty() else PackedStringArray()
 	index = tracks.find(last)
 	if index < 0 and not tracks.is_empty():
 		index = 0
@@ -226,14 +290,20 @@ func use_folder(path: String, last: String) -> void:
 
 func set_power(on: bool) -> void:
 	powered = on and not tracks.is_empty()
-	power_button.text = "On  /" if powered else "Off  /"
 	if not powered:
 		player.stream_paused = true
-		return
-	if player.stream == null:
+	elif player.stream == null:
 		_start()
 	elif player.stream_paused:
 		player.stream_paused = false
+	_show()
+
+
+func set_muted(on: bool) -> void:
+	muted = on
+	_apply_level()
+	_show()
+	save()
 
 
 func change(delta: int) -> void:
@@ -242,16 +312,18 @@ func change(delta: int) -> void:
 	index = step_track(index, delta, tracks.size())
 	player.stop()
 	player.stream = null
-	_show()
+	_track_failed = false
 	if powered:
 		_start()
+	_show()
 	save()
 
 
 func _start() -> void:
 	var stream := load_stream(tracks[index])
+	_track_failed = stream == null
 	if stream == null:
-		station.text = "That file would not play: " + title_of(tracks[index])
+		powered = false
 		return
 	player.stream = stream
 	player.stream_paused = false
@@ -259,10 +331,17 @@ func _start() -> void:
 
 
 func _show() -> void:
+	power_button.set_pressed_no_signal(powered)
+	mute_button.set_pressed_no_signal(muted)
+	status.text = ("Muted" if muted else "Playing") if powered else ("Unavailable" if _track_failed else "Off")
+	status.add_theme_color_override("font_color", ACCENT if powered and not muted else SUBDUED)
 	if tracks.is_empty():
-		station.text = "No music found. Choose a folder."
+		station.text = "Choose a music folder" if folder.is_empty() else "No supported tracks"
+		station_index.text = "—"
 	else:
-		station.text = "%d/%d  %s" % [index + 1, tracks.size(), title_of(tracks[index])]
+		station.text = title_of(tracks[index])
+		station_index.text = "%02d / %02d" % [index + 1, tracks.size()]
+	station.tooltip_text = station.text
 	knob.position_index = maxi(index, 0)
 	knob.queue_redraw()
 
@@ -276,7 +355,7 @@ func set_camera_mode(mode: int) -> void:
 
 func _apply_level() -> void:
 	var level := volume * (1.0 if in_cockpit else OUTSIDE_LEVEL)
-	player.volume_db = linear_to_db(maxf(level, 0.0001))
+	player.volume_linear = 0.0 if muted else level
 
 
 func save() -> void:
@@ -284,14 +363,15 @@ func save() -> void:
 	config.set_value("radio", "folder", folder)
 	config.set_value("radio", "track", tracks[index] if index >= 0 else "")
 	config.set_value("radio", "volume", volume)
-	config.set_value("radio", "open", body.visible)
+	config.set_value("radio", "muted", muted)
 	config.save(settings_path)
 
 
-## Comma and full stop change song, slash switches on and off. None are flight keys.
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not (event is InputEventKey) or not event.pressed or event.echo or not is_visible_in_tree():
-		return
+## Main dispatches only after checking the active flight bindings.
+func handle_shortcut(event: InputEventKey) -> bool:
+	if not event.pressed or event.echo or not is_visible_in_tree() \
+			or event.get_physical_keycode_with_modifiers() != event.physical_keycode:
+		return false
 	match event.physical_keycode:
 		KEY_COMMA:
 			change(-1)
@@ -300,5 +380,5 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SLASH:
 			set_power(not powered)
 		_:
-			return
-	get_viewport().set_input_as_handled()
+			return false
+	return true

@@ -92,6 +92,19 @@ def _audusse_rusanov_flux_1d(
     return flux_h, flux_hu, flux_hv, p_l, p_r
 
 
+def _reflective_wall_momentum_flux(h, outward_momentum, g, h_dry):
+    """Rusanov normal momentum flux for the cell and its mirror ghost.
+
+    The ghost retains the depth, bed and tangential velocity. Reversing only
+    the normal momentum makes the mass and tangential momentum fluxes zero.
+    """
+    wet = h > h_dry
+    u = np.where(wet, outward_momentum / np.maximum(h, h_dry), 0.0)
+    q = h * u
+    speed = np.where(wet, np.abs(u) + np.sqrt(g * h), 0.0)
+    return 0.5 * g * (h * h) + q * u + speed * q
+
+
 class ShallowWaterSolver:
     """Conservative 2D finite-volume Saint-Venant solver on world bathymetry."""
 
@@ -283,7 +296,7 @@ class ShallowWaterSolver:
         inv_dx = 1.0 / self.dx
         inv_dy = 1.0 / self.dy
 
-        # X divergences (zero normal mass flux at outer domain walls -> exact conservation)
+        # X divergences. Reflective walls contribute only normal momentum.
         dh[:, :-1] -= inv_dx * fx_h
         dh[:, 1:] += inv_dx * fx_h
 
@@ -291,6 +304,8 @@ class ShallowWaterSolver:
         dhu[:, 1:] += inv_dx * (fx_hu - p_xr)
         dhv[:, :-1] -= inv_dx * fx_hv
         dhv[:, 1:] += inv_dx * fx_hv
+        dhu[:, 0] += inv_dx * _reflective_wall_momentum_flux(self.h[:, 0], -self.hu[:, 0], g, h_dry)
+        dhu[:, -1] -= inv_dx * _reflective_wall_momentum_flux(self.h[:, -1], self.hu[:, -1], g, h_dry)
 
         # Y divergences
         dh[:-1, :] -= inv_dy * fy_h
@@ -300,6 +315,8 @@ class ShallowWaterSolver:
         dhv[1:, :] += inv_dy * (fy_hv - p_yr)
         dhu[:-1, :] -= inv_dy * fy_hu
         dhu[1:, :] += inv_dy * fy_hu
+        dhv[0, :] += inv_dy * _reflective_wall_momentum_flux(self.h[0, :], -self.hv[0, :], g, h_dry)
+        dhv[-1, :] -= inv_dy * _reflective_wall_momentum_flux(self.h[-1, :], self.hv[-1, :], g, h_dry)
 
         # Explicit Euler mass update
         h_new = np.maximum(0.0, self.h + dt * dh)

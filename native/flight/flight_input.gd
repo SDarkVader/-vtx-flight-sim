@@ -1,6 +1,8 @@
 extends RefCounted
-## Maps the standard Xbox layout to the pinned Phantom's manual pilot commands.
+## Maps keyboard and Xbox input to the pinned Phantom's manual pilot commands.
 
+const YawTrim = preload("res://flight/yaw_trim.gd")
+const PitchHold = preload("res://flight/pitch_hold.gd")
 const STICK_DEADZONE := 0.15
 const TRIGGER_DEADZONE := 0.05
 const COLLECTIVE_RATE := 0.42
@@ -16,13 +18,30 @@ const BUTTON_ACTIONS := {
 	JOY_BUTTON_DPAD_UP: "pods_vertical", JOY_BUTTON_DPAD_DOWN: "pods_forward",
 	JOY_BUTTON_DPAD_RIGHT: "brakes",
 }
-const KEY_ACTIONS := {
-	KEY_ENTER: "start", KEY_P: "pause", KEY_ESCAPE: "close", KEY_C: "camera",
-	KEY_F1: "help", KEY_F2: "arm_pad", KEY_L: "legs", KEY_B: "airbrake", KEY_O: "orbit_camera",
-	KEY_G: "deploy_wings", KEY_H: "stow_wings", KEY_1: "pods_vertical",
-	KEY_2: "pods_forward", KEY_K: "brakes", KEY_M: "manual_collective",
+const DEFAULT_KEY_BINDINGS := {
+	"pitch_up": KEY_W, "pitch_down": KEY_S, "roll_right": KEY_D, "roll_left": KEY_A,
+	"yaw_right": KEY_E, "yaw_left": KEY_Q, "collective_up": KEY_R, "collective_down": KEY_F,
+	"boost_up": KEY_T, "boost_down": KEY_Y,
+	"start": KEY_ENTER, "pause": KEY_P, "close": KEY_ESCAPE, "camera": KEY_C,
+	"help": KEY_F1, "arm_pad": KEY_F2, "legs": KEY_L, "airbrake": KEY_B, "orbit_camera": KEY_O,
+	"deploy_wings": KEY_G, "stow_wings": KEY_H, "pods_vertical": KEY_1,
+	"pods_forward": KEY_2, "brakes": KEY_K, "manual_collective": KEY_M,
+	"wheel_drive": KEY_J, "runway_rotate": KEY_SPACE,
 }
-const AXIS_KEYS := [KEY_W, KEY_S, KEY_D, KEY_A, KEY_E, KEY_Q, KEY_R, KEY_F, KEY_T, KEY_Y]
+const ARROW_KEY_OVERRIDES := {
+	"pitch_up": KEY_UP, "pitch_down": KEY_DOWN, "roll_left": KEY_LEFT, "roll_right": KEY_RIGHT,
+}
+const AXIS_ACTIONS := [
+	"pitch_up", "pitch_down", "roll_right", "roll_left", "yaw_right", "yaw_left",
+	"collective_up", "collective_down", "boost_up", "boost_down", "wheel_drive", "runway_rotate",
+]
+const RUNWAY_ACTIONS := ["wheel_drive", "runway_rotate"]
+const RUNWAY_ROTATION_PITCH := 0.70
+const PITCH_UP_HELD := 1
+const PITCH_DOWN_HELD := 2
+const PITCH_STICK_TAKEOVER := 0.01
+const KEY_BINDINGS_PATH := "user://keyboard_bindings.cfg"
+const KEY_BINDINGS_VERSION := 1
 const PAD_AXES := [
 	JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X,
 	JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT,
@@ -34,6 +53,19 @@ var pad_ready := false
 var pad_armed := false
 var collective := 0.0
 var booster := 0.0
+var pitch_target := 0.0
+var pitch_hold_angle_deg: Variant:
+	get:
+		return _pitch_attitude_hold.target_angle_deg
+var measured_pitch_deg: Variant:
+	get:
+		return _pitch_attitude_hold.measured_angle_deg()
+var yaw_trim_heading_deg: Variant:
+	get:
+		return _yaw_trim.target_heading_deg
+var measured_yaw_heading_deg: Variant:
+	get:
+		return _yaw_trim.measured_heading_deg()
 
 var _focused := false
 var _axes: Dictionary = {}
@@ -44,6 +76,173 @@ var _key_down: Dictionary = {}
 var _last_axes: Dictionary = {}
 var _hold_time := 0.0
 var _hold_fired := false
+var _key_bindings := DEFAULT_KEY_BINDINGS.duplicate()
+var _custom_key_bindings := DEFAULT_KEY_BINDINGS.duplicate()
+var _key_preset := "default"
+var _keyboard_capture := false
+var _suppressed_keys: Dictionary = {}
+var _held_pitch: Variant = null
+var _held_pitch_keys := 0
+var _held_pitch_stick := 0.0
+var _rotation_key_eligible := false
+var _space_release_armed := false
+var _pitch_attitude_hold := PitchHold.new()
+var _yaw_trim := YawTrim.new()
+
+
+func bound_key(action: String) -> int:
+	return _key_bindings.get(action, KEY_NONE)
+
+
+func key_name(action: String) -> String:
+	var key := bound_key(action)
+	if key == KEY_NONE:
+		return "Unbound" if _key_bindings.has(action) else ""
+	if DisplayServer.get_name() != "headless":
+		var localized := DisplayServer.keyboard_get_keycode_from_physical(key)
+		if localized != KEY_NONE:
+			key = localized
+	return OS.get_keycode_string(key)
+
+
+func action_bound_to(key: int) -> String:
+	if key == KEY_NONE:
+		return ""
+	for action: String in _key_bindings:
+		if _key_bindings[action] == key:
+			return action
+	return ""
+
+
+func bind_key(action: String, key: int) -> Error:
+	if _keyboard_capture:
+		suppress_key(key)
+	if not DEFAULT_KEY_BINDINGS.has(action) or not _key_is_assignable(action, key):
+		return ERR_INVALID_PARAMETER
+	if bound_key(action) == key:
+		return OK
+	if not action_bound_to(key).is_empty():
+		return ERR_ALREADY_IN_USE
+	var custom := _key_bindings.duplicate()
+	custom[action] = key
+	return _save_key_settings("custom", custom)
+
+
+func key_binding_preset() -> String:
+	return _key_preset
+
+
+func apply_key_preset(preset_id: String) -> Error:
+	if not preset_id in ["default", "arrows", "custom"]:
+		return ERR_INVALID_PARAMETER
+	if preset_id == _key_preset:
+		return OK
+	return _save_key_settings(preset_id, _custom_key_bindings)
+
+
+func reset_key_bindings() -> Error:
+	return apply_key_preset("default")
+
+
+func load_key_bindings() -> void:
+	var config := ConfigFile.new()
+	if config.load(KEY_BINDINGS_PATH) != OK or config.get_value("keyboard", "version", 0) != KEY_BINDINGS_VERSION:
+		return
+	var preset: Variant = config.get_value("keyboard", "preset", "default")
+	if not preset is String or not preset in ["default", "arrows", "custom"]:
+		return
+	var custom := DEFAULT_KEY_BINDINGS.duplicate()
+	var used: Dictionary = {}
+	for action: String in DEFAULT_KEY_BINDINGS:
+		if action in RUNWAY_ACTIONS and not config.has_section_key("custom", action):
+			continue
+		var key: Variant = config.get_value("custom", action, DEFAULT_KEY_BINDINGS[action])
+		if action in RUNWAY_ACTIONS and key is int and key == KEY_NONE:
+			custom[action] = KEY_NONE
+			continue
+		if not key is int or not _key_is_assignable(action, key) or used.has(key):
+			return
+		custom[action] = key
+		used[key] = true
+	# A version-1 profile may already use J or Space. Keep that binding in Custom.
+	for action: String in RUNWAY_ACTIONS:
+		if not config.has_section_key("custom", action) and used.has(custom[action]):
+			custom[action] = KEY_NONE
+	_activate_key_settings(preset, custom)
+
+
+func _save_key_settings(preset: String, custom: Dictionary) -> Error:
+	var config := ConfigFile.new()
+	config.set_value("keyboard", "version", KEY_BINDINGS_VERSION)
+	config.set_value("keyboard", "preset", preset)
+	for action: String in custom:
+		config.set_value("custom", action, custom[action])
+	var temp_path := "%s.%d.tmp" % [KEY_BINDINGS_PATH, OS.get_process_id()]
+	var result := config.save(temp_path)
+	if result == OK:
+		result = DirAccess.rename_absolute(temp_path, KEY_BINDINGS_PATH)
+	if result == OK:
+		_activate_key_settings(preset, custom)
+	elif FileAccess.file_exists(temp_path):
+		DirAccess.remove_absolute(temp_path)
+	return result
+
+
+func _activate_key_settings(preset: String, custom: Dictionary) -> void:
+	_suppress_held_keys()
+	_key_preset = preset
+	_custom_key_bindings = custom
+	_key_bindings = custom.duplicate() if preset == "custom" else DEFAULT_KEY_BINDINGS.duplicate()
+	if preset == "arrows":
+		_key_bindings.merge(ARROW_KEY_OVERRIDES, true)
+	if _focused:
+		for key: int in _key_bindings.values():
+			if key != KEY_NONE and Input.is_physical_key_pressed(key):
+				suppress_key(key)
+
+
+func _key_is_assignable(action: String, key: int) -> bool:
+	if key <= KEY_NONE or key >= KEY_UNKNOWN or (key < KEY_SPECIAL and key > 0x10ffff) \
+			or (key == KEY_ESCAPE and action != "close"):
+		return false
+	return OS.find_keycode_from_string(OS.get_keycode_string(key)) == key
+
+
+func set_keyboard_capture(active: bool) -> void:
+	if _keyboard_capture == active:
+		return
+	_suppress_held_keys()
+	_keyboard_capture = active
+
+
+func suppress_key(key: int) -> void:
+	if key > KEY_NONE:
+		_suppressed_keys[key] = true
+		_key_down.erase(key)
+
+
+func _suppress_held_keys() -> void:
+	for key: int in _key_down.keys():
+		suppress_key(key)
+	for key: int in _keys:
+		if _keys[key]:
+			suppress_key(key)
+
+
+func _suppress_held_key(action: String, next_keys: Dictionary = {}) -> void:
+	var key := bound_key(action)
+	if _keys.get(key, false) or next_keys.get(key, false):
+		suppress_key(key)
+
+
+func _suppress_held_controls(next_keys: Dictionary = {}) -> void:
+	for action: String in RUNWAY_ACTIONS:
+		_suppress_held_key(action, next_keys)
+	_suppress_held_key("yaw_right", next_keys)
+	_suppress_held_key("yaw_left", next_keys)
+	if _held_pitch != null:
+		_suppress_held_key("pitch_up", next_keys)
+		_suppress_held_key("pitch_down", next_keys)
 
 
 func poll(focused: bool) -> void:
@@ -69,8 +268,12 @@ func poll(focused: bool) -> void:
 			if Input.is_joy_button_pressed(selected, button):
 				buttons[button] = true
 	if focused:
-		for key in AXIS_KEYS:
-			if Input.is_key_pressed(key):
+		for key: int in _suppressed_keys.keys():
+			if not Input.is_physical_key_pressed(key):
+				_suppressed_keys.erase(key)
+		for action: String in AXIS_ACTIONS:
+			var key := bound_key(action)
+			if key != KEY_NONE and Input.is_physical_key_pressed(key):
 				keys[key] = true
 	sample_state(focused, selected, axes, buttons, keys)
 	pad_name = Input.get_joy_name(selected) if selected >= 0 else ""
@@ -82,6 +285,11 @@ static func is_xbox_mapping(known: bool, mapped_name: String, raw_name: String) 
 
 
 func sample_state(focused: bool, device_id: int, axes: Dictionary, buttons: Dictionary, keys: Dictionary) -> void:
+	var rotation_key := bound_key("runway_rotate")
+	if focused and _focused and not _keyboard_capture and _keys.get(rotation_key, false) and not keys.get(rotation_key, false):
+		_capture_released_rotation_pitch()
+	if focused != _focused:
+		_suppress_held_controls(keys)
 	if device_id != pad_id or focused != _focused:
 		disarm_pad()
 		_button_down.clear()
@@ -139,38 +347,94 @@ func _trigger(axis: int) -> float:
 	return clampf((float(_axes.get(axis, 0.0)) - TRIGGER_DEADZONE) / (1.0 - TRIGGER_DEADZONE), 0.0, 1.0)
 
 
-func _key_axis(positive: Key, negative: Key) -> float:
-	if not _focused:
-		return 0.0
-	return float(_keys.get(positive, false)) - float(_keys.get(negative, false))
+func _key_pressed(action: String) -> bool:
+	if not _focused or _keyboard_capture:
+		return false
+	var key := bound_key(action)
+	return key != KEY_NONE and _keys.get(key, false) and not _suppressed_keys.has(key)
+
+
+func _key_axis(positive: String, negative: String) -> float:
+	return float(_key_pressed(positive)) - float(_key_pressed(negative))
 
 
 func _collective_rate() -> float:
 	var pad := _trigger(JOY_AXIS_TRIGGER_RIGHT) - _trigger(JOY_AXIS_TRIGGER_LEFT) if pad_armed else 0.0
-	return clampf(pad + _key_axis(KEY_R, KEY_F), -1.0, 1.0)
+	return clampf(pad + _key_axis("collective_up", "collective_down"), -1.0, 1.0)
 
 
 func _booster_rate() -> float:
 	var pad := 0.0
 	if pad_armed:
 		pad = float(_buttons.get(JOY_BUTTON_RIGHT_SHOULDER, false)) - float(_buttons.get(JOY_BUTTON_LEFT_SHOULDER, false))
-	return clampf(pad + _key_axis(KEY_T, KEY_Y), -1.0, 1.0)
+	return clampf(pad + _key_axis("boost_up", "boost_down"), -1.0, 1.0)
 
 
 func reset_demands(collective_value := 0.0, booster_value := 0.0) -> void:
 	set_power_targets(collective_value, booster_value)
+	_suppress_held_controls()
+	clear_manual_pitch()
+	_pitch_attitude_hold.reset()
+	_yaw_trim.reset()
+	var owned_pitch := _last_axes.has("pitch")
+	var owned_yaw := _last_axes.has("yaw")
+	var owned_wheel_drive := _last_axes.has("wheel_drive")
 	_last_axes.clear()
+	if owned_pitch:
+		_last_axes["pitch"] = null
+	if owned_yaw:
+		_last_axes["yaw"] = null
+	if owned_wheel_drive:
+		_last_axes["wheel_drive"] = null
 
 
 func resample_owned_axes() -> void:
 	# A pending centre command can be discarded when telemetry stops or the sortie pauses.
 	for field in _last_axes:
 		_last_axes[field] = null
+	_suppress_held_controls()
 
 
 func set_power_targets(collective_value: float, booster_value: float) -> void:
 	collective = clampf(collective_value, 0.0, 1.0)
 	booster = clampf(booster_value, 0.0, 1.0)
+
+
+func set_manual_pitch(value: float) -> void:
+	if not is_finite(value):
+		return
+	_suppress_held_key("runway_rotate")
+	_set_pitch_hold(value, _pressed_pitch_keys(), _pad_pitch())
+
+
+func clear_manual_pitch() -> void:
+	_suppress_held_key("runway_rotate")
+	_held_pitch = null
+	_rotation_key_eligible = false
+	_clear_pitch_capture()
+	pitch_target = 0.0
+
+
+func set_pitch_feedback(view: Dictionary) -> void:
+	_pitch_attitude_hold.set_feedback(view)
+	if _pitch_attitude_hold.incompatible_mode and (_space_release_armed or _pitch_attitude_hold.target_angle_deg != null):
+		clear_manual_pitch()
+
+
+func set_yaw_feedback(view: Dictionary) -> void:
+	_yaw_trim.set_feedback(view)
+
+
+func capture_yaw_trim() -> bool:
+	_suppress_held_key("yaw_right")
+	_suppress_held_key("yaw_left")
+	return _yaw_trim.capture_heading()
+
+
+func clear_yaw_trim() -> void:
+	_suppress_held_key("yaw_right")
+	_suppress_held_key("yaw_left")
+	_yaw_trim.clear_heading()
 
 
 func sync_demands(command: Dictionary) -> void:
@@ -181,12 +445,22 @@ func sync_demands(command: Dictionary) -> void:
 		booster = clampf((float(pair[0]) + float(pair[1])) * 0.5, 0.0, 1.0)
 
 
-func get_axis_patch(delta: float) -> Dictionary:
+func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_allowed := false) -> Dictionary:
 	var patch := {}
-	# Godot reports stick back/down as positive Y. The aircraft accepts +pitch nose-up.
-	_add_axis(patch, "pitch", JOY_AXIS_LEFT_Y, _key_axis(KEY_W, KEY_S) * 0.34)
-	_add_axis(patch, "roll", JOY_AXIS_LEFT_X, _key_axis(KEY_D, KEY_A) * 0.46)
-	_add_axis(patch, "yaw", JOY_AXIS_RIGHT_X, _key_axis(KEY_E, KEY_Q) * 0.40)
+	_update_pitch(runway_pitch_allowed)
+	if _axis_changed("pitch", pitch_target):
+		patch.pitch = pitch_target
+	var roll_keys := _key_axis("roll_right", "roll_left") * 0.46
+	_add_axis(patch, "roll", JOY_AXIS_LEFT_X, roll_keys)
+	var roll_stick := _stick(JOY_AXIS_LEFT_X) if pad_armed else 0.0
+	var yaw_stick := _stick(JOY_AXIS_RIGHT_X) if pad_armed else 0.0
+	var pilot_rolling := not is_zero_approx(roll_keys) or absf(roll_stick) > 0.01
+	var yaw := snappedf(_yaw_trim.command(_key_axis("yaw_right", "yaw_left"), yaw_stick, pilot_rolling, delta), 0.001)
+	if _axis_changed("yaw", yaw):
+		patch.yaw = yaw
+	var wheel_drive := 1.0 if wheel_drive_allowed and _key_pressed("wheel_drive") else 0.0
+	if _axis_changed("wheel_drive", wheel_drive):
+		patch.wheel_drive = [wheel_drive, wheel_drive, wheel_drive, wheel_drive]
 	# A delayed frame must not turn a short press into seconds of extra thrust.
 	var step := clampf(delta, 0.0, RATE_STEP_LIMIT_S)
 	var previous_collective := snappedf(collective, 0.001)
@@ -201,24 +475,98 @@ func get_axis_patch(delta: float) -> Dictionary:
 	return patch
 
 
+func _pressed_pitch_keys() -> int:
+	return (PITCH_UP_HELD if _key_pressed("pitch_up") else 0) \
+		| (PITCH_DOWN_HELD if _key_pressed("pitch_down") else 0)
+
+
+func _pad_pitch() -> float:
+	# Godot reports stick back/down as positive Y. The aircraft accepts +pitch nose-up.
+	return _stick(JOY_AXIS_LEFT_Y) if pad_armed else 0.0
+
+
+func _set_pitch_hold(value: float, keys: int, stick: float) -> void:
+	_clear_pitch_capture()
+	pitch_target = snappedf(clampf(value, -1.0, 1.0), 0.001)
+	_held_pitch = pitch_target
+	_held_pitch_keys = keys
+	_held_pitch_stick = stick
+
+
+func _clear_pitch_capture() -> void:
+	_space_release_armed = false
+	_pitch_attitude_hold.clear()
+
+
+func _capture_released_rotation_pitch() -> void:
+	_rotation_key_eligible = false
+	if _space_release_armed:
+		_space_release_armed = false
+		_pitch_attitude_hold.capture(pitch_target)
+
+
+func _update_pitch(runway_pitch_allowed: bool) -> void:
+	var keys := _pressed_pitch_keys()
+	var stick := _pad_pitch()
+	if _rotation_key_eligible and not runway_pitch_allowed:
+		_suppress_held_key("runway_rotate")
+	var rotate := runway_pitch_allowed and _key_pressed("runway_rotate")
+	if rotate and not _rotation_key_eligible:
+		_set_pitch_hold(RUNWAY_ROTATION_PITCH, keys, stick)
+		_space_release_armed = true
+	elif _held_pitch != null:
+		var new_key := (keys & ~_held_pitch_keys) != 0
+		var moved_stick := not is_zero_approx(stick) and absf(stick - _held_pitch_stick) >= PITCH_STICK_TAKEOVER
+		if new_key or moved_stick:
+			_held_pitch = null
+			_clear_pitch_capture()
+			_suppress_held_key("runway_rotate")
+		else:
+			_held_pitch_keys &= keys
+			if is_zero_approx(stick):
+				_held_pitch_stick = 0.0
+	_rotation_key_eligible = rotate
+	if _held_pitch == null:
+		var keyboard_pitch := 0.34 * (float((keys & PITCH_UP_HELD) != 0) - float((keys & PITCH_DOWN_HELD) != 0))
+		pitch_target = snappedf(clampf(keyboard_pitch + stick, -1.0, 1.0), 0.001)
+	else:
+		var corrected: Variant = _pitch_attitude_hold.trim_demand()
+		if corrected != null:
+			pitch_target = snappedf(float(corrected), 0.001)
+
+
 func _add_axis(patch: Dictionary, field: String, axis: int, keyboard: float) -> void:
 	var value := snappedf(clampf(keyboard + (_stick(axis) if pad_armed else 0.0), -1.0, 1.0), 0.001)
-	var previous: Variant = _last_axes.get(field, 0.0)
-	if previous == null or not is_equal_approx(value, float(previous)):
+	if _axis_changed(field, value):
 		patch[field] = value
-		_last_axes[field] = value
+
+
+func _axis_changed(field: String, value: float) -> bool:
+	var previous: Variant = _last_axes.get(field, 0.0)
+	if previous != null and is_equal_approx(value, float(previous)):
+		return false
+	_last_axes[field] = value
+	return true
 
 
 func action_for_event(event: InputEvent) -> String:
-	if not _focused:
-		return ""
 	if event is InputEventKey:
 		var key: Key = event.physical_keycode
 		if not event.pressed:
+			if _focused and not _keyboard_capture and key == bound_key("runway_rotate"):
+				_capture_released_rotation_pitch()
 			_key_down.erase(key)
-		elif not event.echo and not _key_down.has(key) and KEY_ACTIONS.has(key):
-			_key_down[key] = true
-			return KEY_ACTIONS[key]
+			_suppressed_keys.erase(key)
+		elif _keyboard_capture:
+			suppress_key(key)
+		elif _focused and not event.echo and not _key_down.has(key) and not _suppressed_keys.has(key):
+			var action := action_bound_to(key)
+			if not action.is_empty() and not action in AXIS_ACTIONS:
+				_key_down[key] = true
+				return action
+		return ""
+	if not _focused:
+		return ""
 	if event is InputEventJoypadButton and pad_ready and event.device == pad_id:
 		var button: int = event.button_index
 		if not event.pressed:

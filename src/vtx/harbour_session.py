@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 from concurrent.futures import ThreadPoolExecutor
-from copy import copy
+from copy import copy, deepcopy
 from datetime import datetime, timezone
 from functools import partial
 import gzip
@@ -216,14 +216,81 @@ class _MarineJournal:
         self.stream.close()
 
 
+def _rebuild_fleet_with_profile(world, fleet, boat_id, profile):
+    from .harbour_fleet import _WaterReference
+
+    fleet._validate_clocks()
+    definitions = deepcopy(fleet.definitions)
+    definition = next(v for v in definitions if v["id"] == boat_id)
+    if profile is None:
+        definition.pop("profile", None)
+    else:
+        definition["profile"] = profile
+    result = type(fleet)(world, vessels=definitions, water_config=fleet.water.config)
+    result.water.restore_state(fleet.water.checkpoint_state())
+    result.step_count = fleet.step_count
+    result.data.time = fleet.data.time
+    result.selectedId = fleet.selectedId
+    result.events = deepcopy(fleet.events)
+    result.occupancy = deepcopy(fleet.occupancy)
+    result.moorings = deepcopy(fleet.moorings)
+    # Profile changes can move shared model indices, but scenery keeps its mocap order.
+    result.data.mocap_pos[:] = fleet.data.mocap_pos
+    result.data.mocap_quat[:] = fleet.data.mocap_quat
+    result.data.userdata[:] = fleet.data.userdata
+
+    for other_id, other in fleet.crafts.items():
+        if other_id == boat_id:
+            continue
+        replacement = result.crafts[other_id]
+        other.water_field = _WaterReference(fleet.water)
+        try:
+            saved = other.checkpoint_state()
+        finally:
+            other.water_field = fleet.water
+        replacement.water_field = _WaterReference(result.water)
+        try:
+            replacement.restore_state(saved)
+        finally:
+            replacement.water_field = result.water
+        replacement.last_hydro = deepcopy(other.last_hydro)
+        replacement.last_munk_moment_nm = other.last_munk_moment_nm.copy()
+        replacement._mass_version = other._mass_version
+
+        before, after = fleet.mappings[other_id], result.mappings[other_id]
+        for old_joint, new_joint in zip(before["joints"], after["joints"], strict=True):
+            _, old_q, nq, _, old_v, nv = old_joint
+            _, new_q, _, _, new_v, _ = new_joint
+            result.data.qpos[new_q:new_q+nq] = fleet.data.qpos[old_q:old_q+nq]
+            for name in ("qvel", "qacc_warmstart", "qfrc_applied"):
+                getattr(result.data, name)[new_v:new_v+nv] = getattr(fleet.data, name)[old_v:old_v+nv]
+        for native_id, old_idx in before["actuators"].items():
+            result.data.ctrl[after["actuators"][native_id]] = fleet.data.ctrl[old_idx]
+        for native_id, old_idx in before["bodies"].items():
+            result.data.xfrc_applied[after["bodies"][native_id]] = fleet.data.xfrc_applied[old_idx]
+
+    if hasattr(result, "race_clocks"):
+        for key, clock in result.race_clocks.items():
+            clock.restore(deepcopy(fleet.race_clocks[key].save()))
+        result.race_fouls.update(fleet.race_fouls)
+        if result.races:
+            for key, clock in result.race_lines.items():
+                clock.restore(deepcopy(fleet.race_lines[key].save()))
+            result.race_line_fouls.update(fleet.race_line_fouls)
+    return result
+
+
 def _restart_boat(world, fleet, body):
     """Stage a fresh selected vessel while retaining the fleet and water clock."""
     from .ricochet.plant import RicochetCraft
+    from .ricochet.real_components import resolve_profile_id
 
     boat_id = body["boatId"]
     if boat_id != fleet.selectedId:
         raise ValueError("Boat selection changed; select the boat again")
     definition = next(v for v in fleet.definitions if v["id"] == boat_id)
+    old_profile = fleet.crafts[boat_id].profile_id
+    profile = resolve_profile_id(body["profile"]) if "profile" in body else old_profile
     berth_id = definition["berth_id"]
     berth = fleet.berths[berth_id]
     stage = body.get('timeTrial', False)
@@ -255,15 +322,18 @@ def _restart_boat(world, fleet, body):
 
     # spawn resets a craft's water field. Spawn on its private field before
     # attaching the existing shared field, so the other vessel keeps its wake.
-    result = type(fleet).restore(world, fleet.serialize())
-    # The single-craft decoder recomputes this display channel before the fleet
-    # reinstates the shared hydrodynamic cache. Retain the other craft's reading.
-    for other_id, other in fleet.crafts.items():
-        if other_id != boat_id:
-            result.crafts[other_id].last_munk_moment_nm = other.last_munk_moment_nm.copy()
+    if profile != old_profile:
+        result = _rebuild_fleet_with_profile(world, fleet, boat_id, profile)
+    else:
+        result = type(fleet).restore(world, fleet.serialize())
+        # Restore recomputes this display channel before reinstating the shared hydro cache.
+        for other_id, other in fleet.crafts.items():
+            if other_id != boat_id:
+                result.crafts[other_id].last_munk_moment_nm = other.last_munk_moment_nm.copy()
     old = result.crafts[boat_id]
     craft = RicochetCraft(result.world, variant=old.variant, hull_variant=old.hull_variant,
-                          water_config=result.water.config, load_case="LC-01", hydro_stride=old.hydro_stride)
+                          water_config=result.water.config, load_case="LC-01", hydro_stride=old.hydro_stride,
+                          profile=profile)
     result._retime_adapter(craft)
     craft.spawn(*xy, result.water.config.water_level_m, yaw_deg=math.degrees(heading))
     craft.water_field = result.water
@@ -290,7 +360,10 @@ def _restart_boat(world, fleet, body):
         result.moorings[boat_id] = dict(berth_id=berth_id, xy=list(xy), heading=heading)
     if hasattr(result,'reset_trial'):
         result.reset_trial(boat_id)
-    result._event("restarted", craft_id=boat_id, xy=list(xy), berth_id=berth_id)
+    event = dict(craft_id=boat_id, xy=list(xy), berth_id=berth_id)
+    if profile != old_profile or "profile" in body:
+        event["profile_id"] = profile
+    result._event("restarted", **event)
     return result
 
 
@@ -382,19 +455,23 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers):
                         result["physics"]["scheduler_backlog_s"] = max(0.0, due)
                         if fault:
                             result["error"] = fault
-                    elif action == "restart":
+                    elif action in ("restart", "set_profile"):
+                        if action == "set_profile" and "profile" not in body:
+                            raise ValueError("Select a Ricochet profile explicitly")
                         candidate = _restart_boat(world, fleet, body)
                         _partition_harbour_water(candidate, water_workers)
                         payload = _encode(candidate)
-                        history = current.parent / "harbour-history" / (uuid.uuid4().hex + ".json.gz")
-                        prior = _encode(fleet)
-                        journal.sample(fleet)
-                        _publish(history, prior)
-                        _publish(current, payload)
+                        if current is not None:
+                            history = current.parent / "harbour-history" / (uuid.uuid4().hex + ".json.gz")
+                            prior = _encode(fleet)
+                            journal.sample(fleet)
+                            _publish(history, prior)
+                            _publish(current, payload)
                         fleet = candidate
-                        journal.append("restart", fleet, request=body, vessels=fleet.definitions,
-                                       prior_checkpoint_sha256=hashlib.sha256(prior).hexdigest(),
-                                       checkpoint_sha256=hashlib.sha256(payload).hexdigest())
+                        if current is not None:
+                            journal.append("restart", fleet, request=body, vessels=fleet.definitions,
+                                           prior_checkpoint_sha256=hashlib.sha256(prior).hexdigest(),
+                                           checkpoint_sha256=hashlib.sha256(payload).hexdigest())
                         last = published = time.monotonic()
                         due = 0.
                         result = _public_fleet(fleet)

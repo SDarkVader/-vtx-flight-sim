@@ -6,6 +6,8 @@
 evidence/source/airframe_ledger_r6.json text eol=crlf
 inputs/aircraft_identity.json text eol=crlf
 inputs/flight_revisions.json text eol=lf
+inputs/ricochet_profiles/*.json text eol=crlf
+docs/ricochet/components/components.json text eol=crlf
 inputs/live_mechanism.json text eol=crlf
 inputs/phantom_a10_cg_changes_stage1.json text eol=crlf
 inputs/phantom_overlays/control_effectors_v1.json text eol=crlf

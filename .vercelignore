@@ -13,6 +13,12 @@ tools/
 engineering/
 docs/*
 !docs/phantom/
+# The profiled hulls use this register at runtime.
+!docs/ricochet/
+docs/ricochet/*
+!docs/ricochet/components/
+docs/ricochet/components/*
+!docs/ricochet/components/components.json
 results/
 evidence/*.tar.gz
 evidence/*.zip

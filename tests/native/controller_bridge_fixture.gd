@@ -45,8 +45,13 @@ class BenchBridge extends "res://runtime/bridge.gd":
 			last_view.rendering_truth = JSON.parse_string(body.get_string_from_utf8())["bench_truth"]
 			view_received.emit(last_view)
 
+class BenchCockpit extends NativeMain:
+	func _ready() -> void:
+		set_process(false)
+
+
 var bridge := BenchBridge.new()
-var main := NativeMain.new()
+var main := BenchCockpit.new()
 var pilot = main.pilot
 
 func _initialize() -> void:
@@ -57,11 +62,12 @@ func run() -> void:
 	if not bridge.use_receiver(int(OS.get_environment("BENCH_PORT")), OS.get_environment("BENCH_TOKEN"), OS.get_environment("BENCH_RUN")):
 		fail("Could not start the fixture liveness process")
 		return
-	# Leave main detached. Its UI and input methods can run without invoking _ready/startup.
+	# The HUD needs a viewport. BenchCockpit bypasses normal simulator startup.
 	main.bridge.free()
 	main.bridge = bridge
 	for child in [main.camera, main.aircraft, main.world]:
 		main.add_child(child)
+	root.add_child(main)
 	main.create_hud()
 	main.latest = bridge.last_view
 	main.flight_ready = true

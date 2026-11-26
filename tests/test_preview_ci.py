@@ -172,7 +172,9 @@ def test_deployed_selector_can_read_the_same_public_tree_as_the_cdn(tmp_path, mo
     assert command == "python"
     bundle = Path("inputs/vercel_frontend.zip")
     hull = Path("public/assets/ricochet-concept-a.glb")
-    assert config["functions"][entrypoint]["includeFiles"] == "{" + bundle.as_posix() + "," + hull.as_posix() + "}"
+    patterns = config["functions"][entrypoint]["includeFiles"].strip("{}").split(",")
+    assert any(bundle.match(pattern) for pattern in patterns)
+    assert any(hull.match(pattern) for pattern in patterns)
 
     build = tmp_path / "build"
     deployed = tmp_path / "function"
@@ -195,3 +197,33 @@ def test_deployed_selector_can_read_the_same_public_tree_as_the_cdn(tmp_path, mo
     restored = public_directory(deployed)
     assert server_frontend_manifest(restored) == expected
     assert (deployed / hull).read_bytes() == (restored / "assets" / hull.name).read_bytes()
+
+
+def test_vercel_packages_ricochet_register_and_vaderland_inputs():
+    config = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
+    patterns = config["functions"]["vercel_app.py"]["includeFiles"].strip("{}").split(",")
+    required = [
+        "docs/ricochet/components/components.json",
+        "evidence/source/airframe_ledger_r6.json",
+        "experiments/ricochet/rc01_f03/model/RC01_F03_cad_stations.npz",
+        "inputs/ricochet_profiles/rc01_planing_3pt_v1.json",
+        "inputs/ricochet_profiles/rc01_hydrofoil_ski_v1.json",
+        "inputs/ricochet_profiles/rc01_real_components_v1.json",
+        "inputs/vaderland/geography-01.npz",
+        "inputs/vaderland/rooftop-quarter-33.json.gz",
+    ]
+    included = {
+        path.relative_to(ROOT).as_posix()
+        for pattern in patterns
+        for path in ROOT.glob(pattern if not pattern.endswith("/**") else pattern + "/*")
+        if path.is_file()
+    }
+    assert set(required) <= included
+
+    # Check directory exceptions as well as the function's explicit includes.
+    ignored = subprocess.check_output([
+        "git", "ls-files", "--cached", "--others", "--ignored", "--exclude-from=.vercelignore",
+        "--", *required, "docs/ricochet/complete_model",
+    ], cwd=ROOT, text=True).splitlines()
+    assert "docs/ricochet/complete_model/closed_loop_maneuver_suite.py" in ignored
+    assert set(required).isdisjoint(ignored)
