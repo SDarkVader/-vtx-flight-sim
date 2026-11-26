@@ -1127,7 +1127,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					sheet.quad(corners[0], corners[1], corners[2], corners[3], tint)
 				var paint: Triangles = avenue_paint if at_avenue else (city_paint if owned_surface or draped_landing_access else roads)
 				stats["road_paint_strips"] += _paint_road_piece(paint, corners, marks, width, station, piece_length,
-					junction if owned_surface else null, road_index)
+					junction if owned_surface else null, road_index, 0.014 if bridge_tie else 0.055)
 			if urban and width >= 12.0:
 				while not detailed_city and next_mark <= phase + length:
 					var mark_start := a.lerp(b, (next_mark - phase) / length)
@@ -1232,7 +1232,7 @@ static func _ground_polygon(corners: Array[Vector3]) -> PackedVector2Array:
 
 func _paint_road_piece(
 	batch: Triangles, corners: Array[Vector3], marks: Array, width: float, station: float, length: float,
-	ownership: RoadOwnership, road_index: int
+	ownership: RoadOwnership, road_index: int, lift: float
 ) -> int:
 	var strips := 0
 	for line in marks:
@@ -1241,7 +1241,7 @@ func _paint_road_piece(
 		var outer := 0.5 + (float(line[0]) + float(line[1]) * 0.5) / width
 		var tint: Color = line[2]
 		if repeat_m <= 0.0:
-			_emit_road_paint(batch, corners, 0.0, 1.0, inner, outer, tint, ownership, road_index)
+			_emit_road_paint(batch, corners, 0.0, 1.0, inner, outer, tint, ownership, road_index, lift)
 			strips += 1
 			continue
 		var dash := floorf(station / repeat_m) * repeat_m
@@ -1249,7 +1249,7 @@ func _paint_road_piece(
 			var from := maxf(0.0, (dash - station) / length)
 			var to := minf(1.0, (dash + float(line[4]) - station) / length)
 			if to - from > 0.001:
-				_emit_road_paint(batch, corners, from, to, inner, outer, tint, ownership, road_index)
+				_emit_road_paint(batch, corners, from, to, inner, outer, tint, ownership, road_index, lift)
 				strips += 1
 			dash += repeat_m
 	return strips
@@ -1257,11 +1257,11 @@ func _paint_road_piece(
 
 func _emit_road_paint(
 	batch: Triangles, corners: Array[Vector3], from: float, to: float, inner: float, outer: float, tint: Color,
-	ownership: RoadOwnership, road_index: int
+	ownership: RoadOwnership, road_index: int, lift: float
 ) -> void:
 	tint.a = 0.0
-	var stripe: Array[Vector3] = [_ribbon_point(corners, from, inner), _ribbon_point(corners, to, inner),
-		_ribbon_point(corners, to, outer), _ribbon_point(corners, from, outer)]
+	var stripe: Array[Vector3] = [_ribbon_point(corners, from, inner, lift), _ribbon_point(corners, to, inner, lift),
+		_ribbon_point(corners, to, outer, lift), _ribbon_point(corners, from, outer, lift)]
 	if ownership != null:
 		_drape_owned(batch as CourseRibbon, ownership, road_index, _ground_polygon(stripe), tint, false)
 	else:
@@ -1277,14 +1277,14 @@ static func _drape_owned(batch: CourseRibbon, ownership: RoadOwnership, road_ind
 			batch.drape_polygon(piece, tint)
 
 
-func _ribbon_point(corners: Array[Vector3], along: float, across: float) -> Vector3:
+func _ribbon_point(corners: Array[Vector3], along: float, across: float, lift: float) -> Vector3:
 	# Use the same diagonal as Triangles.quad so narrow paint follows the road plane.
 	var point: Vector3
 	if across <= along:
 		point = corners[0] * (1.0 - along) + corners[1] * (along - across) + corners[2] * across
 	else:
 		point = corners[0] * (1.0 - across) + corners[2] * along + corners[3] * (across - along)
-	return point + Vector3.UP * 0.055
+	return point + Vector3.UP * lift
 
 
 func _add_strip(
