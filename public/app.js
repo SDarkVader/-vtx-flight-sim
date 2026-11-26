@@ -1760,10 +1760,12 @@ function animate(){
   actor.visible=cameraMode!=='cockpit';
   if(cameraMode==='free')freeCam.update(frameDt);
   else if(cameraMode==='cockpit'){
-   camera.position.copy(actor.localToWorld(new THREE.Vector3(.34,0,.23)));
-   camera.up.set(0,0,1).applyQuaternion(actor.quaternion);
-   cameraTarget.set(Math.cos(cockpitPitch)*Math.cos(cockpitYaw),Math.cos(cockpitPitch)*Math.sin(cockpitYaw),Math.sin(cockpitPitch));
-   camera.lookAt(cameraTarget.applyQuaternion(actor.quaternion).add(camera.position));
+   const eye=harpieControls.eye,cp=Math.cos(cockpitPitch);
+   eye.getWorldPosition(camera.position);
+   eye.getWorldQuaternion(q);
+   camera.up.set(0,1,0).applyQuaternion(q);
+   cameraTarget.set(cp*Math.cos(cockpitYaw),Math.sin(cockpitPitch),-cp*Math.sin(cockpitYaw));
+   camera.lookAt(cameraTarget.applyQuaternion(q).add(camera.position));
   }else{
    camera.position.add(pos.clone().sub(orbit.target));orbit.target.copy(pos);
    camera.up.set(0,0,1);orbit.update();

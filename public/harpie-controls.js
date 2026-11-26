@@ -46,6 +46,8 @@ export function createHarpieControls({scene, api, onStatus}) {
   root.name='Harpie physical pose';
   root.visible=false;
   scene.add(root);
+  const eye=new THREE.Object3D();
+  eye.name='Harpie visor viewpoint';
   const hingeNodes=new Map();
   let loading, selected=false, view=null, sequence=0, pending=false, polling=false, dirty=false;
   let generation=0,lastCommandAt=0;
@@ -92,15 +94,21 @@ export function createHarpieControls({scene, api, onStatus}) {
     loading??=loadPinnedGltf(new GLTFLoader(),ASSET,ASSET_PIN).then(({scene:asset})=>{
       const basis=new THREE.Group();
       basis.rotation.x=Math.PI/2;
+      let visor;
       asset.traverse(node=>{
         const {source_kind,source_name,source_axis}=node.userData;
         if(source_kind==='collision_geom'||source_kind==='site'||source_kind==='actuator'||source_kind==='sensor')node.visible=false;
+        if(source_kind==='visual_geom'&&source_name==='helmet_visor_vis')visor=node;
         if(source_kind==='hinge'&&source_axis?.length===3) {
           const [x,y,z]=source_axis;
           hingeNodes.set(source_name,{node,axis:new THREE.Vector3(x,z,-y).normalize(),rest:node.quaternion.clone()});
         }
       });
-      if(hingeNodes.size!==19)throw Error('The pinned Harpie hinge set is incomplete');
+      if(hingeNodes.size!==19||!visor?.parent)throw Error('The pinned Harpie rig is incomplete');
+      // The visor mesh uses the source body's anterior axis and records its depth.
+      eye.position.copy(visor.position);
+      eye.position.x+=visor.userData.source_size_m[0]+.02;
+      visor.parent.add(eye);
       basis.add(asset);
       root.add(basis);
     }).catch(error=>{loading=null;throw error;});
@@ -189,7 +197,7 @@ export function createHarpieControls({scene, api, onStatus}) {
 
   refreshButtons();
   return {
-    panel, root, get selected(){return selected;}, get view(){return view;},
+    panel, root, eye, get selected(){return selected;}, get view(){return view;},
     async select() {
       if(selected)return view;
       await loadModel();

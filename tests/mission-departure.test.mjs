@@ -69,7 +69,8 @@ const frameShowEnd=source.indexOf(' const age=now-',frameShowStart);
 assert.ok(frameGateStart>0&&frameGateEnd>frameGateStart&&frameShowStart>frameGateEnd&&frameShowEnd>frameShowStart);
 const showFrame=source.slice(frameGateStart,frameGateEnd)+source.slice(frameShowStart,frameShowEnd);
 const ctx=Object.assign(normal.ctx,{physicalFix:[-3885,0,0],startupFrameReady,visualOnlyOffline:false,
- requestedAsset:'/assets/parked-phantom.glb',replayFrames:null,boatViewId:null,rideEnabled:false,
+ requestedAsset:'/assets/parked-phantom.glb',replayFrames:null,boatViewId:null,rideEnabled:false,viewingHarpie:false,
+ HARPIE_WORLD:'vaderland-33-playgrounds',
  window:{},post:null,scene:{},camera:{}});
 let renders=0;
 ctx.renderer.render=()=>{renders++;};
@@ -98,6 +99,16 @@ assert.equal(ctx.renderer.domElement.style.visibility,'visible');
 assert.equal(ctx.missionTransition,null);
 assert.equal(normal.els['sortie-loading'].hidden,true);
 assert.equal(normal.els['view-sync'].hidden,false);
+ctx.last=null;
+ctx.world={environment:ctx.HARPIE_WORLD};
+ctx.viewingHarpie=true;
+ctx.model.visible=false;
+ctx.physicalFix=null;
+frame();
+assert.equal(renders,3,'a matched Harpie frame does not need stock aircraft telemetry');
+ctx.worldUnavailable=true;
+frame();
+assert.equal(renders,3,'Harpie must not reveal an unavailable world');
 assert.deepEqual((await startMission({explicit:true})).sent[0].body.departure,[-700,0]);
 assert.deepEqual((await startMission({departure:[205,-85],explicit:true})).sent[0].body.departure,[205,-85]);
 assert.deepEqual((await startMission({environment:'sandbox'})).sent[0].body.departure,[-700,0]);
