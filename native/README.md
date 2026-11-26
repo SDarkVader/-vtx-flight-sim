@@ -22,6 +22,12 @@ The original Road sunset, terrain, wet street, terminal and Lantern Race assets 
 
 East Ridge Ski Resort includes the surveyed Meadow Traverse, Ridge Run, Storm Face and East Gully courses, with their light positions, stations, lift lines and summit marker. The separate Twin Falls reach follows its original surveyed bed and uses animated water, foam and mist. The default simulation continues using the original 33.1 terrain and collision data.
 
+## Visit Northwest Cirque
+
+Before starting a flight, use the **Launch area** selector. **Northwest Cirque · Harpy 01** opens the experimental suit preview on the supported mountain ledge. The wing and arm/foot booster models are visible. Harpy flight awaits measured aerodynamic data, booster response and installed suit mass properties.
+
+**Northwest Cirque · Phantom A10-D** offers a separate playable VTOL start on the ledge using the existing Phantom controls. The dry finish is 2,002.45 m below the ledge. The marked descent is a terrain survey. The dry finish includes a short marked mountain traverse, and the original wet Cascade Overlook stays scenic. The [materials and components register](game/docs/harpy/HARPY-01-REFERENCES.md) is included in the Windows package.
+
 ## Use the cockpit radio
 
 Select **Radio** at the bottom right. Choose **Folder** and point it to a local directory of MP3, OGG or WAV files. Select **Power** to start listening. Use **Prev**, **Next**, or turn the tuner to change tracks. The volume and mute affect the radio only. Closing the panel keeps playback running. The game remembers your folder, track and volume and starts with the radio off.

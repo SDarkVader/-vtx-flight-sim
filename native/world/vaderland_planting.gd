@@ -60,7 +60,40 @@ func build(world: Dictionary, night_amount := 0.65) -> bool:
 	for key: Vector3i in airport:
 		var bounds := AABB(Vector3(key.x * 440.0 - 35.0, -100.0, key.y * 440.0 - 35.0), Vector3(510.0, 400.0, 510.0))
 		_instances("Photographed Arrivals stand", card, materials[key.z], airport[key], PackedColorArray(), bounds)
+	_add_surveyed_firs(race, "Lantern Race")
+	stats = {"airport_trees": airport_count, "race_trees": race_count,
+		"airport_batches": airport.size(), "race_batches": race.size() * 2}
+	return true
 
+
+func build_cirque_bench(obstacles: Array, centreline: Array) -> int:
+	name = "Surveyed Cirque dry bench trees"
+	var east := float(centreline[0][0])
+	var start := float(centreline[0][1])
+	var finish := float(centreline[1][1])
+	var grove := {}
+	for obstacle: Dictionary in obstacles:
+		if obstacle.get("kind") != "cylinder" or obstacle.get("role", "") != "conifer":
+			continue
+		var p: Array = obstacle.center
+		if absf(float(p[0]) - east) > 130.0 or float(p[1]) < start - 130.0 or float(p[1]) > finish + 130.0:
+			continue
+		var half: Array = obstacle.half
+		var centre := Vector3(p[0], p[2], -p[1])
+		var key := Vector2i(floori(centre.x / 180.0), floori(centre.z / 180.0))
+		var size := Vector2(float(obstacle.get("crown_radius_m", half[0])), float(half[2]))
+		var tint := Color.from_string(obstacle.get("color", ""), Color("#354b42")).srgb_to_linear()
+		if not grove.has(key):
+			grove[key] = []
+		grove[key].append([centre, size, float(half[0]), tint])
+		owned_ids[obstacle.id] = true
+	_add_surveyed_firs(grove, "Cirque dry bench")
+	return owned_ids.size()
+
+
+func _add_surveyed_firs(groups: Dictionary, label: String) -> void:
+	if groups.is_empty():
+		return
 	var crown := _crown_mesh()
 	var crown_material := StandardMaterial3D.new()
 	crown_material.roughness = 1.0
@@ -73,11 +106,11 @@ func build(world: Dictionary, night_amount := 0.65) -> bool:
 	trunk.rings = 0
 	var trunk_material := StandardMaterial3D.new()
 	trunk_material.albedo_color = Color("#593f31")
-	for key: Vector2i in race:
+	for key: Vector2i in groups:
 		var crown_transforms := []
 		var trunk_transforms := []
 		var colors := PackedColorArray()
-		for record: Array in race[key]:
+		for record: Array in groups[key]:
 			var centre: Vector3 = record[0]
 			var size: Vector2 = record[1]
 			var radius: float = record[2]
@@ -85,11 +118,8 @@ func build(world: Dictionary, night_amount := 0.65) -> bool:
 				centre + Vector3.UP * size.y * 0.12))
 			trunk_transforms.append(Transform3D(Basis.from_scale(Vector3(radius, size.y * 2.0, radius)), centre))
 			colors.append(record[3])
-		_instances("Lantern Race surveyed fir crowns", crown, crown_material, crown_transforms, colors)
-		_instances("Lantern Race surveyed fir trunks", trunk, trunk_material, trunk_transforms, PackedColorArray())
-	stats = {"airport_trees": airport_count, "race_trees": race_count,
-		"airport_batches": airport.size(), "race_batches": race.size() * 2}
-	return true
+		_instances(label + " surveyed fir crowns", crown, crown_material, crown_transforms, colors)
+		_instances(label + " surveyed fir trunks", trunk, trunk_material, trunk_transforms, PackedColorArray())
 
 
 func _crown_mesh() -> ArrayMesh:

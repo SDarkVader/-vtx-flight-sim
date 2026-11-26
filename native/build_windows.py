@@ -19,7 +19,7 @@ MODEL_SHA256 = "45364301f2950ca57e5b34ac73d29b0abe11471dd82f0fe0e5068da70418a93e
 RICOCHET_COMPONENT_REGISTER = "docs/ricochet/components/components.json"
 RUNTIME_REGISTRY = "inputs/flight_revisions.json"
 GAME_PATHS = (
-    "public", "inputs", "assets", "src/vtx", "docs/phantom", "evidence/source",
+    "public", "inputs", "assets", "src/vtx", "docs/phantom", "docs/harpy", "evidence/source",
     "LICENSE", "VERSION.txt", "experiments/ricochet/rc01_f03/model/RC01_F03_cad_stations.npz",
     "pilot/flight_records/20261103T125202-92636c/PILOT_RECORD.md",
     *("evidence/phantom/" + name for name in (
@@ -93,7 +93,8 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     game = output / "game"
     copy_tracked_files(game, revision, game_paths)
     (game / "BUILD_COMMIT").write_text(revision + "\n", encoding="ascii")
-    shutil.copy2(native_source / "runtime" / "launch_backend.py", game / "launch_backend.py")
+    for filename in ("launch_backend.py", "cirque_session.py"):
+        shutil.copy2(native_source / "runtime" / filename, game / filename)
     if source_hash(game / "src" / "vtx") != runtime_sha256:
         raise ValueError("Packaged source bytes do not match the verified Windows runtime.")
     for glb in (game / "public" / "assets" / "phantom-a10b-visual.glb",

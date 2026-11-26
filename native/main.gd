@@ -3,6 +3,8 @@ extends Node3D
 const BackendBridge = preload("res://runtime/bridge.gd")
 const WorldView = preload("res://world/meridian_world.gd")
 const AircraftView = preload("res://flight/phantom_view.gd")
+const HarpyView = preload("res://flight/harpy_view.gd")
+const Scenarios = preload("res://flight/scenarios.gd")
 const FlightInput = preload("res://flight/flight_input.gd")
 const FlightActions = preload("res://flight/flight_actions.gd")
 const AdvancedGraphics = preload("res://graphics/advanced_graphics.gd")
@@ -60,17 +62,23 @@ const GUIDE_SECTIONS := [
 		["Close application", ["close"], "Window close button", "Exit VTX and its local simulator"],
 	]],
 ]
+const HARPY_GUIDE := [
+	["Harpy inspection", [
+		["Cycle camera", ["camera"], "View", "Chase, forward, finish overview and orbit"],
+		["Close orbit", ["orbit_camera"], "Cycle with View", "Right-drag to orbit, wheel to zoom"],
+		["Controls", ["help"], "Y", "Open or close the full legend"],
+	]],
+]
 
 const INK := Color("#e8f0ee")
 const SUBDUED := Color("#a5bab8")
 const ACCENT := Color("#94ebd1")
 const WARNING := Color("#ffbf80")
-const WORLD_HASH := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
-const AIRCRAFT_CONFIG := "58d12857e3d38b50deeefa982974f4e54bd37f72823218a3e5c31b9000144ba3"
-
 var bridge = BackendBridge.new()
 var world = WorldView.new()
 var aircraft = AircraftView.new()
+var scenario := Scenarios.DEFAULT
+var changing_scenario := false
 var pilot := FlightInput.new()
 var camera := Camera3D.new()
 var latest: Dictionary = {}
@@ -106,8 +114,13 @@ var receipt_armed := false
 var smoke_command_sent := false
 var smoke_start_s := -1.0
 var ready_frame_count := 0
+var cirque_fixture_path := ""
+var cirque_fixture_camera := 0
+var hud_layer: CanvasLayer
 
 var status: Label
+var aircraft_title: Label
+var scenario_picker: OptionButton
 var instruments: Label
 var start_button: Button
 var pause_button: Button
@@ -159,6 +172,16 @@ func _ready() -> void:
 			receipt_path = arg.trim_prefix("--receipt=")
 		elif arg.begins_with("--screenshot="):
 			screenshot_path = arg.trim_prefix("--screenshot=")
+		elif arg == "--scenario=northwest-cirque":
+			scenario = Scenarios.CIRQUE
+		elif arg == "--scenario=northwest-cirque-phantom":
+			scenario = Scenarios.CIRQUE_PHANTOM
+		elif arg.begins_with("--cirque-render-fixture="):
+			cirque_fixture_path = arg.trim_prefix("--cirque-render-fixture=")
+			scenario = Scenarios.CIRQUE
+			verify_only = true
+		elif arg.begins_with("--cirque-fixture-camera="):
+			cirque_fixture_camera = clampi(arg.trim_prefix("--cirque-fixture-camera=").to_int(), 0, ORBIT_CAMERA)
 		elif arg == "--meridian-benchmark":
 			benchmark_requested = true
 		elif arg.begins_with("--meridian-benchmark="):
@@ -174,6 +197,13 @@ func _ready() -> void:
 			benchmark_vsync = false
 		elif arg.begins_with("--graphics-receipt="):
 			benchmark_receipt_path = arg.trim_prefix("--graphics-receipt=")
+	if benchmark_requested:
+		scenario = Scenarios.DEFAULT
+	if not cirque_fixture_path.is_empty():
+		control_smoke = false
+	if is_harpy():
+		aircraft.free()
+		aircraft = HarpyView.new()
 	if not benchmark_requested and not verify_only:
 		if AdvancedGraphics.apply_saved_adapter():
 			get_tree().quit()
@@ -208,7 +238,10 @@ func _ready() -> void:
 	bridge.ready_to_fly.connect(on_world)
 	bridge.view_received.connect(on_view)
 	bridge.fault.connect(on_fault)
-	bridge.start()
+	if cirque_fixture_path.is_empty():
+		bridge.start(scenario)
+	else:
+		load_cirque_fixture()
 	if verify_only:
 		get_tree().create_timer(100.0).timeout.connect(on_readiness_timeout)
 
@@ -231,6 +264,7 @@ func start_meridian_benchmark() -> void:
 
 func create_hud() -> void:
 	var hud := CanvasLayer.new()
+	hud_layer = hud
 	add_child(hud)
 
 	var header := PanelContainer.new()
@@ -244,10 +278,19 @@ func create_hud() -> void:
 	header_row.add_theme_constant_override("separation", 20)
 	header.add_child(header_row)
 	header_row.add_child(make_label("VTX  /  VADERLAND 33.1", 25, ACCENT))
-	header_row.add_child(make_label("PHANTOM A10-D", 17, INK))
+	aircraft_title = make_label("", 17, INK)
+	header_row.add_child(aircraft_title)
 	status = make_label("Starting the local physics runtime", 17, SUBDUED)
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header_row.add_child(status)
+	scenario_picker = OptionButton.new()
+	scenario_picker.tooltip_text = "Launch area · Select a location and vehicle before starting"
+	scenario_picker.focus_mode = Control.FOCUS_NONE
+	for choice: String in Scenarios.CHOICES:
+		scenario_picker.add_item(Scenarios.menu_label(choice))
+	scenario_picker.item_selected.connect(change_scenario)
+	header_row.add_child(scenario_picker)
 	start_button = Button.new()
 	start_button.focus_mode = Control.FOCUS_NONE
 	start_button.text = "Start flight"
@@ -286,6 +329,8 @@ func create_hud() -> void:
 	make_pitch_slider(controls)
 	make_shortcut_row(controls)
 	make_controls_panel(hud)
+	update_scenario_hud()
+	get_viewport().size_changed.connect(fit_controls_panel)
 	if not benchmark_requested and not verify_only:
 		graphics_panel = AdvancedGraphics.new()
 		hud.add_child(graphics_panel)
@@ -303,9 +348,10 @@ func create_hud() -> void:
 		radio.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		radio.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		radio.hide()
-	if benchmark_requested or verify_only:
+	if benchmark_requested or (verify_only and cirque_fixture_path.is_empty()):
 		start_button.hide()
 		pause_button.hide()
+		scenario_picker.hide()
 		pitch_row.hide()
 		shortcut_row.hide()
 		if benchmark_requested:
@@ -447,6 +493,15 @@ func make_shortcut_row(controls: VBoxContainer) -> void:
 
 
 func make_controls_panel(hud: CanvasLayer) -> void:
+	if is_instance_valid(help_panel):
+		end_key_capture()
+		hud.remove_child(help_panel)
+		help_panel.queue_free()
+	help_device_buttons.clear()
+	help_key_cells.clear()
+	help_pad_cells.clear()
+	help_pad_keyboard.clear()
+	help_key_buttons.clear()
 	help_panel = PanelContainer.new()
 	hud.add_child(help_panel)
 	help_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -517,7 +572,7 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 		style.set_content_margin(SIDE_TOP, 0.0)
 		style.set_content_margin(SIDE_BOTTOM, 0.0)
 		key_style[state] = style
-	for section in GUIDE_SECTIONS:
+	for section in HARPY_GUIDE if is_harpy() else GUIDE_SECTIONS:
 		var heading := make_label(section[0].to_upper(), 13, ACCENT)
 		heading.custom_minimum_size.y = 20
 		grid.add_child(heading)
@@ -554,8 +609,7 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 			grid.add_child(make_label(row[3], 14, SUBDUED))
 	# Horizontal overflow on very narrow windows is handled by the scroll container.
 	help_scroll.custom_minimum_size.x = minf(640.0, help_body.get_combined_minimum_size().x)
-	get_viewport().size_changed.connect(fit_controls_panel)
-	select_help_device(GUIDE_KEYBOARD)
+	select_help_device(help_device)
 	help_panel.hide()
 
 
@@ -565,7 +619,7 @@ func select_help_device(device: int) -> void:
 	for i in range(help_device_buttons.size()):
 		help_device_buttons[i].set_pressed_no_signal(i == device)
 	var show_pad := device == GUIDE_XBOX
-	pad_status.visible = show_pad
+	pad_status.visible = show_pad and not is_harpy()
 	preset_row.visible = not show_pad
 	for i in range(help_key_cells.size()):
 		help_key_cells[i].visible = not show_pad
@@ -602,7 +656,8 @@ func update_control_hints() -> void:
 			keys.append(pilot.key_name(action))
 		shortcut_keys[i].text = shortcut[2] if show_pad else " / ".join(keys)
 		var entry := shortcut_keys[i].get_parent() as Control
-		entry.visible = not show_pad or not shortcut[2].is_empty()
+		entry.visible = (not is_harpy() or shortcut[0] in ["Camera", "Orbit"]) \
+			and (not show_pad or not shortcut[2].is_empty())
 
 
 func select_binding_preset(index: int) -> void:
@@ -757,16 +812,116 @@ func make_label(text: String, font_size: int, tint: Color) -> Label:
 	return item
 
 
+func is_harpy() -> bool:
+	return scenario == Scenarios.CIRQUE
+
+
+func update_scenario_hud() -> void:
+	var harpy := is_harpy()
+	scenario_picker.select(Scenarios.CHOICES.find(scenario))
+	scenario_picker.disabled = changing_scenario or verify_only or bool(latest.get("active", false)) or starting
+	aircraft_title.text = "HARPY 01 · EXPERIMENTAL" if harpy else "PHANTOM A10-D"
+	start_button.text = "Flight unavailable" if harpy else "Start flight"
+	start_button.tooltip_text = "Supported inspection of the Harpy frame" if harpy else ""
+	start_button.disabled = harpy or not flight_ready or scenario_picker.disabled
+	pause_button.visible = not harpy
+	pitch_row.visible = not harpy
+	pad_status.visible = not harpy and help_device == GUIDE_XBOX
+	update_control_hints()
+	fit_controls_panel.call_deferred()
+
+
+func change_scenario(index: int) -> void:
+	var selected: String = Scenarios.CHOICES[index]
+	if selected == scenario or changing_scenario or starting or latest.get("active", false):
+		scenario_picker.select(Scenarios.CHOICES.find(scenario))
+		return
+	changing_scenario = true
+	update_scenario_hud()
+	status.text = "Closing the previous preview"
+	status.modulate = INK
+	bridge.quit()
+	var deadline := Time.get_ticks_msec() + 20000
+	while bridge.backend_running() and Time.get_ticks_msec() < deadline:
+		await get_tree().create_timer(0.15).timeout
+		if closing:
+			return
+	if bridge.backend_running():
+		changing_scenario = false
+		update_scenario_hud()
+		start_button.disabled = true
+		on_fault("The previous preview is still closing. Select the new scenario again.")
+		return
+
+	var detailed: bool = world.detailed_city
+	remove_child(world)
+	world.queue_free()
+	remove_child(aircraft)
+	aircraft.queue_free()
+	remove_child(bridge)
+	bridge.queue_free()
+	world = WorldView.new()
+	world.detailed_city = detailed
+	scenario = selected
+	aircraft = HarpyView.new() if is_harpy() else AircraftView.new()
+	bridge = BackendBridge.new()
+	add_child(world)
+	add_child(aircraft)
+	add_child(bridge)
+	bridge.ready_to_fly.connect(on_world)
+	bridge.view_received.connect(on_view)
+	bridge.fault.connect(on_fault)
+	world_data = {}
+	latest = {}
+	snapshot_usec = 0
+	world_ready = false
+	flight_ready = false
+	chase_initialised = false
+	orbit_initialised = false
+	pilot.disarm_pad()
+	pilot.reset_demands()
+	set_camera_mode(0)
+	make_controls_panel(hud_layer)
+	changing_scenario = false
+	update_scenario_hud()
+	status.text = "Starting the local physics runtime"
+	instruments.text = "ALT  —"
+	configuration.text = ""
+	bridge.start(scenario)
+
+
+func load_cirque_fixture() -> void:
+	var payload: Variant = JSON.parse_string(FileAccess.get_file_as_string(cirque_fixture_path.path_join("world.json")))
+	var view: Variant = JSON.parse_string(FileAccess.get_file_as_string(cirque_fixture_path.path_join("view.json")))
+	var identity: Variant = JSON.parse_string(FileAccess.get_file_as_string(cirque_fixture_path.path_join("identity.json")))
+	if not payload is Dictionary or not view is Dictionary or not identity is Dictionary:
+		on_fault("The renderer fixture requires world, view and identity JSON.")
+		return
+	var truth: Dictionary = view.get("rendering_truth", {})
+	if truth.get("variant") != Scenarios.HARPY or truth.get("config_sha256") != identity.get("config_sha256") \
+			or identity.get("launch_available") != false or view.get("active") != false:
+		on_fault("The renderer fixture requires an inactive Harpy inspection snapshot.")
+		return
+	bridge.runtime_identity = identity
+	set_camera_mode(cirque_fixture_camera)
+	on_world(payload)
+	on_view(view)
+
+
 func on_world(payload: Dictionary) -> void:
 	world_data = payload
-	if str(payload.get("version")) != "33.1" or payload.get("displayed_world_sha256") != WORLD_HASH:
-		on_fault("Vaderland world identity differs from the reviewed 33.1 world")
+	if payload.get("id") != Scenarios.world_id(scenario) or payload.get("version") != Scenarios.world_version(scenario) \
+			or payload.get("displayed_world_sha256") != Scenarios.world_sha(scenario):
+		on_fault("The native scene arrived with an unexpected world identity.")
 		return
-	status.text = "Building Meridian from surveyed terrain and scenery"
+	status.text = "Building Northwest Cirque" if Scenarios.is_cirque(scenario) else "Building Meridian from surveyed terrain and scenery"
+	status.modulate = INK
 	build_world.call_deferred()
 
 
 func build_world() -> void:
+	if changing_scenario or world_data.is_empty():
+		return
 	world_ready = world.build(world_data, not verify_only)
 	if not world_ready:
 		on_fault("The native terrain and city could not be built")
@@ -774,10 +929,12 @@ func build_world() -> void:
 	if is_instance_valid(graphics_panel):
 		graphics_panel.set_active_appearance(world.detailed_city, expanded_cockpit)
 	apply_scene_quality(scene_quality)
-	status.text = "Waiting for the first Phantom pose"
+	status.text = "Waiting for the first Harpy pose" if is_harpy() else "Waiting for the first Phantom pose"
 
 
 func on_view(view: Dictionary) -> void:
+	if changing_scenario:
+		return
 	var changed_run: bool = latest.get("run_id") != view.get("run_id")
 	var changed_authority: bool = latest.get("authority") != view.get("authority")
 	if snapshot_usec and Time.get_ticks_usec() - snapshot_usec > BackendBridge.CONTROL_FRESHNESS_MSEC * 1000:
@@ -806,8 +963,9 @@ func on_view(view: Dictionary) -> void:
 	if is_active:
 		starting = false
 	if flight_ready and not verify_only:
-		start_button.disabled = is_active or starting
-		pause_button.disabled = not is_active
+		start_button.disabled = is_harpy() or is_active or starting
+		scenario_picker.disabled = is_active or starting
+		pause_button.disabled = is_harpy() or not is_active
 		pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
 
 
@@ -827,7 +985,7 @@ func sync_power(command: Dictionary, changed_run: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if benchmark_requested:
+	if benchmark_requested or changing_scenario:
 		return
 	if not verify_only:
 		pilot.poll(get_window().has_focus())
@@ -840,14 +998,15 @@ func _process(delta: float) -> void:
 	update_hud()
 	if world_ready and aircraft.pose_ready and aircraft.articulation_ready and not flight_ready:
 		var truth: Dictionary = latest.get("rendering_truth", {})
-		if truth.get("variant") != "phantom-a10d" or truth.get("config_sha256") != AIRCRAFT_CONFIG:
-			on_fault("The first native pose differs from the approved Phantom A10-D")
+		var config: Variant = bridge.runtime_identity.get("config_sha256") if is_harpy() else Scenarios.PHANTOM_CONFIG
+		if truth.get("variant") != Scenarios.variant(scenario) or truth.get("config_sha256") != config:
+			on_fault("The native pose identity differs from the selected aircraft.")
 			return
 		flight_ready = true
-		start_button.disabled = verify_only
+		start_button.disabled = is_harpy() or verify_only
 	if flight_ready and verify_only and not receipt_armed:
 		ready_frame_count += 1
-		if ready_frame_count == 8 and not control_smoke:
+		if ready_frame_count == 8 and not control_smoke and not Scenarios.is_cirque(scenario):
 			camera_mode = 2
 		if ready_frame_count >= 22:
 			readiness_test()
@@ -872,21 +1031,25 @@ func update_camera(delta: float) -> void:
 	if forward.length_squared() < 0.1:
 		forward = Vector3.RIGHT
 	if camera_mode == ORBIT_CAMERA:
-		orbit_azimuth = atan2(forward.z, forward.x) + deg_to_rad(155.0)
+		orbit_azimuth = atan2(forward.z, forward.x) + deg_to_rad(-48.0 if is_harpy() else 155.0)
 		orbit_elevation = deg_to_rad(16.0)
-		orbit_distance = ORBIT_START_DISTANCE
+		orbit_distance = 4.8 if is_harpy() else ORBIT_START_DISTANCE
 		orbit_initialised = true
 		update_orbit_camera(target)
 		return
 	if camera_mode == 1:
 		chase_initialised = false
-		camera.position = target + forward * 2.4 + Vector3.UP * 2.1
+		camera.position = target + forward * (0.28 if is_harpy() else 2.4) + Vector3.UP * (0.62 if is_harpy() else 2.1)
 		camera.look_at(camera.position + forward * 60.0, Vector3.UP)
 		return
 	if camera_mode == 2:
 		chase_initialised = false
-		camera.position = Vector3(1489.0, 410.0, -3166.0)
-		camera.look_at(Vector3(-120.0, 155.0, -2850.0), Vector3.UP)
+		if Scenarios.is_cirque(scenario):
+			camera.position = Vector3(-4745.0, 208.0, -3655.0)
+			camera.look_at(Vector3(-4786.0, 175.0, -3630.0), Vector3.UP)
+		else:
+			camera.position = Vector3(1489.0, 410.0, -3166.0)
+			camera.look_at(Vector3(-120.0, 155.0, -2850.0), Vector3.UP)
 		return
 
 	var run_id: Variant = latest.get("run_id")
@@ -904,7 +1067,13 @@ func update_camera(delta: float) -> void:
 	# Anchor the eye and aim together so vertical motion cannot pitch the horizon.
 	var chase_forward := Vector3(cos(chase_heading), 0.0, sin(chase_heading))
 	var chase_right := chase_forward.cross(Vector3.UP)
+	if is_harpy():
+		camera.position = chase_anchor - chase_forward * 4.6 + chase_right * 2.6 + Vector3.UP * 1.9
+		camera.look_at(chase_anchor + chase_forward * 0.25 + Vector3.UP * 0.16, Vector3.UP)
+		return
 	camera.position = chase_anchor - chase_forward * 45.0 + chase_right * 10.0 + Vector3.UP * 17.0
+	if scenario == Scenarios.CIRQUE_PHANTOM and world_ready:
+		camera.position.y = maxf(camera.position.y, world.terrain_height_at(camera.position) + 2.0)
 	camera.look_at(chase_anchor + chase_forward * 13.0 + Vector3.UP * 1.1, Vector3.UP)
 
 
@@ -918,6 +1087,8 @@ func update_orbit_camera(target: Vector3) -> void:
 	)
 	if world_ready:
 		eye.y = maxf(eye.y, world.terrain_height_at(eye) + 0.55)
+	if is_harpy():
+		eye.y = maxf(eye.y, target.y - 0.35)
 	camera.position = eye
 	camera.look_at(focus, Vector3.UP)
 
@@ -932,8 +1103,29 @@ func set_camera_mode(mode: int) -> void:
 	orbit_initialised = false
 
 
+func camera_name() -> String:
+	return "Dry finish" if Scenarios.is_cirque(scenario) and camera_mode == 2 else CAMERA_NAMES[camera_mode]
+
+
+func update_harpy_hud() -> void:
+	var truth: Dictionary = latest.get("rendering_truth", {})
+	var obs: Dictionary = latest.get("observation", {})
+	var supported := bool(truth.get("supported", false))
+	instruments.text = "ALT  %.2f m     LEDGE  2,177.00 m     DRY FINISH  174.55 m     RELIEF  2,002.45 m" % float(obs.get("baro_m", 0.0))
+	configuration.text = "%s  ·  Camera %s" % ["Supported on the ledge" if supported else "Awaiting support data", camera_name()]
+	if flight_ready:
+		status.text = "Inspection only"
+		status.modulate = WARNING
+		var reason := str(bridge.runtime_identity.get("readiness_reason", ""))
+		if not reason.is_empty():
+			configuration.text += "  ·  " + reason
+
+
 func update_hud() -> void:
 	if not world_ready:
+		return
+	if is_harpy():
+		update_harpy_hud()
 		return
 	update_pitch_slider()
 	update_yaw_trim()
@@ -974,7 +1166,7 @@ func update_hud() -> void:
 	var brake_state := "—" if brakes.is_empty() else ("ON" if float(brakes.max()) > 0.01 else "OFF")
 	configuration.text = "%s   ·   Pods %s   ·   Wings %s / %s   ·   Brakes %s   ·   Airbrake %s   ·   Mode %s   ·   Camera %s" % [
 		gear_text, pod_state, wings.get("left", "—"), wings.get("right", "—"), brake_state, ecu.get("airbrake", "—"),
-		command.get("stability_mode", "—"), CAMERA_NAMES[camera_mode]]
+		command.get("stability_mode", "—"), camera_name()]
 	if pilot.pad_id < 0:
 		pad_status.text = "Keyboard ready   ·   Xbox pad disconnected"
 	elif pilot.pad_armed:
@@ -1003,11 +1195,12 @@ func update_hud() -> void:
 
 
 func start_flight(from_pad := false) -> void:
-	if not flight_ready or starting or latest.get("active", false):
+	if is_harpy() or changing_scenario or not flight_ready or starting or latest.get("active", false):
 		return
 	starting = true
 	start_pad_id = pilot.pad_id if from_pad and pilot.arm_pad() else -1
 	start_button.disabled = true
+	scenario_picker.disabled = true
 	bridge.start_flight()
 
 
@@ -1073,10 +1266,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var wheel_scale := pow(0.82, event.factor if event.factor > 0.0 else 1.0)
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				orbit_distance = maxf(ORBIT_MIN_DISTANCE, orbit_distance * wheel_scale)
+				orbit_distance = maxf(2.5 if is_harpy() else ORBIT_MIN_DISTANCE, orbit_distance * wheel_scale)
 				get_viewport().set_input_as_handled()
 			MOUSE_BUTTON_WHEEL_DOWN:
-				orbit_distance = minf(ORBIT_MAX_DISTANCE, orbit_distance / wheel_scale)
+				orbit_distance = minf(22.0 if is_harpy() else ORBIT_MAX_DISTANCE, orbit_distance / wheel_scale)
 				get_viewport().set_input_as_handled()
 
 
@@ -1134,6 +1327,9 @@ func on_focus_lost() -> void:
 
 func readiness_test() -> void:
 	if control_smoke:
+		if is_harpy():
+			write_receipt(false, "Harpy inspection has no flight controls")
+			return
 		if not latest.get("active", false):
 			start_flight()
 			return
@@ -1162,7 +1358,8 @@ func write_receipt(passed: bool, detail: String) -> void:
 		"passed": passed,
 		"detail": detail,
 		"startup_s": (Time.get_ticks_usec() - launched_usec) / 1000000.0,
-		"mode": "headless_control_smoke" if control_smoke else "native_readiness",
+		"mode": "offline_cirque_renderer" if not cirque_fixture_path.is_empty() else (
+			"headless_control_smoke" if control_smoke else "native_readiness"),
 		"driver": driver,
 		"display": DisplayServer.get_name(),
 		"viewport": [int(viewport_size.x), int(viewport_size.y)],
@@ -1170,12 +1367,17 @@ func write_receipt(passed: bool, detail: String) -> void:
 		"world_sha256": world_data.get("displayed_world_sha256"),
 		"world_version": world_data.get("version"),
 		"world_stats": world.stats,
+		"scenario": scenario,
+		"aircraft_variant": latest.get("rendering_truth", {}).get("variant"),
 		"aircraft_config": latest.get("rendering_truth", {}).get("config_sha256"),
 		"aircraft_asset_sha256": aircraft.asset_sha256,
 		"physics_identity": bridge.runtime_identity,
 		"session_path": bridge.session_path,
 		"control_smoke_passed": control_smoke and passed,
 		"physics_time_s": obs.get("t_s"),
+		"flight_start_enabled": not start_button.disabled,
+		"launch_available": bridge.runtime_identity.get("launch_available", not is_harpy()),
+		"status": status.text,
 	}
 	if not receipt_path.is_empty():
 		var file := FileAccess.open(receipt_path, FileAccess.WRITE)

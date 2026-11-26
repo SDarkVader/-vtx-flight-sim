@@ -5,10 +5,7 @@ signal ready_to_fly(world: Dictionary)
 signal view_received(view: Dictionary)
 signal fault(message: String)
 
-const PHANTOM := "phantom-a10d"
-const ENVIRONMENT := "vaderland-33"
-const WORLD_VERSION := "33.1"
-const WORLD_HASH := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
+const Scenarios = preload("res://flight/scenarios.gd")
 const START_TIMEOUT_MSEC := 60_000
 const SNAPSHOT_TIMEOUT_MSEC := 12_000
 const INPUT_INTERVAL_MSEC := 100
@@ -38,11 +35,16 @@ var _submitted_controls: Dictionary = {}
 var _submitted_run: Variant = null
 var _field_apply_times: Dictionary = {}
 var _pending_pause: Variant = null
+var _scenario := Scenarios.DEFAULT
 
 
-func start() -> void:
+func start(scenario := Scenarios.DEFAULT) -> void:
 	if _pid != -1:
 		return
+	if not Scenarios.CHOICES.has(scenario):
+		_fail("The selected flight scenario is unknown.")
+		return
+	_scenario = scenario
 	if OS.get_name() != "Windows":
 		_fail("The bundled VTX simulator currently supports Windows x64.")
 		return
@@ -70,9 +72,12 @@ func start() -> void:
 	_command_request = _new_request()
 	_command_request.request_completed.connect(_on_command)
 	_started_msec = Time.get_ticks_msec()
-	_pid = OS.create_process(python, PackedStringArray([
+	var arguments := PackedStringArray([
 		"-B", launcher, "--session", session_path, "--parent-pid", str(OS.get_process_id()),
-	]), false)
+	])
+	if _scenario != Scenarios.DEFAULT:
+		arguments.append_array(["--scenario", _scenario])
+	_pid = OS.create_process(python, arguments, false)
 	if _pid == -1:
 		_fail("Windows could not start the bundled VTX simulator.")
 
@@ -80,19 +85,21 @@ func start() -> void:
 func start_flight() -> void:
 	if not _ready or _closing or _failed or bool(last_view.get("active", false)):
 		return
+	if _scenario == Scenarios.CIRQUE:
+		return
 	var departure: Array = _world.get("default_departure", [])
 	var destination: Array = _world.get("default_destination", [])
 	if departure.size() != 2 or destination.size() != 2:
 		_fail("The selected world did not provide a usable departure.")
 		return
 	_send("/api/mission", {
-		"airframe_variant": PHANTOM,
-		"environment": ENVIRONMENT,
+		"airframe_variant": Scenarios.PHANTOM,
+		"environment": Scenarios.world_id(_scenario),
 		"departure": departure,
 		"destination": destination,
-		"departure_heading_deg": 90.0,
+		"departure_heading_deg": 141.0 if _scenario == Scenarios.CIRQUE_PHANTOM else 90.0,
 		"authority": "manual",
-		"label": "Native Phantom A10-D flight",
+		"label": "Northwest Cirque Phantom A10-D flight" if _scenario == Scenarios.CIRQUE_PHANTOM else "Native Phantom A10-D flight",
 		"phantom": {"start_configuration": "vtol"},
 	})
 
@@ -104,7 +111,7 @@ func send_controls(patch: Dictionary) -> void:
 
 
 func accepts_controls() -> bool:
-	return _ready and not _closing and not _failed and FlightActions.manual_flight(last_view) \
+	return _scenario != Scenarios.CIRQUE and _ready and not _closing and not _failed and FlightActions.manual_flight(last_view) \
 		and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
 
 
@@ -132,6 +139,10 @@ func quit() -> void:
 		var stop := FileAccess.open(session_path.path_join("stop-server.flag"), FileAccess.WRITE)
 		if stop != null:
 			stop.close()
+
+
+func backend_running() -> bool:
+	return _pid != -1 and OS.is_process_running(_pid)
 
 
 func _exit_tree() -> void:
@@ -193,17 +204,24 @@ func _readiness_check() -> void:
 	var identity: Dictionary = state.get("identity", {})
 	if (
 		_port < 1 or _port > 65535 or _token.length() < 32 or int(state.get("pid", -2)) != _pid
-		or identity.get("variant") != PHANTOM or identity.get("verified") != true
-		or state.get("world_hash") != WORLD_HASH
+		or identity.get("variant") != Scenarios.variant(_scenario) or identity.get("verified") != true
+		or state.get("world_hash") != Scenarios.world_sha(_scenario)
+		or (_scenario != Scenarios.DEFAULT and state.get("scenario") != _scenario)
 	):
 		_fail("The local simulator reported a mismatched identity.")
+		return
+	if _scenario == Scenarios.CIRQUE and (
+		identity.get("launch_available") != false or identity.get("experimental") != true
+		or str(identity.get("config_sha256", "")).length() != 64
+	):
+		_fail("The selected experimental Harpy identity was not provided.")
 		return
 	# The local launcher writes the existing API world payload before publishing readiness.
 	# This transfers the 27 MB world once without delaying the live snapshot connection.
 	var world := _read_json(session_path.path_join("initial-world.json"))
 	if (
-		world.get("id") != ENVIRONMENT or world.get("version") != WORLD_VERSION
-		or world.get("displayed_world_sha256") != WORLD_HASH
+		world.get("id") != Scenarios.world_id(_scenario) or world.get("version") != Scenarios.world_version(_scenario)
+		or world.get("displayed_world_sha256") != Scenarios.world_sha(_scenario)
 	):
 		_fail("The cockpit received an unexpected Vaderland world.")
 		return
@@ -237,8 +255,17 @@ func _poll_views(now: int) -> void:
 		return
 	var truth: Dictionary = value.get("rendering_truth", {})
 	var world: Dictionary = value.get("environment", {})
-	if truth.get("variant") != PHANTOM or world.get("displayed_world_sha256") != WORLD_HASH:
+	if truth.get("variant") != Scenarios.variant(_scenario) \
+			or world.get("displayed_world_sha256") != Scenarios.world_sha(_scenario):
 		_fail("The VTX simulator changed the selected aircraft or world.")
+		return
+	if _scenario == Scenarios.CIRQUE and (
+		truth.get("config_sha256") != runtime_identity.get("config_sha256")
+		or truth.get("simulation_only") != true
+		or truth.get("provenance", {}).get("render_asset") != Scenarios.HARPY_ASSET
+		or value.get("active") != false
+	):
+		_fail("The experimental Harpy pose identity does not match the selected runtime.")
 		return
 	_last_snapshot_msec = now
 	if value.get("run_id") != last_view.get("run_id"):

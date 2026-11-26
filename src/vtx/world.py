@@ -328,6 +328,11 @@ def _rooftop_quarter(seed=41031):
     return RooftopQuarter(seed)
 
 
+def _northwest_cirque(seed=41031):
+    from .cirque_stage import CirqueStage
+    return CirqueStage(seed)
+
+
 def _lantern_marina(seed=41031):
     from .lantern_marina import LanternMarinaDistrict
     return LanternMarinaDistrict(seed)
@@ -335,6 +340,7 @@ def _lantern_marina(seed=41031):
 
 ENVIRONMENTS = {
     'vaderland-33': _rooftop_quarter,
+    'vaderland-33-nw-cirque-stage': _northwest_cirque,
     'vaderland-32': _lantern_marina,
     'vaderland-31': _crest_gardens,
     'vaderland-30': _cathedral_grand_loop,
@@ -372,6 +378,7 @@ ENVIRONMENTS = {
 
 ENVIRONMENT_ALIASES = {
     'vaderland-33': 'vaderland-33',
+    'vaderland-33-nw-cirque-stage': 'vaderland-33-nw-cirque-stage',
     'vaderland-32': 'vaderland-32',
     'vaderland-31': 'vaderland-31',
     'vaderland-30': 'vaderland-30',
