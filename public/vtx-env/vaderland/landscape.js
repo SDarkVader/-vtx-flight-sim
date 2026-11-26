@@ -1301,7 +1301,8 @@ function fallsCurtain(group,w,stream,ground,uniforms){
       gl_FragColor=vec4(haze(col),foamy*.85);
       #include <colorspace_fragment>
     }`}));
-  pool.name='Falls plunge pools';pool.renderOrder=3;group.add(pool);
+  pool.name='Falls plunge pools';pool.renderOrder=3;
+  pool.userData.skipAmbientOcclusion=true;group.add(pool);
   return {curtain,pool};
 }
 

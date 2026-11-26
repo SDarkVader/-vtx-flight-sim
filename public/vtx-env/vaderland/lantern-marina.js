@@ -135,7 +135,8 @@ function roadLighting(group,ground,lights,uniforms){
       }`,
   });
   const pool=new THREE.Mesh(geometry,material);
-  pool.name='Shore road and quay light spill';pool.renderOrder=2;group.add(pool);
+  pool.name='Shore road and quay light spill';pool.renderOrder=2;
+  pool.userData.skipAmbientOcclusion=true;group.add(pool);
 }
 
 export function buildLanternMarina(group,world,ground,uniforms,common){

@@ -365,7 +365,8 @@ export function buildLanternRace(group,w,uniforms,common,ground){
     fragmentShader:`uniform float night,clock;varying vec2 l;varying vec3 wp;
       void main(){float r=length(l);float flicker=.92+.08*sin(clock*7.+wp.x*1.3)*sin(clock*3.1+wp.y);
         gl_FragColor=vec4(vec3(1.,.62,.26)*pow(max(0.,1.-r),2.2)*.30*night*flicker,1.);}`}));
-  poolMesh.name='Lantern light pools';poolMesh.renderOrder=2;root.add(poolMesh);
+  poolMesh.name='Lantern light pools';poolMesh.renderOrder=2;
+  poolMesh.userData.skipAmbientOcclusion=true;root.add(poolMesh);
 
   // Spray thrown up where the race breaks over rocks and wave crests.
   const per=12,count=fields.emitters.length*per,SP=new Float32Array(count*3),SA=new Float32Array(count*4);
