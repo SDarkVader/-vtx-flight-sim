@@ -268,6 +268,7 @@ class Laboratory:
         return snapshot
 
     def airport_harbour_world(self):
+        require_unified_world(self.world.environment_key)
         if getattr(self.world,'harbour',None):
             return self.world
         airport = getattr(self, '_harbour_airport', None)
@@ -293,7 +294,7 @@ class Laboratory:
     def __init__(self, data_root=None):
         # VTX_DEFAULT_ENVIRONMENT picks the world a fresh server opens on (unset: the Main Airport, as before).
         # A restored checkpoint or saved selection still takes precedence.
-        default_env=os.environ.get('VTX_DEFAULT_ENVIRONMENT')
+        default_env=_UNIFIED_WORLD if _UNIFIED_VADERLAND else os.environ.get('VTX_DEFAULT_ENVIRONMENT')
         self.world=make_world(default_env) if default_env else TestWorld();self.flight_world=self.world;self.aircraft=Aircraft(self.world,gear_variant='critical-damping-proposal',rpm=1200.,fuel_kg=10.,airframe_variant='r6',engine_power_limit_kw=300.);self.aircraft.spawn(0,0,self.world.surface_z(0,0))
         self.active=False;self.paused=False;self.time_scale=1.;self.authority='manual';self.run_id=None
         self.mission=None;self.objective=None;self.pilot_owner=None;self.pending_pilot=None;self.pilot_epoch=0;self.fallback_controller=None;self.fallback_status=None;self.action_log=[];self.action_sequence=0;self.next_pending_action=0;self.last_command_time=0.;self.lease_expired=False
@@ -1059,6 +1060,8 @@ class Laboratory:
         return world
 
     def start(self,request:Mission):
+        require_stock_controls()
+        require_unified_world(request.environment or self.world.environment_key)
         if os.environ.get('VTX_ENFORCE_RELEASE')=='1' and request.airframe_variant!='r6':
             raise HTTPException(409,'This cockpit is pinned to R6; use a separate experimental runtime for other airframes')
         if self.recovery_blocked:raise HTTPException(409,'Saved checkpoint requires recovery before starting another mission')
@@ -1463,11 +1466,38 @@ class Laboratory:
 # belongs at server startup rather than at module import (audit F16).
 lab=None
 
+_UNIFIED_VADERLAND = os.environ.get('VTX_UNIFIED_VADERLAND') == '1'
+_UNIFIED_WORLD = 'vaderland-33-playgrounds'
+_HARPIE_STOCK_MUTATIONS = frozenset({
+    '/api/action', '/api/model-preview', '/api/environment', '/api/mission', '/api/destination',
+    '/api/stop', '/api/save-flight', '/api/restart-flight', '/api/restore-flight',
+    '/api/fork-checkpoint', '/api/retry', '/api/operator', '/api/pilot/command',
+    '/api/pilot/handover', '/api/pilot/failure', '/api/pilot/openai-decision', '/api/harbour/action',
+})
+
+
+def require_stock_controls():
+    if harpie_session is not None and harpie_session.engaged:
+        raise HTTPException(409, 'Finish and leave the Harpie selection before using other vehicle controls.')
+
+
+def require_unified_world(key):
+    if _UNIFIED_VADERLAND and key != _UNIFIED_WORLD:
+        raise HTTPException(409, 'This Windows game uses the current Vaderland Playgrounds world.')
+
+
 def get_lab():
     """Create the Laboratory on first use."""
     global lab
     if lab is None:lab=Laboratory()
     return lab
+
+
+harpie_session=None
+if _UNIFIED_VADERLAND:
+    from .harpie_live import HarpieSession, harpie_router
+    harpie_session=HarpieSession(lambda: get_lab().data_root)
+
 
 async def physical_clock():
     last=time.monotonic();accum=0.;seen_run=None;seen_epoch=lab.clock_epoch
@@ -1482,6 +1512,11 @@ async def physical_clock():
         elif (lab.active and lab.paused) or not getattr(lab.world,'harbour',None):
             harbour_rate = 0.
         lab.harbour_session.set_rate(harbour_rate)
+        if harpie_session is not None and harpie_session.active:
+            try:
+                harpie_session.advance_wall(delta)
+            except (RuntimeError, ValueError, OSError):
+                harpie_session.end('solver_error')
         if not lab.active or lab.paused:accum=0.;continue
         if seen_epoch!=lab.clock_epoch:
             lab.log('scheduler_clock_rebase',dict(unintegrated_backlog_s=accum,time_scale=lab.time_scale,reason='Explicit operator clock change; no physical state reset'))
@@ -1517,6 +1552,10 @@ async def lifespan(app):
     await asyncio.to_thread(close_recorders)
 
 app=FastAPI(title='VTX live engineering laboratory',lifespan=lifespan)
+if harpie_session is not None:
+    app.include_router(harpie_router(harpie_session, lambda: get_lab().world,
+                                    lambda: get_lab().active or get_lab().recovery_blocked))
+
 
 # Authentication is opt-in for the existing PC/LAN installation. Public cloud
 # instances must set a unique high-entropy token and run behind HTTPS.
@@ -1540,6 +1579,11 @@ async def cloud_access(request:Request,call_next):
         origin=request.headers.get('origin','')
         if origin!='https://'+request.headers.get('host',''):
             return JSONResponse({'detail':'Invalid origin'},status_code=403)
+    if request.method=='POST' and request.url.path in _HARPIE_STOCK_MUTATIONS:
+        try:
+            require_stock_controls()
+        except HTTPException as exc:
+            return JSONResponse({'detail':exc.detail},status_code=exc.status_code)
     return await call_next(request)
 
 @app.get('/login',response_class=HTMLResponse)
@@ -1769,6 +1813,7 @@ async def model_preview(request:dict):
         except ValueError as e:raise HTTPException(422,str(e))
         if getattr(lab.world,'environment_key','airport')!=env_key:
             target_world=make_world(env_key,seed=lab.world.seed)
+    require_unified_world(target_world.environment_key)
     dep_default=list(getattr(target_world,'default_departure',[0,0])) if request.get('environment') is not None else [0,0]
     variant=request.get('airframe_variant')
     options={}
@@ -1801,6 +1846,7 @@ async def model_preview(request:dict):
         return aircraft
     try:aircraft=await asyncio.to_thread(build)
     except ValueError as e:raise HTTPException(422,str(e)) from e
+    require_stock_controls()
     if (lab.run_id if lab.active else None) != save_run or generation!=lab.preview_generation:
         raise HTTPException(409,'The flight or model selection changed while the inspection model was loading')
     if getattr(aircraft,'is_phantom',False):
@@ -1826,6 +1872,7 @@ async def set_environment(request:dict):
     if not lab.inspection_selection_known:raise HTTPException(409,'Select an aircraft explicitly before switching environments')
     try:env_key=resolve_environment_key(request.get('environment'))
     except ValueError as e:raise HTTPException(422,str(e))
+    require_unified_world(env_key)
     current_variant=getattr(lab.aircraft,'variant',None) or getattr(lab.aircraft,'airframe_variant',None)
     if not current_variant:
         raise HTTPException(409,'Loaded aircraft identity is unavailable; environment was not changed')
@@ -1857,6 +1904,7 @@ async def set_environment(request:dict):
         return aircraft
     try:aircraft=await asyncio.to_thread(build)
     except ValueError as e:raise HTTPException(422,str(e)) from e
+    require_stock_controls()
     if lab.active or generation!=lab.preview_generation:
         raise HTTPException(409,'The flight or model selection changed while the environment was loading')
     if getattr(aircraft,'is_phantom',False):

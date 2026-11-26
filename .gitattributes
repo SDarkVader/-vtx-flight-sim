@@ -199,3 +199,6 @@ src/vtx/vertical_loops.py text eol=lf
 public/vendor/fonts/*.css text eol=lf
 public/vendor/fonts/*.ttf binary
 public/vendor/fonts/*-OFL.txt text eol=crlf
+
+/src/vtx/harpie_live.py text eol=lf
+/src/harpie_study/*.py text eol=lf

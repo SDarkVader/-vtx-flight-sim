@@ -22,6 +22,8 @@ input:not([type="range"]),textarea,[contenteditable="true"]{-webkit-user-select:
 .controls-panel.phantom-active[data-vehicle-controls="aircraft"] > :not(#phantom-panel):not(#vehicle-control-navigation){display:none}
 .controls-panel[data-vehicle-controls="boat"] > :not(#harbour-panel):not(#vehicle-control-navigation),
 .controls-panel[data-vehicle-controls="passenger"] > :not(#passenger-control-note):not(#vehicle-control-navigation),
+.controls-panel[data-vehicle-controls="harpie"] > :not(#harpie-panel):not(#vehicle-control-navigation),
+.controls-panel:not([data-vehicle-controls="harpie"]) > #harpie-panel,
 .controls-panel:not([data-vehicle-controls="boat"]) > #harbour-panel,
 .controls-panel:not([data-vehicle-controls="passenger"]) > #passenger-control-note{display:none!important}
 .controls-panel[data-vehicle-controls="boat"] > #harbour-panel,

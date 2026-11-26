@@ -4,7 +4,7 @@ import unittest
 import mujoco as mj
 import numpy as np
 
-from vtx.office_pilot import (
+from vtx_offline.office_pilot import (
     JET_FORCE_N, OFFICE_FLOOR_RADIUS_M, OFFICE_ORIGIN_M, OFFICE_RATE_RAD_S,
     OFFICE_STEP_S, VEHICLE_PARKED_X_M, VEHICLE_VARIANT, OfficePilot, PilotCommand,
 )

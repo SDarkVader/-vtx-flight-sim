@@ -593,7 +593,7 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
   }, 100);
   return {
     panel, refresh, get state() {return enabled && Date.now() - lastSuccess < 2000 ? state : null;},
-    async chooseBoat(boatId, restoreFocus = false, current = () => true) {
+    async chooseBoat(boatId, restoreFocus = false, current = () => true, profile) {
       if (!enabled || !world?.harbour) throw Error('Select Main Airport to use the harbour.');
       await flushHelm();
       if (!ready()) await refresh();
@@ -603,8 +603,14 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
       if (!state?.initialized) throw Error(status || 'Could not start the harbour.');
       if (!current()) throw Error('Vehicle selection changed.');
       if (!restoreFocus) await send({action: 'select', boatId}, {throwOnError: true});
+      if (profile && selected()?.profile_id !== profile) {
+        if (!current()) throw Error('Vehicle selection changed.');
+        await send({action:'set_profile', boatId, profile}, {throwOnError:true});
+      }
       const boat = selected();
-      if (!current() || !ready() || boat?.id !== boatId) throw Error(status || 'Could not select the boat.');
+      if (!current() || !ready() || boat?.id !== boatId || (profile && boat.profile_id !== profile)) {
+        throw Error(status || 'Could not select the boat and profile.');
+      }
       panel.open = true;
       onFocus(boat.position, 'boat-cockpit', boat.id);
       return boat;

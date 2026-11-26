@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "46ae810bbc6f187b957fd2b306b34f97da284569c6d6ae571cae011344499463",
+  "integrated_runtime_sha256": "6798d7c64842fa29ddbc71667587c6fa2851f1217ab0d5dffa727b5b51717748",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "46ae810bbc6f187b957fd2b306b34f97da284569c6d6ae571cae011344499463",
+      "commit": "796fd9b93c781a8a64508d81c536cd940ea0d822",
+      "superseded": "2026-11-26",
+      "reason": "The local All Models game adds an isolated Harpie session and single-world vehicle selection to the Road cockpit. Stock aircraft, Ricochet solver, and Playgrounds world source remain byte-identical.",
+      "previous_model": "The original Road package retains its runtime identity and can continue to read its own checkpoints."
+    },
     {
       "sha256": "d5504104b0e763bff51f6bed29f1251ffd2fdfa1c1006c332685e3c0821d4c76",
       "commit": "a39383e54664e956d8db3418b44a4b37cb960f3e",

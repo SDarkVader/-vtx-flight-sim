@@ -32,6 +32,8 @@ import {buildAirfield} from './vtx-env/airfield.js?v=20261116-runway-1';
 import {buildHarbour,createHarbourControls,harbourOverviewView,setBoatCockpit,setBoatLighting} from './vtx-env/harbour.js?v=20261121-pose-pacing';
 import {boatCameraView} from './vtx-env/harbour-camera.js?v=3';
 import {createVehicleWorkspace} from './vehicle-workspace.js';
+import {createHarpieControls,HARPIE_WORLD} from './harpie-controls.js';
+import {buildArthurOfficeRoutine} from './vtx-env/vaderland/office-arthur.js';
 import {loadPinnedGltf,verifiedVisualAssets} from './visual-identity.js';
 import {addSliderScale} from './slider-scale.js?v=1';
 import {createPrimaryFlightDisplay,primaryFlightReadings,createViewAttitude,createViewCompass,viewBearing} from './phantom-primary-flight.js?v=3';
@@ -495,39 +497,99 @@ const harbourControls=createHarbourControls({host:document.querySelector('.missi
   }
  }
 });
+const harpieControls=createHarpieControls({scene,api,onStatus:(status,view)=>{
+ if(vehicleWorkspace.mode!=='harpie')return;
+ $('state').textContent='Harpie';$('view-sync').textContent=status;
+ $('clock').textContent=view.observation?view.observation.t_s.toFixed(1)+' s':'—';
+ const readings=view.observation;
+ if(readings){
+  const instruments=cockpitTelemetry(readings);
+  $('cockpit-alt').textContent=Number.isFinite(readings.baro_m)?readings.baro_m.toFixed(2):'—';
+  $('cockpit-vs').textContent=instruments.verticalSpeed;
+  $('cockpit-speed').textContent=instruments.speed;
+  $('cockpit-fuel').textContent='—';
+ }
+}});
+function revealVehicleControls(){
+ const workspace=$('cockpit-workspace');
+ if(workspace&&!workspace.classList.contains('controls-open'))document.querySelector('button[aria-controls="controls-drawer"]')?.click();
+}
 const vehicleWorkspace=createVehicleWorkspace({host:document.querySelector('.controls-panel'),harbourPanel:harbourControls.panel,
- onAircraft:()=>{
+ harpiePanel:harpieControls.panel,
+ onAircraft:async()=>{
+  try{await leaveHarpie();}catch(error){toast(error.message);return;}
   leaveBoatView();rideEnabled=false;passengerRide=false;selectedVehicleId='physical-plant';
   if($('airport-aircraft'))$('airport-aircraft').value=selectedVehicleId;
   vehicleWorkspace.show('aircraft');setCameraMode('chase');$('view-mode').textContent='PHYSICAL STATE · LIVE';
  },
- onHarbour:()=>{const id=harbourControls.state?.selectedId;if(id)void openBoat(id).catch(error=>toast(error.message));else $('models').click();},
+ onHarbour:()=>{const id=harbourControls.state?.selectedId;if(id&&!harpieControls.selected)void openBoat(id).catch(error=>toast(error.message));else $('models').click();},
  onChange:clearAircraftInput
 });
-async function openBoat(id,restoreFocus=false){
+async function openBoat(id,restoreFocus=false,profile){
  const request=++helmRequest;
  stopReplay(false);
  const airport=world?.harbour&&!worldUnavailable?world:await api('/api/harbour/world');
  if(request!==helmRequest)throw Error('Vehicle selection changed.');
+ if(profile&&airport.environment!==HARPIE_WORLD)throw Error('Ricochet requires the current Vaderland harbour.');
  harbourEnvironment={key:airport.environment,id:airport.id,version:airport.version,seed:airport.seed,displayed_world_sha256:airport.displayed_world_sha256};
  if(world!==airport)buildWorld(airport);
  worldSynchronizer.reconcile();harbourControls.setEnabled(true);
- try{return await harbourControls.chooseBoat(id,restoreFocus,()=>request===helmRequest);}
+ try{return await harbourControls.chooseBoat(id,restoreFocus,()=>request===helmRequest,profile);}
  catch(error){if(!boatViewId && request===helmRequest)leaveBoatView();throw error;}
 }
 document.addEventListener('vtx-choose-boat', async event => {
  event.preventDefault();
  try {
-  const boat = await openBoat(event.detail.boatId);
-  const workspace = document.getElementById('cockpit-workspace');
-  if (workspace && !workspace.classList.contains('controls-open')) document.querySelector('button[aria-controls="controls-drawer"]')?.click();
+  if(world?.environment!==event.detail.environment||worldUnavailable)throw Error('Wait for Vaderland Playgrounds to load.');
+  if(last?.active)await api('/api/save-flight',{run_id:last.run_id});
+  const boat = await openBoat(event.detail.boatId,false,event.detail.profile);
+  revealVehicleControls();
   harbourControls.panel.scrollIntoView({block:'nearest'});
   toast(boat.dockedAt ? 'Ricochet selected. Release mooring to leave the berth.' : 'Ricochet selected.');
-  event.detail.resolve();
+  event.detail.resolve(boat);
  } catch (error) {
   toast(error.message);
   event.detail.reject(error);
  }
+});
+async function leaveHarpie(){
+ if(!harpieControls.selected)return;
+ await harpieControls.leave();
+ document.dispatchEvent(new CustomEvent('vtx:harpie-focus',{detail:false}));
+}
+function showHarpie(view){
+ leaveBoatView();clearAircraftInput();rideEnabled=false;passengerRide=false;pendingRideExteriorMode=null;
+ selectedVehicleId='physical-plant';
+ vehicleWorkspace.show('harpie');
+ document.dispatchEvent(new CustomEvent('vtx:harpie-focus',{detail:true}));
+ setCameraMode('chase');
+ orbit.target.copy(harpieControls.root.position);
+ camera.position.copy(orbit.target).add(new THREE.Vector3(7,-9,4));
+ orbit.update();
+ $('view-mode').textContent='HARPIE · MANUAL';
+ $('state').textContent='Harpie';
+ $('view-sync').textContent=view.active?'Manual flight':'Ready for release';
+ revealVehicleControls();
+}
+document.addEventListener('vtx:select-harpie',async event=>{
+ event.preventDefault();
+ try{
+  if(world?.environment!==event.detail.environment||worldUnavailable)throw Error('Wait for Vaderland Playgrounds to load.');
+  stopReplay(false);
+  if(last?.active)await api('/api/save-flight',{run_id:last.run_id});
+  const view=await harpieControls.select();
+  showHarpie(view);
+  event.detail.resolve(view);
+ }catch(error){event.detail.reject(error);}
+});
+document.addEventListener('vtx:before-vehicle-change',async event=>{
+ if(!harpieControls.selected||event.detail.value==='harpie')return;
+ event.preventDefault();
+ try{
+  await leaveHarpie();
+  vehicleWorkspace.show('aircraft');
+  event.detail.resolve();
+ }catch(error){event.detail.reject(error);}
 });
 function plane(w,h,color,x,y,z,parent=worldGroup){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({color,roughness:.95}));m.position.set(x,y,z);m.receiveShadow=true;parent.add(m);return m;}
 function makeLabel(text,color='#7cdfcb'){
@@ -771,7 +833,10 @@ function buildWorld(w){
   }
   if(w.vaderland){
    harbourLayer=buildHarbour(w,{fetchModel:boatId=>api('/api/harbour/model?airport=true&boatId='+encodeURIComponent(boatId))});
-   environment.vaderland=buildVaderland(worldGroup,w,scene,camera,sky,harbourLayer);
+   const authoredInteriors=w.environment===HARPIE_WORLD?{
+    rotatingOffice:{makeArthur:buildArthurOfficeRoutine},terminalConcoursePreview:true,
+   }:undefined;
+   environment.vaderland=buildVaderland(worldGroup,w,scene,camera,sky,harbourLayer,authoredInteriors);
   }else buildSandboxWorld(w,historical);
  }else{
   // Ground uses the same heightfield samples as the physics terrain; the distant landscape lies outside the +/-500 m test area.
@@ -1259,7 +1324,7 @@ function setCameraMode(mode){
     orbit.update();
   }
   renderer.domElement.style.touchAction='none';
- $('cockpit-look').hidden=mode!=='cockpit';$('cockpit-instruments').hidden=mode!=='cockpit'||rideEnabled||!!boatViewId;$('cockpit-frame').hidden=mode!=='cockpit'||!!boatViewId||!!last?.rendering_truth?.phantom;
+ $('cockpit-look').hidden=mode!=='cockpit';$('cockpit-instruments').hidden=mode!=='cockpit'||rideEnabled||!!boatViewId;$('cockpit-frame').hidden=mode!=='cockpit'||!!boatViewId||harpieControls.selected||!!last?.rendering_truth?.phantom;
  $('cockpit').textContent=mode==='cockpit'?'Exit cockpit · C':'Cockpit · C';
  $('camera').textContent=mode==='free'?'Exit free roam':'Free roam camera';
  const cameraSelect=$('airport-camera');if(cameraSelect)cameraSelect.value=mode;
@@ -1492,6 +1557,7 @@ function updateView(v){
  document.dispatchEvent(new CustomEvent('vtx-aircraft-state',{detail:v}));
  if(replayFrames&&v.active)stopReplay(false);
  if(replayFrames){last=v;latestTruthReceivedMs=performance.now();worldSynchronizer.reconcile();return;}
+ if(harpieControls.selected){last=v;worldSynchronizer.reconcile();return;}
  $('r6-pilot-record').hidden=v.observation?.configuration?.airframe_variant!=='r6-argon-20261103';
  if(v.observation){
   const instruments=cockpitTelemetry(v.observation);
@@ -1617,7 +1683,7 @@ function connect(){
   setTimeout(connect,1000);
  };
 }
-api('/api/world').then(w=>{if(!last?.active&&Array.isArray(w.default_departure)&&w.default_departure.length===2){departure=[...w.default_departure];$('dep').value=departure.join(', ');}buildWorld(w);connect();let helm;try{helm=sessionStorage.getItem('vtx-helm');}catch{}if(helm)void openBoat(helm,true).catch(error=>toast(error.message));}).catch(error=>{
+api('/api/world').then(w=>{if(!last?.active&&Array.isArray(w.default_departure)&&w.default_departure.length===2){departure=[...w.default_departure];$('dep').value=departure.join(', ');}buildWorld(w);connect();let helm;try{helm=sessionStorage.getItem('vtx-helm');}catch{}if(w.environment===HARPIE_WORLD)void harpieControls.recover().then(view=>{if(view)showHarpie(view);else if(helm)void openBoat(helm,true).catch(error=>toast(error.message));}).catch(error=>toast(error.message));else if(helm)void openBoat(helm,true).catch(error=>toast(error.message));}).catch(error=>{
  if(document.documentElement.hasAttribute('data-vtx-local-road-display'))throw error;
  console.warn('Unable to load selected environment',error);
  return fetch('/vtx-env/ride-world.json?v=1').then(response=>{if(!response.ok)throw Error('Airport terrain unavailable: HTTP '+response.status);return response.json();}).then(w=>{visualOnlyOffline=true;buildWorld(w);$('view-sync').textContent='SCRIPTED TRAFFIC - PHYSICAL BACKEND OFFLINE';});
@@ -1649,8 +1715,9 @@ function animate(){
  const now=performance.now();
  if(!drawDue(now))return;
  // Between 10 Hz telemetry samples the airframe is drawn between its two latest true poses (presentation only).
- const measuredTruth=replayFrames?replayFrames[replayFrame]:last?.rendering_truth;
- const truth=replayFrames?measuredTruth:(poseInterpolator.present(now,{frozen:!last?.active||!!last?.paused})??measuredTruth);
+ const viewingHarpie=harpieControls.selected&&!replayFrames;
+ const measuredTruth=replayFrames?replayFrames[replayFrame]:viewingHarpie?null:last?.rendering_truth;
+ const truth=viewingHarpie?null:replayFrames?measuredTruth:(poseInterpolator.present(now,{frozen:!last?.active||!!last?.paused})??measuredTruth);
  harbourControls.setEnabled(!!world?.harbour&&!replayFrames&&!worldUnavailable);
  if(!replayFrames)harbourLayer?.animate(now);
  if(replayFrames)showAttitude(truth,'REPLAY');
@@ -1661,7 +1728,7 @@ function animate(){
  if(replayFrames){if(visualTraffic)for(const actor of visualTraffic.actors)actor.root.visible=false;}else visualTraffic?.update(sceneTime);
  const unselected=!replayFrames && last?.inspection_selection_known===false && !last?.active;
  const requestedAsset=harbourEnvironment&&!worldMatches(world,last?.environment)?null:replayFrames?replayFrameAsset(truth,replayContext):truth&&!unselected?visualAsset(truth.provenance?.render_asset):null;
- if(boatViewId||unselected){$('loading').hidden=true;}
+ if(boatViewId||unselected||viewingHarpie){$('loading').hidden=true;}
  else if(truth&&!requestedAsset){$('loading').hidden=false;$('loading').textContent=replayFrames?'Recorded aircraft visual unavailable or does not match.':'Aircraft visual identity unavailable.';}
  if(requestedAsset)loadAirframe(requestedAsset);
  if(model)model.visible=modelReady&&loadedAsset===requestedAsset;
@@ -1686,6 +1753,22 @@ function animate(){
    const offsets=(truth.phantom?.wheel_rad_s||[]).map(omega=>rotorVisualOffset(omega,now-latestTruthReceivedMs,last?.time_scale,!!last?.active&&!replayFrames,last?.paused));
    updatePhantom(phantomRig,truth,false,offsets,true,measuredTruth);
   }if(truth.pitch_deg)for(const mesh of pitchMeshes){const i=Number(mesh.userData.physical_body?.slice(-1))-1;if(i>=0&&i<4)mesh.quaternion.setFromAxisAngle(new THREE.Vector3(...mesh.userData.pitch_axis).normalize(),THREE.MathUtils.degToRad(truth.pitch_deg[i]));}
+ }
+ if(viewingHarpie){
+  const actor=harpieControls.root;
+  pos.copy(actor.position);
+  actor.visible=cameraMode!=='cockpit';
+  if(cameraMode==='free')freeCam.update(frameDt);
+  else if(cameraMode==='cockpit'){
+   camera.position.copy(actor.localToWorld(new THREE.Vector3(.34,0,.23)));
+   camera.up.set(0,0,1).applyQuaternion(actor.quaternion);
+   cameraTarget.set(Math.cos(cockpitPitch)*Math.cos(cockpitYaw),Math.cos(cockpitPitch)*Math.sin(cockpitYaw),Math.sin(cockpitPitch));
+   camera.lookAt(cameraTarget.applyQuaternion(actor.quaternion).add(camera.position));
+  }else{
+   camera.position.add(pos.clone().sub(orbit.target));orbit.target.copy(pos);
+   camera.up.set(0,0,1);orbit.update();
+  }
+  sky.follow(pos);
  }
  if(truth&&!rideEnabled&&!boatViewId){
   const physicalTarget=physicalCameraTarget(truth);if(physicalTarget)pos.set(...physicalTarget);
@@ -1786,12 +1869,13 @@ function animate(){
  // Never reveal an initial origin frame or the prior mission's frame.
  const physicalFix=boatViewId?harbourLayer?.boats.get(boatViewId)?.bodies.get('airframe')?.position:physicalAircraftPosition(truth);
  const matchingAircraft=!!model?.visible&&!worldUnavailable&&worldMatches(world,last?.environment);
- const viewingAircraft=!replayFrames&&!boatViewId&&!rideEnabled;
+ const viewingAircraft=!replayFrames&&!boatViewId&&!rideEnabled&&!viewingHarpie;
  const parkedAircraft=viewingAircraft&&matchingAircraft&&!!physicalFix&&last?.active===false;
  const parkedFrame=missionTransition?.parkedFrame;
  const matchingParkedFrame=viewingAircraft&&matchingAircraft&&parkedFrame?.world===world&&parkedFrame.asset===requestedAsset;
  const keepParkedView=parkedAircraft&&matchingParkedFrame&&parkedFrame.runId===last.run_id;
- const revealReady=startupFrameReady({worldReady:!!world&&(!missionTransition||matchingAircraft),offline:visualOnlyOffline,
+ const harpieFrameReady=viewingHarpie&&world?.environment===HARPIE_WORLD&&!worldUnavailable;
+ const revealReady=harpieFrameReady||startupFrameReady({worldReady:!!world&&(!missionTransition||matchingAircraft),offline:visualOnlyOffline,
   physicalPosition:physicalFix,transition:missionTransition,view:last});
  if(!harbourOverviewState){
   let near=defaultCameraNear;

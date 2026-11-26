@@ -15,8 +15,8 @@ from xml.etree import ElementTree as ET
 import mujoco as mj
 import numpy as np
 
-from .phantom.plant import PhantomAircraft
-from .world import TestWorld
+from vtx.phantom.plant import PhantomAircraft
+from vtx.world import TestWorld
 
 
 RAYMOND_ASSET = 'raymond-winston-fa124932.glb'
