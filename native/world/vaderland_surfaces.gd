@@ -22,6 +22,7 @@ const PAVING_MAPS := {
 }
 
 enum Paving { STREET, FOOTWAY, RUNWAY, SPEEDWAY }
+const IRIS_BOLLARD_CAPACITY := 32
 
 
 static func terrain(kind_bounds: Rect2, map_span: float, sun: Vector3, night: float) -> ShaderMaterial:
@@ -37,7 +38,8 @@ static func terrain(kind_bounds: Rect2, map_span: float, sun: Vector3, night: fl
 	return material
 
 
-static func paving(kind: Paving, lamps: Array, night: float) -> ShaderMaterial:
+static func paving(kind: Paving, lamps: Array, night: float,
+		iris_bollards := PackedVector3Array()) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = PAVING_SHADER
 	for sampler: String in PAVING_MAPS:
@@ -52,4 +54,18 @@ static func paving(kind: Paving, lamps: Array, night: float) -> ShaderMaterial:
 		lights[i] = Vector3(location[0], location[2], -location[1])
 	material.set_shader_parameter("storefronts", lights)
 	material.set_shader_parameter("storefront_count", count)
+	if kind == Paving.STREET and not iris_bollards.is_empty():
+		var positions := PackedVector3Array()
+		positions.resize(IRIS_BOLLARD_CAPACITY)
+		var active_count := mini(iris_bollards.size(), positions.size())
+		var bounds := Rect2(Vector2(iris_bollards[0].x, iris_bollards[0].z), Vector2.ZERO)
+		for i in range(active_count):
+			var position: Vector3 = iris_bollards[i]
+			positions[i] = position
+			bounds = bounds.expand(Vector2(position.x, position.z))
+		bounds = bounds.grow(9.0)
+		material.set_shader_parameter("iris_bollards", positions)
+		material.set_shader_parameter("iris_bollard_count", active_count)
+		material.set_shader_parameter("iris_bollard_bounds", Vector4(bounds.position.x, bounds.position.y,
+			bounds.end.x, bounds.end.y))
 	return material

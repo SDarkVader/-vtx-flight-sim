@@ -5,25 +5,19 @@ import {harbourDeckStrip} from './landing.js';
 const SHORE_REACH_M=140;
 const PIER_REFLECTION_REACH_M=76;
 
-function distanceToShore(width,height,shore){
-  const diagonal=Math.SQRT2;
-  for(let row=0;row<height;row++)for(let col=0;col<width;col++){
+function measureShoreSegment(field,width,height,ax,ay,bx,by,reach){
+  const dx=bx-ax,dy=by-ay,lengthSq=dx*dx+dy*dy;
+  if(!lengthSq)return;
+  const west=Math.max(0,Math.floor(Math.min(ax,bx)-reach));
+  const east=Math.min(width-1,Math.ceil(Math.max(ax,bx)+reach));
+  const south=Math.max(0,Math.floor(Math.min(ay,by)-reach));
+  const north=Math.min(height-1,Math.ceil(Math.max(ay,by)+reach));
+  for(let row=south;row<=north;row++)for(let col=west;col<=east;col++){
+    const x=col-ax,y=row-ay;
+    const along=THREE.MathUtils.clamp((x*dx+y*dy)/lengthSq,0,1);
+    const offsetX=x-along*dx,offsetY=y-along*dy;
     const i=row*width+col;
-    if(col)shore[i]=Math.min(shore[i],shore[i-1]+1);
-    if(row){
-      shore[i]=Math.min(shore[i],shore[i-width]+1);
-      if(col)shore[i]=Math.min(shore[i],shore[i-width-1]+diagonal);
-      if(col+1<width)shore[i]=Math.min(shore[i],shore[i-width+1]+diagonal);
-    }
-  }
-  for(let row=height-1;row>=0;row--)for(let col=width-1;col>=0;col--){
-    const i=row*width+col;
-    if(col+1<width)shore[i]=Math.min(shore[i],shore[i+1]+1);
-    if(row+1<height){
-      shore[i]=Math.min(shore[i],shore[i+width]+1);
-      if(col)shore[i]=Math.min(shore[i],shore[i+width-1]+diagonal);
-      if(col+1<width)shore[i]=Math.min(shore[i],shore[i+width+1]+diagonal);
-    }
+    field[i]=Math.min(field[i],offsetX*offsetX+offsetY*offsetY);
   }
 }
 
@@ -77,24 +71,21 @@ export function buildWaterChart(world){
   const endY=getIndex(Math.max(...outer.map(point=>point[1])),1,Math.ceil);
   const width=endX-startX+1,height=endY-startY+1;
   const originX=startX*step-half,originY=startY*step-half;
-  const shore=new Float32Array(width*height).fill(SHORE_REACH_M/step+2);
+  const reach=SHORE_REACH_M/step;
+  const shore=new Float32Array(width*height).fill(reach*reach);
   for(const ring of rings)for(let i=0;i<ring.length;i++){
     const a=ring[i],b=ring[(i+1)%ring.length];
     // The chart edges at the playable map boundary are open water.
     if(a.some((value,axis)=>Math.abs(Math.abs(value)-half)<step*.05 && Math.abs(b[axis]-value)<step*.05))continue;
-    const samples=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/(step*.35)));
-    for(let k=0;k<=samples;k++){
-      const col=Math.round((a[0]+(b[0]-a[0])*k/samples-originX)/step);
-      const row=Math.round((a[1]+(b[1]-a[1])*k/samples-originY)/step);
-      if(row>=0 && row<height && col>=0 && col<width)shore[row*width+col]=0;
-    }
+    measureShoreSegment(shore,width,height,
+      (a[0]-originX)/step,(a[1]-originY)/step,
+      (b[0]-originX)/step,(b[1]-originY)/step,reach);
   }
-  distanceToShore(width,height,shore);
   const field=new Float32Array(width*height*2);
   for(let row=0;row<height;row++)for(let col=0;col<width;col++){
     const i=row*width+col;
     field[i*2]=heights[row+startY][col+startX];
-    field[i*2+1]=shore[i]*step;
+    field[i*2+1]=Math.sqrt(shore[i])*step;
   }
   const texture=new THREE.DataTexture(field,width,height,THREE.RGFormat,THREE.FloatType);
   texture.name='Vaderland water survey height and shore proximity';
@@ -198,7 +189,8 @@ export function buildVaderlandWaterMaterial({uniforms,chart,vertex,common,raceWa
     void main(){
       vec3 v=normalize(cameraPosition-p);
       vec2 chartSample=chartWaterBed(p.xy);
-      float depth=max(0.,p.z-chartSample.x);
+      float signedDepth=p.z-chartSample.x;
+      float depth=max(0.,signedDepth);
       float shore=chartSample.y;
       float pixel=max(length(dFdx(p.xy)),length(dFdy(p.xy)));
       float sheltered=1.-smoothstep(27.,130.,shore);
@@ -214,9 +206,13 @@ export function buildVaderlandWaterMaterial({uniforms,chart,vertex,common,raceWa
       float longWater=mix(1.32,.13,sheltered)*swellEnvelope;
       float midWater=mix(1.32,.37,sheltered)*rippleEnvelope;
       vec2 bend=vec2(warp-.5,crossBend)*mix(3.3,6.7,sheltered);
-      vec2 slopes=waterSlope(p.xy,vec2(.94,.342),22.,.031*longWater,visualTime,pixel,bend.x+.72*bend.y)
-                 +waterSlope(p.xy,vec2(-.48,.877),8.6,.026*midWater,visualTime,pixel,bend.y-.63*bend.x)
-                 +waterSlope(p.xy,vec2(.843,-.538),3.4,.024*midWater,visualTime,pixel,2.9*(swellPatch-windPatch));
+      // Separated bearings and local wave packets break up the coherent
+      // crosswind bands which dominated the bay at grazing camera angles.
+      float crossing=mix(.28,.72,smoothstep(.26,.74,windPatch));
+      vec2 slopes=waterSlope(p.xy,vec2(.94,.342),22.,.024*longWater,visualTime,pixel,bend.x+.72*bend.y)
+                 +waterSlope(p.xy,vec2(-.27,.963),10.7,.021*midWater*crossing,visualTime,pixel,8.1*(swellPatch-.5)+bend.y)
+                 +waterSlope(p.xy,vec2(-.81,.587),7.3,.021*midWater*(1.-crossing),visualTime,pixel,6.5*(windPatch-.5)-bend.x)
+                 +waterSlope(p.xy,vec2(.843,-.538),3.4,.020*midWater,visualTime,pixel,2.9*(swellPatch-windPatch));
       slopes+=waterSlope(p.xy,vec2(.57,.822),1.12,.026*rippleEnvelope,visualTime,pixel,2.6*(windPatch-.5)+.4*bend.y)
              +waterSlope(p.xy,vec2(-.78,.626),.49,.016*rippleEnvelope,visualTime,pixel,1.9*(swellPatch-.5)-.72*bend.x);
       // Vary small surface facets independently of the swell direction.
@@ -259,8 +255,8 @@ export function buildVaderlandWaterMaterial({uniforms,chart,vertex,common,raceWa
       float nearShore=1.-smoothstep(21.,55.,shore);
       float edge=1.-smoothstep(.72,1.75,depth);
       float wash=noise2(p.xy*.19+vec2(.13,-.11)*visualTime);
-      float crestDepth=.46+.24*sin(visualTime*1.2+warp*8.)+.60*(wash-.5);
-      float breaker=1.-smoothstep(.09,.39,abs(depth-crestDepth));
+      float crestDepth=.34+.17*sin(visualTime*1.2+warp*8.+crossBend*3.6)+.38*(wash-.5);
+      float breaker=1.-smoothstep(.055,.24,abs(depth-crestDepth));
       float lace=noise2(p.xy*1.2-vec2(visualTime*.18,visualTime*.15));
       lace=mix(lace,.5,smoothstep(.12,.73,pixel));
       float outerWash=smoothstep(.32,.73,wash*.79+lace*.30);
@@ -270,9 +266,11 @@ export function buildVaderlandWaterMaterial({uniforms,chart,vertex,common,raceWa
       vec3 foamTint=vec3(.71,.81,.79)*mix(.96,.27,night)*(.73+.30*max(dot(norm,sun),0.));
       surfaceColor=mix(surfaceColor,foamTint,foam);
       alpha=mix(alpha,1.,foam*.88);
+      float edgeWidth=clamp(fwidth(signedDepth)*.45,.012,.16);
+      alpha*=mix(1.,smoothstep(-.035,edgeWidth,signedDepth),nearShore);
       ${raceWater?.colour??''}
       ${raceWater?'alpha=max(alpha,smoothstep(.08,.37,raceTex.r)*raceEdge*.96);':''}
-      if(p.z<chartSample.x-.08)discard;
+      if(signedDepth<-.08)discard;
       gl_FragColor=vec4(haze(surfaceColor),alpha);
       #include <colorspace_fragment>
     }`

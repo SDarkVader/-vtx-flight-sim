@@ -11,6 +11,9 @@ uniform sampler2D avenue_day : source_color, filter_linear_mipmap, repeat_enable
 uniform sampler2D avenue_night : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec3 storefronts[8];
 uniform int storefront_count;
+uniform vec3 iris_bollards[32];
+uniform int iris_bollard_count = 0;
+uniform vec4 iris_bollard_bounds;
 uniform int surface_kind; // 0 street, 1 footway, 2 runway, 3 Night Velocity.
 uniform float night_amount = 0.65;
 
@@ -69,6 +72,21 @@ vec3 storefront_bounce(vec3 ray, float wetness) {
 	return light;
 }
 
+vec3 iris_bollard_spill(vec3 pavement_normal) {
+	float level = smoothstep(0.025, 0.65, night_amount) * (0.84 + 0.16 * night_amount);
+	float spill = 0.0;
+	for (int i = 0; i < iris_bollard_count; i++) {
+		vec3 delta = iris_bollards[i] - site;
+		float distance2 = dot(delta, delta);
+		if (distance2 < 81.0) {
+			float incidence = max(0.0, dot(pavement_normal, delta) * inversesqrt(max(distance2, 0.000001)));
+			float reach = 1.0 - smoothstep(30.25, 81.0, distance2);
+			spill += incidence * reach / (5.0 + distance2);
+		}
+	}
+	return vec3(1.0, 0.58, 0.27) * (0.92 * level * spill);
+}
+
 void fragment() {
 	vec2 survey = vec2(site.x, -site.z);
 	vec2 uv = site.xz / 3.8;
@@ -114,6 +132,11 @@ void fragment() {
 		EMISSION = reflected * (grazed * (0.16 + wet * 0.52) + court * 0.068);
 		if (court > 0.001) {
 			EMISSION += storefront_bounce(reflect(-view, textured_normal), wet) * 0.84;
+		}
+		if (surface_kind == 0 && iris_bollard_count > 0 && night_amount > 0.025
+				&& all(greaterThanEqual(site.xz, iris_bollard_bounds.xy))
+				&& all(lessThanEqual(site.xz, iris_bollard_bounds.zw))) {
+			EMISSION += iris_bollard_spill(textured_normal);
 		}
 		if (race) {
 			float u = abs(UV.x);

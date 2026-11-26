@@ -900,7 +900,17 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
           for(int i=0;i<${fixtures.length};i++){
             vec3 delta=bollards[i]-roadPoint;vec3 L=normalize(delta),H=normalize(L+V);
             float lobe=pow(max(dot(N,H),0.),mix(220.,65.,rough));
-            litRoad+=vec3(1.,.48,.17)*(1.05+1.9*afterdark)*lobe/(1.+.013*dot(delta,delta));
+            float lampDistance2=dot(delta,delta);
+            litRoad+=vec3(1.,.48,.17)*(1.05+1.9*afterdark)*lobe/(1.+.013*lampDistance2);
+            ${fullRoad?`
+            // The same surveyed lens warms the asphalt from every view near its pole.
+            if(afterdark>0.&&lampDistance2<81.){
+              float incidence=max(dot(N,L),0.);
+              float reach=1.-smoothstep(30.25,81.,lampDistance2);
+              float level=smoothstep(.025,.65,afterdark)*(.84+.16*afterdark);
+              litRoad+=vec3(1.,.58,.27)*(.92*level*incidence*reach/(5.+lampDistance2));
+            }
+            `:''}
           }
         }
         ${court?`litRoad=meridianAfterRain(litRoad,roadPoint,V,N,reflected,rough,afterdark);`:''}

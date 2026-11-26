@@ -191,9 +191,11 @@ var stats: Dictionary = {}
 var detailed_city := false
 var _visual_environment: VaderlandEnvironment
 var _storefront_lights: Array = []
+var _iris_bollards := PackedVector3Array()
 var _authored_owned: Dictionary = {}
 var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
+var _finished_piers := {}
 var _twin_falls: VaderlandTwinFalls
 var _speedway: CathedralSpeedway
 var _traffic_lights: ShaderMaterial
@@ -235,6 +237,10 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 			return false
 	_step = 2.0 * _half / float(_grid - 1)
 	_storefront_lights = streets.get("parallax_court", {}).get("storefronts", [])
+	for lamp: Dictionary in streets.get("frontage", {}).get("lights", []):
+		var xyz: Array = lamp.get("xyz", [])
+		if lamp.get("site") == "frontage" and xyz.size() == 3:
+			_iris_bollards.append(to_scene(xyz))
 	stats = {
 		"world_id": str(world.get("id", "")),
 		"world_version": str(world.get("version", "")),
@@ -258,7 +264,7 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 	_build_terrain(world.get("runway", {}), cutout)
 	if not _build_cathedral_speedway(speedway):
 		return false
-	_add_water(world.get("harbour", {}))
+	_add_water(world)
 	_build_alpine_scenery(world)
 	_build_cirque_stage(world)
 	_build_runway(world.get("runway", {}))
@@ -747,7 +753,9 @@ func _height_at(p: Vector2) -> float:
 	return (1.0 - b) * float(first[col]) + (b - a) * float(second[col]) + a * float(second[col + 1])
 
 
-func _add_water(harbour: Dictionary) -> void:
+func _add_water(world: Dictionary) -> void:
+	var harbour: Dictionary = world.get("harbour", {})
+	_finished_piers = VaderlandWater.finished_piers(harbour, world.get("vaderland", {}))
 	if not harbour.has("origin") or not harbour.has("layout"):
 		return
 	var origin: Array = harbour["origin"]
@@ -755,6 +763,8 @@ func _add_water(harbour: Dictionary) -> void:
 	for chart in harbour["layout"].get("outer", []):
 		boundary.append(Vector2(float(origin[0]) + float(chart[0]), float(origin[1]) - float(chart[1])))
 	var indices := Geometry2D.triangulate_polygon(boundary)
+	if indices.is_empty():
+		return
 	var water := Triangles.new()
 	var height := float(harbour["waterLevelM"])
 	for index in range(0, indices.size(), 3):
@@ -767,7 +777,8 @@ func _add_water(harbour: Dictionary) -> void:
 			c = swap
 		water.add(_road_point(a, height, 0.0), _road_point(b, height, 0.0),
 			_road_point(c, height, 0.0), Color(0.085, 0.18, 0.24))
-	_water_material = VaderlandWater.material(harbour, 2.0 * _half, _visual_environment.get_night_amount())
+	_water_material = VaderlandWater.material(harbour, boundary, _heights, _half,
+		_visual_environment.get_night_amount(), _finished_piers)
 	_attach(water, "Surveyed coastal water", _water_material)
 
 
@@ -1033,6 +1044,7 @@ func _add_traffic(a: Vector2, b: Vector2, side: Vector2, elevated: bool, deck: f
 
 func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, replaced: Dictionary) -> void:
 	var batches: Dictionary = {}
+	var pier_finishes := Triangles.new()
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
 		if _speedway != null and _speedway.owns_obstacle(str(obstacle.get("id", ""))):
@@ -1063,6 +1075,10 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 			continue
 		if role == "deck" and kind == "cylinder":
 			continue
+		if role == "dock" and kind == "box" and _finished_piers.has(obstacle.get("id")):
+			_box(pier_finishes, centre, half, Color.WHITE)
+			stats["structure_count"] += 1
+			continue
 		var key := Vector2i(floori(centre.x / BUILDING_TILE_METRES), floori(centre.z / BUILDING_TILE_METRES))
 		if not batches.has(key):
 			batches[key] = Triangles.new()
@@ -1087,6 +1103,9 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 		var batch: Triangles = batches[tile]
 		_attach(batch, "Surveyed buildings %s" % tile, walls, layer)
 		stats["architecture_batches"] += 1
+	if not _finished_piers.is_empty():
+		_attach(pier_finishes, "Surveyed landing and marina pier finishes",
+			VaderlandWater.pier_material(_visual_environment.get_night_amount()), layer)
 	_add_trees(trees)
 
 
@@ -1323,7 +1342,7 @@ func _paint() -> StandardMaterial3D:
 
 
 func _surveyed_paving(kind: SurveyedSurfaces.Paving) -> ShaderMaterial:
-	return SurveyedSurfaces.paving(kind, _storefront_lights, _visual_environment.get_night_amount())
+	return SurveyedSurfaces.paving(kind, _storefront_lights, _visual_environment.get_night_amount(), _iris_bollards)
 
 
 func _attach(batch: Triangles, label: String, material: Material, layer: Node3D = null) -> void:

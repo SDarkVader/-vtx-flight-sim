@@ -36,6 +36,19 @@ test('optical bathymetry keeps the physical ENU lattice and identifies real shor
   texture.dispose();
 });
 
+test('an oblique chart edge retains its subcell distance',()=>{
+  const world=chartFixture();
+  for(const [vertex,height] of [[2,52],[3,44]]){
+    world.harbour.layout.outer[vertex][1]=world.harbour.origin[1]-height;
+  }
+  const {texture}=buildWaterChart(world);
+  const {data,width}=texture.image;
+  // World (0, 40) is below the line 0.04x + 48; the old rounded seeds marked it as shoreline.
+  const actual=data[2*(5+7*width)+1];
+  assert.ok(Math.abs(actual-8/Math.hypot(1,.04))<1e-5,actual);
+  texture.dispose();
+});
+
 test('charted optics preserves terrain occlusion, solver clock uniforms and the surveyed rapids hook',()=>{
   const chart=buildWaterChart(chartFixture());
   const waterClock={value:25};
