@@ -24,10 +24,15 @@ const FACADE_TEXTURES := {
 	"sky_photo": preload("res://world/facade_textures/sky-day.webp"),
 	"reflection_day": preload("res://world/facade_textures/avenue-reflection-day.webp"),
 	"reflection_night": preload("res://world/facade_textures/avenue-reflection-night.webp"),
+	"city_light_density": preload("res://world/environment_textures/meridian-city-density.png"),
 }
 const Cathedral = preload("res://world/cathedral.gd")
 const LAMP_POOL_SHADER = preload("res://world/lamp_pool.gdshader")
 const TRAFFIC_LIGHT_SHADER = preload("res://world/vaderland_traffic.gdshader")
+const TrafficVehicle = preload("res://world/vaderland_traffic_mesh.gd")
+const Entrances = preload("res://world/vaderland_entrances.gd")
+const RoofLighting = preload("res://world/vaderland_roof_lighting.gd")
+const MarketLife = preload("res://world/vaderland_market_life.gd")
 const TILE_CELLS := 80
 const ROAD_STEP := 12.0
 const TRAFFIC_LIMIT := 814
@@ -173,6 +178,9 @@ var _storefront_lights: Array = []
 var _authored_owned: Dictionary = {}
 var _water_material: ShaderMaterial
 var _traffic_lights: ShaderMaterial
+var _facade_material: ShaderMaterial
+var _roof_lighting: RoofLighting
+var _market_life: MarketLife
 var _scenery_tick := -1
 var _heights: Array = []
 var _grid := 0
@@ -231,6 +239,7 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 	_build_terminal(world)
 	_build_lantern_course(world)
 	_build_surveyed_planting(world)
+	_build_market_life(world)
 	if prepare_appearances:
 		if not _build_appearance_options(world, streets):
 			return false
@@ -239,6 +248,9 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 			return false
 	_build_market(streets.get("quarter", {}))
 	_build_roof_pads(streets.get("neighbourhoods", {}).get("pads", []))
+	_roof_lighting = RoofLighting.new()
+	add_child(_roof_lighting)
+	stats["roof_lighting"] = _roof_lighting.build(world, _height_at)
 	_build_city_traffic()
 	stats["build_ms"] = Time.get_ticks_msec() - started
 	for appearance_stats: Dictionary in _city_stats.values():
@@ -309,6 +321,7 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 		return facades["ids"]
 	var finish := ShaderMaterial.new()
 	finish.shader = FACADE_SHADER
+	_facade_material = finish
 	for sampler: String in FACADE_TEXTURES:
 		finish.set_shader_parameter(sampler, FACADE_TEXTURES[sampler])
 	for mesh: ArrayMesh in meshes:
@@ -317,6 +330,11 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 	var signs: ArrayMesh = facades["signs"]
 	if signs != null:
 		_attach_facade_mesh(signs, layer)
+	var entrances := Entrances.build(world.get("vaderland", {}).get("quarter", {}))
+	var entry_mesh: ArrayMesh = entrances["mesh"]
+	if entry_mesh != null:
+		_attach_facade_mesh(entry_mesh, layer)
+		stats["surveyed_entrances"] = entrances["count"]
 	stats["architecture_batches"] += meshes.size()
 	stats["surveyed_facades"] = facades["stats"]
 	return facades["ids"]
@@ -339,6 +357,12 @@ func set_simulation_time(sim_seconds: float) -> void:
 			_water_material.set_shader_parameter("scenery_time", sim_seconds)
 		if _traffic_lights != null:
 			_traffic_lights.set_shader_parameter("scenery_time", sim_seconds)
+		if _facade_material != null:
+			_facade_material.set_shader_parameter("scenery_clock", sim_seconds)
+		if _roof_lighting != null:
+			_roof_lighting.set_simulation_time(sim_seconds)
+		if _market_life != null:
+			_market_life.set_simulation_time(sim_seconds)
 		_scenery_tick = scenery_tick
 	if _vehicles == null:
 		return
@@ -355,9 +379,9 @@ func set_simulation_time(sim_seconds: float) -> void:
 		var direction := (b - a).normalized()
 		var elevation := _height_at(xy) + 0.77
 		if vehicle.has("deck"):
-			elevation = float(vehicle["deck"]) + 0.77
+			elevation = float(vehicle["deck"]) + 0.24 + TrafficVehicle.VEHICLE_ORIGIN_ABOVE_PAVEMENT
 		var pose := Transform3D(
-			Basis(Vector3.UP, atan2(direction.x, -direction.y)),
+			Basis.looking_at(Vector3(direction.x, 0.0, -direction.y)),
 			Vector3(xy.x, elevation, -xy.y)
 		)
 		_vehicles.set_instance_transform(index, pose)
@@ -396,6 +420,17 @@ func _build_surveyed_planting(world: Dictionary) -> void:
 	_authored_owned.merge(planting.owned_ids)
 	stats["surveyed_planting"] = planting.stats
 	add_child(planting)
+
+
+func _build_market_life(world: Dictionary) -> void:
+	var market := MarketLife.new()
+	if not market.build(world, _height_at):
+		market.free()
+		return
+	_authored_owned.merge(market.owned_ids)
+	stats["surveyed_market_life"] = market.stats
+	add_child(market)
+	_market_life = market
 
 
 func _build_terrain(runway: Dictionary) -> void:
@@ -1008,16 +1043,13 @@ func _build_city_lighting(layer: Node3D) -> void:
 
 func _build_city_traffic() -> void:
 	if not _traffic.is_empty():
-		var body := BoxMesh.new()
-		body.size = Vector3(1.85, 0.92, 4.40)
-		var paint := _paint()
-		paint.albedo_color = Color(0.25, 0.28, 0.32)
-		paint.roughness = 0.47
-		body.material = paint
+		var body := TrafficVehicle.build()
 		_vehicles = _new_instances(body, _traffic.size(), "Moving visual street traffic", true)
 		for index in range(_traffic.size()):
 			var hue := fposmod(float(index) * 0.269, 1.0)
-			_vehicles.set_instance_color(index, Color.from_hsv(hue, 0.22, 0.7))
+			var saturation := 0.23 + float(index % 4) * 0.05
+			var value := 0.25 + fposmod(float(index) * 0.739, 0.45)
+			_vehicles.set_instance_color(index, Color.from_hsv(hue, saturation, value))
 		stats["traffic_count"] = _traffic.size()
 		_build_traffic_lights()
 		set_simulation_time(0.0)

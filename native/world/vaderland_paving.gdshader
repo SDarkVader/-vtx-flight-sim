@@ -108,9 +108,9 @@ void fragment() {
 		vec3 reflected = skyline(reflect(-view, textured_normal), district * 0.59);
 		vec3 base = mix(COLOR.rgb * 0.41, vec3(0.086, 0.092, 0.108), district);
 		ALBEDO = base * (0.90 + grain * 0.34) * (1.0 - wet * 0.30);
-		ROUGHNESS = mix(0.70, 0.27, wet) + rough * 0.067;
-		SPECULAR = 0.40 + wet * 0.21;
-		METALLIC = 0.09 * wet;
+		ROUGHNESS = mix(0.70, 0.32, wet) + rough * 0.067;
+		SPECULAR = mix(0.40, 0.26, wet);
+		METALLIC = 0.025 * wet;
 		EMISSION = reflected * (grazed * (0.16 + wet * 0.52) + court * 0.068);
 		if (court > 0.001) {
 			EMISSION += storefront_bounce(reflect(-view, textured_normal), wet) * 0.84;

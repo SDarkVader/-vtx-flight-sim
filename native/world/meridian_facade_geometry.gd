@@ -36,8 +36,9 @@ class Batch:
 	var uv := PackedVector2Array()
 	var colors := PackedColorArray()
 	var attributes := PackedFloat32Array()
+	var envelopes := PackedFloat32Array()
 
-	func vertex(point: Vector3, normal: Vector3, wall: Vector2, tint: Color, data: Vector4) -> void:
+	func vertex(point: Vector3, normal: Vector3, wall: Vector2, tint: Color, data: Vector4, envelope: Vector4) -> void:
 		positions.append(point)
 		normals.append(normal)
 		uv.append(wall)
@@ -46,6 +47,10 @@ class Batch:
 		attributes.append(data.y)
 		attributes.append(data.z)
 		attributes.append(data.w)
+		envelopes.append(envelope.x)
+		envelopes.append(envelope.y)
+		envelopes.append(envelope.z)
+		envelopes.append(envelope.w)
 
 	func finish() -> ArrayMesh:
 		var arrays := []
@@ -55,8 +60,10 @@ class Batch:
 		arrays[Mesh.ARRAY_TEX_UV] = uv
 		arrays[Mesh.ARRAY_COLOR] = colors
 		arrays[Mesh.ARRAY_CUSTOM0] = attributes
+		arrays[Mesh.ARRAY_CUSTOM1] = envelopes
 		var mesh := ArrayMesh.new()
 		var flags := Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT
+		flags |= Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 		return mesh
 
@@ -100,6 +107,16 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 			parcels[parcel_id] = parcel
 
 	var batches := {}
+	var authored_extents := {}
+	for obstacle: Dictionary in obstacles:
+		var id: String = obstacle["id"]
+		var stack := _tower_stack(id)
+		if stack.is_empty() or excluded.has(id):
+			continue
+		var height: float = obstacle["center"][2]
+		var half_height: float = obstacle["half"][2]
+		var span: Vector2 = authored_extents.get(stack, Vector2(INF, -INF))
+		authored_extents[stack] = Vector2(minf(span.x, height - half_height), maxf(span.y, height + half_height))
 	var ids: Dictionary = result["ids"]
 	var kinds := {}
 	var geometry_groups := {"avenue": 0, "market": 0, "authored": 0}
@@ -154,7 +171,12 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 		var tenant := float(obstacle.get("tenancy", floorf(seed * 4.0)))
 		var shader_style := kind + 32 if group == "market" else kind
 		var style := Vector4(shader_style, tenant, seed, roof - datum)
-		_append_shell(batch, obstacle, centre, datum, tint, style, avenue, authored)
+		var stack := _tower_stack(id) if authored else ""
+		var span: Vector2 = authored_extents.get(stack,
+			Vector2(float(centre_world[2]) - float(half[2]), float(centre_world[2]) + float(half[2])))
+		var envelope := Vector4(span.x, span.y, 2.0 * maxf(half[0], half[1]),
+			_parcel_seed(stack) if not stack.is_empty() else seed)
+		_append_shell(batch, obstacle, centre, datum, tint, style, envelope, avenue, authored)
 		if batch.positions.size() > before:
 			ids[id] = true
 			kinds[kind] = int(kinds.get(kind, 0)) + 1
@@ -183,13 +205,23 @@ static func _parcel_seed(id: String) -> float:
 	return float(value) / 4294967296.0
 
 
+static func _tower_stack(id: String) -> String:
+	if id.begins_with("meridian-"):
+		var floor_marker := id.rfind("-floor-")
+		if floor_marker > 0 and id.substr(floor_marker + 7).is_valid_int():
+			return id.left(floor_marker)
+	if id.begins_with("parallax-wing-") and id.get_slice_count("-") >= 4:
+		return id.left(id.rfind("-"))
+	return ""
+
+
 static func _to_scene(point: Array) -> Vector3:
 	return Vector3(point[0], point[2], -point[1])
 
 
 static func _append_shell(
 	batch: Batch, obstacle: Dictionary, centre: Vector3, datum: float,
-	tint: Color, style: Vector4, avenue: bool, authored: bool
+	tint: Color, style: Vector4, envelope: Vector4, avenue: bool, authored: bool
 ) -> void:
 	var shell_kind: String = obstacle.get("kind", "")
 	var vertices: Array = obstacle.get("vertices", [])
@@ -212,6 +244,7 @@ static func _append_shell(
 		var projected := _wall_perimeter(vertices)
 		perimeter = projected[0]
 		wall = projected[1]
+		envelope.z = perimeter
 	elif use_round_uv:
 		for point: Array in vertices:
 			wall.append(atan2(float(point[1]) / maxf(0.001, half[1]), float(point[0]) / maxf(0.001, half[0])))
@@ -261,7 +294,7 @@ static func _append_shell(
 				elif absf(normal.x) > absf(normal.z):
 					along = -corners[index].z
 			var shaded_normal := average[index].normalized() if smooth and absf(normal.y) < 0.92 else normal
-			batch.vertex(point, shaded_normal, Vector2(along, height), tint, style)
+			batch.vertex(point, shaded_normal, Vector2(along, height), tint, style, envelope)
 
 
 static func _face_normal(corners: PackedVector3Array, face: Array) -> Vector3:

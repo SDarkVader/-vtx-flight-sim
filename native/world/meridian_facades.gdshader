@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, fog_disabled;
 
 #include "res://world/vaderland_haze.gdshaderinc"
+#include "res://world/vaderland_city_density.gdshaderinc"
 
 // The surveyed walls use the metre UVs and parcel data from market.js.
 // The photographed maps retain the browser renderer's colour space and atlas layout.
@@ -17,15 +18,20 @@ uniform sampler2D sky_photo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D reflection_day : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D reflection_night : source_color, filter_linear_mipmap, repeat_enable;
 
+// Simulation scenery time keeps recorded views repeatable.
+uniform float scenery_clock = 0.0;
+
 const float DUSK = 0.65;
 const vec3 SUN = vec3(-0.873, 0.186, -0.451);
 
 varying flat vec4 facade;
+varying flat vec4 building_envelope;
 varying vec3 site;
 varying vec3 survey_normal;
 
 void vertex() {
 	facade = CUSTOM0;
+	building_envelope = CUSTOM1;
 	site = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	survey_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
@@ -34,6 +40,21 @@ float room_hash(vec2 cell) {
 	vec3 p = fract(vec3(cell.xyx) * 0.1031);
 	p += dot(p, p.yzx + 33.33);
 	return fract((p.x + p.y) * p.z);
+}
+
+float room_activity(vec2 cell, float selector, float building_seed) {
+	// Only some tenancies change, at independent intervals with long fades.
+	if (selector < 0.80) {
+		return 1.0;
+	}
+	vec2 key = cell + vec2(building_seed * 127.0, building_seed * 211.0);
+	float phase = room_hash(key + vec2(17.0, 43.0));
+	float interval = mix(38.0, 104.0, phase);
+	float clock = scenery_clock / interval + phase * 7.0;
+	float turn = floor(clock);
+	float prior = room_hash(key + vec2(turn, turn * 0.61));
+	float next = room_hash(key + vec2(turn + 1.0, (turn + 1.0) * 0.61));
+	return mix(0.66, 1.10, mix(prior, next, smoothstep(0.82, 0.97, fract(clock))));
 }
 
 float ribbon(float coordinate, float period, float width) {
@@ -136,9 +157,18 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 
 	float floor_height = shop ? 7.85 : tower ? 3.72 : 3.48;
 	float bay_width = shop ? 3.34 : tower ? mix(2.55, 3.78, seed) : residence ? mix(3.05, 4.15, seed) : 4.34;
+	float perimeter = building_envelope.z;
+	float columns = max(1.0, round(perimeter / bay_width));
+	if (perimeter >= 4.0) {
+		bay_width = perimeter / columns;
+	}
 	vec2 pitch = vec2(bay_width, floor_height);
 	vec2 bays = vec2(u + seed * 13.0, height - (shop ? 0.0 : 7.85)) / pitch;
 	vec2 cell = floor(bays);
+	if (perimeter >= 4.0) {
+		// Corner-spanning survey UVs use the same bay and room at their seam.
+		cell.x = mod(cell.x, columns);
+	}
 	vec2 pattern = fract(bays);
 	float phase = floor(seed * 701.0);
 	float bank = room_hash(vec2(floor((cell.x + phase) / 3.0), cell.y) + vec2(phase, 13.0));
@@ -154,7 +184,10 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	float aa = clamp(footprint * 0.68, 0.018, 0.70);
 	float close_detail = 1.0 - smoothstep(0.86, 2.25, footprint);
 	float edge = pane_distance(pattern, low, high, pitch);
-	float pane = mix((high.x - low.x) * (high.y - low.y), smoothstep(-aa, aa, edge), close_detail);
+	float finished_floor = (cell.y + high.y) * floor_height + (shop ? 0.0 : 7.85);
+	float lintel = top - (shop ? 0.12 : 0.34);
+	float full_bay = step(0.0, cell.y) * step(finished_floor, lintel);
+	float pane = mix((high.x - low.x) * (high.y - low.y), smoothstep(-aa, aa, edge) * full_bay, close_detail);
 	float depth = shop ? 0.28 : tower ? 0.12 : brick ? 0.32 : 0.23;
 	vec3 tangent = normalize(vec3(normal.z, 0.00001, -normal.x));
 	vec2 parallax = vec2(dot(view, tangent), view.y);
@@ -211,6 +244,9 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	float level = shop ? mix(0.070, 1.10, smoothstep(0.18, 0.70, bank)) :
 		mix(0.002, 0.11 + 1.08 * room, occupied * occupied) * mix(1.0, 0.22, closed);
 	level *= mix(0.59, 1.48, floors);
+	if (!shop && close_detail > 0.35) {
+		level *= room_activity(cell, room, seed);
+	}
 	if (tower) {
 		level *= 1.0 + 1.05 * smoothstep(0.59, 0.84, exposure);
 	}
@@ -300,9 +336,28 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 	}
 	bool atrium = kind == 21;
 	vec2 pitch = kind == 12 ? vec2(3.10, 4.53) : atrium ? vec2(4.15) : vec2(2.35, 3.62);
-	vec2 cells = vec2(axis, height) / pitch;
-	float room = room_hash(floor(cells) + vec2(67.0, 41.0));
-	float bank = room_hash(floor(cells / vec2(3.0, 2.0)));
+	bool has_bounds = building_envelope.y > building_envelope.x + 1.0;
+	float seed = has_bounds ? building_envelope.w : facade.z;
+	float first_floor = 0.0;
+	float last_floor = 0.0;
+	if (has_bounds) {
+		float span = building_envelope.y - building_envelope.x;
+		first_floor = building_envelope.x + clamp(span * 0.020, 0.25, 1.0);
+		last_floor = building_envelope.y - clamp(span * 0.012, 0.29, 1.25);
+		float floors = max(1.0, round((last_floor - first_floor) / pitch.y));
+		pitch.y = (last_floor - first_floor) / floors;
+	}
+	float across = axis;
+	float vertical = height - first_floor;
+	vec2 cells = vec2(across, vertical) / pitch;
+	vec2 room_id = floor(cells);
+	vec2 room_dx = dFdx(cells);
+	vec2 room_dy = dFdy(cells);
+	float footprint = max(length(room_dx), length(room_dy));
+	float close_photo = 1.0 - smoothstep(0.21, 0.60, footprint);
+	float address = floor(seed * 371.0);
+	float room = room_hash(room_id + vec2(67.0 + address, 41.0));
+	float bank = room_hash(floor(room_id / vec2(3.0, 2.0)) + vec2(address, 73.0));
 	float occupied = smoothstep(0.29, 0.76, room * 0.48 + bank * 0.52);
 	vec3 lamp = mix(vec3(0.67, 0.85, 1.0), vec3(1.25, 0.77, 0.44), bank);
 	float angle = dot(view, normalize(vec3(normal.z, 0.00001, -normal.x)));
@@ -314,17 +369,28 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 	} else if (kind == 13) {
 		interior = sample_tiled(shops, vec2(axis / 18.0, (height - 29.4) / 10.7)) * 1.28;
 	} else {
-		vec2 uv = vec2(axis / 22.4, height / 28.96);
-		interior = sample_atlas(offices, fract(uv), dFdx(uv), dFdy(uv));
+		vec2 uv = vec2(axis / 22.4, vertical / 28.96);
+		interior = sample_atlas(offices, fract(uv), room_dx * pitch / vec2(22.4, 28.96),
+			room_dy * pitch / vec2(22.4, 28.96));
+		if (close_photo > 0.0) {
+			// Choose an actual room from the existing office photograph atlas.
+			vec2 atlas = vec2(4.0, 7.0);
+			vec2 tile = floor(vec2(bank, room) * atlas);
+			vec2 window = clamp(fract(cells) + vec2(angle, view.y) * 0.042, vec2(0.04), vec2(0.96));
+			vec3 photo = sample_atlas(offices, (tile + 0.08 + window * 0.84) / atlas,
+				room_dx * 0.84 / atlas, room_dy * 0.84 / atlas);
+			interior = mix(interior, photo, close_photo * 0.63);
+		}
 	}
+	float activity = close_photo > 0.35 && kind != 13 ? room_activity(room_id, room, seed) : 1.0;
 	vec3 glass = vec3(0.010, 0.017, 0.030) + reflection * vec3(0.51, 0.69, 1.0) * (0.20 + 0.42 * fresnel)
 		+ tint * vec3(0.12, 0.16, 0.21);
-	glass += interior * lamp * (0.28 + occupied * 1.38) * (1.0 - 0.53 * fresnel);
+	glass += interior * lamp * (0.28 + occupied * 1.38 * activity) * (1.0 - 0.53 * fresnel);
 	if (kind == 12) {
 		// Parallax glazing receives coloured sky, occupied bays and the warm inner ceiling reveal.
 		float ceiling = exp(-34.0 * abs(fract(cells.y) - 0.88));
 		glass = vec3(0.008, 0.016, 0.029) + reflection * vec3(0.39, 0.57, 0.94) * (0.20 + 0.44 * fresnel);
-		glass += interior * lamp * (0.12 + occupied * 1.16) * (1.0 - 0.62 * fresnel);
+		glass += interior * lamp * (0.12 + occupied * 1.16 * activity) * (1.0 - 0.62 * fresnel);
 		glass += vec3(1.18, 0.66, 0.29) * occupied * ceiling * 0.16;
 	} else if (atrium) {
 		glass = interior * vec3(1.26, 0.91, 0.62) * (0.90 + DUSK * 0.38)
@@ -334,24 +400,36 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 		// panes retain coloured glass and the rooms that are open stay distinct.
 		float floor_light = smoothstep(0.32, 0.83, room * 0.50 + bank * 0.67);
 		vec3 window_lamp = mix(vec3(0.57, 0.79, 1.18), vec3(1.16, 0.74, 0.45), bank);
-		vec3 blue_glass = reflection * vec3(0.31, 0.48, 0.87);
+		vec3 pane_tint = seed < 0.23 ? vec3(0.38, 0.55, 0.97) :
+			seed < 0.49 ? vec3(0.55, 0.63, 1.0) :
+			seed < 0.74 ? vec3(0.64, 0.77, 0.94) : vec3(0.53, 0.75, 0.81);
+		vec3 blue_glass = reflection * pane_tint;
 		vec3 photographed = interior * (1.20 + direct * 0.43);
-		vec3 daylight = photographed * vec3(0.61, 0.74, 0.98) + blue_glass * (0.09 + fresnel * 0.17);
-		vec3 unlit = photographed * vec3(0.08, 0.17, 0.37);
-		vec3 room_light = photographed * (0.56 + 2.15 * floor_light) * window_lamp;
+		vec3 daylight = photographed * (0.31 + pane_tint * 0.64) + blue_glass * (0.09 + fresnel * 0.17);
+		vec3 unlit = photographed * pane_tint * vec3(0.18, 0.25, 0.39);
+		vec3 room_light = photographed * (0.56 + 2.15 * floor_light) * window_lamp * activity;
 		vec3 occupied_rooms = mix(unlit, room_light, smoothstep(0.08, 0.53, floor_light));
-		glass = vec3(0.006, 0.012, 0.026) + mix(daylight, occupied_rooms, DUSK) * 0.85
+		vec3 pane_body = pane_tint * vec3(0.014, 0.022, 0.041);
+		glass = pane_body + mix(daylight, occupied_rooms, DUSK) * 0.85
 			+ blue_glass * (0.10 + fresnel * 0.14) + tint * vec3(0.014, 0.026, 0.054);
 	}
-	float frame = max(ribbon(axis, pitch.x, kind == 12 ? 0.10 : 0.068),
-		ribbon(height, pitch.y, kind == 12 ? 0.20 : 0.15));
+	float frame = max(ribbon(across, pitch.x, kind == 12 ? 0.10 : 0.068),
+		ribbon(vertical, pitch.y, kind == 12 ? 0.20 : 0.15));
 	float fins = ribbon(axis, pitch.x * 4.0, 0.12);
 	vec3 surround = sample_tiled(ceramic, vec2(axis, height) / 2.8) * (0.28 + 0.41 * direct);
 	vec3 frame_finish = (atrium ? vec3(0.028, 0.041, 0.053) : vec3(0.035, 0.042, 0.055))
 		+ surround * vec3(0.46, 0.33, 0.26);
 	glass = mix(glass, frame_finish, frame * 0.86);
 	glass = mix(glass, surround * vec3(1.08, 0.91, 0.75) + reflection * 0.10, fins * 0.70);
-	glass += lamp * ribbon(height, kind == 12 ? 13.59 : 28.96, 0.104) * 0.26;
+	glass += lamp * ribbon(vertical, pitch.y * (kind == 12 ? 3.0 : 8.0), 0.104) * 0.26;
+	if (has_bounds) {
+		// Glazing stops at the structural apron and eave even on sloping panels.
+		float edge_aa = clamp(fwidth(height) * 0.63, 0.035, 0.65);
+		float sky_band = smoothstep(-edge_aa, edge_aa, min(height - first_floor, last_floor - height));
+		vec3 solid = tint * vec3(0.22, 0.27, 0.38) * (0.64 + surround * 0.46)
+			+ reflection * vec3(0.08, 0.12, 0.18);
+		glass = mix(solid, glass, sky_band);
+	}
 	return glass;
 }
 
@@ -393,6 +471,10 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	float opening = smoothstep(0.11, 0.18, bay.x) * (1.0 - smoothstep(0.85, 0.92, bay.x))
 		* smoothstep(0.11, 0.22, bay.y) * (1.0 - smoothstep(0.83, 0.93, bay.y));
 	float rooms = shop ? 0.94 : mix(0.12, 0.91, smoothstep(0.22, 0.76, room));
+	float footprint = max(fwidth(wall.x), fwidth(wall.y));
+	if (!shop && footprint < 1.4) {
+		rooms *= room_activity(floor(wall / vec2(7.15, 3.53)), room, seed);
+	}
 	vec3 daylight = photo * (0.85 + 0.64 * direct) + reflection * (0.026 + fresnel * 0.105);
 	vec3 evening = photo * (shop ? 0.33 : 0.17) + vec3(0.014, 0.024, 0.037)
 		+ opening * (photo * (shop ? 1.78 : 1.48) * lamp * rooms + reflection * (0.14 + 0.32 * fresnel));
@@ -422,5 +504,8 @@ void fragment() {
 	} else {
 		surface = landmark_surface(normal, view, fresnel, reflection, COLOR.rgb);
 	}
-	ALBEDO = vtx_aerial_haze(surface, site, CAMERA_POSITION_WORLD, DUSK);
+	vec4 neighbouring_light = vtx_city_light_at(vec2(site.x, -site.z));
+	vec3 local_temperature = mix(vec3(1.0), vec3(0.91) + neighbouring_light.rgb * 0.18,
+		smoothstep(0.04, 0.65, neighbouring_light.a) * 0.66);
+	ALBEDO = vtx_aerial_haze(surface * local_temperature, site, CAMERA_POSITION_WORLD, DUSK);
 }
