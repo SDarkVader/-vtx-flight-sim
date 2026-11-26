@@ -10,7 +10,9 @@ export function avenueParcel(o) {
 export function parcelSeed(id) {
   let value = 2166136261;
   for (let i = 0; i < id.length; i++) value = Math.imul(value ^ id.charCodeAt(i), 16777619);
-  return (value >>> 0) / 4294967296;
+  const seed = (value >>> 0) / 4294967296;
+  // The ward range travels in the existing batch attribute with the original parcel seed.
+  return /^ward-\d+-\d+-\d+$/.test(id) ? 2 + seed : seed;
 }
 
 // Real perimeter lengths keep the same width of glazing on a flat elevation and around a rounded corner.
@@ -57,7 +59,10 @@ export function avenueMaterial(uniforms, common) {
       attribute vec4 building; attribute vec2 metres; attribute float roofHeight;
       varying vec4 use; varying vec2 wall; varying float top; varying vec3 p,n;
       void main(){
-        p=position; n=normal; use=building; wall=metres; top=roofHeight;
+        float ward=step(2.,building.z);
+        p=position; n=normal; wall=metres; top=roofHeight;
+        // Ward shells use the default tenancy, which is derived from the packed seed.
+        use=vec4(building.x,building.y-8.*ward,building.z-2.*ward,ward);
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
     fragmentShader:common+cityWindowDetail+`
@@ -171,6 +176,32 @@ export function avenueMaterial(uniforms, common) {
           float bank=hash(vec2(floor((id.x+phase)/3.),id.y)+vec2(phase,13.));
           float room=hash(id+vec2(13.2+phase,phase*.73+19.));
           float floorGroup=hash(vec2(floor(id.x/5.),floor(id.y/3.))+vec2(phase,8.3));
+          bool wardTower=surveyedPresentation && tower && use.w>.5;
+          float wardView=0.,wardPanel=0.,wardOccupancy=0.,wardWarmth=0.,wardFinish=0.;
+          if(wardTower){
+            // Existing window bays and floor heights bound the service cores and transfer decks.
+            // The same perimeter coordinates carry each finish around surveyed corners.
+            float towerStyle=floor(fract(seed*47.681+.17)*3.);
+            float wingWidth=5.+towerStyle*2.;
+            float column=id.x+floor(seed*23.);
+            float wing=floor(column/wingWidth);
+            float wingSeed=hash(vec2(wing,phase+31.));
+            float deckHeight=4.+towerStyle;
+            float storey=id.y+floor(seed*7.);
+            float deck=floor(storey/deckHeight);
+            wardOccupancy=hash(vec2(wing+phase,deck+47.));
+            wardWarmth=clamp((towerStyle+.32)/2.60+.52*(wingSeed-.5)+.20*(wardOccupancy-.5),.04,.96);
+            wardFinish=clamp(.19+.25*towerStyle+.29*(wingSeed-.5),.04,.94);
+            vec3 view=cameraPosition-p;
+            wardView=smoothstep(55.*55.,260.*260.,dot(view,view));
+
+            float stackBays=towerStyle==0.?2.:1.;
+            float core=float(mod(column,wingWidth)<stackBays && wingSeed>.17);
+            float transfer=float(towerStyle>.5 && mod(storey,deckHeight)==0. &&
+                                  wingSeed>.40 && wardOccupancy<.62);
+            float lastFloor=floor((top-7.85)/floorH+.5)-1.;
+            wardPanel=max(core,transfer)*float(id.y>=1. && id.y<lastFloor);
+          }
           float venue=shop?courtGlow*(1.-smoothstep(100.,152.,length((p.xy-vec2(63.,2370.))*vec2(1.45,1.)))):0.;
           float closed=step(.94,room)*float(residence);
           float pier=(tower?.049:shop?mix(.052,.084,venue):brick?.19:residence?.141:.086)+closed*.13;
@@ -206,6 +237,7 @@ export function avenueMaterial(uniforms, common) {
             interior=mix(interior,afterHours,venue);
           }
           float exposure=.61*bank+.25*room+.14*floorGroup;
+          if(wardTower)exposure=mix(exposure,.75*wardOccupancy+.25*exposure,wardView*.84);
           // Fewer rooms are occupied away from the busy core (unchanged where occupancy is 1).
           float occupancy=occupancyAt(p.xy);
           // In the v33 night city some whole blocks are dark: closed offices, more of them after dusk.
@@ -223,7 +255,7 @@ export function avenueMaterial(uniforms, common) {
           level*=mix(.59,1.48,floorGroup);
           level*=mix(.35,1.,occupancy);
           float bright=shop?max(.2,bank):smoothstep(.66,.84,exposure);
-          level*=1.+dark*bright*(shop?.23:1.48);
+          level*=1.+dark*bright*(shop?.23:mix(1.48,.56,wardView));
 
           vec3 amber=mix(vec3(1.14,.48,.17),vec3(1.28,.79,.43),room);
           vec3 neutral=mix(vec3(.63,.85,1.17),vec3(1.02,.98,.86),room);
@@ -234,6 +266,10 @@ export function avenueMaterial(uniforms, common) {
           vec3 districtLamp=bank<.23?vec3(.53,.92,1.14):bank<.50?vec3(1.25,.59,.32):
                             bank<.72?vec3(1.09,1.02,.78):bank<.88?vec3(.80,1.11,.91):vec3(1.21,.81,.79);
           lamp=mix(lamp,districtLamp,district*nightfall*(.35+.50*floorGroup)*(1.-venue*.4));
+          if(wardTower){
+            vec3 stackLamp=mix(vec3(.64,.80,1.12),vec3(1.26,.69,.30),wardWarmth);
+            lamp=mix(lamp,stackLamp,.37+.51*wardView);
+          }
           level*=mix(1.,mix(.48,1.22,smoothstep(.33,.74,exposure)),district*.57);
           float blinds=room>.72&&inside.y>1.-(room-.70)*2.45?.40:1.;
           float ceiling=exp(-pow((inside.y-.88)/.13,2.))*(1.-.89*venue);
@@ -292,8 +328,23 @@ export function avenueMaterial(uniforms, common) {
             if(!shop&&distant>.0){
               float paneArea=(hi.x-lo.x)*(hi.y-lo.y);
               vec3 shell=cityWindowDistantShell(vec2(u,h),seed,body*light,refl,paneArea,occupancy,nightfall);
+              if(wardTower){
+                vec3 stackWindow=refl*vec3(.18,.24,.35)+vec3(.014,.020,.032);
+                stackWindow+=lamp*.16*nightfall*occupancy*smoothstep(.24,.79,wardOccupancy);
+                shell=mix(shell,mix(body*light,stackWindow,paneArea),wardView*.74);
+              }
               c=mix(c,shell,distant);
             }
+          }
+          if(wardTower){
+            // Opaque steel occupies entire bays. Faint folds stay visible close to the wall.
+            vec3 steel=mix(vec3(.045,.071,.101),vec3(.181,.101,.061),wardFinish);
+            float fold=ribbon(u+seed*13.,bayW,.034);
+            float steelFloor=ribbon(h-7.85,floorH,.055);
+            vec3 core=steel*(.77+.38*metal)*(light+vec3(.15,.17,.21)*nightfall);
+            core+=refl*(.14+.25*fres)*mix(vec3(.72,.87,1.12),vec3(1.07,.84,.64),wardFinish);
+            core*=1.-.33*fold-.27*steelFloor;
+            c=mix(c,core,wardPanel);
           }
           float belt=h-(shop?6.63:top-.78);
           float spine=abs(fract((u+seed*4.)/(tower?18.4:32.)+.5)-.5)*(tower?18.4:32.);

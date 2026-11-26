@@ -38,6 +38,7 @@ import {cityDensity,DENSITY_BOUNDS} from './city-density.js';
 import {buildAlpineResort} from './alpine-resort.js';
 import {meridianStreets} from './meridian-streets.js';
 import {cityRoadJunctions,mitredRoadEdges} from './road-junctions.js';
+import {meridianWetRoad} from './meridian-wet-road.js';
 import {hasVaderland33Layout,presentationVersion} from './presentation-version.js';
 import {buildPlaygroundsScenery,playgroundsFeatures} from './playgrounds.js';
 
@@ -797,13 +798,14 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
       if(district)Object.assign(shader.uniforms,{roadSky:uniforms.clouds,roadStone:uniforms.paving});
       if(surveyed)Object.assign(shader.uniforms,{asphaltMap:uniforms.asphaltColor,normalRoad:uniforms.asphaltNormal,roughRoad:uniforms.asphaltRough,
         skyDay:uniforms.daySky,skyNight:uniforms.nightSky,afterdark:uniforms.night,bollards:{value:fixtures.map(l=>new THREE.Vector3(...l.xyz))}});
-      shader.vertexShader='attribute float streetLight,roadSurfaceWeight;varying float roadLight,roadSurface;varying vec3 roadPoint;\n'+
-        shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPoint=position;roadLight=streetLight;roadSurface=roadSurfaceWeight;');
+      shader.vertexShader='attribute float streetLight,roadSurfaceWeight;varying float roadLight,roadSurface;varying vec3 roadPoint,roadUp;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPoint=position;roadLight=streetLight;roadSurface=roadSurfaceWeight;roadUp=normal;');
       shader.fragmentShader=(surveyed?'uniform sampler2D asphaltMap,normalRoad,roughRoad,skyDay,skyNight;uniform float afterdark;uniform vec3 bollards['+fixtures.length+'];':'')+
         (court?meridianRain(court.storefronts.length,fullRoad):'')+
+        (surveyed&&fullRoad?meridianWetRoad:'')+
         (roadLighting?'uniform sampler2D streetSpill;uniform vec4 spillBounds;uniform float spillStrength;':'')+
         (district?'uniform sampler2D roadSky;uniform sampler2D roadStone;':'')+
-        'uniform sampler2D streetDensity;uniform vec4 streetBounds;uniform float streetNight;varying float roadLight,roadSurface;varying vec3 roadPoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        'uniform sampler2D streetDensity;uniform vec4 streetBounds;uniform float streetNight;varying float roadLight,roadSurface;varying vec3 roadPoint,roadUp;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         float bore=smoothstep(2898.,2915.,roadPoint.x)*(1.-smoothstep(3485.,3502.,roadPoint.x))*(1.-smoothstep(10.75,13.,abs(roadPoint.y+4350.)));
         float bay=.5+.5*cos((roadPoint.x-2900.)*.392699);
@@ -832,10 +834,19 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
         `:'diffuseColor.rgb=mix(diffuseColor.rgb,grit+sheen*(1.-bore),asphalt);'}`:''}
         ${surveyed?`
         vec2 roadUV=roadPoint.xy/4.04;vec3 grainColor=texture2D(asphaltMap,roadUV).rgb;
-        vec3 N=texture2D(normalRoad,roadUV).rgb*2.-1.;
-        float rough=texture2D(roughRoad,roadUV).r;N=normalize(vec3(N.xy*.40,1.));
+        vec3 bump=texture2D(normalRoad,roadUV).rgb*2.-1.;
+        float rough=texture2D(roughRoad,roadUV).r;
+        ${fullRoad?`
+        bool streetFinish=abs(roadLight)>.5;
+        vec3 N=streetFinish?normalize(roadUp+vec3(bump.xy*.11,0.)):normalize(vec3(bump.xy*.40,1.));
+        vec2 direction=meridianRoadSky(reflect(-V,N));
+        vec2 dx=dFdx(direction),dy=dFdy(direction);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+        vec3 reflected=mix(textureGrad(skyDay,direction,dx,dy).rgb,textureGrad(skyNight,direction,dx,dy).rgb,afterdark);
+        `:`
+        vec3 N=normalize(vec3(bump.xy*.40,1.));
         vec3 mirror=reflect(-V,N);vec2 direction=vec2(fract(atan(mirror.y,mirror.x)/6.283185),clamp(asin(max(mirror.z,0.))*.63662,.001,.999));
         vec3 reflected=mix(texture2D(skyDay,direction).rgb,texture2D(skyNight,direction).rgb,afterdark);
+        `}
         float grazing=pow(1.-max(0.,dot(V,N)),3.4);
         vec3 litRoad=grainColor*mix(vec3(.65,.69,.76),vec3(.060,.093,.18),afterdark)+reflected*grazing*(.80-.50*rough);
         ${fullRoad?`
@@ -847,6 +858,10 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
         base*=mix(vec3(.94,1.02,1.13),vec3(.70,.76,.90),afterdark);
         float satin=.18+.27*(1.-rough)*mix(.74,1.,wear);
         litRoad=base+reflected*grazing*satin;
+        if(streetFinish){
+          vec3 aggregate=mix(grainColor,stone,.34);
+          litRoad=meridianWetFinish(diffuseColor.rgb,aggregate,wear,dot(N,V),reflected,rough,afterdark);
+        }
         `:''}
         if(abs(roadPoint.x-1000.)<180.&&abs(roadPoint.y+351.)<86.){
           for(int i=0;i<${fixtures.length};i++){
@@ -873,8 +888,23 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
           vec2 uvSpill=(roadPoint.xy-spillBounds.xy)/spillBounds.zw;
           if(all(greaterThan(uvSpill,vec2(0.)))&&all(lessThan(uvSpill,vec2(1.)))){
             vec3 lamp=texture2D(streetSpill,uvSpill).rgb*${streetLightRange}*spillStrength;
-            float response=roadSurface<-.5?(roadSurface<-1.5?.28:.60):1.;
+            float response=roadSurface<-.5?(roadSurface<-1.5?.28:.60):.49;
             diffuseColor.rgb+=lamp*response;
+            if(roadSurface>.01){
+              // Project the viewing ray toward the emitter chart at the normal lamp height.
+              // The chart keeps its diffuse footprint and projected head in separate channels.
+              vec3 view=normalize(cameraPosition-roadPoint);
+              float incidence=max(.010,dot(view,normalize(roadUp)));
+              float rayLength=min(117.,9.5/incidence);
+              vec2 reflectedUV=uvSpill-view.xy*rayLength/spillBounds.zw;
+              if(all(greaterThan(reflectedUV,vec2(0.)))&&all(lessThan(reflectedUV,vec2(1.)))){
+                vec4 head=texture2D(streetSpill,reflectedUV);
+                vec3 tint=mix(vec3(.84,.82,.78),head.rgb/max(.17,max(head.r,max(head.g,head.b))),.44);
+                float spread=.63+.37*pow(1.-clamp(incidence,0.,1.),3.);
+                float reaches=smoothstep(.047,.105,incidence);
+                diffuseColor.rgb+=tint*(.21*head.a*spread*reaches*spillStrength);
+              }
+            }
           }
         }`:''}
       `);
@@ -1537,7 +1567,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
   const ready=Promise.all([optics?.ready,departments?.ready,cityReflections,courtInteriors,mudReady,...(w.vaderland.quarter?[texture('streetFronts','./meridian-street-frontages.webp',true,false)]:[]),...(departments?[...['offices','shops','paving'].map(k=>texture(k,'./meridian-'+k+'.webp',true,true)),texture('metalPlate','./meridian-metal.webp',true,true)]:[]),texture('clouds','./alpine-dusk.jpg',true,false),
     ...(w.vaderland.arrivals?[texture('lounge','./meridian-lounge.webp',true,true),texture('forecourtLight','./terminal-light.png',false,false),
       ...['spruce','linden','pine'].map((name,i)=>texture('tree'+i,'./meridian-'+name+'.webp',true,false)),
-      buildTerminal(group,w,uniforms,common)]:[]),
+      buildTerminal(group,w,uniforms,common,options.terminalConcoursePreview===true)]:[]),
     texture('reliefLight','./'+reliefFile,false,false),texture('upland','./upland.jpg',true,true),
     ...(w.version==='4'?[texture('civic','./civic-ground.png',false,false)]:[]),
     ...(newest?[texture('civic','./civic-meridian.png',false,false),texture('granite','./gneiss.jpg',true,true)]:[])]);

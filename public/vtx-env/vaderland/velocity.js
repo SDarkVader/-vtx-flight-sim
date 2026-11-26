@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {meridianRain} from './parallax-court.js';
 import {hasVaderland33Layout} from './presentation-version.js';
+import {meridianWetRoad} from './meridian-wet-road.js';
 
 // Arc length and cross-track position follow the same centreline as the native timer.
 // Clipping each section against the actual terrain keeps the racing surface continuous over crests.
@@ -67,6 +68,7 @@ export function buildNightVelocity(group, world, ground, uniforms) {
       uniform float night,blueHour,cityReflectionReady;varying vec3 lights[4];varying vec2 road;varying vec3 wp,up;
       ${continuous?'varying vec3 nextLights[4];varying float blend;':''}
       ${court?meridianRain(court.storefronts.length,continuous):''}
+      ${continuous?meridianWetRoad:''}
       float stripe(float d,float halfWidth){float w=max(.006,fwidth(d));return 1.-smoothstep(halfWidth-w*.48,halfWidth+w*.52,abs(d));}
       vec3 fixture(vec3 source,vec3 N,vec3 V,float rough,vec3 color){
         vec3 delta=source-wp,L=normalize(delta),H=normalize(V+L);
@@ -86,14 +88,15 @@ export function buildNightVelocity(group, world, ground, uniforms) {
         rough=mix(rough,texture2D(asphaltRough,seams).r,.43);
         `:''}
         vec3 N=normalize(up+vec3(n.xy*${continuous?'.16':'.31'},0.));vec3 R=reflect(-V,N);
-        vec2 sky=vec2(fract(atan(R.y,R.x)/6.2831853),clamp(asin(max(0.,R.z))*.63662,.001,.999));
+        vec2 sky=${continuous?'meridianRoadSky(R)':'vec2(fract(atan(R.y,R.x)/6.2831853),clamp(asin(max(0.,R.z))*.63662,.001,.999))'};
         vec2 ds=dFdx(sky),dt=dFdy(sky);ds.x-=floor(ds.x+.5);dt.x-=floor(dt.x+.5);
         vec3 reflected=mix(textureGrad(daySky,sky,ds,dt).rgb,textureGrad(nightSky,sky,ds,dt).rgb,night);
-        vec3 c=texture2D(asphaltColor,uv).rgb*mix(vec3(.66,.71,.81),vec3(.105,.135,.19),night);
+        vec3 aggregate=texture2D(asphaltColor,uv).rgb;
         ${continuous?`
         vec2 wear=vec2(wp.x*.79+wp.y*.61,-wp.x*.61+wp.y*.79)/19.6;
         vec3 roadGrain=texture2D(asphaltColor,wear*.69+vec2(.67,.21)).rgb;
-        c*=.84+.46*clamp(roadGrain*3.5,vec3(0.),vec3(1.));
+        float polish=texture2D(asphaltRough,wear).r;
+        aggregate=mix(aggregate,roadGrain,.34);
         `:''}
         if(cityReflectionReady>.5){
           float district=1.-smoothstep(500.,1550.,distance(wp.xy,vec2(-12.,2328.)));
@@ -101,14 +104,16 @@ export function buildNightVelocity(group, world, ground, uniforms) {
           vec2 dx=dFdx(uvCity),dy=dFdy(uvCity);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
           vec3 skyline=mix(textureGrad(cityDayReflection,uvCity,dx,dy).rgb,
                            textureGrad(cityNightReflection,uvCity,dx,dy).rgb,night);
-          reflected=mix(reflected,skyline*(1.+blueHour*.16),district*(.88-rough*.18));
+          reflected=mix(reflected,skyline*(1.+blueHour*.16),district*${continuous?'(.42-rough*.15)':'(.88-rough*.18)'});
         }
-        c+=reflected*pow(1.-max(0.,dot(N,V)),3.)*(.64-.36*rough);
+        vec3 c=${continuous
+          ?'meridianWetFinish(vec3(.047,.055,.069),aggregate,polish,dot(N,V),reflected,rough,night)'
+          :'aggregate*mix(vec3(.66,.71,.81),vec3(.105,.135,.19),night)+reflected*pow(1.-max(0.,dot(N,V)),3.)*(.64-.36*rough)'};
         for(int j=0;j<4;j++){
           vec3 color=j<2?vec3(.64,.30,.82):vec3(.22,.76,.99);
           vec3 local=fixture(lights[j],N,V,rough,color);
           // Adjacent surveyed sections share the same lighting at the common edge.
-          c+=${continuous?'mix(local,fixture(nextLights[j],N,V,rough,color),smoothstep(0.,1.,blend))':'local'};
+          c+=${continuous?'mix(local,fixture(nextLights[j],N,V,rough,color),smoothstep(0.,1.,blend))*.68':'local'};
         }
         ${court?`c=meridianAfterRain(c,wp,V,n,reflected,rough,night);`:''}
         float u=abs(road.x),s=road.y;

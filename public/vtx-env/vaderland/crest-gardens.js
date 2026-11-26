@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {leafyCluster} from './parallax-court.js';
 import {pavingJoints} from './paving-joints.js';
+import {hasVaderland33Layout} from './presentation-version.js';
 
 const vertex='varying vec3 p,n;void main(){p=position;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}';
 
@@ -99,6 +100,84 @@ function lowMist(root,cells,uniforms){
   return patch;
 }
 
+function buildFluteWalk(root,ground,surface){
+  // Pick up the surveyed west border walk then curve into the open viewing bay.
+  const nodes=[[-228.30,2188],[-227.92,2185.8],[-225.64,2182.3],[-223.72,2177.9],
+    [-223.7,2173.2],[-226.13,2169.2],[-230.3,2166.1]];
+  const curve=new THREE.CatmullRomCurve3(nodes.map(([x,y])=>new THREE.Vector3(x,y,0)));
+  const triangles=[],plants=[];
+  const makePoint=(x,y,kind,edge)=>({x,y,a:[kind,edge]});
+  const steps=Math.ceil(curve.getLength()/.6);
+  let previous;
+  for(let k=0;k<=steps;k++){
+    const t=k/steps, p=curve.getPointAt(t), direction=curve.getTangentAt(t);
+    const half=1.4*(1+.10*Math.sin(Math.PI*t))+1.15*THREE.MathUtils.smoothstep(t,.57,.95);
+    const edge=[-1,1].map(side=>makePoint(p.x-side*direction.y*half,p.y+side*direction.x*half,0,side));
+    if(previous)triangles.push([previous[0],edge[0],previous[1]],[previous[1],edge[0],edge[1]]);
+    previous=edge;
+    if(k===steps){
+      const hub=makePoint(p.x,p.y,0,0);
+      let start=edge[1];
+      for(let j=1;j<=16;j++){
+        const angle=j*Math.PI/16, side=Math.cos(angle), forward=Math.sin(angle);
+        const end=makePoint(p.x+(forward*direction.x-side*direction.y)*half,
+          p.y+(forward*direction.y+side*direction.x)*half,0,1);
+        triangles.push([hub,start,end]);start=end;
+      }
+    }
+  }
+  const beds=[[-216.9,2176.5,4.7,1.76,1.13],[-217.9,2166.3,4.1,1.55,.25],[-236.7,2160.5,3.6,1.35,.44]];
+  for(const [seed,[x,y,a,b,angle]] of beds.entries()){
+    const c=Math.cos(angle),s=Math.sin(angle),hub=makePoint(x,y,1,0);
+    const plan=(theta,r)=>{
+      const u=a*Math.cos(theta)*r,v=b*Math.sin(theta)*r;
+      return [x+u*c-v*s,y+u*s+v*c];
+    };
+    const rim=Array.from({length:32},(_,i)=>{
+      const theta=i*Math.PI/16,wave=1+.064*Math.sin(theta*3+seed)+.035*Math.cos(theta*5-seed);
+      return makePoint(...plan(theta,wave),1,1);
+    });
+    for(let j=0;j<rim.length;j++)triangles.push([hub,rim[j],rim[(j+1)%rim.length]]);
+    const count=Math.ceil(a*b*2.5);
+    for(let i=0;i<count;i++){
+      const yaw=i*2.39996323+seed*.76,extent=.74*Math.sqrt((i+.35)/count);
+      plants.push({xy:plan(yaw,extent),yaw,seed,i});
+    }
+  }
+  const draped=ground.drapeTriangles(triangles,{offset:.027});
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(draped.pos,3));
+  geo.setAttribute('normal',new THREE.Float32BufferAttribute(draped.nor,3));
+  geo.setAttribute('treatment',new THREE.Float32BufferAttribute(draped.att,2));
+  const walkVertex=vertex.replace('varying vec3 p,n;','attribute vec2 treatment;varying vec2 floorMix;varying vec3 p,n;')
+    .replace('p=position;','floorMix=treatment;p=position;');
+  surface('Crest Gardens to Flute viewing walk',geo,[
+    'float stones=texture2D(slateColor,p.xy*.91).r, aggregate=fbm(p.xy*1.18);',
+    'vec3 gravel=mix(vec3(.13,.145,.138),vec3(.31,.275,.215),stones);',
+    'vec3 soil=mix(vec3(.048,.063,.031),vec3(.13,.148,.071),aggregate);',
+    'vec3 matte=mix(gravel,soil,floorMix.x)*(.80+.38*aggregate);',
+    'float edge=abs(floorMix.y),opacity=1.-smoothstep(mix(.93,.66,floorMix.x),1.,edge);',
+    'c=matte*mix(.78+.39*key,.38+.21*key,night)+lampLight(N,V,.86)*.67;',
+    'gl_FragColor=vec4(haze(c),opacity);',
+  ].join('\n'),{vertexShader:walkVertex,fragmentPrelude:'varying vec2 floorMix;',transparent:true,depthWrite:false});
+
+  const leaves=new THREE.InstancedMesh(leafyCluster(),new THREE.MeshStandardMaterial({vertexColors:true,
+    side:THREE.DoubleSide,roughness:.92,emissive:'#1b2a15',emissiveIntensity:.44}),plants.length);
+  const tints=['#536648','#778b56','#415d4a','#58623b','#855f6c'].map(value=>new THREE.Color(value));
+  const plant=new THREE.Object3D();
+  for(const [index,{xy:[x,y],yaw,seed,i}] of plants.entries()){
+    const size=.5+.5*Math.sin(i*7.31+seed);
+    plant.position.set(x,y,ground.heightAt(x,y)+.18+.14*size);
+    plant.rotation.set(0,0,yaw);
+    plant.scale.set(.19+.13*size,.12+.12*size,.17+.22*size);
+    plant.updateMatrix();
+    leaves.setMatrixAt(index,plant.matrix);
+    leaves.setColorAt(index,tints[(i+2*seed)%tints.length]);
+  }
+  leaves.name='Low planting on the Flute approach';
+  leaves.computeBoundingSphere();root.add(leaves);
+}
+
 export function buildCrestGardens(group,world,ground,uniforms,common){
   const park=world.vaderland.crest_gardens,[x,y]=park.center;
   const root=new THREE.Group();root.name='Crest Gardens';group.add(root);
@@ -163,6 +242,7 @@ export function buildCrestGardens(group,world,ground,uniforms,common){
     'c=mix(planted,walks,path)*mix(1.13,.39,night)+lampLight(N,V,mix(.9,.37,path))*(.48+.52*path);',
     'gl_FragColor=vec4(haze(c),1.);',
   ].join('\n'),{fragmentPrelude:pavingJoints});
+  if(hasVaderland33Layout(world))buildFluteWalk(root,ground,surface);
   const water=park.fountain;
   surface('Crest Gardens reflecting basin',new THREE.PlaneGeometry(water.half[0]*2,water.half[1]*2).translate(...water.center),[
     'vec2 q=p.xy-gardenCenter;float ripple=fbm(q*.4+vec2(clock*.17,0.))-0.5;',

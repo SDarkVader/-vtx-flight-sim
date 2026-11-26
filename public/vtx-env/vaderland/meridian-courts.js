@@ -10,6 +10,52 @@ function falloff(distance,inner,outer){
   return 1-t*t*(3-2*t);
 }
 
+function bottomOutline(vertices){
+  const bottom=Math.min(...vertices.map(v=>v[2]));
+  const top=Math.max(...vertices.map(v=>v[2]));
+  const low=vertices.filter(v=>v[2]<=bottom+Math.min(.50,(top-bottom)*.18));
+  const ordered=(low.length>=3?low:vertices).map(([x,y])=>[x,y]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+  const points=ordered.filter((p,i)=>i===0||p[0]!==ordered[i-1][0]||p[1]!==ordered[i-1][1]);
+  function chain(sequence){
+    const outline=[];
+    for(const p of sequence){
+      while(outline.length>=2){
+        const [ax,ay]=outline.at(-2),[bx,by]=outline.at(-1);
+        if((bx-ax)*(p[1]-ay)-(by-ay)*(p[0]-ax)>1e-8)break;
+        outline.pop();
+      }
+      outline.push(p);
+    }
+    return outline.slice(0,-1);
+  }
+  return [...chain(points),...chain(points.slice().reverse())];
+}
+
+function courtDistance(obstacle){
+  const [x,y]=obstacle.center,[a,b]=obstacle.half;
+  if(obstacle.kind==='cylinder')return (px,py)=>Math.max(0,Math.hypot(px-x,py-y)-a);
+  if(obstacle.kind==='mesh'&&obstacle.vertices?.length>=3){
+    const outline=bottomOutline(obstacle.vertices);
+    if(outline.length>=3){
+      const edges=outline.map(([ax,ay],i)=>{
+        const [bx,by]=outline[(i+1)%outline.length],dx=bx-ax,dy=by-ay;
+        return [x+ax,y+ay,dx,dy,dx*dx+dy*dy];
+      });
+      return (px,py)=>{
+        let nearest=Infinity,exterior=false;
+        for(const [ax,ay,dx,dy,squared] of edges){
+          const x=px-ax,y=py-ay;
+          exterior ||= dx*y-dy*x<0;
+          const t=THREE.MathUtils.clamp((x*dx+y*dy)/squared,0,1);
+          nearest=Math.min(nearest,(x-t*dx)**2+(y-t*dy)**2);
+        }
+        return exterior?Math.sqrt(nearest):0;
+      };
+    }
+  }
+  return (px,py)=>Math.hypot(Math.max(0,Math.abs(px-x)-a),Math.max(0,Math.abs(py-y)-b));
+}
+
 export function meridianCourtField(world){
   const {west,south,east,north,step}=CITY;
   const columns=Math.ceil((east-west)/step),rows=Math.ceil((north-south)/step);
@@ -29,9 +75,9 @@ export function meridianCourtField(world){
     const [x,y]=obstacle.center,[a,b,h]=obstacle.half;
     if(Math.min(a,b)<3||h<3)continue;
     const contact=Math.min(20,6+Math.sqrt(h)*1.2),court=Math.min(40,contact+15);
+    const distanceFromWall=courtDistance(obstacle);
     visit(x-a-court,y-b-court,x+a+court,y+b+court,(px,py,index)=>{
-      const distance=obstacle.kind==='cylinder' ? Math.max(0,Math.hypot(px-x,py-y)-a)
-        : Math.hypot(Math.max(0,Math.abs(px-x)-a),Math.max(0,Math.abs(py-y)-b));
+      const distance=distanceFromWall(px,py);
       values[index]=Math.max(values[index],Math.round(falloff(distance,4,court)*255));
       values[index+1]=Math.max(values[index+1],Math.round(falloff(distance,0,contact)*255));
     });

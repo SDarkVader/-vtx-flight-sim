@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader} from '../../vendor/GLTFLoader.js';
 
-export async function buildTerminal(group,w,uniforms,common){
+export async function buildTerminal(group,w,uniforms,common,concoursePreview=false){
   const url=new URL(w.vaderland.arrivals.asset,import.meta.url).href;
   const {scene:model}=await new GLTFLoader().loadAsync(url);
   model.rotation.x=Math.PI/2;
@@ -157,5 +157,9 @@ export async function buildTerminal(group,w,uniforms,common){
     g.computeBoundingSphere();
     const mesh=new THREE.Mesh(g,finish(name));mesh.name='Meridian terminal '+name;
     mesh.userData.surveySpans=b.spans;group.add(mesh);
+  }
+  if(concoursePreview){
+    const {buildTerminalConcoursePreview}=await import('./terminal-concourse.js');
+    buildTerminalConcoursePreview(group,w,uniforms,common);
   }
 }

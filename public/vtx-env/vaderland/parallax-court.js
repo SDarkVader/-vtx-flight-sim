@@ -269,7 +269,7 @@ export function meridianRain(count,continuousFinish=false){
       vec3 N=normalize(vec3(bump.xy*(.09+rough*.06),1.));
       vec3 ray=reflect(-V,N);
       float fresnel=pow(1.-clamp(dot(N,V),0.,1.),2.4);
-      vec3 c=${continuousFinish?'base*mix(.88,.74,damp)+sky*(.075+fresnel*.26)*wet'
+      vec3 c=${continuousFinish?'base'
         :'base*mix(.74,.40,damp)+sky*(.13+fresnel*.38)*wet'};
       if(ray.x>.001){
         for(int j=0;j<${count};j++){

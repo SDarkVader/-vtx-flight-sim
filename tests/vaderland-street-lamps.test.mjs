@@ -64,9 +64,12 @@ test('road spill stays near its fixture, falls toward the unlit road and preserv
   }],{x0:-24,x1:24,y0:-16,y1:24},1);
   const {data,width}=field.texture.image;
   const pixel=(x,y)=>Array.from(data.slice(((y+16)*width+x+24)*4,((y+16)*width+x+24)*4+3));
+  const emitter=(x,y)=>data[((y+16)*width+x+24)*4+3];
   const [r,g,b]=pixel(0,6);
   assert.ok(r>g&&g>b&&b>0);
   assert.ok(r>pixel(0,0)[0]);
+  assert.equal(emitter(0,0),165); // Texel centre is half a metre from the emitter on each axis.
+  assert.equal(emitter(0,6),0);
   assert.deepEqual(pixel(0,22),[0,0,0]);
   assert.deepEqual(pixel(22,6),[0,0,0]);
   field.texture.dispose();
