@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {heightfieldZ} from '../landscape.js';
 import {ALPINE_ACCESS, ALPINE_LIFTS, ALPINE_ROUTES, ALPINE_ZONES, besideTrail, distanceToTrail} from './alpine-layout.js';
 import {placeAlpineSalvage} from './alpine-salvage.js';
+import {alpineStationMaterials, buildAlpineStation} from './alpine-stations.js';
 import {meridianStreets} from './meridian-streets.js';
 
 const RESORT_BOUNDS = [3720, 730, 3540, 4190];
@@ -133,21 +134,6 @@ function lightSwitchbacks(route,place) {
   }
 }
 
-function station(root, point, ground, size, night) {
-  const [x,y]=point, z=ground(x,y), [width,depth,height]=size;
-  const lodge=new THREE.Mesh(new THREE.BoxGeometry(width,depth,height),
-    new THREE.MeshBasicMaterial({color:'#79523c'}));
-  lodge.position.set(x,y,z+height*.26);
-  const roof=new THREE.Mesh(new THREE.BoxGeometry(width*1.15,depth*1.18,height*.15),
-    new THREE.MeshBasicMaterial({color:'#48382c'}));
-  roof.rotation.x=-.14;
-  roof.position.set(x,y,z+height*.85);
-  const windows=new THREE.Mesh(new THREE.PlaneGeometry(width*.77,height*.26),new THREE.MeshBasicMaterial({color:'#aa7751',side:THREE.DoubleSide}));
-  windows.rotation.x=Math.PI/2;windows.position.set(x,y-depth/2-.04,z+height*.40);
-  root.add(lodge,roof,windows);
-  return () => windows.material.color.set(night.value>.01 ? '#ffd193' : '#779393');
-}
-
 function span(root,route,ground) {
   const [a,b]=route.points, length=Math.hypot(b[0]-a[0],b[1]-a[1]);
   const [z0,z1]=spanHeights(route,ground);
@@ -236,18 +222,19 @@ export function buildAlpineResort(group, world, night) {
     if(high)lightSwitchbacks(route,place);
     salvage.push(...placeAlpineSalvage(root,route,path,ground,place));
   }
-  const windows=[];
+  const stationMaterials=alpineStationMaterials(night);
+  let updateCrown;
   const resortZones=ALPINE_ZONES.filter(zone=>zone.area==='East Ridge Ski Resort');
   resortZones.forEach(({id,point:[x,y]},i)=>{
     if(id==='high-summit'){
-      windows.push(summitCrown(root,[x,y],ground,night));
+      updateCrown=summitCrown(root,[x,y],ground,night);
       for (const [dx,dy] of [[-10,-12],[24,-16],[-18,14]])place([x+dx,y+dy],WARM,58,.46,11);
       return;
     }
-    windows.push(station(root,[x,y],ground,i===0?[42,22,11]:[22,14,8],night));
+    buildAlpineStation(root,[x,y],ground,i===0?[42,22,11]:[22,14,8],id,stationMaterials);
     for (const [dx,dy] of [[-20,-12],[24,-11],[-19,15],[21,16]]) place([x+dx,y+dy],WARM,41,.45);
-    if (i===0) for (const [dx,dy] of [[-43,13],[42,17],[-11,-36]]) {
-      windows.push(station(root,[x+dx,y+dy],ground,[16,12,6],night));
+    if (i===0) for (const [role,dx,dy] of [['rental',-43,13],['workshop',42,17],['warming',-11,-36]]) {
+      buildAlpineStation(root,[x+dx,y+dy],ground,[16,12,6],role,stationMaterials);
       place([x+dx,y+dy-8],WARM,33,.43,4);
     }
   });
@@ -271,7 +258,7 @@ export function buildAlpineResort(group, world, night) {
     update(){
       const active=night.value>.01;
       if(active===lit)return;
-      lit=active;lights.visible=active;windows.forEach(show=>show());
+      lit=active;lights.visible=active;updateCrown?.();
     },
-    dispose(){texture.dispose();}};
+    dispose(){texture.dispose();stationMaterials.dispose();}};
 }

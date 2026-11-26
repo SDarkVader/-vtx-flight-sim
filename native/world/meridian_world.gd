@@ -10,6 +10,7 @@ const VaderlandTwinFalls = preload("res://world/vaderland_twin_falls.gd")
 const ProvingLoop = preload("res://world/proving_loop.gd")
 const CIRQUE_ROCK_SHADER = preload("res://world/northwest_cirque_rock.gdshader")
 const ALPINE_RESORT = preload("res://world/alpine_assets/east-ridge-survey.glb")
+const EastRidgeStationMaterials = preload("res://world/east_ridge_station_materials.gd")
 const LanternMarkers = preload("res://world/vaderland_lantern_markers.gd")
 const VaderlandPlanting = preload("res://world/vaderland_planting.gd")
 const CathedralSpeedway = preload("res://world/cathedral_speedway.gd")
@@ -495,6 +496,7 @@ func _build_alpine_scenery(world: Dictionary) -> void:
 	var resort_meshes := resort.find_children("*", "MeshInstance3D", true, false)
 	for instance: MeshInstance3D in resort_meshes:
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		EastRidgeStationMaterials.apply(instance.mesh)
 	stats["alpine_resort_batches"] = resort_meshes.size()
 	add_child(resort)
 	_twin_falls = VaderlandTwinFalls.new()

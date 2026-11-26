@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {primaryRunwayCues} from '../runway-layout.js';
+import {surveyedAirfieldFinish} from './airfield-surfaces.js';
 
 const vert=`
   attribute float surface; varying float kind; varying vec3 p; varying vec3 n;
@@ -42,7 +43,7 @@ function terminalMark(group,o,diameter=116.5){
 
 function makePaving(group,w,uniforms,common){
   const newLayer=()=>({positions:[],types:[],mark:[],col:[]});
-  const hardstanding=newLayer(),runway=newLayer(),lamps=[];
+  const hardstanding=newLayer(),runway=newLayer(),lamps=[],canopyLamps=[];
   const cues=primaryRunwayCues(w),r=cues.runway;
   function polygon(points,z,type,tint,layer=hardstanding){
     const verts=THREE.ShapeUtils.triangulateShape(points.map(p=>new THREE.Vector2(...p)),[]);
@@ -98,7 +99,11 @@ function makePaving(group,w,uniforms,common){
     }
     for(const side of [-1,1]){
       for(let i=0;i<8;i++)rect(side*(27+i*.84),-395,.20,3.85,.054,0,'#d2cabc');
-      for(let i=0;i<9;i++)lamps.push([side*(3+i*3.35),-400.65,9.02+2.1*(1-((3+i*3.35)/38)**2)-.57,'#ffe0a0',.38]);
+      for(let i=0;i<9;i++){
+        const x=side*(3+i*3.35),y=-400.65,z=9.02+2.1*(1-((3+i*3.35)/38)**2)-.57;
+        lamps.push([x,y,z,'#ffe0a0',.38]);
+        canopyLamps.push(new THREE.Vector3(x,y,z));
+      }
     }
   }
   for(const h of w.vaderland.airfield.aprons){
@@ -165,16 +170,22 @@ function makePaving(group,w,uniforms,common){
   function geom(pos){
     const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));return b;
   }
-  const pavementShader={uniforms,side:THREE.DoubleSide,vertexShader:vert,
-    fragmentShader:'varying float kind;uniform sampler2D reliefLight,asphaltColor,clouds;uniform float fullRoadPresentation;'+common+`
+  const pavementUniforms={...uniforms,mainRunway:{value:new THREE.Vector3(r.x0,r.x1,r.yc)}};
+  if(canopyLamps.length)pavementUniforms.canopyLamp={value:canopyLamps};
+  const pavementShader={uniforms:pavementUniforms,side:THREE.DoubleSide,vertexShader:vert,
+    fragmentShader:'varying float kind;uniform sampler2D reliefLight,asphaltColor,clouds;uniform float fullRoadPresentation;'
+    +common+surveyedAirfieldFinish(canopyLamps.length)+`
     void main(){
+      vec3 color;
+      if(fullRoadPresentation>.5)color=surveyedPavement(p,kind);
+      else{
       float grain=fbm(p.xy*6.7), mottling=fbm(p.xy*.039);
       vec2 uv=p.xy/7.5,grid=abs(fract(uv+.5)-.5)*7.5;
       float line=min(grid.x,grid.y),joint=1.-smoothstep(.018,.073+min(.09,fwidth(line)),line);
       vec3 slab=mix(vec3(.125,.124,.118),vec3(.245,.241,.224),mottling+.11*hash(floor(uv+.5)));
       slab*=.79+.29*grain;slab*=1.-.57*joint;
       vec3 asphalt=mix(vec3(.043,.049,.054),vec3(.092,.099,.105),mottling)*(.74+.38*grain);
-      vec3 color=kind>.5 && kind<1.5?slab:asphalt;
+      color=kind>.5 && kind<1.5?slab:asphalt;
       if(kind>2.5){
         vec2 tile=vec2(p.x/2.2,p.y/1.1),g=abs(fract(tile+.5)-.5);
         float seam=(1.-smoothstep(.005,.024,min(g.x,g.y)))*(1.-smoothstep(.16,.52,max(fwidth(tile.x),fwidth(tile.y))));
@@ -185,18 +196,6 @@ function makePaving(group,w,uniforms,common){
         float grooves=fbm(vec2(p.x*.019,p.y*3.2));
         color*=1.-.58*zone*(1.-smoothstep(1.,8.,abs(abs(p.y)-2.7)))*grooves;
       }
-      if(fullRoadPresentation>.5){
-        vec2 finishUV=vec2(p.x*.92+p.y*.39,-p.x*.39+p.y*.92)/4.04;
-        float aggregate=texture2D(asphaltColor,finishUV).r;
-        float weather=noise2(p.xy*.062+vec2(8.3,13.1));
-        float wear=smoothstep(.33,.69,weather);
-        bool concrete=kind>.5&&kind<1.5;
-        vec3 mineral=mix(vec3(.67,.70,.75),vec3(1.26,1.20,1.08),wear);
-        color*=mineral*(.83+.35*clamp(aggregate*3.8,0.,1.));
-        vec3 V=normalize(cameraPosition-p);
-        float graze=pow(1.-max(0.,V.z),4.25);
-        vec3 sky=skySample(clouds,reflect(-V,vec3(0.,0.,1.)));
-        color+=sky*graze*mix(.015,.046,weather)*(concrete?.62:1.);
       }
       float shade=texture2D(reliefLight,p.xy/16000.+.5).r;
       color*=mix(vec3(.46,.58,.83),vec3(1.30,1.10,.91),shade);

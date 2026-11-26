@@ -3,7 +3,8 @@ import {heightfieldZ} from '../landscape.js';
 import {createGround} from '../ground.js';
 import {primaryRunwayCues,resolvePrimaryRunway} from '../runway-layout.js';
 import {followTide} from './tidal-surface.js';
-import {airportTree,buildAirport} from './airfield.js?v=20261124-runway-depth';
+import {airportTree,buildAirport} from './airfield.js?v=20261126-survey-finishes';
+import {buildIrisForecourt} from './iris-forecourt.js';
 import {dressHarbourDecks,dressLanding} from './landing.js';
 import {buildTerminal} from './terminal.js';
 import {district} from './district.js';
@@ -232,10 +233,28 @@ void main(){
     }
     if(arrivalsSurvey>.5){
       float lawn=(1.-smoothstep(.73,1.,length((p.xy-vec2(0.,-397.))/vec2(390.,162.))));
-      float mow=.5+.5*cos((p.x*.68+p.y*.43)*.72);
-      vec3 planted=mix(vec3(.030,.071,.038),vec3(.093,.147,.061),variation)*(.85+.18*mow+.13*grain);
-      planted*=mix(vec3(1.),clamp(substrate*4.8,vec3(.49),vec3(1.7)),.65);
-      uplandColor=mix(uplandColor,planted,lawn*.94);
+      if(fullRoadPresentation>.5){
+        // Maintained grass blends into the lower, coarser land toward the harbour.
+        float coast=1.-smoothstep(.52,1.,length((p.xy-vec2(-30.,-493.))/vec2(626.,340.)));
+        if(coast>.0){
+          float shelter=noise2(p.xy*.026+vec2(19.,7.))*.69+.31*variation;
+          float damp=smoothstep(.28,.72,shelter+.16*(1.-smoothstep(1.,11.,p.z)));
+          vec3 field=mix(vec3(.148,.133,.069),vec3(.046,.095,.054),damp);
+          float thatch=smoothstep(.37,.74,noise2(p.xy*.43+3.)*.72+grain*.28);
+          field*=.79+.39*thatch;
+          vec3 cutGrass=mix(vec3(.042,.086,.048),vec3(.108,.143,.060),shelter);
+          float mowing=cos((p.x*.025+p.y*.046)+(shelter-.5)*.65);
+          cutGrass*=1.+.053*mowing;
+          vec3 planted=mix(field,cutGrass,lawn);
+          planted*=mix(vec3(1.),clamp(substrate*4.8,vec3(.50),vec3(1.61)),.54);
+          uplandColor=mix(uplandColor,planted,coast*(1.-smoothstep(.04,.29,slope))*.89);
+        }
+      }else{
+        float mow=.5+.5*cos((p.x*.68+p.y*.43)*.72);
+        vec3 planted=mix(vec3(.030,.071,.038),vec3(.093,.147,.061),variation)*(.85+.18*mow+.13*grain);
+        planted*=mix(vec3(1.),clamp(substrate*4.8,vec3(.49),vec3(1.7)),.65);
+        uplandColor=mix(uplandColor,planted,lawn*.94);
+      }
     }
     vec3 mat=mix(uplandColor,slate,clamp(outcrop,0.,1.));
     float relief=0.;
@@ -1624,6 +1643,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
   terrainTiles(group,w,uniforms,playgrounds?.bounds);
   if(w.vaderland.airfield){
     buildAirport(group,w,uniforms,common,instanced);
+    if(equivalentLayout)buildIrisForecourt(group,w,uniforms,common);
     if(!w.vaderland.arrivals)terminalFascia(group,w.obstacles.find(o=>o.id==='airport-rotunda-drum'));
   }else apron(group,w);
   structures(group,w,uniforms,playgrounds);

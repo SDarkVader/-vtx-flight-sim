@@ -14,22 +14,96 @@ root.updateMatrixWorld(true);
 
 const groups = new Map();
 const point = new THREE.Vector3();
+const normal = new THREE.Vector3();
+const normalMatrix = new THREE.Matrix3();
 const lightGeometry = new THREE.IcosahedronGeometry(0.64, 0);
 const wireGeometry = new THREE.CylinderGeometry(1, 1, 1, 6);
 const up = new THREE.Vector3(0, 1, 0);
 const transform = new THREE.Matrix4();
 
-function append(geometry, matrix, color, luminous = false) {
+function append(geometry, matrix, color, luminous = false, material) {
   const worldPosition = new THREE.Vector3().setFromMatrixPosition(matrix);
+  // Browser-authored station batches may already use survey coordinates.
+  const normalAttribute = geometry.getAttribute('normal');
+  const pbr = material?.isMeshStandardMaterial && normalAttribute;
+  const vertexColor = pbr && material.vertexColors ? geometry.getAttribute('color') : null;
+  let finish;
+  if (pbr) {
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    geometry.boundingBox.getCenter(worldPosition).applyMatrix4(matrix);
+    normalMatrix.getNormalMatrix(matrix);
+    finish = {
+      name: material.name,
+      doubleSided: material.side === THREE.DoubleSide,
+      alphaMode: material.transparent ? 'BLEND' : material.alphaTest > 0 ? 'MASK' : 'OPAQUE',
+      ...(material.alphaTest > 0 && !material.transparent ? {alphaCutoff: material.alphaTest} : {}),
+      pbrMetallicRoughness: {
+        metallicFactor: material.metalness, roughnessFactor: material.roughness,
+        baseColorFactor: [...color.toArray(), material.opacity],
+      },
+    };
+    const emissive = material.emissive.toArray().map(value => value * material.emissiveIntensity);
+    const intensity = Math.max(1, ...emissive);
+    if (emissive.some(value => value > 0)) finish.emissiveFactor = emissive.map(value => value / intensity);
+    if (intensity > 1) finish.extensions = {KHR_materials_emissive_strength: {emissiveStrength: intensity}};
+  }
   const tile = [Math.floor(worldPosition.x / 800), Math.floor(worldPosition.y / 800)].join(':');
-  const key = [tile, color.getHexString(), luminous].join('/');
-  if (!groups.has(key)) groups.set(key, {color: color.toArray(), positions: [], luminous});
-  const {positions} = groups.get(key);
+  const key = pbr ? [tile, !!vertexColor, JSON.stringify(finish)].join('/') : [tile, color.getHexString(), luminous].join('/');
+  if (!groups.has(key)) groups.set(key, {color: color.toArray(), positions: [], normals: [], colors: [], luminous, finish});
+  const {positions, normals, colors} = groups.get(key);
   const source = geometry.getAttribute('position');
   for (let k = 0; k < (geometry.index?.count ?? source.count); k++) {
-    point.fromBufferAttribute(source, geometry.index ? geometry.index.getX(k) : k).applyMatrix4(matrix);
+    const index = geometry.index ? geometry.index.getX(k) : k;
+    point.fromBufferAttribute(source, index).applyMatrix4(matrix);
     // Convert the surveyed east/north/up axes to glTF east/up/south.
     positions.push(point.x, point.z, -point.y);
+    if (pbr) {
+      normal.fromBufferAttribute(normalAttribute, index).applyNormalMatrix(normalMatrix);
+      normals.push(normal.x, normal.z, -normal.y);
+    }
+    if (vertexColor) colors.push(vertexColor.getX(index), vertexColor.getY(index), vertexColor.getZ(index));
+  }
+}
+
+function appendStation(node) {
+  const source = node.geometry;
+  const glazing = node.material.userData.alpineStationSurface === 'glazing';
+  const {position, normal, color, stationFinish} = source.attributes;
+  const faces = new Map();
+  const vertex = (attribute, k) => [attribute.getX(k), attribute.getY(k), attribute.getZ(k)];
+  const index = source.index;
+  for (let offset = 0; offset < (index?.count ?? position.count); offset += 3) {
+    const first = index ? index.getX(offset) : offset;
+    const finish = stationFinish.getX(first);
+    const [r, , b] = vertex(color, first);
+    const key = glazing ? (finish < .01 ? 'dark' : (r-b>.18?'warm':'cool')+(finish>.55?' lit':' low'))
+      : finish > 1.5 ? 'alloy' : 'cladding';
+    if (!faces.has(key)) faces.set(key, {position:[], normal:[], color:[], emission:[0,0,0]});
+    const batch = faces.get(key);
+    for (let i = offset; i < offset + 3; i++) {
+      const k = index ? index.getX(i) : i;
+      batch.position.push(...vertex(position,k));
+      batch.normal.push(...vertex(normal,k));
+      const tint = vertex(color,k);
+      batch.color.push(...(glazing ? tint.map(v => .83 + .17*v) : tint));
+      if (glazing) tint.forEach((v,i) => { batch.emission[i] += v * finish * 1.13; });
+    }
+  }
+  for (const [key, {emission, ...attributes}] of faces) {
+    const geometry = new THREE.BufferGeometry();
+    for (const [name, values] of Object.entries(attributes)) {
+      geometry.setAttribute(name, new THREE.Float32BufferAttribute(values,3));
+    }
+    const material = node.material.clone();
+    material.name = 'East Ridge station ' + key;
+    if (glazing) {
+      material.color.setRGB(.063,.101,.145);
+      material.emissive.setRGB(...emission.map(v => v / geometry.attributes.position.count));
+    } else {
+      material.roughness = key === 'alloy' ? .47 : .86;
+      material.metalness = key === 'alloy' ? .36 : .025;
+    }
+    append(geometry, node.matrixWorld, material.color, false, material);
   }
 }
 
@@ -45,7 +119,9 @@ let lamps = 0;
 const local = new THREE.Matrix4();
 root.traverse(node => {
   if (node.isMesh) {
-    if (node.isInstancedMesh) {
+    if (node.material.userData.alpineStationSurface) {
+      appendStation(node);
+    } else if (node.isInstancedMesh) {
       for (let i = 0; i < node.count; i++) {
         node.getMatrixAt(i, local);
         append(node.geometry, transform.multiplyMatrices(node.matrixWorld, local), node.material.color);
@@ -84,30 +160,44 @@ const model = {
 };
 let offset = 0;
 let triangleCount = 0;
-for (const {positions, color, luminous} of groups.values()) {
-  const data = Buffer.alloc(positions.length * 4);
+function accessVec3(values, withBounds = false) {
+  const data = Buffer.alloc(values.length * 4);
   const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
-  positions.forEach((value, i) => {
-    const axis = i % 3;
-    min[axis] = Math.min(min[axis], value);
-    max[axis] = Math.max(max[axis], value);
+  values.forEach((value, i) => {
+    if (withBounds) {
+      const axis = i % 3;
+      min[axis] = Math.min(min[axis], value);
+      max[axis] = Math.max(max[axis], value);
+    }
     data.writeFloatLE(value, i * 4);
   });
-  const index = model.nodes.length;
+  const index = model.accessors.length;
   model.bufferViews.push({buffer: 0, byteOffset: offset, byteLength: data.length, target: 34962});
-  model.accessors.push({bufferView: index, componentType: 5126, count: positions.length / 3, type: 'VEC3', min, max});
-  model.materials.push({
+  model.accessors.push({bufferView: index, componentType: 5126, count: values.length / 3, type: 'VEC3',
+    ...(withBounds ? {min, max} : {}),
+  });
+  offset += data.length;
+  chunks.push(data);
+  return index;
+}
+for (const {positions, normals, colors, color, luminous, finish} of groups.values()) {
+  const index = model.nodes.length;
+  const attributes = {POSITION: accessVec3(positions, true)};
+  if (normals.length) attributes.NORMAL = accessVec3(normals);
+  if (colors.length) attributes.COLOR_0 = accessVec3(colors);
+  if (finish?.extensions?.KHR_materials_emissive_strength && !model.extensionsUsed.includes('KHR_materials_emissive_strength')) {
+    model.extensionsUsed.push('KHR_materials_emissive_strength');
+  }
+  model.materials.push(finish ?? {
     doubleSided: true,
     pbrMetallicRoughness: {metallicFactor: 0, roughnessFactor: 1, baseColorFactor: [...color, 1]},
     extensions: {KHR_materials_unlit: {}},
     ...(luminous ? {name: 'Surveyed piste lights', emissiveFactor: color} : {}),
   });
-  model.meshes.push({primitives: [{attributes: {POSITION: index}, material: index, mode: 4}]});
+  model.meshes.push({primitives: [{attributes, material: index, mode: 4}]});
   model.nodes.push({mesh: index});
   model.scenes[0].nodes.push(index);
-  offset += data.length;
   triangleCount += positions.length / 9;
-  chunks.push(data);
 }
 model.buffers.push({byteLength: offset});
 const json = Buffer.from(JSON.stringify(model));
