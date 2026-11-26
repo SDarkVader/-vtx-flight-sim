@@ -317,7 +317,14 @@ void main(){
       vec4 resort=texture2D(alpineLight,uv);
       vec3 exposedTrail=vec3(.145,.112,.072)*(.45+lambert)*(.81+.19*variation);
       floorLight=mix(floorLight,exposedTrail,resort.a*(1.-night)*.44);
-      floorLight+=resort.rgb*min(night*1.42,1.)*.41;
+      if(night>.0&&dot(resort.rgb,vec3(1.))>.002){
+        // Light from the surveyed lamps is reflected by the ground material.
+        float reliefGrain=texture2D(granite,p.xy*.155).r;
+        float groundTone=clamp(dot(lit,vec3(.2126,.7152,.0722))*6.,0.,1.);
+        vec3 moisture=mix(vec3(.61,.65,.68),vec3(.94,.90,.83),reliefGrain);
+        float incidence=mix(.62,1.,normal.z);
+        floorLight+=resort.rgb*moisture*min(night*1.42,1.)*.41*incidence*(.67+.31*groundTone);
+      }
     }
   }
   #ifdef COASTAL_WET_ROCK

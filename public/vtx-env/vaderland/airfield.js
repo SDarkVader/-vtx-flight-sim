@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {primaryRunwayCues} from '../runway-layout.js';
 import {surveyedAirfieldFinish} from './airfield-surfaces.js';
+import {airportServiceFinish} from './airfield-service.js';
 
 const vert=`
   attribute float surface; varying float kind; varying vec3 p; varying vec3 n;
@@ -242,12 +243,14 @@ function makePaving(group,w,uniforms,common){
 
 function terminalMaterial(uniforms,common,finish,round){
   const glazed=['gate','rotunda','cab'].includes(finish);
+  const surveyedService=finish==='service'&&uniforms.fullRoadPresentation?.value;
   return new THREE.ShaderMaterial({uniforms,vertexShader:`
     varying vec3 p;varying vec3 n;varying vec3 local;varying vec3 dim;
     void main(){vec4 pos=instanceMatrix*vec4(position,1.);p=pos.xyz;local=position;
       dim=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
       n=normalize(normal);gl_Position=projectionMatrix*viewMatrix*pos;}`,
-    fragmentShader:'uniform sampler2D clouds;uniform float clock;varying vec3 local;varying vec3 dim;'+common+`
+    fragmentShader:'uniform sampler2D clouds;uniform float clock;varying vec3 local;varying vec3 dim;'+common+
+    (surveyedService?airportServiceFinish:'')+`
     void main(){
       vec3 N=normalize(n),view=normalize(cameraPosition-p);
       float ht=(local.z+.5)*dim.z,fromTop=(.5-local.z)*dim.z;
@@ -286,6 +289,8 @@ function terminalMaterial(uniforms,common,finish,round){
         float verge=(1.-smoothstep(.19,.50,(.5-abs(local.y))*dim.y))*(1.-smoothstep(.32,.52,fromTop));
         c=mix(c,vec3(.68,.35,.088),verge);
         if(abs(N.y)>.7)c=mix(metal*.7,vec3(.61,.30,.069),1.-smoothstep(.13,.40,fromTop));
+      ${surveyedService?`}else if(dim.z<29. && abs(N.z)<.7){
+        c=serviceFacade(N,view,local,dim,reflected,direct);`:''}
       }else if(${finish==='service'?'true':'false'} && abs(N.z)<.7){
         float bay=fract(s/6.),level=fract((p.z+.2)/4.8);
         float glazing=smoothstep(.08,.13,bay)*(1.-smoothstep(.88,.94,bay))*
