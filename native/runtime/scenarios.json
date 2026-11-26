@@ -1,0 +1,13 @@
+{
+  "standard": {
+    "environment": "vaderland-33",
+    "version": "33.1",
+    "world_hash": "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed",
+    "aircraft": "phantom-a10d",
+    "aircraft_name": "Phantom A10-D",
+    "title": "Vaderland 33.1",
+    "action": "Start flight",
+    "start_configuration": "vtol",
+    "start_heading_deg": 90.0
+  }
+}

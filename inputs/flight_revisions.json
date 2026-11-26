@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "5cb840cabb5136f90f176f63df0d1425c77415df2c86eef8737ec2afc7630002",
+  "integrated_runtime_sha256": "f688cc2eebf212fec9cfa70cdbaa12771f37fd222fc7fc7f1583cbeef33f1d73",
   "previous_integrated_runtimes": [
     {
       "sha256": "e861234423ec2110e63f9e27779743fe58baeeb7c3553d88618713e6c150abb7",
@@ -96,6 +96,13 @@
       "superseded": "2026-11-26",
       "reason": "The isolated Phase II RC-01 candidate adds opt-in planing and hydrofoil profiles and changes the harbour water boundary. The retained Phantom runway and vertical presets reproduced all 3,602 integration states, configuration and model XML hashes, and their checkpoint vectors on Windows. Both cases continued for 400 steps with identical qpos after same-runtime restore.",
       "previous_model": "The published Phase II baseline and its full registry remain available at the named commit. Older flight and harbour checkpoints retain their original runtime identities."
+    },
+    {
+      "sha256": "5cb840cabb5136f90f176f63df0d1425c77415df2c86eef8737ec2afc7630002",
+      "commit": "fc34a184fd6e3ba26493ab2ca4f51a8d1c9670cc",
+      "superseded": "2026-11-26",
+      "reason": "The isolated Proving Apron candidate adds a separate selectable environment. The stock aircraft and Vaderland 33.1 fingerprint are unchanged.",
+      "previous_model": "Environment Ultra and its checkpoints remain available at the named commit. The new and old runtimes retain their distinct checkpoint identities."
     }
   ],
   "text_dependencies_sha256_lf": {

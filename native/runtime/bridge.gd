@@ -5,10 +5,7 @@ signal ready_to_fly(world: Dictionary)
 signal view_received(view: Dictionary)
 signal fault(message: String)
 
-const PHANTOM := "phantom-a10d"
-const ENVIRONMENT := "vaderland-33"
-const WORLD_VERSION := "33.1"
-const WORLD_HASH := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
+const SCENARIOS_PATH := "res://runtime/scenarios.json"
 const START_TIMEOUT_MSEC := 60_000
 const SNAPSHOT_TIMEOUT_MSEC := 12_000
 const INPUT_INTERVAL_MSEC := 100
@@ -18,6 +15,8 @@ const FlightActions = preload("res://flight/flight_actions.gd")
 var last_view: Dictionary = {}
 var runtime_identity: Dictionary = {}
 var session_path := ""
+var scenario_key := "standard"
+var scenario: Dictionary = {}
 
 var _pid := -1
 var _port := 0
@@ -46,6 +45,9 @@ func start() -> void:
 	if OS.get_name() != "Windows":
 		_fail("The bundled VTX simulator currently supports Windows x64.")
 		return
+	if scenario.is_empty():
+		_fail("The selected game scenario is unavailable in this build.")
+		return
 	var bundle := OS.get_environment("VTX_NATIVE_BUNDLE_ROOT")
 	if bundle.is_empty():
 		bundle = OS.get_executable_path().get_base_dir()
@@ -72,9 +74,21 @@ func start() -> void:
 	_started_msec = Time.get_ticks_msec()
 	_pid = OS.create_process(python, PackedStringArray([
 		"-B", launcher, "--session", session_path, "--parent-pid", str(OS.get_process_id()),
+		"--scenario", scenario_key,
 	]), false)
 	if _pid == -1:
 		_fail("Windows could not start the bundled VTX simulator.")
+
+
+func select_scenario(key: String) -> void:
+	scenario_key = key
+	scenario = _read_json(SCENARIOS_PATH).get(key, {})
+
+
+func accepts_world(world: Dictionary) -> bool:
+	return not scenario.is_empty() and world.get("id") == scenario.environment \
+		and world.get("version") == scenario.version \
+		and world.get("displayed_world_sha256") == scenario.world_hash
 
 
 func start_flight() -> void:
@@ -86,14 +100,14 @@ func start_flight() -> void:
 		_fail("The selected world did not provide a usable departure.")
 		return
 	_send("/api/mission", {
-		"airframe_variant": PHANTOM,
-		"environment": ENVIRONMENT,
+		"airframe_variant": scenario.aircraft,
+		"environment": scenario.environment,
 		"departure": departure,
 		"destination": destination,
-		"departure_heading_deg": 90.0,
+		"departure_heading_deg": scenario.start_heading_deg,
 		"authority": "manual",
-		"label": "Native Phantom A10-D flight",
-		"phantom": {"start_configuration": "vtol"},
+		"label": "Native Phantom A10-D flight" if scenario_key == "standard" else scenario.title,
+		"phantom": {"start_configuration": scenario.start_configuration},
 	})
 
 
@@ -193,19 +207,16 @@ func _readiness_check() -> void:
 	var identity: Dictionary = state.get("identity", {})
 	if (
 		_port < 1 or _port > 65535 or _token.length() < 32 or int(state.get("pid", -2)) != _pid
-		or identity.get("variant") != PHANTOM or identity.get("verified") != true
-		or state.get("world_hash") != WORLD_HASH
+		or identity.get("variant") != scenario.aircraft or identity.get("verified") != true
+		or state.get("scenario") != scenario_key or state.get("world_hash") != scenario.world_hash
 	):
 		_fail("The local simulator reported a mismatched identity.")
 		return
 	# The local launcher writes the existing API world payload before publishing readiness.
 	# This transfers the 27 MB world once without delaying the live snapshot connection.
 	var world := _read_json(session_path.path_join("initial-world.json"))
-	if (
-		world.get("id") != ENVIRONMENT or world.get("version") != WORLD_VERSION
-		or world.get("displayed_world_sha256") != WORLD_HASH
-	):
-		_fail("The cockpit received an unexpected Vaderland world.")
+	if not accepts_world(world):
+		_fail("The cockpit received an unexpected scenario world.")
 		return
 	runtime_identity = identity
 	_world = world
@@ -237,7 +248,7 @@ func _poll_views(now: int) -> void:
 		return
 	var truth: Dictionary = value.get("rendering_truth", {})
 	var world: Dictionary = value.get("environment", {})
-	if truth.get("variant") != PHANTOM or world.get("displayed_world_sha256") != WORLD_HASH:
+	if truth.get("variant") != scenario.aircraft or world.get("displayed_world_sha256") != scenario.world_hash:
 		_fail("The VTX simulator changed the selected aircraft or world.")
 		return
 	_last_snapshot_msec = now

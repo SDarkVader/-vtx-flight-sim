@@ -1,9 +1,34 @@
 """Stage 1 only. Shared terrain data for renderer, contact and map validation."""
 from __future__ import annotations
 from dataclasses import asdict
+import hashlib
+import json
 import math
 import numpy as np
 from .mission_selection import MapPoint, SurfaceDecision
+
+
+def world_fingerprint(world):
+    """Hash the actual terrain and world definition, not just its version label."""
+    heights = np.ascontiguousarray(world.heights, dtype='<f8')
+    metadata = dict(
+        key=world.environment_key, id=world.id, version=world.version, seed=world.seed,
+        n=world.n, half=world.half, label=world.label, shape=list(heights.shape),
+        obstacles=world.obstacles, water=world.water, default_departure=world.default_departure,
+        default_destination=world.default_destination,
+    )
+    if hasattr(world, 'runway'):
+        metadata.update(runway=world.runway, approach_corridor=world.approach_corridor)
+    if hasattr(world, 'harbour'):
+        metadata['harbour'] = world.harbour
+    if hasattr(world, 'vaderland'):
+        metadata['vaderland'] = world.vaderland
+    raw = json.dumps(metadata, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
+    digest = hashlib.sha256(b'vtx-world-v1\0')
+    digest.update(len(raw).to_bytes(8, 'big'))
+    digest.update(raw)
+    digest.update(heights.tobytes())
+    return digest.hexdigest()
 
 
 class TestWorld:
@@ -328,12 +353,18 @@ def _rooftop_quarter(seed=41031):
     return RooftopQuarter(seed)
 
 
+def _proving_loop(seed=41031):
+    from .proving_loop import proving_loop_world
+    return proving_loop_world(seed)
+
+
 def _lantern_marina(seed=41031):
     from .lantern_marina import LanternMarinaDistrict
     return LanternMarinaDistrict(seed)
 
 
 ENVIRONMENTS = {
+    'vaderland-33-proving-loop': _proving_loop,
     'vaderland-33': _rooftop_quarter,
     'vaderland-32': _lantern_marina,
     'vaderland-31': _crest_gardens,
@@ -371,6 +402,7 @@ ENVIRONMENTS = {
 }
 
 ENVIRONMENT_ALIASES = {
+    'vaderland-33-proving-loop': 'vaderland-33-proving-loop',
     'vaderland-33': 'vaderland-33',
     'vaderland-32': 'vaderland-32',
     'vaderland-31': 'vaderland-31',

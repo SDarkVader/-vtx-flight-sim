@@ -94,12 +94,48 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     copy_tracked_files(game, revision, game_paths)
     (game / "BUILD_COMMIT").write_text(revision + "\n", encoding="ascii")
     shutil.copy2(native_source / "runtime" / "launch_backend.py", game / "launch_backend.py")
+    shutil.copy2(native_source / "runtime" / "scenarios.json", game / "scenarios.json")
     if source_hash(game / "src" / "vtx") != runtime_sha256:
         raise ValueError("Packaged source bytes do not match the verified Windows runtime.")
     for glb in (game / "public" / "assets" / "phantom-a10b-visual.glb",
                 native_source / "flight" / "phantom-a10b-visual.glb"):
         if file_sha(glb) != MODEL_SHA256:
             raise ValueError(f"Aircraft GLB does not match the reviewed Phantom visual: {glb}")
+
+
+def stage_scenario_launchers(output):
+    registry = json.loads((output / "game" / "scenarios.json").read_text(encoding="utf-8"))
+    for key, scenario in registry.items():
+        if not re.fullmatch(r"[a-z][a-z0-9-]*", key):
+            raise ValueError(f"Invalid native scenario key: {key!r}")
+        name = scenario.get("launcher")
+        if name is None:
+            continue
+        if not re.fullmatch(r"Run [A-Za-z0-9 -]+\.cmd", name):
+            raise ValueError(f"Invalid native scenario launcher: {name!r}")
+        with (output / name).open("x", encoding="ascii", newline="\r\n") as launcher:
+            launcher.write(f'@echo off\n"%~dp0VTX Native Flight.exe" -- --scenario={key}\n')
+    return registry
+
+
+def verify_staged_scenarios(output):
+    game = output / "game"
+    run(str(output / "runtime" / "python.exe"), "-B", "-c", """
+import json
+from pathlib import Path
+import sys
+
+game = Path(sys.argv[1])
+sys.path.insert(0, str(game / "src"))
+from vtx.live_server import make_world, world_fingerprint
+
+for name, scenario in json.loads((game / "scenarios.json").read_text(encoding="utf-8")).items():
+    world = make_world(scenario["environment"])
+    if (world.id, world.version, world_fingerprint(world)) != (
+        scenario["environment"], scenario["version"], scenario["world_hash"]
+    ):
+        raise ValueError("The packaged world does not match the pin for " + name)
+""", str(game))
 
 
 def stage_runtime(output, original, revision):
@@ -196,6 +232,7 @@ def main():
     native_source = workspace / "export-project" if native_ref else SOURCE
     stage_game(output, revision, runtime_sha256, game_paths, native_source)
     runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision)
+    verify_staged_scenarios(output)
     for name in ("README.md", "GODOT-LICENSE.txt", "Run VTX Mobile.cmd"):
         shutil.copy2(native_source / name, output / name)
     if file_sha(template) != template_sha256:
@@ -206,6 +243,7 @@ def main():
         "godot": version, "python_runtime": runtime_versions,
         "windows_export_template_sha256": template_sha256,
         "executable_sha256": file_sha(executable), "phantom_visual_sha256": MODEL_SHA256,
+        "scenarios": stage_scenario_launchers(output),
     }
     if native_ref:
         require_pinned_native_checkout(revision)

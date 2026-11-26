@@ -14,12 +14,6 @@ import sys
 import traceback
 
 
-PHANTOM = "phantom-a10d"
-ENVIRONMENT = "vaderland-33"
-WORLD_VERSION = "33.1"
-WORLD_HASH = "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
-
-
 class WindowsParent:
     """Hold the original process handle so PID reuse cannot keep this server alive."""
 
@@ -50,12 +44,12 @@ def write_json(path, value):
     temporary.replace(path)
 
 
-def serve(root, session, parent_pid):
+def serve(root, session, parent_pid, scenario_key, scenario):
     os.chdir(root)
     sys.path.insert(0, str(root / "src"))
     sys.dont_write_bytecode = True
     os.environ["VTX_DATA_ROOT"] = str(session)
-    os.environ["VTX_DEFAULT_ENVIRONMENT"] = ENVIRONMENT
+    os.environ["VTX_DEFAULT_ENVIRONMENT"] = scenario["environment"]
     os.environ["VTX_ENFORCE_RELEASE"] = "0"
     os.environ.pop("VERCEL", None)
     access_token = secrets.token_urlsafe(32)
@@ -87,21 +81,24 @@ def serve(root, session, parent_pid):
             @asynccontextmanager
             async def native_lifespan(app):
                 simulator.get_lab()
-                await simulator.model_preview({
-                    "airframe_variant": PHANTOM,
-                    "environment": ENVIRONMENT,
-                    "start_configuration": "vtol",
-                })
+                preview = {
+                    "airframe_variant": scenario["aircraft"],
+                    "environment": scenario["environment"],
+                    "start_configuration": scenario["start_configuration"],
+                }
+                if scenario_key != "standard":
+                    preview["departure_heading_deg"] = scenario["start_heading_deg"]
+                await simulator.model_preview(preview)
                 identity = await simulator.identity()
-                if identity.get("variant") != PHANTOM or identity.get("verified") is not True:
-                    raise ValueError("The selected Phantom A10-D failed the candidate identity checks.")
+                if identity.get("variant") != scenario["aircraft"] or identity.get("verified") is not True:
+                    raise ValueError("The selected aircraft failed the candidate identity checks.")
                 world = await simulator.world()
                 if (
-                    world.get("id") != ENVIRONMENT
-                    or world.get("version") != WORLD_VERSION
-                    or world.get("displayed_world_sha256") != WORLD_HASH
+                    world.get("id") != scenario["environment"]
+                    or world.get("version") != scenario["version"]
+                    or world.get("displayed_world_sha256") != scenario["world_hash"]
                 ):
-                    raise ValueError("The runtime did not load the reviewed Vaderland 33.1 world.")
+                    raise ValueError("The runtime did not load the reviewed scenario world.")
                 if not parent.is_running() or (session / "stop-server.flag").exists():
                     raise RuntimeError("The native game closed during startup.")
                 async with candidate_lifespan(app):
@@ -113,7 +110,8 @@ def serve(root, session, parent_pid):
                             "port": port,
                             "token": access_token,
                             "identity": identity,
-                            "world_hash": WORLD_HASH,
+                            "scenario": scenario_key,
+                            "world_hash": scenario["world_hash"],
                         })
                         yield
                     finally:
@@ -134,6 +132,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--session", type=Path, required=True)
     parser.add_argument("--parent-pid", type=int, required=True)
+    parser.add_argument("--scenario", default="standard")
     args = parser.parse_args()
     session = args.session.resolve(strict=True)
     root = Path(__file__).resolve().parent
@@ -144,7 +143,10 @@ def main():
     with (session / "backend.log").open("w", encoding="utf-8", buffering=1) as log:
         sys.stdout = sys.stderr = log
         try:
-            serve(root, session, args.parent_pid)
+            scenarios = json.loads((root / "scenarios.json").read_text(encoding="utf-8"))
+            if args.scenario not in scenarios:
+                raise ValueError(f"Unknown native scenario {args.scenario!r}.")
+            serve(root, session, args.parent_pid, args.scenario, scenarios[args.scenario])
         except Exception as error:
             traceback.print_exc(file=log)
             write_json(session / "error.json", {"message": str(error)})

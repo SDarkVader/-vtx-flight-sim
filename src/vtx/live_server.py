@@ -34,7 +34,7 @@ from ._rotation import Rotation
 from .aircraft import Aircraft,DT,ROOT
 from .mission_selection import MapPoint,SurfaceDecision,select_mission
 from .harbour_session import HarbourSession
-from .world import TestWorld,SandboxWorld,make_world,resolve_environment_key
+from .world import TestWorld,SandboxWorld,make_world,resolve_environment_key,world_fingerprint
 from .r6_historical_valley import R6_HISTORICAL_VARIANT
 from .r6_hold import R6HoldController
 from .phantom import live as phantom_live
@@ -86,24 +86,6 @@ R6_CHECKPOINT_DERIVED = ('xpos','xquat','xmat','xipos','ximat','xanchor','xaxis'
                          'cdof','cdof_dot','geom_xpos','geom_xmat','site_xpos','site_xmat',
                          'subtree_com','cvel','actuator_force','actuator_velocity',
                          'ten_length','ten_velocity','ten_J')
-
-def world_fingerprint(world):
-    """Hash the actual terrain and world definition, not just its version label."""
-    heights=np.ascontiguousarray(world.heights,dtype='<f8')
-    metadata=dict(key=world.environment_key,id=world.id,version=world.version,seed=world.seed,
-        n=world.n,half=world.half,label=world.label,shape=list(heights.shape),
-        obstacles=world.obstacles,water=world.water,default_departure=world.default_departure,
-        default_destination=world.default_destination)
-    if hasattr(world, 'runway'):
-        metadata.update(runway=world.runway, approach_corridor=world.approach_corridor)
-    if hasattr(world, 'harbour'):
-        metadata['harbour']=world.harbour
-    if hasattr(world, 'vaderland'):
-        metadata['vaderland']=world.vaderland
-    raw=json.dumps(metadata,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8')
-    digest=hashlib.sha256(b'vtx-world-v1\0')
-    digest.update(len(raw).to_bytes(8,'big'));digest.update(raw);digest.update(heights.tobytes())
-    return digest.hexdigest()
 
 def environment_identity(world,flight_world,aircraft):
     hfield=np.ascontiguousarray(aircraft.model.hfield_data,dtype='<f4')

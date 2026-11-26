@@ -65,7 +65,6 @@ const INK := Color("#e8f0ee")
 const SUBDUED := Color("#a5bab8")
 const ACCENT := Color("#94ebd1")
 const WARNING := Color("#ffbf80")
-const WORLD_HASH := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
 const AIRCRAFT_CONFIG := "58d12857e3d38b50deeefa982974f4e54bd37f72823218a3e5c31b9000144ba3"
 
 var bridge = BackendBridge.new()
@@ -149,6 +148,7 @@ var scene_quality := "high"
 func _ready() -> void:
 	launched_usec = Time.get_ticks_usec()
 	get_tree().auto_accept_quit = false
+	var scenario := "standard"
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--readiness-only":
 			verify_only = true
@@ -159,6 +159,8 @@ func _ready() -> void:
 			receipt_path = arg.trim_prefix("--receipt=")
 		elif arg.begins_with("--screenshot="):
 			screenshot_path = arg.trim_prefix("--screenshot=")
+		elif arg.begins_with("--scenario="):
+			scenario = arg.trim_prefix("--scenario=")
 		elif arg == "--meridian-benchmark":
 			benchmark_requested = true
 		elif arg.begins_with("--meridian-benchmark="):
@@ -174,6 +176,7 @@ func _ready() -> void:
 			benchmark_vsync = false
 		elif arg.begins_with("--graphics-receipt="):
 			benchmark_receipt_path = arg.trim_prefix("--graphics-receipt=")
+	bridge.select_scenario(scenario)
 	if not benchmark_requested and not verify_only:
 		if AdvancedGraphics.apply_saved_adapter():
 			get_tree().quit()
@@ -243,14 +246,15 @@ func create_hud() -> void:
 	var header_row := HBoxContainer.new()
 	header_row.add_theme_constant_override("separation", 20)
 	header.add_child(header_row)
-	header_row.add_child(make_label("VTX  /  VADERLAND 33.1", 25, ACCENT))
-	header_row.add_child(make_label("PHANTOM A10-D", 17, INK))
+	var scenario: Dictionary = bridge.scenario
+	header_row.add_child(make_label("VTX  /  " + str(scenario.get("title", "Vaderland 33.1")).to_upper(), 25, ACCENT))
+	header_row.add_child(make_label(str(scenario.get("aircraft_name", "Phantom A10-D")).to_upper(), 17, INK))
 	status = make_label("Starting the local physics runtime", 17, SUBDUED)
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header_row.add_child(status)
 	start_button = Button.new()
 	start_button.focus_mode = Control.FOCUS_NONE
-	start_button.text = "Start flight"
+	start_button.text = str(scenario.get("action", "Start flight"))
 	start_button.disabled = true
 	start_button.pressed.connect(start_flight)
 	header_row.add_child(start_button)
@@ -759,8 +763,8 @@ func make_label(text: String, font_size: int, tint: Color) -> Label:
 
 func on_world(payload: Dictionary) -> void:
 	world_data = payload
-	if str(payload.get("version")) != "33.1" or payload.get("displayed_world_sha256") != WORLD_HASH:
-		on_fault("Vaderland world identity differs from the reviewed 33.1 world")
+	if not bridge.accepts_world(payload):
+		on_fault("The world differs from the reviewed scenario")
 		return
 	status.text = "Building Meridian from surveyed terrain and scenery"
 	build_world.call_deferred()
@@ -774,7 +778,7 @@ func build_world() -> void:
 	if is_instance_valid(graphics_panel):
 		graphics_panel.set_active_appearance(world.detailed_city, expanded_cockpit)
 	apply_scene_quality(scene_quality)
-	status.text = "Waiting for the first Phantom pose"
+	status.text = "Waiting for the first aircraft pose"
 
 
 func on_view(view: Dictionary) -> void:
