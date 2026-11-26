@@ -8,9 +8,11 @@ const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
 const VaderlandWater = preload("res://world/vaderland_water.gd")
 const VaderlandTwinFalls = preload("res://world/vaderland_twin_falls.gd")
 const ProvingLoop = preload("res://world/proving_loop.gd")
+const CIRQUE_ROCK_SHADER = preload("res://world/northwest_cirque_rock.gdshader")
 const ALPINE_RESORT = preload("res://world/alpine_assets/east-ridge-survey.glb")
 const LanternMarkers = preload("res://world/vaderland_lantern_markers.gd")
 const VaderlandPlanting = preload("res://world/vaderland_planting.gd")
+const CathedralSpeedway = preload("res://world/cathedral_speedway.gd")
 const BUILDING_SHADER = preload("res://world/building_windows.gdshader")
 const DETAILED_BUILDING_SHADER = preload("res://world/building_windows_detail.gdshader")
 const FacadeGeometry = preload("res://world/meridian_facade_geometry.gd")
@@ -192,6 +194,7 @@ var _authored_owned: Dictionary = {}
 var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
 var _twin_falls: VaderlandTwinFalls
+var _speedway: CathedralSpeedway
 var _traffic_lights: ShaderMaterial
 var _facade_material: ShaderMaterial
 var _roof_lighting: RoofLighting
@@ -201,6 +204,7 @@ var _heights: Array = []
 var _grid := 0
 var _half := 0.0
 var _step := 0.0
+var _terrain_cutout := Rect2()
 var _lamps := PackedVector3Array()
 var _street_lamps: Dictionary = {}
 var _traffic: Array[Dictionary] = []
@@ -214,7 +218,7 @@ static func to_scene(xyz: Array) -> Vector3:
 	return Vector3(float(xyz[0]), float(xyz[2]), -float(xyz[1]))
 
 
-func build(world: Dictionary, prepare_appearances := false) -> bool:
+func build(world: Dictionary, prepare_appearances := false, lighting_mode: StringName = &"dusk") -> bool:
 	if not stats.is_empty():
 		return false
 	var started := Time.get_ticks_msec()
@@ -247,10 +251,15 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 		"market_lots": 0,
 		"roof_pad_count": 0,
 	}
-	_add_environment()
-	_build_terrain(world.get("runway", {}))
+	_add_environment(lighting_mode)
+	var speedway: Dictionary = streets.get("cathedral_speedway", {})
+	var cutout := CathedralSpeedway.terrain_bounds(speedway.get("terrain_grid", {}))
+	_build_terrain(world.get("runway", {}), cutout)
+	if not _build_cathedral_speedway(speedway):
+		return false
 	_add_water(world.get("harbour", {}))
 	_build_alpine_scenery(world)
+	_build_cirque_stage(world)
 	_build_runway(world.get("runway", {}))
 	_build_terminal(world)
 	_build_lantern_course(world)
@@ -407,9 +416,26 @@ func set_simulation_time(sim_seconds: float) -> void:
 		_vehicles.set_instance_transform(index, pose)
 
 
-func _add_environment() -> void:
+func _add_environment(lighting_mode: StringName) -> void:
 	_visual_environment = VaderlandEnvironment.new()
+	_visual_environment.set_lighting_mode(lighting_mode)
 	add_child(_visual_environment)
+
+
+func _build_cathedral_speedway(data: Dictionary) -> bool:
+	if data.is_empty():
+		return true
+	var speedway := CathedralSpeedway.new()
+	var sun := _visual_environment.get_sun_direction()
+	var night := _visual_environment.get_night_amount()
+	var terrain_material := SurveyedSurfaces.terrain(Rect2(), 2.0 * _half, sun, night)
+	if not speedway.build(data, night, terrain_material):
+		speedway.free()
+		return false
+	stats["cathedral_speedway"] = speedway.stats
+	add_child(speedway)
+	_speedway = speedway
+	return true
 
 
 func _build_terminal(world: Dictionary) -> void:
@@ -454,9 +480,15 @@ func _build_market_life(world: Dictionary) -> void:
 
 
 func _build_alpine_scenery(world: Dictionary) -> void:
-	var base: Dictionary = world.get("vaderland", {}).get("base_environment", {})
+	var survey: Dictionary = world.get("vaderland", {})
+	var base: Dictionary = survey.get("base_environment", {})
+	var cirque: Dictionary = survey.get("cirque_stage", {})
 	var surveyed_base: bool = base.get("id") == "vaderland-33" and base.get("sha256") == VADERLAND_33_1_SHA
-	if world.get("id") != "vaderland-33" and not surveyed_base:
+	var surveyed_cirque: bool = cirque.get("source_world") == "vaderland-33" \
+		and cirque.get("source_world_sha256") == VADERLAND_33_1_SHA
+	var surveyed_speedway: bool = world.get("id") == "vaderland-33-speedway" \
+		and survey.get("cathedral_speedway", {}).get("base_world") == "vaderland-33@33.1"
+	if world.get("id") != "vaderland-33" and not surveyed_base and not surveyed_cirque and not surveyed_speedway:
 		return
 	var resort := ALPINE_RESORT.instantiate() as Node3D
 	resort.name = "Surveyed East Ridge Ski Resort"
@@ -496,7 +528,79 @@ func _build_proving_loop(streets: Dictionary, obstacles: Array) -> bool:
 	return true
 
 
-func _build_terrain(runway: Dictionary) -> void:
+func _build_cirque_stage(world: Dictionary) -> void:
+	var stage: Dictionary = world.get("vaderland", {}).get("cirque_stage", {})
+	if stage.is_empty():
+		return
+	var ledge_id: String = stage.ledge.id
+	var access: Dictionary = stage.local_access
+	var ledge_marks := Triangles.new()
+	var rock := ShaderMaterial.new()
+	rock.shader = CIRQUE_ROCK_SHADER
+	rock.set_shader_parameter("gneiss", SurveyedSurfaces.TERRAIN_MAPS["gneiss"])
+	var rendered := {}
+	for obstacle: Dictionary in world.get("obstacles", []):
+		var id: String = obstacle.get("id", "")
+		if id != ledge_id and id != access.rock_step_id:
+			continue
+		# Use the same centre and half extents as the solver's two box contacts.
+		var centre := to_scene(obstacle.center)
+		var half := Vector3(float(obstacle.half[0]), float(obstacle.half[2]), float(obstacle.half[1]))
+		var mesh := Triangles.new()
+		_box(mesh, centre, half, Color.from_string(obstacle.color, Color.SLATE_GRAY))
+		_attach(mesh, id, rock)
+		get_node(id).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_authored_owned[id] = true
+		rendered[id] = {"center": obstacle.center, "half": obstacle.half}
+		if id == ledge_id:
+			var top := centre.y + half.y + 0.025
+			var cx := centre.x
+			var cy := -centre.z
+			# Mark the departure edge without adding a raised obstacle.
+			for offset in [-4.0, -2.0, 0.0, 2.0, 4.0]:
+				_cirque_mark(ledge_marks, Rect2(cx + offset - 0.5, cy - half.z + 0.8, 1.0, 0.24), top)
+			_cirque_mark(ledge_marks, Rect2(cx - 1.4, cy + half.z - 0.7, 0.17, 0.6), top)
+			_cirque_mark(ledge_marks, Rect2(cx + 1.23, cy + half.z - 0.7, 0.17, 0.6), top)
+	var paint := StandardMaterial3D.new()
+	paint.vertex_color_use_as_albedo = true
+	paint.roughness = 0.97
+	paint.emission_enabled = true
+	paint.emission = Color(0.48, 0.21, 0.06)
+	paint.emission_energy_multiplier = 0.12
+	_attach(ledge_marks, "Cirque ledge marks", paint)
+	var trail := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.045)
+	var east := float(stage.dry_finish[0])
+	var north := float(stage.dry_finish[1])
+	for x in [-3.8, 3.57]:
+		for y in [-3.8, 2.1]:
+			_cirque_mark(trail, Rect2(east + x, north + y, 0.23, 1.7), 0.0)
+	for x in [-3.8, 2.1]:
+		for y in [-3.8, 3.57]:
+			_cirque_mark(trail, Rect2(east + x, north + y, 1.7, 0.23), 0.0)
+	var bench: Dictionary = access.dry_bench
+	var half_width := float(bench.width_m) * 0.5
+	var end := float(bench.centreline[1][1])
+	for station in range(int(north) + 6, int(end) - 2, 6):
+		for x in [-half_width, half_width - 0.22]:
+			_cirque_mark(trail, Rect2(east + x, float(station), 0.22, 1.8), 0.0)
+	_cirque_mark(trail, Rect2(east - half_width, end - 0.25, half_width * 2.0, 0.25), 0.0)
+	_attach(trail, "Cirque dry finish and bench marks", paint)
+	var planting := VaderlandPlanting.new()
+	var tree_count := planting.build_cirque_bench(world.get("obstacles", []), bench.centreline)
+	_authored_owned.merge(planting.owned_ids)
+	add_child(planting)
+	stats["cirque_stage"] = {"collision_boxes": rendered, "dry_finish": stage.dry_finish,
+		"dry_finish_ground_m": stage.dry_finish_ground_m, "dry_bench": bench, "dry_bench_trees": tree_count}
+
+
+func _cirque_mark(batch: Triangles, bounds: Rect2, height: float) -> void:
+	batch.quad(Vector3(bounds.position.x, height, -bounds.position.y),
+		Vector3(bounds.end.x, height, -bounds.position.y), Vector3(bounds.end.x, height, -bounds.end.y),
+		Vector3(bounds.position.x, height, -bounds.end.y), Color(0.69, 0.37, 0.13))
+
+
+func _build_terrain(runway: Dictionary, course_cutout: Rect2) -> void:
+	_terrain_cutout = course_cutout
 	var terrain := Node3D.new()
 	terrain.name = "Surveyed terrain"
 	add_child(terrain)
@@ -509,11 +613,18 @@ func _build_terrain(runway: Dictionary) -> void:
 	var night := _visual_environment.get_night_amount()
 	var material := SurveyedSurfaces.terrain(Rect2(), 2.0 * _half, sun, night)
 	var runway_material := SurveyedSurfaces.terrain(clip, 2.0 * _half, sun, night)
+	var course_material: ShaderMaterial
+	if course_cutout.has_area():
+		course_material = SurveyedSurfaces.terrain(Rect2(), 2.0 * _half, sun, night)
+		course_material.set_shader_parameter("course_cutout",
+			Vector4(course_cutout.position.x, course_cutout.position.y, course_cutout.end.x, course_cutout.end.y))
 	for row in range(0, _grid - 1, TILE_CELLS):
 		for column in range(0, _grid - 1, TILE_CELLS):
 			var bounds := Rect2(float(column) * _step - _half, float(row) * _step - _half,
 				float(TILE_CELLS) * _step, float(TILE_CELLS) * _step)
 			var chosen: Material = runway_material if bounds.intersects(clip) else material
+			if course_material != null and bounds.intersects(course_cutout):
+				chosen = course_material
 			var tile := _terrain_tile(column, row, chosen)
 			terrain.add_child(tile)
 			stats["terrain_tiles"] += 1
@@ -532,6 +643,8 @@ func _terrain_tile(first_column: int, first_row: int, material: Material) -> Mes
 	normals.resize(vertices.size())
 	colors.resize(vertices.size())
 	indices.resize((width - 1) * (depth - 1) * 6)
+	var course_tile := _terrain_cutout.has_area() and Rect2(origin_x, origin_y, width * _step,
+		depth * _step).intersects(_terrain_cutout.grow(_step * 1.01))
 	var face := 0
 	for local_y in range(depth):
 		var row := first_row + local_y
@@ -546,8 +659,32 @@ func _terrain_tile(first_column: int, first_row: int, material: Material) -> Mes
 			var x1 := mini(_grid - 1, column + 1)
 			var idx := local_y * width + local_x
 			var height := float(values[column])
-			var dx := (float(values[x1]) - float(values[x0])) / (float(x1 - x0) * _step)
-			var dy := (float(after[column]) - float(before[column])) / (float(y1 - y0) * _step)
+			var left := float(values[x0])
+			var right := float(values[x1])
+			var lower := float(before[column])
+			var upper := float(after[column])
+			var span_x := float(x1 - x0)
+			var span_y := float(y1 - y0)
+			if course_tile:
+				var east := origin_x + float(local_x) * _step
+				var north := origin_y + float(local_y) * _step
+				if not _inside_cutout(east, north):
+					# The covered physics grid is lowered. Its interior must not
+					# influence the lighting normals on the retained survey.
+					if _inside_cutout(east + _step, north):
+						right = height
+						span_x -= 1.0
+					if _inside_cutout(east - _step, north):
+						left = height
+						span_x -= 1.0
+					if _inside_cutout(east, north + _step):
+						upper = height
+						span_y -= 1.0
+					if _inside_cutout(east, north - _step):
+						lower = height
+						span_y -= 1.0
+			var dx := (right - left) / (span_x * _step)
+			var dy := (upper - lower) / (span_y * _step)
 			var normal := Vector3(-dx, 1.0, dy).normalized()
 			vertices[idx] = Vector3(float(local_x) * _step, height, -float(local_y) * _step)
 			normals[idx] = normal
@@ -568,6 +705,11 @@ func _terrain_tile(first_column: int, first_row: int, material: Material) -> Mes
 	return tile
 
 
+func _inside_cutout(east: float, north: float) -> bool:
+	return east > _terrain_cutout.position.x and east < _terrain_cutout.end.x \
+		and north > _terrain_cutout.position.y and north < _terrain_cutout.end.y
+
+
 func _ground_color(x: float, y: float, elevation: float, up: float) -> Color:
 	var turf := Color(0.18, 0.26, 0.17)
 	var shade := 0.88 + 0.12 * sin(x * 0.006 + cos(y * 0.004)) * cos(y * 0.008)
@@ -586,6 +728,10 @@ func terrain_height_at(position: Vector3) -> float:
 
 
 func _height_at(p: Vector2) -> float:
+	if _speedway != null:
+		var local_height := _speedway.terrain_at(p)
+		if is_finite(local_height):
+			return local_height
 	var u := clampf((p.x + _half) / _step, 0.0, float(_grid) - 1.000001)
 	var v := clampf((p.y + _half) / _step, 0.0, float(_grid) - 1.000001)
 	var col := int(u)
@@ -887,6 +1033,9 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var batches: Dictionary = {}
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
+		if _speedway != null and _speedway.owns_obstacle(str(obstacle.get("id", ""))):
+			stats["structure_count"] += 1
+			continue
 		if _authored_owned.has(obstacle.get("id", "")):
 			if str(obstacle.get("role", "")) != "conifer":
 				stats["structure_count"] += 1

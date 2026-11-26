@@ -7,6 +7,7 @@ const SKY_DAY := preload("res://world/facade_textures/sky-day.webp")
 const SKY_NIGHT := preload("res://world/environment_textures/sky-night.webp")
 const CITY_LIGHT_DENSITY := preload("res://world/environment_textures/meridian-city-density.png")
 const SUN_DIRECTION := Vector3(-0.89, 0.19, -0.46)
+const DAWN_SUN_DIRECTION := Vector3(0.89, 0.16, 0.46)
 
 var _scene_environment: Environment
 var _sun: DirectionalLight3D
@@ -57,7 +58,7 @@ func _ready() -> void:
 
 
 func set_lighting_mode(mode: StringName) -> void:
-	if mode == _lighting_mode or mode not in [&"day", &"dusk", &"night"]:
+	if mode == _lighting_mode or mode not in [&"dawn", &"day", &"dusk", &"night"]:
 		return
 	_lighting_mode = mode
 	if is_node_ready():
@@ -68,6 +69,8 @@ func get_night_amount() -> float:
 	match _lighting_mode:
 		&"day":
 			return 0.0
+		&"dawn":
+			return 0.28
 		&"night":
 			return 1.0
 		_:
@@ -75,6 +78,8 @@ func get_night_amount() -> float:
 
 
 func get_sun_direction() -> Vector3:
+	if _lighting_mode == &"dawn":
+		return DAWN_SUN_DIRECTION.normalized()
 	return SUN_DIRECTION.normalized()
 
 
@@ -84,6 +89,7 @@ func _apply_lighting() -> void:
 	_sky_material.set_shader_parameter("blue_hour", _lighting_mode == &"dusk")
 	_sky_glow.visible = night > 0.0
 	_sky_glow_material.set_shader_parameter("night_amount", night)
+	_sun.basis = Basis.looking_at(-get_sun_direction())
 
 	# The browser routes every survey material through its own lighting response.
 	# These values supply corresponding illumination to Godot's standard materials.

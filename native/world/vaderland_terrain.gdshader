@@ -11,6 +11,14 @@ uniform sampler2D relief : filter_linear_mipmap, repeat_disable;
 uniform sampler2D alpine : filter_linear_mipmap, repeat_disable;
 uniform vec4 alpine_bounds = vec4(3720.0, 730.0, 3540.0, 4190.0);
 uniform vec4 runway_bounds;
+uniform vec4 course_cutout;
+uniform vec4 course_bounds;
+uniform vec4 course_tunnel;
+uniform vec2 course_lamps[8];
+uniform int course_lamp_count = 0;
+uniform bool painted_course = false;
+uniform sampler2D course_aggregate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D course_pigment : filter_linear, repeat_disable;
 uniform float map_span = 16000.0;
 uniform vec3 sun_direction = vec3(-0.873, 0.186, -0.451);
 uniform float night_amount = 0.65;
@@ -46,6 +54,10 @@ void fragment() {
 	vec2 survey = vec2(site.x, -site.z);
 	if (survey.x >= runway_bounds.x && survey.y >= runway_bounds.y
 		&& survey.x <= runway_bounds.z && survey.y <= runway_bounds.w && runway_bounds.z > runway_bounds.x) {
+		discard;
+	}
+	if (course_cutout.z > course_cutout.x && all(greaterThanEqual(survey, course_cutout.xy + 0.08))
+		&& all(lessThanEqual(survey, course_cutout.zw - 0.08))) {
 		discard;
 	}
 
@@ -137,6 +149,34 @@ void fragment() {
 		trodden *= (skylight + rim) * (0.81 + 0.19 * variation) * blue_hour;
 		surface = mix(surface, trodden, piste.a * (0.44 - 0.13 * night_amount));
 		surface += piste.rgb * min(night_amount * 1.42, 1.0) * 0.41;
+	}
+	if (painted_course) {
+		vec2 map_size = vec2(textureSize(course_pigment, 0));
+		vec2 local = (survey - course_bounds.xy) / (course_bounds.zw - course_bounds.xy);
+		vec4 pigment = texture(course_pigment, (local * (map_size - 1.0) + 0.5) / map_size);
+		if (pigment.a > 0.0) {
+			vec3 aggregate = texture(course_aggregate, survey * 0.62).rgb;
+			float texture_value = dot(aggregate, vec3(0.2126, 0.7152, 0.0722));
+			float dirt = smoothstep(0.10, 0.20, pigment.r - pigment.b);
+			float abrasion = strata_noise(survey * 0.105);
+			float dirt_texture = mix(0.72, 1.36, abrasion) *
+				mix(0.78, 1.35, clamp(dot(substrate, vec3(0.36, 0.48, 0.16)) * 3.8, 0.0, 1.0));
+			vec3 track_light = mix(vec3(0.62, 0.68, 0.80), vec3(0.27, 0.34, 0.49), night_amount);
+			track_light += vec3(0.78, 0.53, 0.33) * sunlit * (1.0 - night_amount);
+			vec3 course = pigment.rgb * pigment.rgb * track_light
+				* mix(0.66 + texture_value * 0.95 + 0.18 * grain, dirt_texture, dirt);
+			vec2 tunnel_distance = abs(survey - course_tunnel.xy);
+			if (course_lamp_count > 0 && tunnel_distance.x < 24.0 && tunnel_distance.y < 55.0) {
+				float shelter = (1.0 - smoothstep(course_tunnel.z, course_tunnel.z + 1.0, tunnel_distance.x))
+					* (1.0 - smoothstep(course_tunnel.w - 1.0, course_tunnel.w + 1.7, tunnel_distance.y));
+				course *= 1.0 - shelter * 0.37;
+				for (int i = 0; i < course_lamp_count; i++) {
+					float pool = 1.0 - smoothstep(0.0, 10.0, distance(course_lamps[i], survey));
+					course += vec3(0.10, 0.056, 0.022) * pool * pool * night_amount;
+				}
+			}
+			surface = mix(surface, course, pigment.a);
+		}
 	}
 	ALBEDO = vtx_aerial_haze(surface, site, CAMERA_POSITION_WORLD, night_amount);
 }
