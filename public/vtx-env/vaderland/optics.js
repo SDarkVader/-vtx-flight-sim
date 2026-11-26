@@ -53,6 +53,17 @@ export function surveyedOptics(group,w,uniforms){
     const [k,tint,metalness,roughness]=finish;
     const m=new THREE.MeshStandardMaterial({color:tint,map:uniforms[k+'Color'].value,normalMap:uniforms[k+'Normal'].value,
       roughnessMap:uniforms[k+'Rough'].value,metalness,roughness,side:THREE.DoubleSide,envMapIntensity:1.25});
+    if(iris&&skin==='blacksteel'){
+      // Keep broad machined panels neutral and let the existing brass reveals carry the warm key.
+      m.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+          float steelEnergy=dot(outgoingLight,vec3(.2126,.7152,.0722));
+          outgoingLight=mix(outgoingLight,steelEnergy*vec3(.82,.92,1.02),.62);
+          outgoingLight*=.72/(1.+.65*steelEnergy);
+          #include <opaque_fragment>
+        `);
+      };
+    }
     m.normalScale.setScalar(k==='alloy'?(iris?.16:.24):(iris?.38:.66));materials.set(key,m);return m;
   }
   const lamps=w.vaderland.frontage.lights.map(v=>({...v}));
