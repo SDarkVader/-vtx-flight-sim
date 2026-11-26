@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import {heightfieldZ} from '../landscape.js';
-import {ALPINE_ACCESS, ALPINE_LIFTS, ALPINE_ROUTES, ALPINE_ZONES, besideTrail} from './alpine-layout.js';
+import {ALPINE_ACCESS, ALPINE_LIFTS, ALPINE_ROUTES, ALPINE_ZONES, besideTrail, distanceToTrail} from './alpine-layout.js';
 import {placeAlpineSalvage} from './alpine-salvage.js';
+import {meridianStreets} from './meridian-streets.js';
 
 const RESORT_BOUNDS = [3720, 730, 3540, 4190];
+const ACCESS_WIDTH_M = 12; // Width of the access alignment in the tactical map.
+const POST_CLEARANCE_M = 2.5;
 const WARM = new THREE.Color('#ffc17f');
 const COOL = new THREE.Color('#a8d6ff');
 
@@ -178,16 +181,38 @@ export function buildAlpineResort(group, world, night) {
   const ground=(x,y)=>heightfieldZ(world,x,y);
   const root=new THREE.Group();root.name='East Ridge Ski Resort';group.add(root);
   const lamps=[], tracks=[], salvage=[];
-  const place=(point,color,radius,strength,height=6)=>lamps.push({point,color,radius,strength,height});
-  for (const point of resample(ALPINE_ACCESS,32)) place(point,WARM,34,.22,4);
-  for (const route of ALPINE_ROUTES.filter(route=>route.width)) {
+  const access={points:ALPINE_ACCESS,width:ACCESS_WIDTH_M};
+  const pistes=ALPINE_ROUTES.filter(route=>route.width);
+  const roads=meridianStreets(world).filter(route=>route.width_m>0&&route.points.length>1);
+  const roadClear=([x,y])=>distanceToTrail(x,y,access.points)>=access.width*.5+POST_CLEARANCE_M &&
+    roads.every(({width_m,points})=>distanceToTrail(x,y,points)>=width_m*.5+POST_CLEARANCE_M);
+  const place=(point,color,radius,strength,height=6)=>{
+    if(roadClear(point))lamps.push({point,color,radius,strength,height});
+  };
+  const approach=resample(access.points,32);
+  for(let i=1;i<approach.length-1;i++){
+    const point=approach[i], [ax,ay]=approach[i-1], [bx,by]=approach[i+1];
+    for(const side of [i%2?-1:1,i%2?1:-1]){
+      const verge=besideTrail(access,point,bx-ax,by-ay,POST_CLEARANCE_M,side);
+      if(!verge||!roadClear(verge))continue;
+      const [x,y]=verge;
+      if(pistes.some(({width,points})=>distanceToTrail(x,y,points)<width*.5+POST_CLEARANCE_M))continue;
+      const grade=Math.hypot(ground(x+2,y)-ground(x-2,y),ground(x,y+2)-ground(x,y-2))/4;
+      if(!(grade<=.30))continue;
+      place(verge,WARM,34,.22,4);
+      break;
+    }
+  }
+  for (const route of pistes) {
     const high=route.id==='storm-face';
     const path=resample(route.points,high?49:43);
     for(const point of resample(route.points,route.width*.34)) tracks.push({point,radius:route.width*.56,strength:.92});
     path.forEach(([x,y],i)=>{
       const [px,py]=path[Math.min(i+1,path.length-1)];
       const [qx,qy]=path[Math.max(0,i-1)];
-      const position=besideTrail(route,[x,y],px-qx,py-qy,3,i%2===0?-1:1);
+      const side=i%2===0?-1:1;
+      const preferred=besideTrail(route,[x,y],px-qx,py-qy,3,side);
+      const position=preferred&&!roadClear(preferred)?besideTrail(route,[x,y],px-qx,py-qy,3,-side):preferred;
       if(position)place(position,COOL,high?41:47,high?.25:.28,high?7:6);
     });
     if(high)lightSwitchbacks(route,place);

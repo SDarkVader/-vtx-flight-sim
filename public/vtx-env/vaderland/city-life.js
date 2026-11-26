@@ -45,20 +45,77 @@ function walk(points, spacing, w){
   return out;
 }
 
+export function streetLampClearance(world, roads){
+  const cell=64, margin=.35, cells=new Map();
+  const key=(x,y)=>`${x},${y}`;
+  function add(ax,ay,bx,by,radius,deck){
+    const entry={ax,ay,dx:bx-ax,dy:by-ay,radius,deck};
+    for(let x=Math.floor((Math.min(ax,bx)-radius)/cell);x<=Math.floor((Math.max(ax,bx)+radius)/cell);x++){
+      for(let y=Math.floor((Math.min(ay,by)-radius)/cell);y<=Math.floor((Math.max(ay,by)+radius)/cell);y++){
+        const bin=key(x,y);
+        if(!cells.has(bin))cells.set(bin,[]);
+        cells.get(bin).push(entry);
+      }
+    }
+  }
+
+  for(const road of roads){
+    const {points,width_m:width,deck_z_m:deck}=road;
+    if(!(width>0)||!points||points.length<2)continue;
+    const half=width*.5,last=points.length-1;
+    for(let i=1;i<=last;i++){
+      const [ax,ay]=points[i-1],[bx,by]=points[i];
+      add(ax,ay,bx,by,half+margin,deck);
+    }
+    // Bent road surfaces can extend past a segment's edge, especially at a sharp miter.
+    const closed=last>2&&points[0][0]===points[last][0]&&points[0][1]===points[last][1];
+    for(let i=closed?0:1;i<last;i++){
+      const [ax,ay]=points[i>0?i-1:last-1],[x,y]=points[i],[bx,by]=points[i+1];
+      const length=Math.hypot(x-ax,y-ay)*Math.hypot(bx-x,by-y);
+      if(!length)continue;
+      const cosine=((x-ax)*(bx-x)+(y-ay)*(by-y))/length;
+      if(1+cosine<=1e-6)continue;
+      const reach=half*Math.sqrt(2/(1+cosine));
+      if(reach>half+.05)add(x,y,x,y,reach+margin,deck);
+    }
+  }
+  const runway=world.runway;
+  if(runway?.width>0){
+    const radius=runway.width/2+(runway.shoulder_width??0)+margin;
+    add(runway.x0,runway.yc,runway.x1,runway.yc,radius,runway.elevation_m);
+  }
+
+  return (x,y,base,top)=>{
+    const nearby=cells.get(key(Math.floor(x/cell),Math.floor(y/cell)))??[];
+    let ground;
+    return !nearby.some(({ax,ay,dx,dy,radius,deck})=>{
+      const squared=dx*dx+dy*dy;
+      const t=squared?THREE.MathUtils.clamp(((x-ax)*dx+(y-ay)*dy)/squared,0,1):0;
+      if((x-ax-dx*t)**2+(y-ay-dy*t)**2>radius*radius)return false;
+      const pavement=Number.isFinite(deck)?deck:(ground??=heightfieldZ(world,x,y));
+      return pavement>=base-.4&&pavement<=top+.4;
+    });
+  };
+}
+
 export function buildCityLife(group, w, uniforms, density=cityDensity(w)){
   const root=new THREE.Group();root.name='Meridian city life';group.add(root);
   const time={value:0}, lit={value:0}, day={value:1};
   const shared={time,lit,day,night:uniforms.night};
-  const routes=meridianStreets(w).filter(r=>LIT_KINDS.has(r.kind)&&(r.kind!=='track'||inMeridian(...r.points[0])));
+  const displayedStreets=meridianStreets(w);
+  const routes=displayedStreets.filter(r=>LIT_KINDS.has(r.kind)&&(r.kind!=='track'||inMeridian(...r.points[0])));
+  const lampClear=streetLampClearance(w,displayedStreets);
 
   // ---- 1. Street lamps: kept and brightened by density; open land stays unlit ------------
   const lamps=[], levels=[], pools=[], poolLevels=[], poolAxes=[], bases=[];
+  let rejectedLamps=0;
   for(const r of routes){
     if(r.kind==='viaduct'){                                             // bridge lighting is constant, at deck height
       for(const s of walk(r.points,46,w)){
         const reach=r.width_m/2+.6,deck=r.deck_z_m;
         for(const side of [-1,1]){
           const x=s.x-s.ty*reach*side,y=s.y+s.tx*reach*side;
+          if(!lampClear(x,y,deck,deck+8.5)){rejectedLamps++;continue;}
           lamps.push(x,y,deck+8.5,1);levels.push(.62);bases.push(deck);
           pools.push(x+s.ty*2.*side,y-s.tx*2.*side,deck+.35,1);poolLevels.push(.42);
           poolAxes.push(s.tx,s.ty,29,Math.min(11,r.width_m*.55));
@@ -82,11 +139,13 @@ export function buildCityLife(group, w, uniforms, density=cityDensity(w)){
         const x=s.x-s.ty*reach*side,y=s.y+s.tx*reach*side;
         if(hash2(x,y)>keep)continue;
         const z=heightfieldZ(w,x,y),level=(.30+.70*smooth(.05,.85,d))*(narrow?.67:1);
+        const top=z+(narrow?4.2:9.5);
+        if(!lampClear(x,y,z,top)){rejectedLamps++;continue;}
         const white=avenue&&d>.55?1:0;
         const accent=hash2(x+11,y-7);
         const tone=white?0:d>.52&&(r.kind==='lane'||r.kind==='local'||narrow)&&accent<.16
           ?(accent<.086?2:3):1;
-        lamps.push(x,y,z+(narrow?4.2:9.5),tone);levels.push(level);bases.push(z);
+        lamps.push(x,y,top,tone);levels.push(level);bases.push(z);
         const poolStrength=Math.max(smooth(.16,.78,d),frontage*.44);
         if(poolStrength>0){
           const inward=Math.max(2.2,r.width_m*.22);
@@ -134,7 +193,7 @@ export function buildCityLife(group, w, uniforms, density=cityDensity(w)){
 
   return {
     density,
-    stats:{lamps:lamps.length/4,cars:cars.length/9,beacons:tops.filter(t=>t.height>=60).length},
+    stats:{lamps:lamps.length/4,rejectedLamps,cars:cars.length/9,beacons:tops.filter(t=>t.height>=60).length},
     update(seconds,mode){
       time.value=seconds;
       const n=uniforms.night.value, dusk=uniforms.blueHour?.value??0;
