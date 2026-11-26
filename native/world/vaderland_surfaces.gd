@@ -8,6 +8,7 @@ const TERRAIN_MAPS := {
 	"gneiss": preload("res://world/surface_textures/gneiss.jpg"),
 	"civic": preload("res://world/surface_textures/civic-meridian.png"),
 	"relief": preload("res://world/surface_textures/relief-market.png"),
+	"alpine": preload("res://world/alpine_assets/east-ridge-ground.tga"),
 }
 const PAVING_MAPS := {
 	"asphalt": preload("res://world/surface_textures/asphalt-base.webp"),

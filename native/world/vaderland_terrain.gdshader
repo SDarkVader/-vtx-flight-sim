@@ -8,6 +8,8 @@ uniform sampler2D upland : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D gneiss : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D civic : filter_linear_mipmap, repeat_disable;
 uniform sampler2D relief : filter_linear_mipmap, repeat_disable;
+uniform sampler2D alpine : filter_linear_mipmap, repeat_disable;
+uniform vec4 alpine_bounds = vec4(3720.0, 730.0, 3540.0, 4190.0);
 uniform vec4 runway_bounds;
 uniform float map_span = 16000.0;
 uniform vec3 sun_direction = vec3(-0.873, 0.186, -0.451);
@@ -121,5 +123,13 @@ void fragment() {
 	vec3 courts = mix(vec3(0.052, 0.055, 0.062), vec3(0.130, 0.111, 0.093), ward_patch);
 	courts = mix(courts, grass * 0.68, smoothstep(0.60, 0.74, ward_green) * 0.75);
 	vec3 surface = mix(lit, courts * mix(vec3(1.0), vec3(0.36, 0.40, 0.47), night_amount), city * 0.74);
+	vec2 piste_uv = (survey - alpine_bounds.xy) / alpine_bounds.zw;
+	if (all(greaterThan(piste_uv, vec2(0.0))) && all(lessThan(piste_uv, vec2(1.0)))) {
+		vec4 piste = texture(alpine, piste_uv);
+		vec3 trodden = mix(vec3(0.145, 0.112, 0.072), vec3(0.66, 0.77, 0.91), snow * 0.87);
+		trodden *= (skylight + rim) * (0.81 + 0.19 * variation) * blue_hour;
+		surface = mix(surface, trodden, piste.a * (0.44 - 0.13 * night_amount));
+		surface += piste.rgb * min(night_amount * 1.42, 1.0) * 0.41;
+	}
 	ALBEDO = vtx_aerial_haze(surface, site, CAMERA_POSITION_WORLD, night_amount);
 }

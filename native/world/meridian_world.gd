@@ -6,6 +6,8 @@ const VaderlandEnvironment = preload("res://world/vaderland_environment.gd")
 const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
 const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
 const VaderlandWater = preload("res://world/vaderland_water.gd")
+const VaderlandTwinFalls = preload("res://world/vaderland_twin_falls.gd")
+const ALPINE_RESORT = preload("res://world/alpine_assets/east-ridge-survey.glb")
 const LanternMarkers = preload("res://world/vaderland_lantern_markers.gd")
 const VaderlandPlanting = preload("res://world/vaderland_planting.gd")
 const BUILDING_SHADER = preload("res://world/building_windows.gdshader")
@@ -177,6 +179,7 @@ var _visual_environment: VaderlandEnvironment
 var _storefront_lights: Array = []
 var _authored_owned: Dictionary = {}
 var _water_material: ShaderMaterial
+var _twin_falls: VaderlandTwinFalls
 var _traffic_lights: ShaderMaterial
 var _facade_material: ShaderMaterial
 var _roof_lighting: RoofLighting
@@ -235,6 +238,7 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 	_add_environment()
 	_build_terrain(world.get("runway", {}))
 	_add_water(world.get("harbour", {}))
+	_build_alpine_scenery(world)
 	_build_runway(world.get("runway", {}))
 	_build_terminal(world)
 	_build_lantern_course(world)
@@ -363,6 +367,8 @@ func set_simulation_time(sim_seconds: float) -> void:
 			_roof_lighting.set_simulation_time(sim_seconds)
 		if _market_life != null:
 			_market_life.set_simulation_time(sim_seconds)
+		if _twin_falls != null:
+			_twin_falls.set_simulation_time(sim_seconds)
 		_scenery_tick = scenery_tick
 	if _vehicles == null:
 		return
@@ -431,6 +437,24 @@ func _build_market_life(world: Dictionary) -> void:
 	stats["surveyed_market_life"] = market.stats
 	add_child(market)
 	_market_life = market
+
+
+func _build_alpine_scenery(world: Dictionary) -> void:
+	if world.get("id") != "vaderland-33":
+		return
+	var resort := ALPINE_RESORT.instantiate() as Node3D
+	resort.name = "Surveyed East Ridge Ski Resort"
+	var resort_meshes := resort.find_children("*", "MeshInstance3D", true, false)
+	for instance: MeshInstance3D in resort_meshes:
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	stats["alpine_resort_batches"] = resort_meshes.size()
+	add_child(resort)
+	_twin_falls = VaderlandTwinFalls.new()
+	_twin_falls.name = "Surveyed Twin Falls"
+	add_child(_twin_falls)
+	var draper := func(offset: float) -> CourseRibbon:
+		return CourseRibbon.new(_half, _step, _grid - 1, _height_at, offset)
+	stats.merge(_twin_falls.build(world, _height_at, draper, _visual_environment.get_night_amount()))
 
 
 func _build_terrain(runway: Dictionary) -> void:
