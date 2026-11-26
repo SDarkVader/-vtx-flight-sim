@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 
 const vertex=`
+  attribute vec3 panel;
+  varying vec3 plate;
   varying vec3 p,n;
   void main(){
-    p=position;n=normal;
+    p=position;n=normal;plate=panel;
     gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
   }`;
 
@@ -13,6 +15,81 @@ function geometry(positions,normals){
   if(normals)geo.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   else geo.computeVertexNormals();
   return geo;
+}
+
+function cathedralFace(batch, points, finish=0) {
+  for(const point of points){
+    batch.pos.push(...point.position.toArray());
+    batch.panels.push(point.u,point.v,finish);
+  }
+}
+
+function frameCassette(batch, corners, plane, solid, pattern) {
+  const normal=new THREE.Vector3(...plane.slice(0,3));
+  const centre=new THREE.Vector3(...solid.center);
+  const middle=corners.reduce((sum,point)=>sum.add(point),new THREE.Vector3()).multiplyScalar(.25);
+  const right=corners[0].clone().sub(middle).normalize();
+  const up=new THREE.Vector3().crossVectors(normal,right);
+  const angle=point=>Math.atan2(up.dot(point.clone().sub(middle)),right.dot(point.clone().sub(middle)));
+  corners.sort((a,b)=>angle(a)-angle(b));
+  const [a,b,c,d]=corners;
+  const depth=.125+.035*(pattern%3);
+  const ring=(extent,inset)=>[[extent,extent],[1-extent,extent],[1-extent,1-extent],[extent,1-extent]]
+    .map(([u,v])=>point(u,v,inset));
+  const point=(u,v,inset)=>{
+    const position=a.clone().lerp(b,u).lerp(d.clone().lerp(c,u),v);
+    // Recess toward the surveyed hull centre. Every point stays inside the physical solid.
+    if(inset)position.lerp(centre,inset/normal.dot(position.clone().sub(centre)));
+    return {position,u,v};
+  };
+  const edge=ring(0,0),lip=ring(.105,0),well=ring(.19,depth);
+  const quad=(q,r,s,t,finish)=>{
+    cathedralFace(batch,[q,r,s],finish);
+    cathedralFace(batch,[q,s,t],finish);
+  };
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    quad(edge[i],edge[j],lip[j],lip[i],1);
+    quad(lip[i],lip[j],well[j],well[i],2);
+  }
+  quad(...well,3);
+  const splice=[[.22,.19],[.34,.19],[.78,.81],[.66,.81]].map(([u,v])=>[pattern%2?1-u:u,v]);
+  if(pattern%2)splice.reverse();
+  const flange=splice.map(([u,v])=>point(u,v,.035));
+  const web=splice.map(([u,v])=>point(u,v,depth));
+  quad(...flange,pattern%4===0?5:4);
+  quad(web[0],web[3],flange[3],flange[0],3);
+  quad(flange[1],flange[2],web[2],web[1],3);
+}
+
+function cladSupport(batch, solid, bore) {
+  const arch=/^cathedral-arch-(\d+)-(\d+)$/.exec(solid.id);
+  const pier=/^cathedral-pier-(\d+)-(-?1)$/.exec(solid.id);
+  const vertices=solid.vertices.map(point=>new THREE.Vector3(...point).add(new THREE.Vector3(...solid.center)));
+  const facet=new Map();
+  if(bore&&(arch||pier)){
+    const radial=new THREE.Vector2(solid.center[1]-bore.center[1],solid.center[2]-bore.floor_z_m-3.4).normalize();
+    for(const plane of solid.planes){
+      const [x,y,z,offset]=plane;
+      const side=x<-.99||x>.99;
+      const soffit=arch&&Math.abs(x)<.01&&y*radial.x+z*radial.y<-.75;
+      if(!side&&!soffit)continue;
+      const faces=solid.faces.filter(face=>face.every(i=>{
+        const [a,b,c]=solid.vertices[i];
+        return Math.abs(x*a+y*b+z*c+offset)<.00004;
+      }));
+      const points=[...new Set(faces.flat())];
+      if(faces.length===2&&points.length===4)facet.set(plane,{faces,points});
+    }
+  }
+  const replaced=new Set([...facet.values()].flatMap(panel=>panel.faces));
+  for(const face of solid.faces){
+    if(!replaced.has(face))cathedralFace(batch,face.map(i=>({position:vertices[i],u:0,v:0})));
+  }
+  const match=arch||pier;
+  for(const [plane,{points}] of facet){
+    frameCassette(batch,points.map(i=>vertices[i]),plane,solid,Number(match[1])+Number(match[2])+2);
+  }
 }
 
 export function buildCathedral(group, world, ground, uniforms, common) {
@@ -43,32 +120,54 @@ export function buildCathedral(group, world, ground, uniforms, common) {
       float perforation=1.-smoothstep(.19,.29,length(porthole));
       c=(vec3(.014,.019,.026)+reflected*.14+vec3(.065,.076,.093)*key)*(1.-.85*perforation);`,
   };
-  const local={...uniforms,roofRock:uniforms.granite};
+  const bore=data.bore;
+  const local={...uniforms,roofRock:uniforms.granite,
+    portalFoot:{value:bore?new THREE.Vector2(bore.center[1],bore.floor_z_m+4):new THREE.Vector2()}};
   const batches=new Map();
   for(const o of world.obstacles){
     // Speedway has its own bridge renderer even though its collider IDs also start with cathedral-.
     if(!o.id.startsWith('cathedral-')||!Object.hasOwn(story,o.skin))continue;
-    if(!batches.has(o.skin))batches.set(o.skin,{pos:[],spans:[]});
+    if(!batches.has(o.skin))batches.set(o.skin,{pos:[],spans:[],panels:[]});
     const b=batches.get(o.skin);
-    for(const face of o.faces)for(const i of face){
-      b.pos.push(...o.vertices[i].map((v,j)=>v+o.center[j]));
-    }
+    cladSupport(b,o,bore);
     b.spans.push({end:b.pos.length/9,id:o.id});
   }
-  for(const [skin,{pos,spans}] of batches){
+  for(const [skin,{pos,spans,panels}] of batches){
     const material=new THREE.ShaderMaterial({uniforms:local,vertexShader:vertex,side:THREE.DoubleSide,
       fragmentShader:common+`
       uniform sampler2D roofRock,alloyColor;
+      uniform vec2 portalFoot;
+      varying vec3 plate;
       void main(){
         vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;
         vec3 V=normalize(cameraPosition-p),R=reflect(-V,N);
         vec3 reflected=skySample(daySky,R),c;
         float key=max(0.,dot(sun,N)),fres=pow(1.-abs(dot(N,V)),3.);
-        ${story[skin]}
+        if(plate.z<.5){
+          ${story[skin]}
+        }else{
+          vec2 faceUV=abs(N.x)>.65?p.yz:vec2(p.x,p.y+.72*p.z);
+          vec3 brushed=texture2D(alloyColor,faceUV*vec2(.38,1.72)).rgb;
+          vec3 steel=vec3(.025,.045,.064)+brushed*vec3(.24,.29,.33);
+          vec3 keyLight=vec3(.86,.67,.50)*key+vec3(.40,.52,.66);
+          vec3 reflectedSteel=reflected*(.16+.36*fres);
+          c=steel*keyLight+reflectedSteel;
+          if(plate.z>1.5&&plate.z<2.5)c=c*1.26+vec3(.016,.028,.041);
+          if(plate.z>2.5&&plate.z<3.5)c=c*.42;
+          if(plate.z>3.5)c=steel*keyLight*1.18+reflectedSteel*1.34;
+          if(plate.z>4.5){
+            float seam=1.-smoothstep(.07,.16,abs(fract(plate.y*4.)-.5));
+            float fixture=1.-smoothstep(.28,1.40,abs(p.z-portalFoot.y)*.065);
+            vec3 reveal=p.y<portalFoot.x?vec3(.29,.093,.021):vec3(.12,.041,.28);
+            c+=reveal*seam*(.34+.48*night)*(.55+.45*fixture);
+          }
+        }
         gl_FragColor=vec4(haze(c),1.);
         #include <colorspace_fragment>
       }`});
-    const mesh=new THREE.Mesh(geometry(pos),material);
+    const geo=geometry(pos);
+    geo.setAttribute('panel',new THREE.Float32BufferAttribute(panels,3));
+    const mesh=new THREE.Mesh(geo,material);
     mesh.name='Cathedral '+skin;
     mesh.userData.surveySpans=spans;
     root.add(mesh);

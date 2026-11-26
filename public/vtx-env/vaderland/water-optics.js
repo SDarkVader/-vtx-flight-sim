@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import {harbourWorldPoint} from '../harbour-map.js';
+import {harbourDeckStrip} from './landing.js';
 
 const SHORE_REACH_M=140;
+const PIER_REFLECTION_REACH_M=76;
 
 function distanceToShore(width,height,shore){
   const diagonal=Math.SQRT2;
@@ -23,6 +25,41 @@ function distanceToShore(width,height,shore){
       if(col+1<width)shore[i]=Math.min(shore[i],shore[i+width+1]+diagonal);
     }
   }
+}
+
+function harbourPierReflections(world){
+  const {harbour,vaderland}=world;
+  if(harbourDeckStrip.height<=harbour.waterLevelM ||
+     harbourDeckStrip.height>=harbour.waterLevelM+1.2)return null;
+  const finishedPiers=[
+    new Set(vaderland?.landing?.chart_structures),
+    new Set(vaderland?.lantern_marina?.dock_finishes?.map(([id])=>id)),
+  ];
+  const piers=[],directions=[],bounds=[],ranges=[];
+  for(const finished of finishedPiers){
+    const groupBounds=new THREE.Box2();
+    const start=piers.length;
+    for(const pier of harbour.docks?.piers??[]){
+      if(!finished.has(pier.id))continue;
+      const [x,y]=harbourWorldPoint(harbour,pier.center);
+      const along=new THREE.Vector2(Math.cos(pier.heading),-Math.sin(pier.heading));
+      const halfLength=pier.length*.5,halfWidth=pier.width*.5;
+      const dx=Math.abs(along.x)*halfLength+Math.abs(along.y)*halfWidth;
+      const dy=Math.abs(along.y)*halfLength+Math.abs(along.x)*halfWidth;
+      groupBounds.expandByPoint(new THREE.Vector2(x-dx,y-dy));
+      groupBounds.expandByPoint(new THREE.Vector2(x+dx,y+dy));
+      piers.push(new THREE.Vector4(x,y,halfLength,halfWidth));
+      directions.push(along);
+    }
+    if(start===piers.length)continue;
+    groupBounds.expandByScalar(PIER_REFLECTION_REACH_M);
+    bounds.push(new THREE.Vector4(...groupBounds.min,...groupBounds.max));
+    ranges.push([start,piers.length]);
+  }
+  if(!piers.length)return null;
+  return {ranges,count:piers.length,uniforms:{
+    harbourPiers:{value:piers},harbourPierAxes:{value:directions},harbourPierBounds:{value:bounds},
+  }};
 }
 
 // The first channel keeps the actual bed lattice. The second marks proximity
@@ -62,7 +99,7 @@ export function buildWaterChart(world){
   const texture=new THREE.DataTexture(field,width,height,THREE.RGFormat,THREE.FloatType);
   texture.name='Vaderland water survey height and shore proximity';
   texture.needsUpdate=true;
-  return {texture,uniforms:{
+  return {texture,pierReflections:harbourPierReflections(world),uniforms:{
     waterChart:{value:texture},
     waterChartGrid:{value:new THREE.Vector4(originX,originY,1/step,harbour.waterLevelM)},
     waterChartSize:{value:new THREE.Vector2(width,height)},
@@ -110,18 +147,54 @@ float waterReflectance(float cosine){
   return .0204+(1.-.0204)*grazing*grazing*grazing*grazing*grazing;
 }`;
 
+function harbourPierReflectionShader({ranges,count}){
+  return `
+uniform vec4 harbourPiers[${count}],harbourPierBounds[${ranges.length}];
+uniform vec2 harbourPierAxes[${count}];
+float pierFaceDistance(vec2 from,vec2 ray,vec2 halfSize){
+  vec2 inverse=mix(vec2(-1.),vec2(1.),step(vec2(0.),ray))/max(abs(ray),vec2(.0001));
+  vec2 a=(-halfSize-from)*inverse,b=(halfSize-from)*inverse;
+  vec2 near=min(a,b),far=max(a,b);
+  float enter=max(near.x,near.y), leave=min(far.x,far.y);
+  return enter>0.&&leave>=enter?enter:${PIER_REFLECTION_REACH_M}.;
+}
+float harbourStripReflection(vec3 point,vec3 ray,float pixel){
+  if(ray.z<=0.||point.z>=${harbourDeckStrip.height})return 0.;
+  float closest=${PIER_REFLECTION_REACH_M}.;
+  ${ranges.map(([start,end],group)=>`
+  if(all(greaterThanEqual(point.xy,harbourPierBounds[${group}].xy))&&
+     all(lessThanEqual(point.xy,harbourPierBounds[${group}].zw))){
+    for(int i=${start};i<${end};i++){
+      vec4 pier=harbourPiers[i];
+      vec2 along=harbourPierAxes[i],across=vec2(-along.y,along.x);
+      vec2 offset=point.xy-pier.xy;
+      vec2 from=vec2(dot(along,offset),dot(across,offset));
+      vec2 projected=vec2(dot(along,ray.xy),dot(across,ray.xy));
+      closest=min(closest,pierFaceDistance(from,projected,pier.zw));
+    }
+  }`).join('')}
+  float heightMiss=abs(point.z+closest*ray.z-${harbourDeckStrip.height});
+  float spread=.080+closest*.0025+min(pixel,1.)*ray.z*.55;
+  float glint=1.-smoothstep(.028,spread,heightMiss);
+  return glint*(1.-smoothstep(38.,${PIER_REFLECTION_REACH_M}.,closest));
+}
+`;
+}
+
 export function buildVaderlandWaterMaterial({uniforms,chart,vertex,common,raceWater,lanternCount,lanternUniforms}){
   const raceDeclarations=raceWater?.declarations??'';
+  const pierReflections=chart.pierReflections;
   const lanternDeclarations=lanternCount?
     'uniform vec3 lanternPosition['+lanternCount+'],lanternColor['+lanternCount+'];':'';
   const waterVertex='varying float surfaceOffset;\n'+vertex.replace(
     'p = positionWorld.xyz;', 'p = positionWorld.xyz;surfaceOffset=position.z;');
   return new THREE.ShaderMaterial({
-    uniforms:{...uniforms,...chart.uniforms,...lanternUniforms,...raceWater?.uniforms},
+    uniforms:{...uniforms,...chart.uniforms,...lanternUniforms,...raceWater?.uniforms,...pierReflections?.uniforms},
     transparent:true,depthWrite:true,side:THREE.DoubleSide,forceSinglePass:true,
     vertexShader:waterVertex,
     fragmentShader:'uniform sampler2D clouds;uniform float clock,waterClock,physicalTide;varying float surfaceOffset;'
-      +lanternDeclarations+raceDeclarations+common+waterChartShader+surfaceOptics+`
+      +lanternDeclarations+raceDeclarations+common+waterChartShader+surfaceOptics
+      +(pierReflections?harbourPierReflectionShader(pierReflections):'')+`
     void main(){
       vec3 v=normalize(cameraPosition-p);
       vec2 chartSample=chartWaterBed(p.xy);
@@ -165,6 +238,11 @@ export function buildVaderlandWaterMaterial({uniforms,chart,vertex,common,raceWa
       vec3 surfaceColor=sea*((1.-fresnel)*(1.-through)/alpha)*mix(1.,.41,night)+skyLight*fres;
       float sunGlint=pow(max(0.,dot(refl,sun)),mix(145.,205.,sheltered));
       surfaceColor+=vec3(.81,.56,.32)*sunGlint*(.62+.38*ripple)*(1.-night)*mix(.45,1.,alpha);
+      ${pierReflections?`
+      if(night>.24){
+        float deckLight=harbourStripReflection(p,refl,pixel);
+        surfaceColor+=${harbourDeckStrip.color}*deckLight*fres*.72*smoothstep(.24,.66,night);
+      }`:''}
       ${lanternCount?`
       if(p.x>420.&&p.x<810.&&p.y>-1350.&&p.y<-1020.){
         for(int i=0;i<${lanternCount};i++){

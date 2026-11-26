@@ -26,6 +26,7 @@ import {buildLanternRace,lanternRaceSolid} from './lantern-race.js';
 import {buildAtmosphere,citySkyGlow,twilightAtmosphere} from './atmosphere.js?v=20261126-twilight-r1';
 import {buildAvenuePlanting} from './avenue-planting.js';
 import {buildNorthMewsGardens} from './north-mews-gardens.js';
+import {buildRotatingOffice} from './rotating-office.js';
 import {streetLightRange} from './street-light-field.js';
 import {buildMeridianPublicRealm} from './meridian-public-realm.js';
 import {buildWoodland,valleyGroundMaterial} from './woodland-dressing.js';
@@ -1466,7 +1467,7 @@ function streams(group,w,ground,uniforms){
   }
 }
 
-export function buildVaderland(group,w,scene,camera,sky,harbour){
+export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
   const previous={fog:scene.fog,far:camera.far,sky:sky.group.visible};
   const version=presentationVersion(w);
   const newest=version>=5;
@@ -1517,7 +1518,10 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
   Object.assign(uniforms,{courtGlow:{value:w.vaderland.parallax_court?1:0},courtRooms:{value:null},blueHour:{value:0},cityDayReflection:{value:null},cityNightReflection:{value:null},cityReflectionReady:{value:0}});
   uniforms.gardenDistrict={value:w.vaderland.crest_gardens?1:0};
   const optics=w.vaderland.frontage?surveyedOptics(group,w,uniforms):null;
-  const departments=w.vaderland.operations?district(group,w,uniforms,common,optics):null;
+  const officeCenter=w.vaderland.operations?.annex?.center;
+  const rotatingOffice=officeCenter&&options.rotatingOffice
+    ?buildRotatingOffice(group,{...options.rotatingOffice,center:officeCenter,seed:w.seed}):null;
+  const departments=w.vaderland.operations?district(group,w,uniforms,common,optics,rotatingOffice?.previewMask):null;
   const reliefFile=w.vaderland.quarter?'relief-market.png':w.vaderland.speedway?'relief-velocity.png':w.vaderland.civic_district?'relief-civic.png':w.vaderland.arrivals?'relief-arrivals.png':w.vaderland.landing?'relief-landing.png':w.vaderland.airfield?'relief-airport.png':({'1':'relief-light.png','2':'relief-city.png','3':'relief-routes.png','4':'relief-final.png',
     '5':'relief-meridian.png','6':'relief-falls.png'})[w.version]??'relief-gallery.png';
   const cityReflections=w.vaderland.city_lights?Promise.all(['Day','Night'].map(mode=>{
@@ -1708,7 +1712,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
     if(w.vaderland.harbour_surface)harbour.setWaterSurface(followTide(harbour.water,w.vaderland.harbour_surface));
     group.add(harbour.root);
   }
-  return {ready:Promise.all([ready,court?.ready,gardens?.ready]),alpine,cityGlow:!!court,hasDusk:!!w.vaderland.city_lights,update(cam,seconds,mode='day',physicsTime=0,doors,timing,aircraftXY){
+  return {ready:Promise.all([ready,court?.ready,gardens?.ready,rotatingOffice?.ready]),alpine,cityGlow:!!court,hasDusk:!!w.vaderland.city_lights,update(cam,seconds,mode='day',physicsTime=0,doors,timing,aircraftXY,officePilotState){
     if(disposed)return;
     dome.position.copy(cam.position);uniforms.clock.value=seconds;
     uniforms.blueHour.value=mode==='dusk'&&w.vaderland.city_lights?1:0;
@@ -1717,6 +1721,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
     northMewsGardens?.update(mode);
     alpine?.update();
     room?.update(physicsTime);
+    rotatingOffice?.update(cam,physicsTime,officePilotState);
     gardens?.update(cam);
     cathedralEast?.update(timing);
     airMarks?.(timing);

@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 
+export const harbourDeckStrip={height:7.94,color:'vec3(.67,.32,.069)'};
+
 // The fleet already publishes these boxes. The board finish uses those same
 // meshes and follows their authoritative transform on restore.
 export function dressHarbourDecks(harbour,decks,uniforms,common){
@@ -25,7 +27,7 @@ export function dressHarbourDecks(harbour,decks,uniforms,common){
       c+=vec3(.88,.48,.12)*inset;
       if(abs(n.z)<.65){
         c=vec3(.031,.050,.065)*(.76+.36*cos(deck.x*3.1));
-        c+=vec3(.67,.32,.069)*(1.-smoothstep(.028,.080,abs(p.z-7.94)));
+        c+=${harbourDeckStrip.color}*(1.-smoothstep(.028,.080,abs(p.z-${harbourDeckStrip.height})));
       }
       gl_FragColor=vec4(haze(c*mix(1.,.72,night)),1.);
       #include <colorspace_fragment>
