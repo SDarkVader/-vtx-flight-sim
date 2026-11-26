@@ -1160,6 +1160,7 @@ func write_receipt(passed: bool, detail: String) -> void:
 		return
 	receipt_armed = true
 	var obs: Dictionary = latest.get("observation", {})
+	var truth: Dictionary = latest.get("rendering_truth", {})
 	var driver := RenderingServer.get_video_adapter_name()
 	var viewport_size := get_viewport().get_visible_rect().size
 	var output := {
@@ -1171,10 +1172,14 @@ func write_receipt(passed: bool, detail: String) -> void:
 		"display": DisplayServer.get_name(),
 		"viewport": [int(viewport_size.x), int(viewport_size.y)],
 		"graphics": {"preset": "Prototype High", "scale": 1.0, "frame_cap": Engine.max_fps},
+		"scenario": bridge.scenario_key,
+		"world_id": world_data.get("id"),
 		"world_sha256": world_data.get("displayed_world_sha256"),
 		"world_version": world_data.get("version"),
 		"world_stats": world.stats,
-		"aircraft_config": latest.get("rendering_truth", {}).get("config_sha256"),
+		"active": bool(latest.get("active", false)),
+		"position_m": truth.get("body_poses", {}).get("airframe", {}).get("position", []),
+		"aircraft_config": truth.get("config_sha256"),
 		"aircraft_asset_sha256": aircraft.asset_sha256,
 		"physics_identity": bridge.runtime_identity,
 		"session_path": bridge.session_path,

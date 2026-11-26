@@ -1,6 +1,12 @@
 # VTX Native Flight
 
-Local Windows x64 G1 development prototype. Right-click **VTX.zip**, select **Extract All**, then open **VTX Native Flight.exe** in the extracted **VTX** folder. Use a short destination such as **Downloads**. The game starts its own bundled Python/MuJoCo simulator on a private loopback port. It saves into a fresh session under the VTX Native Prototype app data folder. Keep the packaged runtime and game folders beside the executable. The desktop renderer defaults to Forward+ with Vulkan. If Forward+ cannot start on your adapter, open **Run VTX Mobile.cmd** from the same folder.
+Local Windows x64 G1 development prototype. Right-click the Windows ZIP, select **Extract All**, then open **VTX Native Flight.exe** in the extracted **VTX** folder. Use a short destination such as **Downloads**. The game starts its own bundled Python/MuJoCo simulator on a private loopback port. It saves into a fresh session under the VTX Native Prototype app data folder. Keep the packaged runtime and game folders beside the executable. The desktop renderer defaults to Forward+ with Vulkan. If Forward+ cannot start on your adapter, open **Run VTX Mobile.cmd** from the same folder.
+
+## Drive the Proving Apron Grand Loop
+
+Run **Run Proving Apron.cmd** and select **Start drive**. The stock Phantom A10-D starts parked in road configuration at the east end of the apron, facing west. Use the marked approach and aim for about **80 m/s (288 km/h)** at the entry gate. The deck is one-way. The exit opens onto a straight braking lane, with signs leading along the ground return to Gallery East. The separately selectable course uses its own world identity and flight files. Open **VTX Native Flight.exe** directly for the standard Vaderland 33.1 start.
+
+The verification used stock steering, wheel, booster and brake commands in the offline simulator. Its supported runs covered the complete inversion and standstill on the runout. The measured passes are near the target speed. Treat the first manual drive as a handling test.
 
 ## Run the Meridian graphics test
 

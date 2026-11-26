@@ -9,5 +9,17 @@
     "action": "Start flight",
     "start_configuration": "vtol",
     "start_heading_deg": 90.0
+  },
+  "proving-apron": {
+    "environment": "vaderland-33-proving-loop",
+    "version": "33.1-proving-r1",
+    "world_hash": "d5c8d28df4643e78762fd05f60dc2861a855dba8308c1e6b5ecd56760219d41f",
+    "aircraft": "phantom-a10d",
+    "aircraft_name": "Phantom A10-D",
+    "title": "Proving Apron",
+    "action": "Start drive",
+    "start_configuration": "road",
+    "start_heading_deg": 270.0,
+    "launcher": "Run Proving Apron.cmd"
   }
 }

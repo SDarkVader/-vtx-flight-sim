@@ -207,7 +207,10 @@ def main():
     parser.add_argument("--source-ref", help="Build the exact checked-out commit and use its integrated runtime pin")
     parser.add_argument("--benchmark-data", type=Path, help="Verified Meridian world and replay data directory")
     parser.add_argument("--skip-zip", action="store_true", help="Stage an unpacked build for readiness checks.")
+    parser.add_argument("--archive-name", default="VTX.zip", help="Filename for the Windows archive")
     args = parser.parse_args()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+\.zip", args.archive_name):
+        parser.error("Use a ZIP filename without a directory.")
     if sys.platform != "win32":
         parser.error("Build this prototype on Windows.")
     revision, runtime_sha256 = BASE, RUNTIME_SHA256
@@ -254,7 +257,7 @@ def main():
                                                                native_source)
     (output / "BUILD_MANIFEST.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     if not args.skip_zip:
-        make_zip(output, workspace / "VTX.zip")
+        make_zip(output, workspace / args.archive_name)
     print(executable, flush=True)
 
 
