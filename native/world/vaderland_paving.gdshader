@@ -119,6 +119,14 @@ void fragment() {
 		// The course and street share the same physical finish wherever they meet.
 		// All detail and glossy response are in world space, including the overlap.
 		float wet = district * 0.19 + court * 0.81;
+		bool meridian_asphalt = (surface_kind == 0 || race) && district > 0.001;
+		if (meridian_asphalt) {
+			// Use one continuous wet binder on the road and circuit. Meter-scale
+			// film thickness follows the aggregate and broad drainage variation.
+			float drainage = sin(dot(survey, vec2(0.054, 0.033)) + sin(survey.y * 0.096) * 1.25);
+			float polish = smoothstep(0.20, 0.79, 0.60 - rough * 0.31 + grain * 0.20 + drainage * 0.14);
+			wet = clamp(district * (0.24 + polish * 0.52) + court * 0.24, 0.0, 0.93);
+		}
 		normal = normalize(mix(vec3(0.0, 1.0, 0.0), normal, 0.48));
 		textured_normal = normalize(normal + vec3(bump.x, 0.0, -bump.y) * (0.025 + (1.0 - wet) * 0.058));
 		NORMAL = normalize((VIEW_MATRIX * vec4(textured_normal, 0.0)).xyz);
@@ -130,6 +138,14 @@ void fragment() {
 		SPECULAR = mix(0.40, 0.26, wet);
 		METALLIC = 0.025 * wet;
 		EMISSION = reflected * (grazed * (0.16 + wet * 0.52) + court * 0.068);
+		if (meridian_asphalt) {
+			float sky_angle = max(0.0, dot(view, textured_normal));
+			float fresnel = 0.028 + 0.972 * pow(1.0 - sky_angle, 5.0);
+			float damp = mix(0.15, 0.72, wet) * (1.0 - ROUGHNESS * 0.46);
+			vec3 binder = mix(vec3(0.043, 0.046, 0.048), base, 0.32);
+			ALBEDO = mix(ALBEDO, binder * (0.78 + grain * 0.55) * (1.0 - wet * 0.26), district * 0.79);
+			EMISSION = reflected * (fresnel * damp + court * 0.055);
+		}
 		if (court > 0.001) {
 			EMISSION += storefront_bounce(reflect(-view, textured_normal), wet) * 0.84;
 		}

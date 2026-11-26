@@ -2,6 +2,12 @@ extends Node3D
 ## Render the canonical world snapshot. Collision and flight remain in the solver.
 
 const MeridianStreets = preload("res://world/meridian_streets.gd")
+const MeridianFootways = preload("res://world/meridian_footways.gd")
+const RoadOwnership = preload("res://world/meridian_road_ownership.gd")
+const PublicRealm = preload("res://world/meridian_public_realm.gd")
+const IrisOffice = preload("res://world/vaderland_iris_office.gd")
+const IrisExterior = preload("res://world/vaderland_iris_exterior.gd")
+const CivicPlaza = preload("res://world/vaderland_civic_plaza.gd")
 const VaderlandEnvironment = preload("res://world/vaderland_environment.gd")
 const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
 const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
@@ -48,6 +54,10 @@ const PROVING_LOOP_ROUTES := {
 	"return": "Proving Apron Grand Loop return to Gallery east approach",
 }
 const ROAD_STEP := 12.0
+const CITY_ROAD_OFFSET := 0.17
+const CITY_PAINT_OFFSET := 0.183
+const STREET_POLE_CLEARANCE := 0.22
+const TRAFFIC_EXCLUDED_KINDS := ["arrivals", "local", "track", "lane", "cycleway", "viaduct"]
 const TRAFFIC_LIMIT := 814
 const LAMP_LIMIT := 1850
 const BUILDING_TILE_METRES := 440.0
@@ -131,6 +141,28 @@ class CourseRibbon extends Triangles:
 		_drape(PackedVector4Array([a, b, c]), tint)
 		_drape(PackedVector4Array([a, c, d]), tint)
 
+	func drape_triangle(face: Array) -> void:
+		var a := Vector4(float(face[0][0]), float(face[0][1]), 0.0, 0.0)
+		var b := Vector4(float(face[1][0]), float(face[1][1]), 0.0, 0.0)
+		var c := Vector4(float(face[2][0]), float(face[2][1]), 0.0, 0.0)
+		if Vector2(b.x - a.x, b.y - a.y).cross(Vector2(c.x - a.x, c.y - a.y)) < 0.0:
+			var swap := b
+			b = c
+			c = swap
+		_drape(PackedVector4Array([a, b, c]), Color(0.28, 0.29, 0.30))
+
+	func drape_polygon(face: PackedVector2Array, tint: Color) -> void:
+		if face.size() < 3:
+			return
+		var a := Vector4(face[0].x, face[0].y, 0.0, 0.0)
+		for index in range(1, face.size() - 1):
+			var b := Vector4(face[index].x, face[index].y, 0.0, 0.0)
+			var c := Vector4(face[index + 1].x, face[index + 1].y, 0.0, 0.0)
+			if (face[index] - face[0]).cross(face[index + 1] - face[0]) < 0.0:
+				_drape(PackedVector4Array([a, c, b]), tint)
+			else:
+				_drape(PackedVector4Array([a, b, c]), tint)
+
 	func _drape(face: PackedVector4Array, tint: Color) -> void:
 		# Preserve the course's metre UVs while clipping to the same diagonal as terrain.
 		var low := Vector2(face[0].x, face[0].y)
@@ -192,6 +224,9 @@ var detailed_city := false
 var _visual_environment: VaderlandEnvironment
 var _storefront_lights: Array = []
 var _iris_bollards := PackedVector3Array()
+var _iris_office: IrisOffice
+var _iris_exterior: IrisExterior
+var _civic_plaza: CivicPlaza
 var _authored_owned: Dictionary = {}
 var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
@@ -269,6 +304,8 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 	_build_cirque_stage(world)
 	_build_runway(world.get("runway", {}))
 	_build_terminal(world)
+	_build_iris(world)
+	_build_civic_plaza(world)
 	_build_lantern_course(world)
 	if streets.has("proving_loop") and not _build_proving_loop(streets, world.get("obstacles", [])):
 		return false
@@ -280,7 +317,13 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 	else:
 		if not _build_city_layer(world, streets, self, true):
 			return false
-	_build_market(streets.get("quarter", {}))
+	_build_market(streets.get("quarter", {}), stats["world_id"], world_sha)
+	var public_realm := PublicRealm.new()
+	if public_realm.build(world, _visual_environment.get_night_amount()):
+		add_child(public_realm)
+		stats["public_realm"] = public_realm.stats
+	else:
+		public_realm.free()
 	_build_roof_pads(streets.get("neighbourhoods", {}).get("pads", []))
 	_roof_lighting = RoofLighting.new()
 	add_child(_roof_lighting)
@@ -288,8 +331,10 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 	_build_city_traffic()
 	stats["build_ms"] = Time.get_ticks_msec() - started
 	for appearance_stats: Dictionary in _city_stats.values():
-		for field in ["market_lots", "roof_pad_count", "traffic_count", "build_ms"]:
-			appearance_stats[field] = stats[field]
+		for field in ["market_lots", "market_footway_faces", "public_realm", "roof_pad_count",
+				"roof_lighting", "traffic_count", "build_ms"]:
+			if stats.has(field):
+				appearance_stats[field] = stats[field]
 	return true
 
 
@@ -349,7 +394,13 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 
 
 func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
-	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at, _authored_owned)
+	var excluded := _authored_owned.duplicate()
+	if _iris_office != null:
+		for item: Dictionary in world.get("obstacles", []):
+			var id: String = item["id"]
+			if _iris_office.clips_structure(id):
+				excluded[id] = true
+	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at, excluded)
 	var meshes: Array[ArrayMesh] = facades["meshes"]
 	if meshes.is_empty():
 		return facades["ids"]
@@ -382,7 +433,9 @@ func _attach_facade_mesh(mesh: ArrayMesh, layer: Node3D) -> void:
 	layer.add_child(instance)
 
 
-func set_simulation_time(sim_seconds: float) -> void:
+func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
+	if _iris_exterior != null and iris is Dictionary and not iris.is_empty():
+		_iris_exterior.set_door_state(iris)
 	if not is_finite(sim_seconds):
 		return
 	var scenery_tick := floori(sim_seconds * 60.0)
@@ -399,6 +452,10 @@ func set_simulation_time(sim_seconds: float) -> void:
 			_market_life.set_simulation_time(sim_seconds)
 		if _twin_falls != null:
 			_twin_falls.set_simulation_time(sim_seconds)
+		if _iris_office != null:
+			_iris_office.set_simulation_time(sim_seconds)
+		if _civic_plaza != null:
+			_civic_plaza.set_simulation_time(sim_seconds)
 		_scenery_tick = scenery_tick
 	if _vehicles == null:
 		return
@@ -413,13 +470,22 @@ func set_simulation_time(sim_seconds: float) -> void:
 		var progress := fposmod(float(vehicle["phase"]) + sim_seconds * float(vehicle["rate"]), 1.0)
 		var xy := a.lerp(b, progress)
 		var direction := (b - a).normalized()
-		var elevation := _height_at(xy) + 0.77
+		var forward := Vector3(direction.x, 0.0, -direction.y)
+		var up := Vector3.UP
+		var elevation := 0.0
 		if vehicle.has("deck"):
-			elevation = float(vehicle["deck"]) + 0.24 + TrafficVehicle.VEHICLE_ORIGIN_ABOVE_PAVEMENT
-		var pose := Transform3D(
-			Basis.looking_at(Vector3(direction.x, 0.0, -direction.y)),
-			Vector3(xy.x, elevation, -xy.y)
-		)
+			elevation = float(vehicle["deck"]) + 0.24
+		else:
+			var side := Vector2(-direction.y, direction.x)
+			var front := _height_at(xy + direction * 1.35)
+			var rear := _height_at(xy - direction * 1.35)
+			var left := _height_at(xy + side * 0.79)
+			var right := _height_at(xy - side * 0.79)
+			forward.y = (front - rear) / 2.7
+			up = forward.cross(Vector3(side.x, (left - right) / 1.58, -side.y)).normalized()
+			elevation = _height_at(xy) + CITY_ROAD_OFFSET
+		var pose := Transform3D(Basis.looking_at(forward, up),
+			Vector3(xy.x, elevation, -xy.y) + up * TrafficVehicle.VEHICLE_ORIGIN_ABOVE_PAVEMENT)
 		_vehicles.set_instance_transform(index, pose)
 
 
@@ -453,6 +519,42 @@ func _build_terminal(world: Dictionary) -> void:
 	_authored_owned.merge(terminal.owned_ids)
 	stats["surveyed_terminal"] = terminal.stats
 	add_child(terminal)
+
+
+func _build_iris(world: Dictionary) -> void:
+	var exterior := IrisExterior.new()
+	if exterior.build(world, _visual_environment.get_night_amount()):
+		_iris_exterior = exterior
+		add_child(exterior)
+		_authored_owned.merge(exterior.owned_ids)
+		stats["iris_exterior"] = exterior.stats
+	else:
+		exterior.free()
+	var office := IrisOffice.new()
+	add_child(office)
+	if office.build(world):
+		_iris_office = office
+	else:
+		office.free()
+
+
+func _build_civic_plaza(world: Dictionary) -> void:
+	var civic := CivicPlaza.new()
+	if not civic.build(world, _visual_environment.get_night_amount()):
+		civic.free()
+		return
+	_civic_plaza = civic
+	add_child(civic)
+	_authored_owned.merge(civic.owned_ids)
+	stats["civic_plaza"] = civic.stats
+	var apron := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.042)
+	var a := civic.square.position
+	var c := civic.square.end
+	var b := Vector2(c.x, a.y)
+	var d := Vector2(a.x, c.y)
+	apron.drape_triangle([[a.x, a.y], [b.x, b.y], [c.x, c.y]])
+	apron.drape_triangle([[a.x, a.y], [c.x, c.y], [d.x, d.y]])
+	_attach(apron, "V Crest Plaza surveyed slate and brass", civic.paving, civic)
 
 
 func _build_lantern_course(world: Dictionary) -> void:
@@ -825,19 +927,33 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		surveyed.append(route)
 	for route in MeridianStreets.ROUTES:
 		surveyed.append(route)
+	var ownership := RoadOwnership.new()
+	var alignments: Array[PackedVector2Array] = []
+	var mitres: Array[PackedVector2Array] = []
+	for road_index in surveyed.size():
+		var road: Dictionary = surveyed[road_index]
+		var points := _street_points(road)
+		var joins := _miter_vectors(points) if points.size() >= 2 else PackedVector2Array()
+		ownership.add(road_index, road, points, joins, ROAD_STEP)
+		alignments.append(points)
+		mitres.append(joins)
 	var roads := Triangles.new()
+	var city := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_ROAD_OFFSET)
+	var city_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET)
 	var race := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.186)
-	var avenue := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.17)
-	var avenue_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.179)
+	var avenue := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_ROAD_OFFSET)
+	var avenue_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET)
 	var median_tint := Color(0.46, 0.43, 0.35)
-	for road in surveyed:
+	var omitted_poles := 0
+	for road_index in surveyed.size():
+		var road: Dictionary = surveyed[road_index]
 		var kind := str(road.get("kind", ""))
 		if kind in ["tunnel", "indoor", "vertical-loop"]:
 			continue
 		var width := float(road.get("width_m", 0.0))
 		if width <= 0.0:
 			continue
-		var points := _street_points(road)
+		var points := alignments[road_index]
 		if points.size() < 2:
 			continue
 		var default_tint: Color = ROAD_COLORS.get(kind, Color(0.16, 0.18, 0.20))
@@ -848,7 +964,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		var speedway := kind == "speedway" and detailed_city
 		var at_avenue: bool = detailed_city and not elevated and road.get("name") == "Meridian Avenue"
 		var marks := _road_markings(road, kind, width, urban) if detailed_city else []
-		var joins := _miter_vectors(points) if detailed_city else PackedVector2Array()
+		var joins := mitres[road_index] if detailed_city else PackedVector2Array()
 		var phase := 0.0
 		var next_lamp := 8.0
 		var next_mark := 0.0
@@ -882,11 +998,18 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					race.add_section([near_left, far_left, far_right, near_right],
 						width * 0.5, station, station + piece_length, tint)
 					continue
-				var sheet: Triangles = avenue if at_avenue else roads
-				var paint: Triangles = avenue_paint if at_avenue else roads
-				sheet.quad(near_left, far_left, far_right, near_right, tint)
-				stats["road_paint_strips"] += _paint_road_piece(paint, [near_left, far_left, far_right, near_right],
-					marks, width, station, piece_length)
+				var corners: Array[Vector3] = [near_left, far_left, far_right, near_right]
+				var footprint := _ground_polygon(corners)
+				var city_surface := ownership.has(road_index) and ownership.covers_footprint(footprint)
+				if city_surface:
+					var sheet := avenue if at_avenue else city
+					_drape_owned(sheet, ownership, road_index, footprint, tint, true)
+				else:
+					var sheet: Triangles = avenue if at_avenue else roads
+					sheet.quad(near_left, far_left, far_right, near_right, tint)
+				var paint: Triangles = avenue_paint if at_avenue else (city_paint if city_surface else roads)
+				stats["road_paint_strips"] += _paint_road_piece(paint, corners, marks, width, station, piece_length,
+					ownership if city_surface else null, road_index)
 			if urban and width >= 12.0:
 				while not detailed_city and next_mark <= phase + length:
 					var mark_start := a.lerp(b, (next_mark - phase) / length)
@@ -898,6 +1021,10 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					if absf(pole.x) < 3600.0 and pole.y > 570.0 and pole.y < 4830.0 and _lamps.size() < LAMP_LIMIT:
 						var original_floor := float(road.get("deck_z_m", 0.0)) if elevated else _height_at(pole)
 						pole += ortho * (width * 0.52)
+						if not elevated and ownership.contains_pole(pole, STREET_POLE_CLEARANCE):
+							omitted_poles += 1
+							next_lamp += 42.0
+							continue
 						var floor_height := original_floor
 						if detailed_city:
 							floor_height = level if elevated else _height_at(pole)
@@ -909,12 +1036,19 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 							}
 						_lamps.append(Vector3(pole.x, floor_height + 5.4, -pole.y))
 					next_lamp += 42.0
-				if collect_traffic and length >= 28.0 and absf(a.x) < 3400.0 and a.y > 650.0 and a.y < 4770.0:
-					_add_traffic(a, b, ortho * (width * 0.24), elevated, float(road.get("deck_z_m", 0.0)))
+				if (collect_traffic and kind not in TRAFFIC_EXCLUDED_KINDS and length >= 28.0
+						and absf(a.x) < 3400.0 and a.y > 650.0 and a.y < 4770.0):
+					var tangent := (b - a) / length
+					_add_traffic(a + tangent * 2.7, b - tangent * 2.7, ortho * (width * 0.24),
+						elevated, float(road.get("deck_z_m", 0.0)))
 			phase += length
 		stats["road_count"] += 1
 	var finish: Material = _surveyed_paving(SurveyedSurfaces.Paving.STREET) if detailed_city else _paint()
 	_attach(roads, "Surveyed streets and bridges", finish, layer)
+	_attach(city, "Meridian streets draped on surveyed terrain", finish, layer)
+	_attach(city_paint, "Meridian junction-clipped markings", finish, layer)
+	stats["meridian_road_triangles"] = floori(city.points.size() / 3.0)
+	stats["meridian_poles_clearance_omissions"] = omitted_poles
 	_attach(avenue, "Meridian Avenue surveyed pavement", finish, layer)
 	_attach(avenue_paint, "Meridian Avenue surveyed markings", finish, layer)
 	_attach(race, "Night Velocity surveyed running surface", _surveyed_paving(SurveyedSurfaces.Paving.SPEEDWAY), layer)
@@ -968,8 +1102,16 @@ func _road_markings(road: Dictionary, kind: String, width: float, urban: bool) -
 	return marks
 
 
+static func _ground_polygon(corners: Array[Vector3]) -> PackedVector2Array:
+	var polygon := PackedVector2Array()
+	for vertex in corners:
+		polygon.append(Vector2(vertex.x, -vertex.z))
+	return polygon
+
+
 func _paint_road_piece(
-	batch: Triangles, corners: Array[Vector3], marks: Array, width: float, station: float, length: float
+	batch: Triangles, corners: Array[Vector3], marks: Array, width: float, station: float, length: float,
+	ownership: RoadOwnership, road_index: int
 ) -> int:
 	var strips := 0
 	for line in marks:
@@ -978,7 +1120,7 @@ func _paint_road_piece(
 		var outer := 0.5 + (float(line[0]) + float(line[1]) * 0.5) / width
 		var tint: Color = line[2]
 		if repeat_m <= 0.0:
-			_emit_road_paint(batch, corners, 0.0, 1.0, inner, outer, tint)
+			_emit_road_paint(batch, corners, 0.0, 1.0, inner, outer, tint, ownership, road_index)
 			strips += 1
 			continue
 		var dash := floorf(station / repeat_m) * repeat_m
@@ -986,18 +1128,32 @@ func _paint_road_piece(
 			var from := maxf(0.0, (dash - station) / length)
 			var to := minf(1.0, (dash + float(line[4]) - station) / length)
 			if to - from > 0.001:
-				_emit_road_paint(batch, corners, from, to, inner, outer, tint)
+				_emit_road_paint(batch, corners, from, to, inner, outer, tint, ownership, road_index)
 				strips += 1
 			dash += repeat_m
 	return strips
 
 
 func _emit_road_paint(
-	batch: Triangles, corners: Array[Vector3], from: float, to: float, inner: float, outer: float, tint: Color
+	batch: Triangles, corners: Array[Vector3], from: float, to: float, inner: float, outer: float, tint: Color,
+	ownership: RoadOwnership, road_index: int
 ) -> void:
 	tint.a = 0.0
-	batch.quad(_ribbon_point(corners, from, inner), _ribbon_point(corners, to, inner),
-		_ribbon_point(corners, to, outer), _ribbon_point(corners, from, outer), tint)
+	var stripe: Array[Vector3] = [_ribbon_point(corners, from, inner), _ribbon_point(corners, to, inner),
+		_ribbon_point(corners, to, outer), _ribbon_point(corners, from, outer)]
+	if ownership != null:
+		_drape_owned(batch as CourseRibbon, ownership, road_index, _ground_polygon(stripe), tint, false)
+	else:
+		batch.quad(stripe[0], stripe[1], stripe[2], stripe[3], tint)
+
+
+static func _drape_owned(batch: CourseRibbon, ownership: RoadOwnership, road_index: int,
+		corners: PackedVector2Array, tint: Color, paving: bool) -> void:
+	var first := PackedVector2Array([corners[0], corners[1], corners[2]])
+	var second := PackedVector2Array([corners[0], corners[2], corners[3]])
+	for face: PackedVector2Array in [first, second]:
+		for piece in ownership.clip(road_index, face, paving):
+			batch.drape_polygon(piece, tint)
 
 
 func _ribbon_point(corners: Array[Vector3], along: float, across: float) -> Vector3:
@@ -1088,8 +1244,17 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 			var vertices := PackedVector3Array()
 			for vertex in obstacle.get("vertices", []):
 				vertices.append(centre + to_scene(vertex))
+			var cut_office := _iris_office != null and _iris_office.clips_structure(str(obstacle.get("id", "")))
 			for face in obstacle.get("faces", []):
-				batch.add(vertices[int(face[0])], vertices[int(face[1])], vertices[int(face[2])], tint)
+				var a := vertices[int(face[0])]
+				var b := vertices[int(face[1])]
+				var c := vertices[int(face[2])]
+				if cut_office:
+					var visible_triangles := _iris_office.clip_triangle(a, b, c)
+					for index in range(0, visible_triangles.size(), 3):
+						batch.add(visible_triangles[index], visible_triangles[index + 1], visible_triangles[index + 2], tint)
+				else:
+					batch.add(a, b, c, tint)
 		elif kind == "box":
 			_box(batch, centre, half, tint)
 		elif kind == "cylinder":
@@ -1164,19 +1329,30 @@ func _cylinder(batch: Triangles, centre: Vector3, extent: Vector3, tint: Color) 
 		batch.add(top, top + right, top + left, tint)
 
 
-func _build_market(market: Dictionary) -> void:
-	var pavements := Triangles.new()
-	for triangle in market.get("paving", []):
-		var a := Vector2(float(triangle[0][0]), float(triangle[0][1]))
-		var b := Vector2(float(triangle[1][0]), float(triangle[1][1]))
-		var c := Vector2(float(triangle[2][0]), float(triangle[2][1]))
-		if (b - a).cross(c - a) < 0.0:
-			var swap := b
-			b = c
-			c = swap
-		pavements.add(_road_point(a, INF, -0.081), _road_point(b, INF, -0.081),
-			_road_point(c, INF, -0.081), Color(0.28, 0.29, 0.30))
-	_attach(pavements, "Meridian surveyed footways", _surveyed_paving(SurveyedSurfaces.Paving.FOOTWAY))
+func _build_market(market: Dictionary, world_id: String, world_pin: String) -> void:
+	var source: Array = market.get("paving", [])
+	if not source.is_empty() and MeridianFootways.WORLD_PINS.get(world_id) == world_pin:
+		var pavements := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.033)
+		for index: int in MeridianFootways.RETAINED:
+			pavements.drape_triangle(source[index])
+		for face: Array in MeridianFootways.CLIPPED:
+			pavements.drape_triangle([MeridianFootways.POINTS[face[0]], MeridianFootways.POINTS[face[1]],
+				MeridianFootways.POINTS[face[2]]])
+		_attach(pavements, "Meridian surveyed footways", _surveyed_paving(SurveyedSurfaces.Paving.FOOTWAY))
+		stats["market_footway_faces"] = MeridianFootways.RETAINED.size() + MeridianFootways.CLIPPED.size()
+	elif not source.is_empty():
+		var pavements := Triangles.new()
+		for triangle in source:
+			var a := Vector2(float(triangle[0][0]), float(triangle[0][1]))
+			var b := Vector2(float(triangle[1][0]), float(triangle[1][1]))
+			var c := Vector2(float(triangle[2][0]), float(triangle[2][1]))
+			if (b - a).cross(c - a) < 0.0:
+				var swap := b
+				b = c
+				c = swap
+			pavements.add(_road_point(a, INF, -0.081), _road_point(b, INF, -0.081),
+				_road_point(c, INF, -0.081), Color(0.28, 0.29, 0.30))
+		_attach(pavements, "Meridian surveyed footways", _surveyed_paving(SurveyedSurfaces.Paving.FOOTWAY))
 	var trees := PackedVector3Array()
 	for entry in market.get("trees", []):
 		var xy: Array = entry["xy"]

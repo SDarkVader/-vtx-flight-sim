@@ -142,7 +142,7 @@ func _apply_pose(delta: float) -> void:
 	if not _host.aircraft.pose_ready:
 		_finish("The renderer rejected a recorded Phantom pose.")
 		return
-	_host.world.set_simulation_time(float(view.get("scenery_time_s", view["rendering_truth"]["t_s"])))
+	_host.world.set_simulation_time(float(view.get("scenery_time_s", view["rendering_truth"]["t_s"])), view.get("iris", {}))
 	_host.update_camera(delta)
 
 

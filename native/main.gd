@@ -947,7 +947,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(speedway_map) and aircraft.pose_ready:
 		speedway_map.track_player(aircraft.global_position, aircraft.global_basis.x)
 	if world_ready:
-		world.set_simulation_time(float(latest.get("scenery_time_s", 0.0)))
+		world.set_simulation_time(float(latest.get("scenery_time_s", 0.0)), latest.get("iris", {}))
 	update_camera(delta)
 	update_hud()
 	if world_ready and aircraft.pose_ready and aircraft.articulation_ready and not flight_ready:
