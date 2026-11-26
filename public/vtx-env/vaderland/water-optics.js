@@ -98,10 +98,11 @@ export const coastalWetRockShader=`
   }`;
 
 const surfaceOptics=`
-vec2 waterSlope(vec2 xy,vec2 along,float wavelength,float strength,float time,float pixel){
+vec2 waterSlope(vec2 xy,vec2 along,float wavelength,float strength,float time,float pixel,float phaseOffset){
   float k=6.2831853/wavelength;
-  float detail=1.-smoothstep(wavelength*.12,wavelength*.46,pixel);
-  float phase=k*dot(xy,along)-sqrt(9.81*k)*time;
+  float phase=k*dot(xy,along)-sqrt(9.81*k)*time+phaseOffset;
+  float footprint=max(pixel,max(abs(dFdx(phase)),abs(dFdy(phase)))/k);
+  float detail=1.-smoothstep(wavelength*.12,wavelength*.46,footprint);
   return along*(strength*cos(phase)*detail);
 }
 float waterReflectance(float cosine){
@@ -131,13 +132,20 @@ export function buildVaderlandWaterMaterial({uniforms,chart,vertex,common,raceWa
       float visualTime=clock;
       float warp=noise2(p.xy*.033);
       float ripple=noise2(p.xy*.24+vec2(visualTime*.19,-visualTime*.11));
-      vec2 swells=vec2(warp-.5,noise2(p.xy*.057+21.)-.5)*vec2(9.,11.);
-      vec2 slopes=waterSlope(p.xy+swells,vec2(.94,.342),22.,.031,visualTime,pixel)
-                 +waterSlope(p.xy-swells*.52,vec2(-.48,.877),8.6,.026,visualTime,pixel)
-                 +waterSlope(p.xy+swells*.28,vec2(.843,-.538),3.4,.024,visualTime,pixel);
-      slopes*=mix(1.32,.48,sheltered);
-      slopes+=waterSlope(p.xy+swells*.12,vec2(.57,.822),1.12,.026,visualTime,pixel)
-             +waterSlope(p.xy-swells*.075,vec2(-.78,.626),.49,.016,visualTime,pixel);
+      // Broken wave packets keep open-water swells and small sheltered ripples distinct.
+      float swellPatch=noise2(p.xy*vec2(.027,.046)-visualTime*vec2(.017,.011)+23.);
+      float windPatch=noise2(p.xy*vec2(.093,.068)-visualTime*vec2(.031,.014));
+      float crossBend=noise2(p.xy*vec2(.058,.037)+17.)-.5;
+      float swellEnvelope=mix(.38,1.22,smoothstep(.20,.80,swellPatch));
+      float rippleEnvelope=mix(.45,1.16,smoothstep(.16,.84,windPatch));
+      float longWater=mix(1.32,.13,sheltered)*swellEnvelope;
+      float midWater=mix(1.32,.37,sheltered)*rippleEnvelope;
+      vec2 bend=vec2(warp-.5,crossBend)*mix(3.3,6.7,sheltered);
+      vec2 slopes=waterSlope(p.xy,vec2(.94,.342),22.,.031*longWater,visualTime,pixel,bend.x+.72*bend.y)
+                 +waterSlope(p.xy,vec2(-.48,.877),8.6,.026*midWater,visualTime,pixel,bend.y-.63*bend.x)
+                 +waterSlope(p.xy,vec2(.843,-.538),3.4,.024*midWater,visualTime,pixel,2.9*(swellPatch-windPatch));
+      slopes+=waterSlope(p.xy,vec2(.57,.822),1.12,.026*rippleEnvelope,visualTime,pixel,2.6*(windPatch-.5)+.4*bend.y)
+             +waterSlope(p.xy,vec2(-.78,.626),.49,.016*rippleEnvelope,visualTime,pixel,1.9*(swellPatch-.5)-.72*bend.x);
       // Vary small surface facets independently of the swell direction.
       vec2 wind=p.xy-visualTime*vec2(.61,.28);
       vec2 facet=vec2(noise2(wind*.48),noise2(wind*.56+14.5))-.5;

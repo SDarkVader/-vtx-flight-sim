@@ -3,6 +3,7 @@ import {marketPedestrians} from './pedestrians.js';
 import {marketPlanting} from './optics.js';
 import {marketFootways} from './market-footways.js';
 import {avenueMaterial,avenueParcel,parcelSeed,wallPerimeter} from './city-facades.js';
+import {cityWindowDetail} from './city-window-detail.js';
 
 const styles={shopfront:0,apartments:1,workrooms:2,masonry:3,galleryhouse:4,officeglass16:5,roof16:6,awning16:7,citybark16:8,canopy16:9,fixture16:10};
 
@@ -25,7 +26,8 @@ function cityMaterial(uniforms,common){
   return new THREE.ShaderMaterial({uniforms,side:THREE.DoubleSide,
     vertexShader:`attribute vec4 building;attribute vec2 metres;varying vec4 use;varying vec2 wall;
       varying vec3 p,n;void main(){p=position;n=normal;use=building;wall=metres;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
-    fragmentShader:'uniform float sceneryClock;uniform sampler2D streetFronts,alloyColor,slateColor;varying vec4 use;varying vec2 wall;'+common+`
+    fragmentShader:'uniform float sceneryClock;uniform sampler2D streetFronts,alloyColor,slateColor;varying vec4 use;varying vec2 wall;'+common+cityWindowDetail+`
+      const bool surveyedPresentation=${uniforms.fullRoadPresentation?.value?'true':'false'};
       vec3 frontage(float slot,vec2 mapped,vec2 parallax){
         vec2 tile=vec2(mod(slot,2.),1.-floor(slot/2.))*.5;
         vec2 uv=tile+.003+fract(mapped+parallax)*.494;
@@ -76,9 +78,17 @@ function cityMaterial(uniforms,common){
           baseNight+=opening*(lit*(shops?1.78:1.48)*practical*occupancy+sky*(.14+.32*fres));
           baseNight+=vec3(.033,.059,.081)*fres*(1.-opening);
           c=mix(baseDay,baseNight,night);
+          float distant=0.;
+          if(surveyedPresentation){
+            distant=cityWindowDistantWeight(vec2(wall.x/3.57,h/3.53),cameraPosition-p);
+            if(!shops&&distant>.0){
+              vec3 shell=cityWindowDistantShell(vec2(wall.x,h),seed,tint*mix(.17,.063,night),sky,.56,occupancyAt(p.xy),night);
+              c=mix(c,shell,distant);
+            }
+          }
           if(kind==5.){
             vec3 reflected=sky*(.41+.33*fres)+vec3(.033,.054,.079);
-            c=mix(c,reflected,.30+.24*(1.-rooms));
+            c=mix(c,reflected,.30+.24*(1.-mix(rooms,.5,distant)));
             vec3 crownTint=mix(vec3(.20,.63,.74),vec3(.82,.46,.26),step(.58,seed));
             c+=crownTint*line(wall.x+seed*5.,23.,.084)*(.40+.41*night);
             c+=vec3(.12,.17,.22)*line(wall.x,7.15,.080);

@@ -28,6 +28,8 @@ import {buildAvenuePlanting} from './avenue-planting.js';
 import {buildNorthMewsGardens} from './north-mews-gardens.js';
 import {buildWoodland,valleyGroundMaterial} from './woodland-dressing.js';
 import {buildWaterChart,buildVaderlandWaterMaterial,waterChartShader,coastalWetRockShader} from './water-optics.js';
+import {meridianCourtField,meridianCourtShader} from './meridian-courts.js';
+import {cityWindowDetail} from './city-window-detail.js';
 import {buildWestFrontages} from './west-frontages.js?v=20261124-west-frontages';
 import {cityDensity,DENSITY_BOUNDS} from './city-density.js';
 import {buildAlpineResort} from './alpine-resort.js';
@@ -142,6 +144,9 @@ vec3 skySample(sampler2D sky,vec3 direction){
 const terrainFragment = common + `
 #ifdef COASTAL_WET_ROCK
 ${waterChartShader}
+#endif
+#ifdef MERIDIAN_COURTS
+${meridianCourtShader}
 #endif
 uniform sampler2D reliefLight;
 uniform sampler2D upland;
@@ -341,7 +346,28 @@ void main(){
         nightLift+=vec3(.30,.19,.077)*busy*(.56+patchA*.44);
       }
       float district=smoothstep(.07,.54,occupied)*(.80+.14*patchA);
+      #ifdef MERIDIAN_COURTS
+      if(occupied>.08){
+        vec3 places=courtFieldAt(p.xy);
+        float developed=max(places.r,places.b*.79);
+        float nearWall=places.g;
+        float shade=1.-.57*nearWall;
+        float courtGrain=texture2D(granite,p.xy*.231+vec2(.34,.12)).g;
+        float pavingTone=smoothstep(.24,.75,patchA+.28*(courtGrain-.33));
+        vec3 basalt=mix(vec3(.054,.066,.078),vec3(.113,.128,.133),pavingTone);
+        vec3 sandstone=mix(vec3(.092,.079,.067),vec3(.199,.164,.121),pavingTone);
+        vec3 pavingMaterial=mix(basalt,sandstone,smoothstep(.42,.69,patchB))*(.79+.54*courtGrain);
+        vec3 parkMaterial=mix(vec3(.027,.066,.039),vec3(.105,.154,.067),pavingTone);
+        parkMaterial*=.76+grain*.43;
+        float hardscape=smoothstep(.07,.78,developed);
+        vec3 courts=mix(parkMaterial,pavingMaterial,hardscape);
+        vec3 duskCourts=courts*(vec3(.43,.49,.53)+hardscape*vec3(.23,.12,.041)*(1.-.68*nearWall));
+        float imprint=smoothstep(.08,.46,occupied)*(.66+.32*developed);
+        floorLight=mix(floorLight,mix(courts,duskCourts,night)*shade,imprint);
+      }
+      #else
       floorLight=mix(floorLight,blocks*mix(vec3(1.),nightLift,night),district);
+      #endif
     }else{
       vec2 q=abs((p.xy-vec2(0.,2480.))/vec2(1050.,1050.));float district=1.-smoothstep(.93,1.05,max(q.x,q.y));
       float garden=fbm(p.xy*.012);
@@ -359,8 +385,10 @@ function terrainTiles(group,w,uniforms,speedwayBounds) {
   const inSpeedway=(x,y)=>speedwayBounds && x>speedwayBounds[0] && x<speedwayBounds[2]
     && y>speedwayBounds[1] && y<speedwayBounds[3];
   // The surveyed pavement draws at the terrain height, so leave its footprint to that mesh.
-  const material=new THREE.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:terrainFragment,
-    defines:uniforms.waterChart?{COASTAL_WET_ROCK:1}:{}});
+  const defines={};
+  if(uniforms.waterChart)defines.COASTAL_WET_ROCK=1;
+  if(uniforms.meridianCourtField)defines.MERIDIAN_COURTS=1;
+  const material=new THREE.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:terrainFragment,defines});
   let runwayBounds, runwayTerrain;
   if(w.vaderland.airfield){
     const runway=resolvePrimaryRunway(w);
@@ -457,8 +485,9 @@ function facadeMaterial(uniforms){
         tint=instanceColor;
         gl_Position=projectionMatrix*viewMatrix*wp;
       }`,
-    fragmentShader:common+`
+    fragmentShader:common+cityWindowDetail+`
       uniform sampler2D offices;uniform sampler2D clouds;uniform float civicPass;
+      const bool surveyedPresentation=${uniforms.fullRoadPresentation?.value?'true':'false'};
       varying vec3 local; varying vec3 dim; varying vec3 tint;
       void main(){
         vec3 normal=normalize(n);
@@ -532,6 +561,13 @@ function facadeMaterial(uniforms){
             vec3 room=(glass*.45+vec3(.11,.13,.16))*lamp;
             vec3 windows=glass*.16+window*room*(.20+tenant*1.98)*(.70+.48*occupied);
             windows+=lamp*.07*window*smoothstep(.65,.91,occupied);
+            if(surveyedPresentation){
+              float distantPhotographic=cityWindowDistantWeight(vec2(side/3.55,p.z/3.72),cameraPosition-p);
+              if(distantPhotographic>.0){
+                vec3 shell=cityWindowDistantShell(vec2(side,p.z),face,tint*.10+vec3(.018,.024,.035),skySample(clouds,R),.61,occupancyAt(p.xy),1.);
+                windows=mix(windows,shell,distantPhotographic);
+              }
+            }
             wall=mix(wall,windows+vec3(.24,.34,.52)*edge*(.30+.60*face),night);
           }
         }
@@ -546,7 +582,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
   const positions=[],normals=[],colors=[],indices=[],lighting=[],surfaceWeights=[];
   const urbanKinds=new Set(['street','arterial','boulevard','local','lane']);
   const finishes={track:'#796957',lane:'#514a42',cycleway:'#63483d',local:'#3f4141'};
-  const streetFinishes={boulevard:'#36424e',arterial:'#3e4448',street:'#434342',local:'#4d4a44',lane:'#524a40',cycleway:'#685047'};
+  const streetFinishes={boulevard:'#36424e',arterial:'#3e4448',street:'#41454a',local:'#424952',lane:'#494b4d',cycleway:'#685047'};
   const fullRoad=hasVaderland33Layout(w), streets=meridianStreets(w);
   // Keep continuous side markings out of paved crossings without moving either road.
   // Bucket the original centre lines so only nearby routes are visited for each paint segment.
@@ -812,7 +848,8 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
           if(all(greaterThanEqual(uvStreet,vec2(0.)))&&all(lessThanEqual(uvStreet,vec2(1.)))){
             float busy=smoothstep(.09,.64,texture2D(streetDensity,uvStreet).r);
             float spacing=${fullRoad?'.48':'.44+.27*sin(dot(roadPoint.xy,vec2(.025,.017)))+.19*cos(dot(roadPoint.xy,vec2(.011,-.026)))'};
-            vec3 streetTone=mix(vec3(.174,.071,.021),vec3(.059,.067,.075),step(1.5,roadLight));
+            vec3 streetTone=mix(${fullRoad?'vec3(.093,.069,.049)':'vec3(.174,.071,.021)'},vec3(.059,.067,.075),step(1.5,roadLight));
+            ${fullRoad?'streetTone*=mix(.48,1.,step(.01,roadSurface));':''}
             diffuseColor.rgb+=streetTone*streetNight*busy*(.38+.62*smoothstep(.26,.82,spacing));
           }
         }
@@ -1363,6 +1400,12 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
   const resources=[];
   const waterChart=equivalentLayout&&w.harbour?.layout?.outer?buildWaterChart(w):null;
   if(waterChart){Object.assign(uniforms,waterChart.uniforms);resources.push(waterChart.texture);}
+  if(equivalentLayout&&w.vaderland.quarter){
+    const {texture,bounds}=meridianCourtField(w);
+    uniforms.meridianCourtField={value:texture};
+    uniforms.meridianCourtBounds={value:bounds};
+    resources.push(texture);
+  }
   const alpine=equivalentLayout?buildAlpineResort(group,w,uniforms.night):null;
   if(alpine)resources.push(alpine);
   Object.assign(uniforms,{alpineOn:{value:alpine?1:0},alpineLight:{value:alpine?.texture??null},

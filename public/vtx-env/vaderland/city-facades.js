@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import {cityWindowDetail} from './city-window-detail.js';
 
 // These are the established city parcels. The authored civic buildings at V Crest Plaza have their own finishes.
 export function avenueParcel(o) {
@@ -59,11 +60,12 @@ export function avenueMaterial(uniforms, common) {
         p=position; n=normal; use=building; wall=metres; top=roofHeight;
         gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
       }`,
-    fragmentShader:common+`
+    fragmentShader:common+cityWindowDetail+`
       uniform sampler2D offices,lounge,streetFronts,alloyColor,slateColor,ceramic;
       uniform sampler2D cityDayReflection,cityNightReflection,courtRooms;
       uniform float cityReflectionReady,sceneryClock,courtGlow;
       const float gardenDistrict=${uniforms.gardenDistrict?.value?'1.':'0.'};
+      const bool surveyedPresentation=${uniforms.fullRoadPresentation?.value?'true':'false'};
       varying vec4 use; varying vec2 wall; varying float top;
 
       vec3 localReflection(vec3 r,vec3 sky,float z){
@@ -132,14 +134,32 @@ export function avenueMaterial(uniforms, common) {
           vec2 grainUV=xy/1.85+vec2(seed*12.,seed*5.);
           float granules=texture2D(slateColor,grainUV).r;
           float weather=noise2(xy*.073+phase);
-          float axis=mix(xy.x,xy.y,step(.47,seed));
-          float standingSeam=ribbon(axis,1.45+.7*seed,.017)*float(roofStyle>.72);
-          vec3 membrane=mix(vec3(.050,.063,.072),vec3(.106,.121,.133),seed);
-          vec3 aggregate=mix(vec3(.119,.119,.106),vec3(.195,.161,.123),seed);
-          vec3 metalRoof=mix(vec3(.092,.123,.144),vec3(.177,.112,.069),step(.79,seed));
-          vec3 roofBase=roofStyle<.40?membrane:roofStyle<.72?aggregate:metalRoof;
-          c=roofBase*(.74+.36*granules+.27*weather)*(1.-.26*standingSeam)*light;
-          c+=refl*(.048+mix(.16,.35,step(.72,roofStyle))*fres)+roofBase*.15*nightfall;
+          if(surveyedPresentation && N.z>.70 && kind!=7.){
+            // Keep the roof finishes distinct when the gravel and fine seams resolve into a single tone.
+            vec2 deck=seed<.47?xy:xy.yx;
+            float wear=smoothstep(.23,.77,noise2(deck*vec2(.032,.069)+phase));
+            float setback=smoothstep(.40,3.8,top-h);
+            bool standing=roofStyle>.74;
+            vec3 membrane=mix(vec3(.042,.056,.076),vec3(.098,.123,.132),seed);
+            vec3 aggregate=mix(vec3(.150,.122,.088),vec3(.207,.183,.133),seed);
+            vec3 slate=mix(vec3(.056,.102,.087),vec3(.091,.126,.103),seed);
+            vec3 metalRoof=mix(vec3(.120,.148,.167),vec3(.183,.097,.054),step(.86,roofStyle));
+            vec3 roofBase=roofStyle<.35?membrane:roofStyle<.58?aggregate:roofStyle<.74?slate:metalRoof;
+            roofBase*=mix(.79,1.13,wear)*mix(1.,.84,setback);
+            float joints=standing?ribbon(deck.x,1.65+.68*seed,.034):0.;
+            vec3 roofLight=light+vec3(.25,.26,.27)*nightfall;
+            c=roofBase*(.80+.30*granules+.23*weather)*(1.-.26*joints)*roofLight;
+            c+=refl*(.027+(standing?.25:.088)*fres);
+          }else{
+            float axis=mix(xy.x,xy.y,step(.47,seed));
+            float standingSeam=ribbon(axis,1.45+.7*seed,.017)*float(roofStyle>.72);
+            vec3 membrane=mix(vec3(.050,.063,.072),vec3(.106,.121,.133),seed);
+            vec3 aggregate=mix(vec3(.119,.119,.106),vec3(.195,.161,.123),seed);
+            vec3 metalRoof=mix(vec3(.092,.123,.144),vec3(.177,.112,.069),step(.79,seed));
+            vec3 roofBase=roofStyle<.40?membrane:roofStyle<.72?aggregate:metalRoof;
+            c=roofBase*(.74+.36*granules+.27*weather)*(1.-.26*standingSeam)*light;
+            c+=refl*(.048+mix(.16,.35,step(.72,roofStyle))*fres)+roofBase*.15*nightfall;
+          }
         }else{
           float floorPitch=tower?mix(3.50,3.94,parcel):mix(3.27,3.77,parcel);
           float occupiedHeight=max(floorPitch,top-7.85);
@@ -267,6 +287,14 @@ export function avenueMaterial(uniforms, common) {
           luminous=mix(luminous,luminous*(.47+.51*back)+refl*(.08+.19*fres),venue);
           glass=mix(glass,luminous,districtMask*nightfall);
           c=mix(opaque,glass,pane);
+          if(surveyedPresentation){
+            float distant=cityWindowDistantWeight(bay,cameraPosition-p);
+            if(!shop&&distant>.0){
+              float paneArea=(hi.x-lo.x)*(hi.y-lo.y);
+              vec3 shell=cityWindowDistantShell(vec2(u,h),seed,body*light,refl,paneArea,occupancy,nightfall);
+              c=mix(c,shell,distant);
+            }
+          }
           float belt=h-(shop?6.63:top-.78);
           float spine=abs(fract((u+seed*4.)/(tower?18.4:32.)+.5)-.5)*(tower?18.4:32.);
           float breaks=smoothstep(.09,.19,fract((u+phase)/7.2));
