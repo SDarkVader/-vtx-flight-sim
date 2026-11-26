@@ -38,6 +38,12 @@ const RoofLighting = preload("res://world/vaderland_roof_lighting.gd")
 const MarketLife = preload("res://world/vaderland_market_life.gd")
 const TILE_CELLS := 80
 const VADERLAND_33_1_SHA := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
+const PROVING_LOOP_ROUTES := {
+	"approach": "Proving Apron Grand Loop access",
+	"arc": "Proving Apron Grand Loop deck",
+	"runout": "Proving Apron Grand Loop braking straight",
+	"return": "Proving Apron Grand Loop return to Gallery east approach",
+}
 const ROAD_STEP := 12.0
 const TRAFFIC_LIMIT := 814
 const LAMP_LIMIT := 1850
@@ -183,6 +189,7 @@ var detailed_city := false
 var _visual_environment: VaderlandEnvironment
 var _storefront_lights: Array = []
 var _authored_owned: Dictionary = {}
+var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
 var _twin_falls: VaderlandTwinFalls
 var _traffic_lights: ShaderMaterial
@@ -247,7 +254,7 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 	_build_runway(world.get("runway", {}))
 	_build_terminal(world)
 	_build_lantern_course(world)
-	if streets.has("proving_loop") and not _build_proving_loop(streets["proving_loop"]):
+	if streets.has("proving_loop") and not _build_proving_loop(streets, world.get("obstacles", [])):
 		return false
 	_build_surveyed_planting(world)
 	_build_market_life(world)
@@ -447,9 +454,9 @@ func _build_market_life(world: Dictionary) -> void:
 
 
 func _build_alpine_scenery(world: Dictionary) -> void:
-	var base_proving: bool = world.get("id") == "vaderland-33-proving-loop" \
-		and world.get("vaderland", {}).get("proving_loop", {}).get("world_fingerprint_before_overlay") == VADERLAND_33_1_SHA
-	if world.get("id") != "vaderland-33" and not base_proving:
+	var base: Dictionary = world.get("vaderland", {}).get("base_environment", {})
+	var surveyed_base: bool = base.get("id") == "vaderland-33" and base.get("sha256") == VADERLAND_33_1_SHA
+	if world.get("id") != "vaderland-33" and not surveyed_base:
 		return
 	var resort := ALPINE_RESORT.instantiate() as Node3D
 	resort.name = "Surveyed East Ridge Ski Resort"
@@ -466,14 +473,24 @@ func _build_alpine_scenery(world: Dictionary) -> void:
 	stats.merge(_twin_falls.build(world, _height_at, draper, _visual_environment.get_night_amount()))
 
 
-func _build_proving_loop(payload: Dictionary) -> bool:
+func _build_proving_loop(streets: Dictionary, obstacles: Array) -> bool:
+	# The runtime publishes the measured profile in Vaderland and the exact hulls in obstacles.
+	var profile: Dictionary = streets["proving_loop"]
+	var solids: Array = obstacles.filter(func(solid: Dictionary) -> bool:
+		return str(solid.get("id", "")).begins_with(ProvingLoop.COLLISION_ID_PREFIX))
 	var loop := ProvingLoop.new()
 	var draper := func(offset: float) -> CourseRibbon:
 		return CourseRibbon.new(_half, _step, _grid - 1, _height_at, offset)
-	if not loop.build(payload, draper, _visual_environment.get_night_amount()):
+	if not loop.build(profile, solids, draper, _visual_environment.get_night_amount()):
 		loop.free()
 		return false
 	_authored_owned.merge(loop.owned_ids)
+	for route: Dictionary in streets.get("routes", []):
+		var name := str(route.get("name", ""))
+		var section := str(route.get("section", ""))
+		if PROVING_LOOP_ROUTES.has(section) and name == PROVING_LOOP_ROUTES[section]:
+			_authored_routes[name] = true
+	loop.stats["owned_route_names"] = _authored_routes.keys()
 	stats["proving_loop"] = loop.stats
 	add_child(loop)
 	return true
@@ -640,6 +657,8 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 	var surveyed: Array[Dictionary] = []
 	for route in routes:
 		var name := str(route.get("name", ""))
+		if _authored_routes.has(name):
+			continue
 		if name.begins_with("North street ") and name.trim_prefix("North street ").is_valid_int():
 			continue
 		if name.begins_with("Terrace ") and name.trim_prefix("Terrace ").is_valid_int():

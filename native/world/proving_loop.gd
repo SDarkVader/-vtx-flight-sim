@@ -3,6 +3,7 @@ extends Node3D
 
 const DECK_FINISH := preload("res://world/proving_loop_pavement.gdshader")
 const ASPHALT := preload("res://world/surface_textures/asphalt-base.webp")
+const COLLISION_ID_PREFIX := "proving-loop-"
 const SECTION_FINISH := {"approach": 0.05, "arc": 0.35, "runout": 0.65, "return": 0.95}
 const STRUCTURE_TINT := {
 	"loopBed": Color(0.19, 0.24, 0.28),
@@ -89,10 +90,10 @@ class Stations:
 		return Vector3(float(point[0]), float(point[2]), -float(point[1]))
 
 
-func build(payload: Dictionary, draper: Callable, night: float) -> bool:
-	if not stats.is_empty() or str(payload.get("units", "")) != "m":
+func build(profile: Dictionary, solids: Array, draper: Callable, night: float) -> bool:
+	if not stats.is_empty():
 		return false
-	var source_sections: Dictionary = payload.get("profile", {}).get("sections", {})
+	var source_sections: Dictionary = profile.get("sections", {})
 	var sections: Dictionary[String, Stations] = {}
 	var chainage := 0.0
 	for key: String in SECTION_FINISH:
@@ -106,7 +107,6 @@ func build(payload: Dictionary, draper: Callable, night: float) -> bool:
 	if not sections.has("arc") or not sections.has("runout"):
 		return false
 
-	var solids: Array = payload.get("solids", [])
 	var pavement := Surface.new()
 	var structure := Surface.new()
 	var marker := Surface.new()
@@ -115,7 +115,7 @@ func build(payload: Dictionary, draper: Callable, night: float) -> bool:
 	var full_face_count := 0
 	for solid: Dictionary in solids:
 		var id := str(solid.get("id", ""))
-		if not id.begins_with("proving-loop-") or owned_ids.has(id):
+		if not id.begins_with(COLLISION_ID_PREFIX) or owned_ids.has(id):
 			return false
 		var role := str(solid.get("role", ""))
 		var section_key := str(solid.get("section", ""))
@@ -184,7 +184,7 @@ func build(payload: Dictionary, draper: Callable, night: float) -> bool:
 	var pavement_faces := floori(pavement.vertices.size() / 3.0)
 	var structure_faces := floori((structure.vertices.size() + marker.vertices.size()) / 3.0)
 	stats = {
-		"id": str(payload.get("id", "")),
+		"id": "proving-apron-grand-loop",
 		"collision_hulls": owned_ids.size(),
 		"collision_roles": role_counts,
 		"pavement_triangles": pavement_faces,
