@@ -292,6 +292,15 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 	}
 	vec3 glass = vec3(0.011, 0.020, 0.033) + reflection * (0.20 + 0.46 * fresnel) + tint * 0.11;
 	glass += interior * lamp * (0.26 + occupied * 1.32) * (1.0 - 0.53 * fresnel);
+	if (kind == 11) {
+		// The surveyed tower treatment in district.js reads as rooms behind blue
+		// glass. The room photograph dominates, with a restrained reflection wash.
+		vec3 blue_glass = reflection * vec3(0.39, 0.58, 0.86);
+		vec3 photographed = interior * (1.20 + direct * 0.43);
+		vec3 daylight = photographed + blue_glass * (0.10 + fresnel * 0.19);
+		vec3 occupied_rooms = daylight * (0.19 + occupied * 2.65) * lamp + blue_glass * 0.14;
+		glass = (mix(daylight, occupied_rooms, DUSK) + tint * vec3(0.025, 0.049, 0.081)) * 0.86;
+	}
 	float frame = max(ribbon(axis, pitch.x, kind == 12 ? 0.10 : 0.068),
 		ribbon(height, pitch.y, kind == 12 ? 0.20 : 0.15));
 	float fins = ribbon(axis, pitch.x * 4.0, 0.12);

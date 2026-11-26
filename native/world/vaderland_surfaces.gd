@@ -1,0 +1,54 @@
+extends RefCounted
+## Materials shared by the surveyed terrain, streets, runway and Night Velocity.
+
+const TERRAIN_SHADER := preload("res://world/vaderland_terrain.gdshader")
+const PAVING_SHADER := preload("res://world/vaderland_paving.gdshader")
+const TERRAIN_MAPS := {
+	"upland": preload("res://world/surface_textures/upland.jpg"),
+	"gneiss": preload("res://world/surface_textures/gneiss.jpg"),
+	"civic": preload("res://world/surface_textures/civic-meridian.png"),
+	"relief": preload("res://world/surface_textures/relief-market.png"),
+}
+const PAVING_MAPS := {
+	"asphalt": preload("res://world/surface_textures/asphalt-base.webp"),
+	"asphalt_normal": preload("res://world/surface_textures/asphalt-normal.webp"),
+	"asphalt_roughness": preload("res://world/surface_textures/asphalt-rough.webp"),
+	"paving": preload("res://world/surface_textures/meridian-paving.webp"),
+	"sky_day": preload("res://world/facade_textures/sky-day.webp"),
+	"sky_night": preload("res://world/environment_textures/sky-night.webp"),
+	"avenue_day": preload("res://world/facade_textures/avenue-reflection-day.webp"),
+	"avenue_night": preload("res://world/facade_textures/avenue-reflection-night.webp"),
+}
+
+enum Paving { STREET, FOOTWAY, RUNWAY, SPEEDWAY }
+
+
+static func terrain(kind_bounds: Rect2, map_span: float, sun: Vector3, night: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = TERRAIN_SHADER
+	for sampler: String in TERRAIN_MAPS:
+		material.set_shader_parameter(sampler, TERRAIN_MAPS[sampler])
+	material.set_shader_parameter("runway_bounds",
+		Vector4(kind_bounds.position.x, kind_bounds.position.y, kind_bounds.end.x, kind_bounds.end.y))
+	material.set_shader_parameter("map_span", map_span)
+	material.set_shader_parameter("sun_direction", sun)
+	material.set_shader_parameter("night_amount", night)
+	return material
+
+
+static func paving(kind: Paving, lamps: Array, night: float) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = PAVING_SHADER
+	for sampler: String in PAVING_MAPS:
+		material.set_shader_parameter(sampler, PAVING_MAPS[sampler])
+	material.set_shader_parameter("surface_kind", kind)
+	material.set_shader_parameter("night_amount", night)
+	var lights := PackedVector3Array()
+	lights.resize(8)
+	var count := mini(lamps.size(), lights.size())
+	for i in range(count):
+		var location: Array = lamps[i]
+		lights[i] = Vector3(location[0], location[2], -location[1])
+	material.set_shader_parameter("storefronts", lights)
+	material.set_shader_parameter("storefront_count", count)
+	return material

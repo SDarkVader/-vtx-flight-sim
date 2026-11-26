@@ -61,7 +61,7 @@ class Batch:
 		return mesh
 
 
-static func build(world: Dictionary, tile_metres: float, terrain_height := Callable()) -> Dictionary:
+static func build(world: Dictionary, tile_metres: float, terrain_height := Callable(), excluded := {}) -> Dictionary:
 	var survey: Dictionary = world.get("vaderland", {})
 	var quarter: Dictionary = survey.get("quarter", {})
 	var city_lights: bool = not survey.get("city_lights", {}).is_empty()
@@ -105,7 +105,7 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 	var geometry_groups := {"avenue": 0, "market": 0, "authored": 0}
 	for obstacle: Dictionary in obstacles:
 		var id: String = obstacle["id"]
-		if obstacle.has("motion") or obstacle.has("source_visual"):
+		if excluded.has(id) or obstacle.has("motion") or obstacle.has("source_visual"):
 			continue
 		var parcel_id: String = parcel_names.get(id, "")
 		var market := bool(obstacle.get("city", false)) or retained.has(id)

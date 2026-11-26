@@ -1,0 +1,125 @@
+shader_type spatial;
+render_mode unshaded, fog_disabled;
+
+#include "res://world/vaderland_haze.gdshaderinc"
+
+// Same surveyed coverage and photographed materials as landscape.js's V33 terrain.
+uniform sampler2D upland : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D gneiss : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D civic : filter_linear_mipmap, repeat_disable;
+uniform sampler2D relief : filter_linear_mipmap, repeat_disable;
+uniform vec4 runway_bounds;
+uniform float map_span = 16000.0;
+uniform vec3 sun_direction = vec3(-0.873, 0.186, -0.451);
+uniform float night_amount = 0.65;
+
+varying vec3 site;
+varying vec3 normal_site;
+
+void vertex() {
+	site = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	normal_site = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+float cell_value(vec2 cell) {
+	vec3 h = fract(vec3(cell.xyx) * 0.1031);
+	h += dot(h, h.yzx + 33.33);
+	return fract((h.x + h.y) * h.z);
+}
+
+float field_noise(vec2 uv) {
+	vec2 cell = floor(uv);
+	vec2 w = fract(uv);
+	w = w * w * (3.0 - 2.0 * w);
+	return mix(mix(cell_value(cell), cell_value(cell + vec2(1.0, 0.0)), w.x),
+		mix(cell_value(cell + vec2(0.0, 1.0)), cell_value(cell + vec2(1.0)), w.x), w.y);
+}
+
+float strata_noise(vec2 uv) {
+	return 0.59 * field_noise(uv) + 0.30 * field_noise(uv * 2.07 + 23.0) +
+		0.11 * field_noise(uv * 4.1 + 91.0);
+}
+
+void fragment() {
+	vec2 survey = vec2(site.x, -site.z);
+	if (survey.x >= runway_bounds.x && survey.y >= runway_bounds.y
+		&& survey.x <= runway_bounds.z && survey.y <= runway_bounds.w && runway_bounds.z > runway_bounds.x) {
+		discard;
+	}
+
+	vec3 normal = normalize(normal_site);
+	float height = site.y;
+	float slope = 1.0 - normal.y;
+	vec2 map_uv = vec2(survey.x, -survey.y) / map_span + 0.5;
+	vec2 urban = texture(civic, map_uv).rg;
+	vec2 occlusion = texture(relief, map_uv).rg;
+	float pattern = field_noise(survey * 0.0016);
+	float variation = strata_noise(survey * 0.009 + pattern * 4.0);
+	float grain = field_noise(survey * 0.095 + 17.0);
+
+	vec3 substrate = texture(upland, site.xz * 0.088).rgb;
+	vec3 grass = mix(vec3(0.018, 0.055, 0.032), vec3(0.212, 0.215, 0.062),
+		smoothstep(0.27, 0.69, variation + pattern * 0.13));
+	grass *= mix(vec3(1.0), clamp(substrate * 4.5, vec3(0.42), vec3(1.6)), 0.68);
+	float ward_patch = strata_noise(survey * 0.006 + 11.0);
+	float ward_green = field_noise(survey * 0.013 + 5.0);
+	vec3 ward = mix(vec3(0.060, 0.064, 0.070), vec3(0.115, 0.100, 0.084),
+		smoothstep(0.40, 0.64, ward_patch)) * (0.85 + 0.25 * grain);
+	ward = mix(ward, vec3(0.035, 0.060, 0.034), smoothstep(0.58, 0.74, ward_green) * 0.70);
+	grass = mix(grass, vec3(0.085, 0.094, 0.105) * (0.74 + 0.4 * grain), urban.g * 0.80);
+	grass = mix(grass, ward, urban.r * 0.91);
+	float apron_lawn = 1.0 - smoothstep(0.73, 1.0, length((survey - vec2(0.0, -397.0)) / vec2(390.0, 162.0)));
+	float mowing = 0.5 + 0.5 * cos((survey.x * 0.68 + survey.y * 0.43) * 0.72);
+	mowing = mix(mowing, 0.5, smoothstep(0.25, 2.0, max(fwidth(survey.x), fwidth(survey.y))));
+	vec3 lawn = mix(vec3(0.030, 0.071, 0.038), vec3(0.093, 0.147, 0.061), variation)
+		* (0.85 + 0.18 * mowing + 0.13 * grain) * clamp(substrate * 4.2, vec3(0.53), vec3(1.6));
+	grass = mix(grass, lawn, apron_lawn * 0.94);
+
+	float outcrop = smoothstep(0.035, 0.22, slope + variation * 0.075) * smoothstep(85.0, 305.0, height)
+		+ 0.48 * smoothstep(520.0, 920.0, height);
+	float gorge = 1.0 - smoothstep(0.64, 1.0, length((survey - vec2(-4950.0, 3580.0)) / vec2(820.0, 1130.0)));
+	outcrop = max(outcrop, smoothstep(0.065, 0.31, slope) * gorge);
+	float gully_light = 0.0;
+	vec3 ground = grass;
+	if (outcrop > 0.001) {
+		vec3 weights = pow(abs(normal), vec3(4.0));
+		weights /= max(dot(weights, vec3(1.0)), 0.001);
+		vec3 detail = texture(gneiss, vec2(-site.z, -height) * 0.014).rgb * weights.x
+			+ texture(gneiss, site.xz * 0.014).rgb * weights.y
+			+ texture(gneiss, vec2(site.x, -height) * 0.014).rgb * weights.z;
+		float layer = height + dot(survey, vec2(0.10, -0.064)) + field_noise(survey * 0.0021 + 7.0) * 52.0;
+		float strata = strata_noise(vec2(layer * 0.042, (survey.x + survey.y) * 0.0017));
+		float bed = field_noise(vec2(layer * 0.36, (survey.x - survey.y) * 0.009));
+		vec2 down = normalize(vec2(normal.x, -normal.z) + vec2(0.0001));
+		float across = dot(survey, vec2(-down.y, down.x));
+		float gully = strata_noise(vec2(across * 0.052, height * 0.0055 + across * 0.0009));
+		float steep = smoothstep(0.22, 0.72, slope);
+		vec3 rock = mix(vec3(0.046, 0.075, 0.120), vec3(0.345, 0.225, 0.153), smoothstep(0.30, 0.76, strata));
+		rock = mix(rock, vec3(0.13, 0.15, 0.19), 0.21 * bed);
+		rock *= mix(1.0, 0.58 + 0.62 * gully, steep) * clamp(detail * 4.1, vec3(0.40), vec3(1.75));
+		float ledge = smoothstep(0.60, 0.80, normal.y) * (1.0 - smoothstep(0.88, 0.96, normal.y))
+			* smoothstep(0.42, 0.62, field_noise(survey * 0.031 + 2.0));
+		rock = mix(rock, grass * 0.67, ledge * 0.78);
+		ground = mix(grass, rock, clamp(outcrop, 0.0, 1.0));
+		gully_light = (gully - 0.5) * steep;
+	}
+	float seam = strata_noise(vec2(survey.x * 0.012 + survey.y * 0.004 + height * 0.024,
+		height * 0.013 - survey.y * 0.007));
+	float snow = smoothstep(690.0, 1070.0, height + (seam - 0.42) * 440.0 - normal.z * 118.0 - slope * 350.0);
+	snow *= 1.0 - smoothstep(0.44, 0.96, slope + (seam - 0.50) * 0.38);
+	snow *= mix(1.0, 0.45, smoothstep(0.55, 0.85, ward_patch + normal.x * 0.25));
+	ground = mix(ground, vec3(0.65, 0.80, 0.99) * (0.77 + 0.23 * grain), snow);
+	float sunlit = clamp(max(0.0, dot(normal, sun_direction)) + gully_light * 0.55, 0.0, 1.2);
+	vec3 skylight = vec3(0.26, 0.39, 0.63) * occlusion.y;
+	vec3 rim = vec3(1.93, 0.99, 0.49) * sunlit * occlusion.x;
+	float blue_hour = mix(1.0, mix(0.075, 0.155, smoothstep(65.0, 480.0, height)), night_amount);
+	vec3 lit = ground * (skylight + rim) * (0.88 + 0.19 * grain) * blue_hour;
+
+	// Low key paving and garden patches under the bright occupied frontage.
+	float city = smoothstep(0.12, 0.75, max(urban.r, urban.g * 0.67)) *
+		(1.0 - smoothstep(90.0, 215.0, height));
+	vec3 courts = mix(vec3(0.052, 0.055, 0.062), vec3(0.130, 0.111, 0.093), ward_patch);
+	courts = mix(courts, grass * 0.68, smoothstep(0.60, 0.74, ward_green) * 0.75);
+	vec3 surface = mix(lit, courts * mix(vec3(1.0), vec3(0.36, 0.40, 0.47), night_amount), city * 0.74);
+	ALBEDO = vtx_aerial_haze(surface, site, CAMERA_POSITION_WORLD, night_amount);
+}

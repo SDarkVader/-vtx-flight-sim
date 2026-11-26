@@ -2,7 +2,12 @@ extends Node3D
 ## Render the canonical world snapshot. Collision and flight remain in the solver.
 
 const MeridianStreets = preload("res://world/meridian_streets.gd")
-const TERRAIN_SHADER = preload("res://world/terrain_surface.gdshader")
+const VaderlandEnvironment = preload("res://world/vaderland_environment.gd")
+const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
+const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
+const VaderlandWater = preload("res://world/vaderland_water.gd")
+const LanternMarkers = preload("res://world/vaderland_lantern_markers.gd")
+const VaderlandPlanting = preload("res://world/vaderland_planting.gd")
 const BUILDING_SHADER = preload("res://world/building_windows.gdshader")
 const DETAILED_BUILDING_SHADER = preload("res://world/building_windows_detail.gdshader")
 const FacadeGeometry = preload("res://world/meridian_facade_geometry.gd")
@@ -22,6 +27,7 @@ const FACADE_TEXTURES := {
 }
 const Cathedral = preload("res://world/cathedral.gd")
 const LAMP_POOL_SHADER = preload("res://world/lamp_pool.gdshader")
+const TRAFFIC_LIGHT_SHADER = preload("res://world/vaderland_traffic.gdshader")
 const TILE_CELLS := 80
 const ROAD_STEP := 12.0
 const TRAFFIC_LIMIT := 814
@@ -63,13 +69,15 @@ class Triangles:
 
 	static func make_surface(
 		vertices: PackedVector3Array, directions: PackedVector3Array, tints: PackedColorArray,
-		material: Material, indices := PackedInt32Array()
+		material: Material, indices := PackedInt32Array(), uv := PackedVector2Array()
 	) -> ArrayMesh:
 		var arrays: Array = []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 		arrays[Mesh.ARRAY_NORMAL] = directions
 		arrays[Mesh.ARRAY_COLOR] = tints
+		if not uv.is_empty():
+			arrays[Mesh.ARRAY_TEX_UV] = uv
 		if not indices.is_empty():
 			arrays[Mesh.ARRAY_INDEX] = indices
 		var mesh := ArrayMesh.new()
@@ -78,8 +86,94 @@ class Triangles:
 		return mesh
 
 
+class CourseRibbon extends Triangles:
+	var alignment := PackedVector2Array()
+	var grid_half: float
+	var grid_step: float
+	var grid_cells: int
+	var terrain_height: Callable
+	var offset: float
+
+	func _init(half: float, step: float, cells: int, height: Callable, height_offset: float) -> void:
+		grid_half = half
+		grid_step = step
+		grid_cells = cells
+		terrain_height = height
+		offset = height_offset
+
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color) -> void:
+		add_section([a, b, c, d], 0.0, 0.0, 0.0, tint)
+
+	func add_section(corners: Array[Vector3], half_width: float, start: float, end: float, tint: Color) -> void:
+		var a := Vector4(corners[0].x, -corners[0].z, -half_width, start)
+		var b := Vector4(corners[1].x, -corners[1].z, -half_width, end)
+		var c := Vector4(corners[2].x, -corners[2].z, half_width, end)
+		var d := Vector4(corners[3].x, -corners[3].z, half_width, start)
+		_drape(PackedVector4Array([a, b, c]), tint)
+		_drape(PackedVector4Array([a, c, d]), tint)
+
+	func _drape(face: PackedVector4Array, tint: Color) -> void:
+		# Preserve the course's metre UVs while clipping to the same diagonal as terrain.
+		var low := Vector2(face[0].x, face[0].y)
+		var high := low
+		for point in face:
+			var xy := Vector2(point.x, point.y)
+			low = low.min(xy)
+			high = high.max(xy)
+		var first := Vector2i((low + Vector2.ONE * grid_half) / grid_step).clamp(Vector2i.ZERO, Vector2i.ONE * (grid_cells - 1))
+		var last := Vector2i((high + Vector2.ONE * grid_half) / grid_step).clamp(Vector2i.ZERO, Vector2i.ONE * (grid_cells - 1))
+		var across := Vector2(grid_step, 0.0)
+		var along := Vector2(0.0, grid_step)
+		for row in range(first.y, last.y + 1):
+			for column in range(first.x, last.x + 1):
+				var a := Vector2(column, row) * grid_step - Vector2.ONE * grid_half
+				var b := a + across
+				var c := b + along
+				var d := a + along
+				_project(_clip(_clip(_clip(face, a, b), b, c), c, a), tint)
+				_project(_clip(_clip(_clip(face, a, c), c, d), d, a), tint)
+
+	func _clip(polygon: PackedVector4Array, a: Vector2, b: Vector2) -> PackedVector4Array:
+		var clipped := PackedVector4Array()
+		var edge := b - a
+		for index in range(polygon.size()):
+			var from := polygon[index]
+			var to := polygon[(index + 1) % polygon.size()]
+			var side_from := edge.cross(Vector2(from.x, from.y) - a)
+			var side_to := edge.cross(Vector2(to.x, to.y) - a)
+			if side_from >= 0.0:
+				clipped.append(from)
+			if (side_from >= 0.0) != (side_to >= 0.0):
+				clipped.append(from.lerp(to, side_from / (side_from - side_to)))
+		return clipped
+
+	func _project(polygon: PackedVector4Array, tint: Color) -> void:
+		if polygon.size() < 3:
+			return
+		var corners := PackedVector3Array()
+		for point in polygon:
+			var y: float = terrain_height.call(Vector2(point.x, point.y))
+			corners.append(Vector3(point.x, y + offset, -point.y))
+		for index in range(1, polygon.size() - 1):
+			var before := points.size()
+			add(corners[0], corners[index], corners[index + 1], tint)
+			if points.size() > before:
+				alignment.append(Vector2(polygon[0].z, polygon[0].w))
+				alignment.append(Vector2(polygon[index + 1].z, polygon[index + 1].w))
+				alignment.append(Vector2(polygon[index].z, polygon[index].w))
+
+	func make_mesh(material: Material) -> ArrayMesh:
+		return make_surface(points, normals, colors, material, PackedInt32Array(), alignment)
+
+
 var stats: Dictionary = {}
 var detailed_city := false
+var _visual_environment: VaderlandEnvironment
+var _storefront_lights: Array = []
+var _authored_owned: Dictionary = {}
+var _water_material: ShaderMaterial
+var _traffic_lights: ShaderMaterial
+var _scenery_tick := -1
 var _heights: Array = []
 var _grid := 0
 var _half := 0.0
@@ -112,6 +206,7 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 		if not row is Array or row.size() != _grid:
 			return false
 	_step = 2.0 * _half / float(_grid - 1)
+	_storefront_lights = streets.get("parallax_court", {}).get("storefronts", [])
 	stats = {
 		"world_id": str(world.get("id", "")),
 		"world_version": str(world.get("version", "")),
@@ -133,6 +228,9 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 	_build_terrain(world.get("runway", {}))
 	_add_water(world.get("harbour", {}))
 	_build_runway(world.get("runway", {}))
+	_build_terminal(world)
+	_build_lantern_course(world)
+	_build_surveyed_planting(world)
 	if prepare_appearances:
 		if not _build_appearance_options(world, streets):
 			return false
@@ -205,7 +303,7 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 
 
 func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
-	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at)
+	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at, _authored_owned)
 	var meshes: Array[ArrayMesh] = facades["meshes"]
 	if meshes.is_empty():
 		return facades["ids"]
@@ -233,7 +331,16 @@ func _attach_facade_mesh(mesh: ArrayMesh, layer: Node3D) -> void:
 
 
 func set_simulation_time(sim_seconds: float) -> void:
-	if _vehicles == null or not is_finite(sim_seconds):
+	if not is_finite(sim_seconds):
+		return
+	var scenery_tick := floori(sim_seconds * 60.0)
+	if scenery_tick != _scenery_tick:
+		if _water_material != null:
+			_water_material.set_shader_parameter("scenery_time", sim_seconds)
+		if _traffic_lights != null:
+			_traffic_lights.set_shader_parameter("scenery_time", sim_seconds)
+		_scenery_tick = scenery_tick
+	if _vehicles == null:
 		return
 	var tick := int(floor(sim_seconds * 15.0))
 	if tick == _last_traffic_tick:
@@ -257,49 +364,53 @@ func set_simulation_time(sim_seconds: float) -> void:
 
 
 func _add_environment() -> void:
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.12, 0.24, 0.43)
-	sky_material.sky_horizon_color = Color(0.57, 0.46, 0.42)
-	sky_material.sky_curve = 0.32
-	sky_material.ground_bottom_color = Color(0.11, 0.16, 0.22)
-	sky_material.ground_horizon_color = Color(0.46, 0.36, 0.33)
-	sky_material.sun_angle_max = 8.6
-	sky_material.sun_curve = 0.13
-	var sky := Sky.new()
-	sky.radiance_size = Sky.RADIANCE_SIZE_128
-	sky.sky_material = sky_material
-	var scene_environment := Environment.new()
-	scene_environment.background_mode = Environment.BG_SKY
-	scene_environment.sky = sky
-	scene_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	scene_environment.ambient_light_color = Color(0.52, 0.62, 0.84)
-	scene_environment.ambient_light_energy = 0.76
-	scene_environment.fog_enabled = true
-	scene_environment.fog_light_color = Color(0.49, 0.48, 0.58)
-	scene_environment.fog_density = 0.000095
-	var environment_node := WorldEnvironment.new()
-	environment_node.environment = scene_environment
-	add_child(environment_node)
-	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.76, 0.56)
-	sun.light_energy = 1.08
-	sun.rotation_degrees = Vector3(-13.0, -64.0, 0.0)
-	add_child(sun)
+	_visual_environment = VaderlandEnvironment.new()
+	add_child(_visual_environment)
+
+
+func _build_terminal(world: Dictionary) -> void:
+	var terminal := VaderlandTerminal.new()
+	if not terminal.build(world, _visual_environment.get_night_amount()):
+		terminal.free()
+		return
+	_authored_owned.merge(terminal.owned_ids)
+	stats["surveyed_terminal"] = terminal.stats
+	add_child(terminal)
+
+
+func _build_lantern_course(world: Dictionary) -> void:
+	var markers := LanternMarkers.new()
+	if not markers.build(world, _height_at, _visual_environment.get_night_amount()):
+		markers.free()
+		return
+	_authored_owned.merge(markers.owned_ids)
+	stats["surveyed_lantern_course"] = markers.stats
+	add_child(markers)
+
+
+func _build_surveyed_planting(world: Dictionary) -> void:
+	var planting := VaderlandPlanting.new()
+	if not planting.build(world, _visual_environment.get_night_amount()):
+		planting.free()
+		return
+	_authored_owned.merge(planting.owned_ids)
+	stats["surveyed_planting"] = planting.stats
+	add_child(planting)
 
 
 func _build_terrain(runway: Dictionary) -> void:
 	var terrain := Node3D.new()
 	terrain.name = "Surveyed terrain"
 	add_child(terrain)
-	var material := _paint()
-	var runway_material := ShaderMaterial.new()
-	runway_material.shader = TERRAIN_SHADER
 	var clip := Rect2()
 	if not runway.is_empty():
 		var half_width := float(runway["width"]) * 0.5 + float(runway["shoulder_width"])
 		clip = Rect2(float(runway["x0"]), float(runway["yc"]) - half_width,
 			float(runway["x1"]) - float(runway["x0"]), half_width * 2.0)
-		runway_material.set_shader_parameter("runway_bounds", Vector4(clip.position.x, clip.position.y, clip.end.x, clip.end.y))
+	var sun := _visual_environment.get_sun_direction()
+	var night := _visual_environment.get_night_amount()
+	var material := SurveyedSurfaces.terrain(Rect2(), 2.0 * _half, sun, night)
+	var runway_material := SurveyedSurfaces.terrain(clip, 2.0 * _half, sun, night)
 	for row in range(0, _grid - 1, TILE_CELLS):
 		for column in range(0, _grid - 1, TILE_CELLS):
 			var bounds := Rect2(float(column) * _step - _half, float(row) * _step - _half,
@@ -410,10 +521,8 @@ func _add_water(harbour: Dictionary) -> void:
 			c = swap
 		water.add(_road_point(a, height, 0.0), _road_point(b, height, 0.0),
 			_road_point(c, height, 0.0), Color(0.085, 0.18, 0.24))
-	var material := _paint()
-	material.metallic = 0.2
-	material.roughness = 0.23
-	_attach(water, "Coastal water", material)
+	_water_material = VaderlandWater.material(harbour, 2.0 * _half, _visual_environment.get_night_amount())
+	_attach(water, "Surveyed coastal water", _water_material)
 
 
 func _build_runway(runway: Dictionary) -> void:
@@ -428,7 +537,7 @@ func _build_runway(runway: Dictionary) -> void:
 	var slab := Triangles.new()
 	_add_strip(slab, Vector2(start, centre), Vector2(end, centre), (half_width + shoulder) * 2.0, Color(0.24, 0.26, 0.27), height)
 	_add_strip(slab, Vector2(start, centre), Vector2(end, centre), half_width * 2.0, Color(0.16, 0.18, 0.20), height + 0.013)
-	var markings := Color(0.87, 0.89, 0.85)
+	var markings := Color(0.87, 0.89, 0.85, 0.0)
 	for x in range(int(start + 35.0), int(end - 75.0), 60):
 		_add_strip(slab, Vector2(float(x), centre), Vector2(float(x) + 31.0, centre), 0.62, markings, height + 0.026)
 	for side in [-1.0, 1.0]:
@@ -436,7 +545,7 @@ func _build_runway(runway: Dictionary) -> void:
 		_add_strip(slab, Vector2(start + 2.0, edge), Vector2(end - 2.0, edge), 0.30, markings, height + 0.024)
 		for x in range(int(start + 10.0), int(end - 5.0), 36):
 			_lamps.append(Vector3(float(x), height + 0.18, -(centre + float(side) * (half_width + 0.6))))
-	_attach(slab, "Runway 08-26", _paint())
+	_attach(slab, "Runway 08-26", _surveyed_paving(SurveyedSurfaces.Paving.RUNWAY))
 
 
 func _street_points(route: Dictionary) -> PackedVector2Array:
@@ -458,6 +567,9 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 	for route in MeridianStreets.ROUTES:
 		surveyed.append(route)
 	var roads := Triangles.new()
+	var race := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.25)
+	var avenue := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.17)
+	var avenue_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.225)
 	var median_tint := Color(0.46, 0.43, 0.35)
 	for road in surveyed:
 		var kind := str(road.get("kind", ""))
@@ -474,9 +586,11 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		var elevated := road.has("deck_z_m")
 		var level := float(road.get("deck_z_m", 0.0)) + 0.24 if elevated else INF
 		var urban := kind in STREET_KINDS
+		var speedway := kind == "speedway" and detailed_city
+		var at_avenue: bool = detailed_city and not elevated and road.get("name") == "Meridian Avenue"
 		var marks := _road_markings(road, kind, width, urban) if detailed_city else []
 		var joins := _miter_vectors(points) if detailed_city and (road.get("mitre", false) \
-			or kind in ["experimental", "marina-link"]) else PackedVector2Array()
+			or kind in ["experimental", "marina-link", "speedway"]) else PackedVector2Array()
 		var phase := 0.0
 		var next_lamp := 8.0
 		var next_mark := 0.0
@@ -505,9 +619,15 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 				var far_left := _road_point(end - right, level, 0.0)
 				var far_right := _road_point(end + right, level, 0.0)
 				var near_right := _road_point(start + left, level, 0.0)
-				roads.quad(near_left, far_left, far_right, near_right, tint)
 				var station := phase + float(part) * piece_length
-				stats["road_paint_strips"] += _paint_road_piece(roads, [near_left, far_left, far_right, near_right],
+				if speedway:
+					race.add_section([near_left, far_left, far_right, near_right],
+						width * 0.5, station, station + piece_length, tint)
+					continue
+				var sheet: Triangles = avenue if at_avenue else roads
+				var paint: Triangles = avenue_paint if at_avenue else roads
+				sheet.quad(near_left, far_left, far_right, near_right, tint)
+				stats["road_paint_strips"] += _paint_road_piece(paint, [near_left, far_left, far_right, near_right],
 					marks, width, station, piece_length)
 			if urban and width >= 12.0:
 				while not detailed_city and next_mark <= phase + length:
@@ -535,7 +655,12 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					_add_traffic(a, b, ortho * (width * 0.24), elevated, float(road.get("deck_z_m", 0.0)))
 			phase += length
 		stats["road_count"] += 1
-	_attach(roads, "Surveyed streets and bridges", _paint(), layer)
+	var finish: Material = _surveyed_paving(SurveyedSurfaces.Paving.STREET) if detailed_city else _paint()
+	_attach(roads, "Surveyed streets and bridges", finish, layer)
+	_attach(avenue, "Meridian Avenue surveyed pavement", finish, layer)
+	_attach(avenue_paint, "Meridian Avenue surveyed markings", finish, layer)
+	_attach(race, "Night Velocity surveyed running surface", _surveyed_paving(SurveyedSurfaces.Paving.SPEEDWAY), layer)
+	stats["speedway_triangles"] = floori(race.points.size() / 3.0)
 
 
 func _miter_vectors(points: PackedVector2Array) -> PackedVector2Array:
@@ -612,6 +737,7 @@ func _paint_road_piece(
 func _emit_road_paint(
 	batch: Triangles, corners: Array[Vector3], from: float, to: float, inner: float, outer: float, tint: Color
 ) -> void:
+	tint.a = 0.0
 	batch.quad(_ribbon_point(corners, from, inner), _ribbon_point(corners, to, inner),
 		_ribbon_point(corners, to, outer), _ribbon_point(corners, from, outer), tint)
 
@@ -662,6 +788,10 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var batches: Dictionary = {}
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
+		if _authored_owned.has(obstacle.get("id", "")):
+			if str(obstacle.get("role", "")) != "conifer":
+				stats["structure_count"] += 1
+			continue
 		if detailed_city and (Cathedral.owns_obstacle(obstacle) or replaced.has(obstacle.get("id", ""))):
 			stats["structure_count"] += 1
 			continue
@@ -777,7 +907,7 @@ func _build_market(market: Dictionary) -> void:
 			c = swap
 		pavements.add(_road_point(a, INF, -0.081), _road_point(b, INF, -0.081),
 			_road_point(c, INF, -0.081), Color(0.28, 0.29, 0.30))
-	_attach(pavements, "Meridian surveyed footways", _paint())
+	_attach(pavements, "Meridian surveyed footways", _surveyed_paving(SurveyedSurfaces.Paving.FOOTWAY))
 	var trees := PackedVector3Array()
 	for entry in market.get("trees", []):
 		var xy: Array = entry["xy"]
@@ -880,16 +1010,48 @@ func _build_city_lighting(layer: Node3D) -> void:
 func _build_city_traffic() -> void:
 	if not _traffic.is_empty():
 		var body := BoxMesh.new()
-		body.size = Vector3(1.9, 1.40, 4.55)
+		body.size = Vector3(1.85, 0.92, 4.40)
 		var paint := _paint()
-		paint.albedo_color = Color(0.72, 0.77, 0.78)
+		paint.albedo_color = Color(0.25, 0.28, 0.32)
+		paint.roughness = 0.47
 		body.material = paint
 		_vehicles = _new_instances(body, _traffic.size(), "Moving visual street traffic", true)
 		for index in range(_traffic.size()):
 			var hue := fposmod(float(index) * 0.269, 1.0)
 			_vehicles.set_instance_color(index, Color.from_hsv(hue, 0.22, 0.7))
 		stats["traffic_count"] = _traffic.size()
+		_build_traffic_lights()
 		set_simulation_time(0.0)
+
+
+func _build_traffic_lights() -> void:
+	_traffic_lights = ShaderMaterial.new()
+	_traffic_lights.shader = TRAFFIC_LIGHT_SHADER
+	_traffic_lights.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(2.0, 2.0)
+	plane.material = _traffic_lights
+	var instances := MultiMesh.new()
+	instances.transform_format = MultiMesh.TRANSFORM_3D
+	instances.use_custom_data = true
+	instances.mesh = plane
+	instances.instance_count = _traffic.size()
+	for index in range(_traffic.size()):
+		var route := _traffic[index]
+		var a: Vector2 = route["a"]
+		var b: Vector2 = route["b"]
+		var deck := float(route["deck"]) if route.has("deck") else INF
+		var start := _road_point(a, deck, 0.52)
+		var finish := _road_point(b, deck, 0.52)
+		var span := finish - start
+		var basis := Basis(Vector3.UP.cross(span).normalized(), Vector3.UP, span)
+		instances.set_instance_transform(index, Transform3D(basis, start))
+		instances.set_instance_custom_data(index, Color(float(route["phase"]), float(route["rate"]), 0.0, 0.0))
+	var streams := MultiMeshInstance3D.new()
+	streams.name = "Meridian headlights and tail lights"
+	streams.multimesh = instances
+	streams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(streams)
 
 
 func _new_instances(mesh: Mesh, count: int, label: String, colors := false, layer: Node3D = null) -> MultiMesh:
@@ -911,6 +1073,10 @@ func _paint() -> StandardMaterial3D:
 	material.vertex_color_use_as_albedo = true
 	material.roughness = 0.9
 	return material
+
+
+func _surveyed_paving(kind: SurveyedSurfaces.Paving) -> ShaderMaterial:
+	return SurveyedSurfaces.paving(kind, _storefront_lights, _visual_environment.get_night_amount())
 
 
 func _attach(batch: Triangles, label: String, material: Material, layer: Node3D = null) -> void:
