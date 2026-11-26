@@ -145,7 +145,9 @@ export function buildMarket(group,w,ground,uniforms,common){
   const pavement=ground.drapeTriangles(data.paving.map(tri=>tri.map(([x,y])=>({x,y,a:[]}))),{offset:.033});
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pavement.pos,3));
   geo.setAttribute('normal',new THREE.Float32BufferAttribute(pavement.nor,3));
+  // Keep the stone surface above the terrain in distant views without lifting its geometry.
   const paving=new THREE.ShaderMaterial({uniforms,side:THREE.DoubleSide,
+    polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-2,
     vertexShader:'varying vec3 p,n;void main(){p=position;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
     fragmentShader:'uniform sampler2D slateColor;'+common+`void main(){
       vec2 uv=p.xy/2.4;float grain=texture2D(slateColor,uv).r;

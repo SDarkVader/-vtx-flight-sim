@@ -210,6 +210,8 @@ function makePaving(group,w,uniforms,common){
     ['Meridian runway',runway,null,0],
   ]){
     const pavement=geom(layer.positions);
+    // Ultra's normal pass reads geometry attributes instead of the pavement shader.
+    pavement.computeVertexNormals();
     pavement.setAttribute('surface',new THREE.Float32BufferAttribute(layer.types,1));
     const baseMaterial=new THREE.ShaderMaterial({
       ...pavementShader,polygonOffset:asphaltBias!==null,polygonOffsetFactor:asphaltBias??0,
@@ -217,6 +219,7 @@ function makePaving(group,w,uniforms,common){
     const base=new THREE.Mesh(pavement,baseMaterial);base.name=name;group.add(base);
     if(layer===runway)base.renderOrder=runwaySurfaceOrder;
     const paint=geom(layer.mark);paint.setAttribute('color',new THREE.Float32BufferAttribute(layer.col,3));
+    paint.computeVertexNormals();
     const markings=new THREE.Mesh(paint,new THREE.MeshBasicMaterial({
       vertexColors:true,side:THREE.DoubleSide,depthWrite:layer!==runway,
       polygonOffset:layer!==runway,polygonOffsetFactor:paintBias,polygonOffsetUnits:-4,

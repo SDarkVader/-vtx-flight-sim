@@ -26,8 +26,14 @@ test('surveyed runway pavement and markings share the collision plane', (t) => {
   const markings = scene.getObjectByName('Meridian runway markings');
   for (const mesh of [asphalt, markings]) {
     const points = mesh.geometry.getAttribute('position');
+    const normals = mesh.geometry.getAttribute('normal');
     assert.ok(points.count > 0);
-    for (let i = 0; i < points.count; i++) assert.equal(points.getZ(i), runway.elevation_m);
+    assert.equal(normals.count, points.count);
+    for (let i = 0; i < points.count; i++) {
+      assert.equal(points.getZ(i), runway.elevation_m);
+      assert.equal(Math.hypot(normals.getX(i), normals.getY(i)), 0);
+      assert.equal(normals.getZ(i), 1);
+    }
     assert.equal(mesh.material.depthTest, true);
   }
   assert.equal(asphalt.material.polygonOffset, false);

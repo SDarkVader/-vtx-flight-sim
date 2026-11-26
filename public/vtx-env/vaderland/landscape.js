@@ -532,7 +532,7 @@ function facadeMaterial(uniforms){
 }
 
 function roadPaint(group,w,ground,uniforms,playgrounds){
-  const positions=[],colors=[],indices=[],lighting=[],surfaceWeights=[];
+  const positions=[],normals=[],colors=[],indices=[],lighting=[],surfaceWeights=[];
   const urbanKinds=new Set(['street','arterial','boulevard','local','lane']);
   const finishes={track:'#796957',lane:'#514a42',cycleway:'#63483d',local:'#3f4141'};
   const streetFinishes={boulevard:'#36424e',arterial:'#3e4448',street:'#434342',local:'#4d4a44',lane:'#524a40',cycleway:'#685047'};
@@ -600,10 +600,12 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
         (road&&offset!==0&&underOtherRoad(x,y,road)))return;
       const triangles=[[last[0],pair[0],last[1]],[pair[0],pair[1],last[1]]];
       const height=fullRoad?(surface>0?.012:surface<0?.016:.029):(offset===0?.012:.024);
-      const coords=deck===undefined ? ground.drapeTriangles(triangles,{offset:height}).pos
-        :triangles.flat().flatMap(p=>[p.x,p.y,deck+(fullRoad&&!surface?.037:.025)]);
+      const draped=deck===undefined ? ground.drapeTriangles(triangles,{offset:height}) : null;
+      const coords=draped?.pos??triangles.flat().flatMap(p=>[p.x,p.y,deck+(fullRoad&&!surface?.037:.025)]);
       for(let j=0;j<coords.length;j+=3){
         indices.push(positions.length/3);positions.push(coords[j],coords[j+1],coords[j+2]);colors.push(shade.r,shade.g,shade.b);
+        if(draped)normals.push(draped.nor[j],draped.nor[j+1],draped.nor[j+2]);
+        else normals.push(0,0,1);
         lighting.push(streetLight);
         surfaceWeights.push(surface);
       }
@@ -717,6 +719,8 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
   }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  // Ultra's GTAO pass reads these even though the base road material is unlit.
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
   g.setAttribute('streetLight',new THREE.Float32BufferAttribute(lighting,1));
   g.setAttribute('roadSurfaceWeight',new THREE.Float32BufferAttribute(surfaceWeights,1));
   g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);
