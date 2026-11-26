@@ -5,6 +5,21 @@ const MeridianStreets = preload("res://world/meridian_streets.gd")
 const TERRAIN_SHADER = preload("res://world/terrain_surface.gdshader")
 const BUILDING_SHADER = preload("res://world/building_windows.gdshader")
 const DETAILED_BUILDING_SHADER = preload("res://world/building_windows_detail.gdshader")
+const FacadeGeometry = preload("res://world/meridian_facade_geometry.gd")
+const FACADE_SHADER = preload("res://world/meridian_facades.gdshader")
+const FACADE_TEXTURES := {
+	"offices": preload("res://world/facade_textures/meridian-offices.webp"),
+	"lounge": preload("res://world/facade_textures/meridian-lounge.webp"),
+	"shops": preload("res://world/facade_textures/meridian-shops.webp"),
+	"street_fronts": preload("res://world/facade_textures/meridian-street-frontages.webp"),
+	"court_rooms": preload("res://world/facade_textures/parallax-night-venues.webp"),
+	"metal": preload("res://world/facade_textures/meridian-metal.webp"),
+	"slate": preload("res://world/facade_textures/slate-base.webp"),
+	"ceramic": preload("res://world/facade_textures/facade-base.webp"),
+	"sky_photo": preload("res://world/facade_textures/sky-day.webp"),
+	"reflection_day": preload("res://world/facade_textures/avenue-reflection-day.webp"),
+	"reflection_night": preload("res://world/facade_textures/avenue-reflection-night.webp"),
+}
 const Cathedral = preload("res://world/cathedral.gd")
 const LAMP_POOL_SHADER = preload("res://world/lamp_pool.gdshader")
 const TILE_CELLS := 80
@@ -175,6 +190,7 @@ func _build_appearance_options(world: Dictionary, streets: Dictionary) -> bool:
 
 func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, build_shared: bool) -> bool:
 	_build_streets(streets.get("routes", []), layer, build_shared)
+	var replaced := {}
 	if detailed_city:
 		var cathedral := Cathedral.new()
 		if not cathedral.build(world):
@@ -182,9 +198,38 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 			return false
 		stats["cathedral"] = cathedral.stats
 		layer.add_child(cathedral)
-	_build_structures(world.get("obstacles", []), layer, build_shared)
+		replaced = _build_surveyed_facades(world, layer)
+	_build_structures(world.get("obstacles", []), layer, build_shared, replaced)
 	_build_city_lighting(layer)
 	return true
+
+
+func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
+	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at)
+	var meshes: Array[ArrayMesh] = facades["meshes"]
+	if meshes.is_empty():
+		return facades["ids"]
+	var finish := ShaderMaterial.new()
+	finish.shader = FACADE_SHADER
+	for sampler: String in FACADE_TEXTURES:
+		finish.set_shader_parameter(sampler, FACADE_TEXTURES[sampler])
+	for mesh: ArrayMesh in meshes:
+		mesh.surface_set_material(0, finish)
+		_attach_facade_mesh(mesh, layer)
+	var signs: ArrayMesh = facades["signs"]
+	if signs != null:
+		_attach_facade_mesh(signs, layer)
+	stats["architecture_batches"] += meshes.size()
+	stats["surveyed_facades"] = facades["stats"]
+	return facades["ids"]
+
+
+func _attach_facade_mesh(mesh: ArrayMesh, layer: Node3D) -> void:
+	var instance := MeshInstance3D.new()
+	instance.name = mesh.resource_name
+	instance.mesh = mesh
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	layer.add_child(instance)
 
 
 func set_simulation_time(sim_seconds: float) -> void:
@@ -613,11 +658,11 @@ func _add_traffic(a: Vector2, b: Vector2, side: Vector2, elevated: bool, deck: f
 		_traffic.append(car)
 
 
-func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool) -> void:
+func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, replaced: Dictionary) -> void:
 	var batches: Dictionary = {}
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
-		if detailed_city and Cathedral.owns_obstacle(obstacle):
+		if detailed_city and (Cathedral.owns_obstacle(obstacle) or replaced.has(obstacle.get("id", ""))):
 			stats["structure_count"] += 1
 			continue
 		var role := str(obstacle.get("role", ""))

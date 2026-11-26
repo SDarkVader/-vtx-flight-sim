@@ -1,0 +1,368 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+
+// The surveyed walls use the metre UVs and parcel data from market.js.
+// The photographed maps retain the browser renderer's colour space and atlas layout.
+uniform sampler2D offices : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D lounge : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D shops : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D street_fronts : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D court_rooms : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D metal : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D slate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ceramic : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sky_photo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D reflection_day : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D reflection_night : source_color, filter_linear_mipmap, repeat_enable;
+
+const float DUSK = 0.65;
+const vec3 SUN = vec3(-0.873, 0.186, -0.451);
+
+varying flat vec4 facade;
+varying vec3 site;
+varying vec3 survey_normal;
+
+void vertex() {
+	facade = CUSTOM0;
+	site = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	survey_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
+}
+
+float room_hash(vec2 cell) {
+	vec3 p = fract(vec3(cell.xyx) * 0.1031);
+	p += dot(p, p.yzx + 33.33);
+	return fract((p.x + p.y) * p.z);
+}
+
+float ribbon(float coordinate, float period, float width) {
+	float distance_to_line = abs(fract(coordinate / period + 0.5) - 0.5) * period;
+	float footprint = max(fwidth(coordinate) * 0.63, 0.015);
+	return (1.0 - smoothstep(max(width - footprint, 0.0), width + footprint, distance_to_line))
+		* min(1.0, width / footprint) * (1.0 - smoothstep(period * 0.40, period, footprint));
+}
+
+float pane_distance(vec2 coordinate, vec2 low, vec2 high, vec2 pitch) {
+	vec2 edges = min(coordinate - low, high - coordinate) * pitch;
+	return min(edges.x, edges.y);
+}
+
+// Three.js flips these photographs on upload. Convert its atlas coordinates to Godot UVs.
+vec3 sample_atlas(sampler2D image, vec2 uv, vec2 dx, vec2 dy) {
+	return textureGrad(image, vec2(uv.x, 1.0 - uv.y),
+		vec2(dx.x, -dx.y), vec2(dy.x, -dy.y)).rgb;
+}
+
+vec3 sample_tiled(sampler2D image, vec2 uv) {
+	return texture(image, vec2(uv.x, 1.0 - uv.y)).rgb;
+}
+
+vec3 sample_probe(sampler2D image, vec2 uv, vec2 dx, vec2 dy) {
+	return textureGrad(image, vec2(uv.x, 1.0 - uv.y),
+		vec2(dx.x, -dx.y), vec2(dy.x, -dy.y)).rgb;
+}
+
+vec3 reflected_city(vec3 ray) {
+	float azimuth = atan(-ray.z, ray.x) / TAU;
+	float elevation = asin(clamp(ray.y, -1.0, 1.0)) / PI;
+	vec2 uv = vec2(azimuth + 0.5, elevation + 0.5);
+	vec2 dx = dFdx(uv);
+	vec2 dy = dFdy(uv);
+	dx.x -= round(dx.x);
+	dy.x -= round(dy.x);
+	vec3 buildings = mix(sample_probe(reflection_day, uv, dx, dy),
+		sample_probe(reflection_night, uv, dx, dy), DUSK);
+	vec2 sky_uv = vec2(azimuth, clamp(elevation * 2.0, 0.001, 0.999));
+	vec3 sky = sample_probe(sky_photo, sky_uv, vec2(dx.x, dx.y * 2.0), vec2(dy.x, dy.y * 2.0));
+	float amount = (1.0 - smoothstep(0.12, 0.75, ray.y)) * (1.0 - 0.77 * smoothstep(100.0, 280.0, site.y));
+	return mix(sky, buildings, amount * 0.90);
+}
+
+vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 reflection) {
+	int kind = int(facade.x + 0.5);
+	float seed = floor(facade.z * 4095.0 + 0.5) / 4095.0;
+	float top = facade.w;
+	float u = wall.x;
+	float height = wall.y;
+	vec2 survey = vec2(site.x, -site.z);
+	float direct = max(dot(normal, SUN), 0.0);
+	float nightfall = smoothstep(0.01, 0.91, DUSK);
+	float district = 1.0 - smoothstep(370.0, 1240.0, distance(survey, vec2(-200.0, 2210.0)));
+	float court = 1.0 - smoothstep(210.0, 440.0, length((survey - vec2(28.0, 2356.0)) * vec2(1.24, 0.93)));
+	float parcel = fract(seed * 13.91);
+	vec3 enamel = parcel < 0.20 ? vec3(0.26, 0.120, 0.064) : parcel < 0.38 ? vec3(0.113, 0.239, 0.204) :
+		parcel < 0.59 ? vec3(0.080, 0.136, 0.216) : parcel < 0.83 ? vec3(0.262, 0.250, 0.207) : vec3(0.219, 0.125, 0.147);
+	bool roof = normal.y > 0.70 || kind == 6;
+	bool shop = kind == 0;
+	bool tower = kind == 5;
+	bool residence = kind == 1 || kind == 3;
+	bool brick = kind == 3 || (kind == 1 && seed < 0.53);
+	vec3 graphite = mix(vec3(0.029, 0.046, 0.070), vec3(0.064, 0.106, 0.117), seed);
+	vec3 copper = mix(vec3(0.18, 0.083, 0.042), vec3(0.38, 0.205, 0.105), seed);
+	vec3 body = brick ? mix(vec3(0.185, 0.052, 0.034), vec3(0.28, 0.118, 0.065), seed) :
+		residence ? mix(vec3(0.115, 0.078, 0.067), vec3(0.26, 0.24, 0.178), seed) :
+		seed < 0.30 ? copper : seed < 0.75 ? graphite : vec3(0.155, 0.178, 0.185);
+	vec3 light = mix(vec3(0.31, 0.38, 0.50) + vec3(0.92, 0.74, 0.54) * direct,
+		vec3(0.052, 0.080, 0.132) + vec3(0.055, 0.073, 0.105) * max(0.0, -normal.z * 0.47 + 0.4), nightfall);
+	body = mix(body, enamel, district * mix(0.30, 0.76, step(0.38, seed)));
+	float stone_grain = sample_tiled(slate, (roof ? survey : wall) / 2.8).r;
+	float metal_grain = sample_tiled(metal, wall * vec2(0.39, 0.45)).r;
+	if (kind == 8) {
+		return vec3(0.095, 0.063, 0.038) * (0.81 + 0.52 * stone_grain) * 0.70;
+	}
+	if (kind == 9) {
+		vec3 fabric = mix(vec3(0.035, 0.24, 0.28), vec3(0.48, 0.16, 0.054), step(0.5, seed));
+		return fabric * (0.41 + 0.30 * direct) + reflection * 0.12;
+	}
+	if (kind == 10) {
+		return vec3(0.026, 0.038, 0.040) + metal_grain * 0.19;
+	}
+	if (roof || kind == 7) {
+		vec2 sheet = roof ? survey : wall;
+		float seams = max(ribbon(sheet.x, 4.25, 0.035), ribbon(sheet.y, 7.0, 0.039));
+		vec3 cover = mix(graphite * 1.9, copper * 0.81, step(0.82, seed));
+		return cover * (0.74 + stone_grain * 0.63) * (1.0 - seams * 0.47) * light
+			+ reflection * (0.07 + 0.36 * fresnel) + vec3(0.015, 0.019, 0.031) * nightfall;
+	}
+
+	float floor_height = shop ? 7.85 : tower ? 3.72 : 3.48;
+	float bay_width = shop ? 3.34 : tower ? mix(2.55, 3.78, seed) : residence ? mix(3.05, 4.15, seed) : 4.34;
+	vec2 pitch = vec2(bay_width, floor_height);
+	vec2 bays = vec2(u + seed * 13.0, height - (shop ? 0.0 : 7.85)) / pitch;
+	vec2 cell = floor(bays);
+	vec2 pattern = fract(bays);
+	float phase = floor(seed * 701.0);
+	float bank = room_hash(vec2(floor((cell.x + phase) / 3.0), cell.y) + vec2(phase, 13.0));
+	float room = room_hash(cell + vec2(13.2 + phase, phase * 0.73 + 19.0));
+	float floors = room_hash(vec2(floor(cell.x / 5.0), floor(cell.y / 3.0)) + vec2(phase, 8.3));
+	float pier = (tower ? 0.049 : shop ? 0.061 : brick ? 0.19 : residence ? 0.141 : 0.086)
+		+ step(0.94, room) * float(residence) * 0.13;
+	vec2 low = vec2(pier, tower ? 0.13 : shop ? 0.11 : residence ? 0.23 : 0.17);
+	vec2 high = vec2(1.0 - pier, tower ? 0.96 : shop ? 0.88 : residence ? 0.85 : 0.91);
+	float footprint = max(fwidth(u), fwidth(height));
+	vec2 wall_dx = dFdx(wall);
+	vec2 wall_dy = dFdy(wall);
+	float aa = clamp(footprint * 0.68, 0.018, 0.70);
+	float close_detail = 1.0 - smoothstep(0.86, 2.25, footprint);
+	float edge = pane_distance(pattern, low, high, pitch);
+	float pane = mix((high.x - low.x) * (high.y - low.y), smoothstep(-aa, aa, edge), close_detail);
+	float depth = shop ? 0.28 : tower ? 0.12 : brick ? 0.32 : 0.23;
+	vec3 tangent = normalize(vec3(normal.z, 0.00001, -normal.x));
+	vec2 parallax = vec2(dot(view, tangent), view.y);
+	vec2 recessed = pattern - parallax * depth / (max(0.20, dot(view, normal)) * pitch);
+	float reveal = smoothstep(-aa, aa, pane_distance(recessed, low, high, pitch));
+	vec2 inside = clamp((recessed - low) / (high - low), vec2(0.009), vec2(0.991));
+	vec2 dx = dFdx(bays) / (high - low);
+	vec2 dy = dFdy(bays) / (high - low);
+	vec3 interior = vec3(0.18, 0.15, 0.12);
+	if (close_detail > 0.0) {
+		if (shop) {
+			float venue = 1.0 - smoothstep(100.0, 152.0, length((survey - vec2(63.0, 2370.0)) * vec2(1.45, 1.0)));
+			if (venue > 0.001) {
+				float column = cell.x + phase;
+				float tenant = mod(floor(column * 0.5) + floor(seed * 715.0) + cell.y + facade.y, 4.0);
+				vec2 tile = 0.5 * vec2(mod(tenant, 2.0), 1.0 - floor(tenant * 0.5));
+				vec2 room_uv = vec2((mod(column, 2.0) + inside.x) * 0.5, inside.y);
+				room_uv = clamp(room_uv + 0.068 * vec2(-parallax.x, parallax.y), vec2(0.02), vec2(0.98));
+				interior = sample_atlas(court_rooms, tile + 0.014 + room_uv * 0.472,
+					dx * vec2(0.236, 0.472), dy * vec2(0.236, 0.472));
+			}
+			if (venue < 0.999) {
+				float slot = mod(facade.y + floor(seed * 17.0), 2.0);
+				vec2 uv = vec2(u / 16.7 + seed, height / 7.85) + parallax * 0.014;
+				vec2 tile = vec2(slot, 1.0) * 0.5;
+				vec2 grad_x = wall_dx / vec2(16.7, 7.85) * 0.488;
+				vec2 grad_y = wall_dy / vec2(16.7, 7.85) * 0.488;
+				vec3 shop_photo = sample_atlas(street_fronts, tile + 0.006 + fract(uv) * 0.488, grad_x, grad_y);
+				interior = mix(shop_photo, interior, venue);
+			}
+		} else if (residence) {
+			vec2 scale = vec2(0.109, 0.68);
+			vec2 uv = vec2(fract(cell.x * 0.139 + phase * 0.083), 0.14) + inside * scale;
+			interior = sample_atlas(lounge, uv, dx * scale, dy * scale);
+		} else {
+			vec2 scale = vec2(4.0, 7.0);
+			vec2 tile = floor(vec2(bank, room) * scale);
+			interior = sample_atlas(offices, (tile + 0.05 + 0.90 * inside) / scale, dx * 0.90 / scale, dy * 0.90 / scale);
+		}
+		interior = mix(vec3(0.18, 0.15, 0.12), interior, close_detail);
+	}
+
+	float exposure = 0.61 * bank + 0.25 * room + 0.14 * floors;
+	float occupied = smoothstep(0.39, 0.66, exposure);
+	float closed = step(0.64 - 0.10 * DUSK * DUSK, fract(seed * 7.31 + 0.17));
+	float level = shop ? mix(0.070, 1.10, smoothstep(0.18, 0.70, bank)) :
+		mix(0.002, 0.11 + 1.08 * room, occupied * occupied) * mix(1.0, 0.22, closed);
+	level *= mix(0.59, 1.48, floors);
+	if (tower) {
+		level *= 1.0 + 1.05 * smoothstep(0.59, 0.84, exposure);
+	}
+	vec3 amber = mix(vec3(1.14, 0.48, 0.17), vec3(1.28, 0.79, 0.43), room);
+	vec3 neutral = mix(vec3(0.63, 0.85, 1.17), vec3(1.02, 0.98, 0.86), room);
+	vec3 lamp = shop || residence ? mix(amber, neutral, smoothstep(0.67, 0.94, bank)) :
+		mix(neutral, amber, smoothstep(0.45, 0.73, bank + seed * 0.10));
+	float ceiling = exp(-pow(abs((inside.y - 0.88) / 0.13), 2.0)) * close_detail;
+	vec3 glow = (interior * 1.85 + vec3(0.038, 0.031, 0.020) + ceiling * 0.20) * lamp * level;
+	vec3 glass_tint = seed < 0.24 ? vec3(0.35, 0.57, 0.58) : seed < 0.69 ? vec3(0.35, 0.50, 0.70) : vec3(0.67, 0.55, 0.45);
+	vec3 glazing = vec3(0.002, 0.004, 0.008) + reflection * glass_tint * (0.30 + 0.57 * fresnel);
+	if (tower) {
+		glazing *= vec3(0.63, 0.73, 0.86);
+	}
+	glazing += glow * mix(0.33, 1.77, nightfall) * mix(0.30, 1.0, reveal) * (1.0 - 0.55 * fresnel);
+	if (shop) {
+		glazing += interior * (0.33 + 0.43 * direct);
+	}
+	float joint = 0.0;
+	if (brick) {
+		float course = floor(height / 0.19);
+		joint = max(ribbon(u + mod(course, 2.0) * 0.24, 0.48, 0.024), ribbon(height, 0.19, 0.018));
+	}
+	vec3 opaque = body * (0.76 + 0.34 * stone_grain + 0.16 * metal_grain) * light * (1.0 - 0.30 * joint);
+	float sill = ribbon(height - 7.85, floor_height, 0.076);
+	float upright = ribbon(u + seed * 13.0, bay_width * (tower ? 3.0 : 4.0), tower ? 0.105 : 0.14);
+	float band = ribbon(height - 7.85, floor_height * (tower ? 5.0 : 3.0), tower ? 0.23 : 0.14);
+	opaque = mix(opaque, (graphite * 0.55 + reflection * 0.075) * light + copper * 0.31 * direct, upright * 0.86);
+	opaque += vec3(0.097, 0.082, 0.069) * sill * (0.48 + 0.52 * max(0.0, normal.x));
+	opaque += enamel * district * (0.11 + 0.23 * direct) * band;
+	opaque *= 1.0 - 0.45 * (1.0 - smoothstep(0.0, depth + 0.10, -edge)) * (1.0 - pane);
+	opaque += lamp * level * exp(-max(0.0, -edge) / 0.13) * nightfall * 0.12 * (1.0 - pane);
+	vec3 surface = mix(opaque, glazing / (1.0 + max(0.0, max(glazing.r, max(glazing.g, glazing.b)) - 0.24) * 0.47), pane);
+	float belt = height - (shop ? 6.63 : top - 0.78);
+	float width = tower ? 18.4 : 32.0;
+	float spine = abs(fract((u + seed * 4.0) / width + 0.5) - 0.5) * width;
+	float breaks = smoothstep(0.09, 0.19, fract((u + phase) / 7.2));
+	vec3 hue = shop ? mix(vec3(1.50, 0.56, 0.12), vec3(0.06, 0.98, 1.35), step(0.73, seed)) :
+		mix(vec3(0.085, 1.02, 1.56), vec3(1.54, 0.52, 0.105), step(0.48, seed));
+	float belt_light = exp(-abs(belt) * 3.8) * 0.20 + exp(-abs(belt) * 24.0) * breaks * 0.89;
+	float spine_fade = smoothstep(9.0, 17.0, height) * (1.0 - smoothstep(top - 4.0, top - 0.48, height));
+	float spine_light = (exp(-spine * 22.0) * 0.86 + exp(-spine * 3.0) * 0.114) * spine_fade * float(tower);
+	surface += hue * court * nightfall * (belt_light + spine_light);
+	if (!shop) {
+		surface += mix(copper, vec3(0.085, 0.32, 0.36), step(0.81, seed))
+			* (1.0 - smoothstep(0.08, 0.29 + aa, abs(height - top + 0.57))) * (0.27 + 0.44 * nightfall);
+	}
+	if (tower && top > 60.0 && seed > 0.40) {
+		float crown = top - 3.1 - 2.0 * floor(seed * 3.0);
+		vec3 signal = seed < 0.49 ? vec3(1.65, 0.53, 0.095) : seed < 0.73 ? vec3(0.53, 0.24, 1.27) : vec3(0.97, 0.19, 0.43);
+		surface += signal * DUSK * DUSK * 1.51 * exp(-abs(height - crown) * 2.7);
+	}
+	return surface;
+}
+
+vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, vec3 tint) {
+	int kind = int(facade.x + 0.5);
+	float direct = max(dot(normal, SUN), 0.0);
+	float axis = abs(normal.x) > abs(normal.z) ? -site.z : site.x;
+	float height = site.y;
+	vec2 finish_uv = vec2(axis, height);
+	if (abs(normal.y) > 0.72) {
+		finish_uv = vec2(site.x, -site.z);
+	}
+	if (kind == 17 || kind == 18) {
+		vec3 hue = kind == 17 ? vec3(1.24, 0.57, 0.18) : vec3(0.21, 0.87, 1.10);
+		return tint * 0.32 + hue * (0.64 + fresnel * 0.27);
+	}
+	if (kind == 14 || kind == 15 || kind == 16 || kind == 19) {
+		float grain = kind == 19 ? sample_tiled(slate, finish_uv / 2.8).r :
+			sample_tiled(metal, finish_uv * vec2(0.32, 0.44)).r;
+		return tint * (0.24 + 0.55 * direct) * (0.66 + grain * 0.56)
+			+ reflection * (kind == 19 ? 0.07 : 0.16 + 0.24 * fresnel);
+	}
+	if (abs(normal.y) > 0.74) {
+		return tint * (0.26 + 0.35 * direct) + reflection * 0.22;
+	}
+	if (kind == 12) {
+		axis = -site.z * 0.76 + site.x * 0.65;
+	}
+	bool atrium = kind == 21;
+	vec2 pitch = kind == 12 ? vec2(3.10, 4.53) : atrium ? vec2(4.15) : vec2(2.35, 3.62);
+	vec2 cells = vec2(axis, height) / pitch;
+	float room = room_hash(floor(cells) + vec2(67.0, 41.0));
+	float bank = room_hash(floor(cells / vec2(3.0, 2.0)));
+	float occupied = smoothstep(0.29, 0.76, room * 0.48 + bank * 0.52);
+	vec3 lamp = mix(vec3(0.67, 0.85, 1.0), vec3(1.25, 0.77, 0.44), bank);
+	float angle = dot(view, normalize(vec3(normal.z, 0.00001, -normal.x)));
+	vec3 interior;
+	if (kind == 12 || atrium || kind == 20) {
+		interior = sample_tiled(lounge, vec2(cells.x / 6.2 + angle * 0.034, cells.y / 3.0 - view.y * 0.046));
+	} else if (kind == 13) {
+		interior = sample_tiled(shops, vec2(axis / 18.0, (height - 29.4) / 10.7)) * 1.28;
+	} else {
+		vec2 uv = vec2(axis / 22.4, height / 28.96);
+		interior = sample_atlas(offices, fract(uv), dFdx(uv), dFdy(uv));
+	}
+	vec3 glass = vec3(0.011, 0.020, 0.033) + reflection * (0.20 + 0.46 * fresnel) + tint * 0.11;
+	glass += interior * lamp * (0.26 + occupied * 1.32) * (1.0 - 0.53 * fresnel);
+	float frame = max(ribbon(axis, pitch.x, kind == 12 ? 0.10 : 0.068),
+		ribbon(height, pitch.y, kind == 12 ? 0.20 : 0.15));
+	float fins = ribbon(axis, pitch.x * 4.0, 0.12);
+	vec3 surround = sample_tiled(ceramic, vec2(axis, height) / 2.8) * (0.28 + 0.41 * direct);
+	glass = mix(glass, vec3(0.035, 0.042, 0.055) + surround * 0.35, frame * 0.86);
+	glass = mix(glass, surround + reflection * 0.10, fins * 0.70);
+	glass += lamp * ribbon(height, kind == 12 ? 13.59 : 28.96, 0.104) * 0.26;
+	return glass;
+}
+
+vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 reflection) {
+	int kind = int(facade.x + 0.5) - 32;
+	float seed = facade.z;
+	float direct = max(0.0, dot(normal, SUN));
+	bool roof = normal.y > 0.83;
+	if (roof || kind > 5) {
+		vec2 uv = (roof ? vec2(site.x, -site.z) : wall) / 3.1;
+		vec3 stone = sample_tiled(slate, uv);
+		if (kind == 10) {
+			return vec3(0.026, 0.038, 0.04) + sample_tiled(metal, uv).rgb * 0.29;
+		}
+		if (kind == 9) {
+			vec3 fabric = mix(vec3(0.035, 0.24, 0.28), vec3(0.48, 0.16, 0.054), step(0.5, seed));
+			return fabric * (0.74 + 0.41 * direct) + reflection * 0.12 + vec3(0.11, 0.073, 0.032) * DUSK;
+		}
+		if (kind == 8) {
+			return vec3(0.095, 0.063, 0.038) * (0.81 + 0.52 * stone.r);
+		}
+		float seam = max(ribbon(uv.x, 1.6, 0.012), ribbon(uv.y, 1.6, 0.012));
+		return (vec3(0.15, 0.18, 0.20) + stone * 0.42) * (0.48 + 0.27 * direct) * (1.0 - seam * 0.24)
+			+ reflection * 0.085;
+	}
+	bool shop = kind == 0 || (wall.y < 7.7 && kind < 5);
+	float slot = shop ? mod(floor(facade.y), 2.0) : kind == 1 || kind == 3 || facade.y > 2.5 ? 3.0 : 2.0;
+	vec2 repeat_size = shop ? vec2(16.7, 7.85) : vec2(17.85, 7.06);
+	vec3 tangent = normalize(vec3(normal.z, 0.00001, -normal.x));
+	vec2 uv = wall / repeat_size + vec2(floor(seed * 5.0) * 0.20, 0.0) + vec2(dot(view, tangent), view.y) * 0.008;
+	vec2 tile = vec2(mod(slot, 2.0), 1.0 - floor(slot * 0.5)) * 0.50;
+	vec3 photo = sample_atlas(street_fronts, tile + 0.006 + fract(uv) * 0.488, dFdx(uv) * 0.488, dFdy(uv) * 0.488);
+	float room = room_hash(floor(wall / vec2(7.15, 3.53)) + vec2(facade.y, seed));
+	vec3 lamp = mix(vec3(0.65, 0.84, 1.03), vec3(1.38, 1.02, 0.64), room);
+	vec2 bay = fract(uv * vec2(5.0, 2.0));
+	float opening = smoothstep(0.11, 0.18, bay.x) * (1.0 - smoothstep(0.85, 0.92, bay.x))
+		* smoothstep(0.11, 0.22, bay.y) * (1.0 - smoothstep(0.83, 0.93, bay.y));
+	float rooms = shop ? 0.94 : mix(0.12, 0.91, smoothstep(0.22, 0.76, room));
+	vec3 daylight = photo * (0.85 + 0.64 * direct) + reflection * (0.026 + fresnel * 0.105);
+	vec3 evening = photo * (shop ? 0.33 : 0.17) + vec3(0.014, 0.024, 0.037)
+		+ opening * (photo * (shop ? 1.78 : 1.48) * lamp * rooms + reflection * (0.14 + 0.32 * fresnel));
+	vec3 finish = mix(daylight, evening, DUSK);
+	float mullions = max(ribbon(wall.y, 3.53, 0.075), ribbon(wall.x, 3.57, 0.042));
+	finish = mix(finish, finish * 0.63 + vec3(0.048, 0.064, 0.077), mullions * 0.68);
+	if (shop) {
+		finish += mix(vec3(0.88, 0.46, 0.17), vec3(0.24, 0.68, 0.73), step(0.68, seed))
+			* ribbon(wall.y - 4.22, 100.0, 0.042);
+	}
+	return finish;
+}
+
+void fragment() {
+	vec3 normal = normalize(survey_normal);
+	if (!FRONT_FACING) {
+		normal = -normal;
+	}
+	vec3 view = normalize(CAMERA_POSITION_WORLD - site);
+	float fresnel = pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 4.0);
+	vec3 reflection = reflected_city(reflect(-view, normal));
+	if (facade.x < 10.5) {
+		ALBEDO = avenue_surface(UV, normal, view, fresnel, reflection);
+	} else if (facade.x >= 32.0) {
+		ALBEDO = market_surface(UV, normal, view, fresnel, reflection);
+	} else {
+		ALBEDO = landmark_surface(normal, view, fresnel, reflection, COLOR.rgb);
+	}
+}
