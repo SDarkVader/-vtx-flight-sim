@@ -5,6 +5,7 @@ const SKY_SHADER := preload("res://world/vaderland_sky.gdshader")
 const SKY_GLOW_SHADER := preload("res://world/vaderland_sky_glow.gdshader")
 const SKY_DAY := preload("res://world/facade_textures/sky-day.webp")
 const SKY_NIGHT := preload("res://world/environment_textures/sky-night.webp")
+const CITY_LIGHT_DENSITY := preload("res://world/environment_textures/meridian-city-density.png")
 const SUN_DIRECTION := Vector3(-0.89, 0.19, -0.46)
 
 var _scene_environment: Environment
@@ -97,6 +98,7 @@ func _apply_lighting() -> void:
 func _add_sky_glow() -> void:
 	_sky_glow_material = ShaderMaterial.new()
 	_sky_glow_material.shader = SKY_GLOW_SHADER
+	_sky_glow_material.set_shader_parameter("city_light_density", CITY_LIGHT_DENSITY)
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
 	_sky_glow = MeshInstance3D.new()
