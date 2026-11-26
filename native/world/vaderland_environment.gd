@@ -112,7 +112,7 @@ func _add_sky_glow() -> void:
 
 
 func set_graphics_quality(quality: String) -> void:
-	if quality == _graphics_quality or quality not in ["low", "medium", "high"]:
+	if quality == _graphics_quality or quality not in ["low", "medium", "high", "ultra"]:
 		return
 	_graphics_quality = quality
 	if is_node_ready():
@@ -123,11 +123,13 @@ func get_graphics_quality_state() -> Dictionary:
 	if not is_node_ready():
 		return {"quality": _graphics_quality}
 	return {"quality": _graphics_quality, "glow": _scene_environment.glow_enabled,
-		"ssao": _scene_environment.ssao_enabled, "ssr": _scene_environment.ssr_enabled}
+		"ssao": _scene_environment.ssao_enabled, "ssil": _scene_environment.ssil_enabled,
+		"ssr": _scene_environment.ssr_enabled}
 
 
 func _apply_graphics_quality() -> void:
-	var high := _graphics_quality == "high"
+	var ultra := _graphics_quality == "ultra"
+	var high := _graphics_quality == "high" or ultra
 	var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
 	_sun.shadow_enabled = high and forward_plus
 	_scene_environment.glow_enabled = _graphics_quality != "low"
@@ -139,9 +141,12 @@ func _apply_graphics_quality() -> void:
 	_scene_environment.set_glow_level(2, 0.22 if high else 0.0)
 	_scene_environment.set_glow_level(3, 0.08 if high else 0.0)
 	_scene_environment.ssao_enabled = high and forward_plus
-	_scene_environment.ssao_radius = 1.6
-	_scene_environment.ssao_intensity = 0.38
+	_scene_environment.ssao_radius = 1.9 if ultra else 1.6
+	_scene_environment.ssao_intensity = 0.48 if ultra else 0.38
 	_scene_environment.ssao_power = 1.05
 	_scene_environment.ssao_detail = 0.36
 	_scene_environment.ssao_horizon = 0.08
 	_scene_environment.ssao_light_affect = 0.10
+	_scene_environment.ssil_enabled = ultra and forward_plus
+	_scene_environment.ssil_radius = 1.8
+	_scene_environment.ssil_intensity = 0.30

@@ -7,6 +7,7 @@ const QUALITY_PRESETS := {
 	"low": {"scale_percent": 67, "msaa": 0, "anisotropy": 1},
 	"medium": {"scale_percent": 85, "msaa": 1, "anisotropy": 3},
 	"high": {"scale_percent": 100, "msaa": 1, "anisotropy": 4},
+	"ultra": {"scale_percent": 100, "msaa": 2, "anisotropy": 4},
 }
 const DEFAULTS := {
 	"quality": "high", "scale_percent": QUALITY_PRESETS.high.scale_percent, "scale_method": "bilinear",

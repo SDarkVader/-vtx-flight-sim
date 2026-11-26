@@ -220,8 +220,11 @@ func _build_panel() -> void:
 	options.add_theme_constant_override("v_separation", 4)
 	_settings_body.add_child(options)
 	options.add_child(_label("Quality preset", 14, SUBDUED))
-	quality_picker = _picker(["Low", "Medium", "High"])
-	quality_picker.tooltip_text = "Sets scene effects, render scale, antialiasing and anisotropic filtering. You can adjust these render settings afterwards."
+	var quality_names: Array[String] = []
+	for preset_name: String in Settings.QUALITY_PRESETS:
+		quality_names.append(preset_name.capitalize())
+	quality_picker = _picker(quality_names)
+	quality_picker.tooltip_text = "Sets scene effects and rendering defaults. Ultra uses 4× MSAA and adds indirect lighting on Forward+. You can adjust the render settings afterwards."
 	quality_picker.item_selected.connect(_quality_changed)
 	options.add_child(quality_picker)
 	options.add_child(_label("3D scaling method", 14, SUBDUED))
