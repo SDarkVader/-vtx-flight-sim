@@ -1,7 +1,13 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "d5504104b0e763bff51f6bed29f1251ffd2fdfa1c1006c332685e3c0821d4c76",
+  "integrated_runtime_sha256": "46ae810bbc6f187b957fd2b306b34f97da284569c6d6ae571cae011344499463",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "d5504104b0e763bff51f6bed29f1251ffd2fdfa1c1006c332685e3c0821d4c76",
+      "commit": "a39383e54664e956d8db3418b44a4b37cb960f3e",
+      "superseded": "2026-11-26",
+      "reason": "The original desktop game package uses the clean checkout's declared line endings. Five Python files differed from the previous portable package in line endings only. No Python statement, aircraft definition, or world snapshot changed. The earlier portable package retains its own runtime pin and records."
+    },
     {
       "sha256": "e861234423ec2110e63f9e27779743fe58baeeb7c3553d88618713e6c150abb7",
       "commit": "ac9f1e72b5a5fc9830dd13554885bc48537400a1",

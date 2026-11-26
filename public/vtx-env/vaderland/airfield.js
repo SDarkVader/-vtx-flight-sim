@@ -166,7 +166,7 @@ function makePaving(group,w,uniforms,common){
     const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));return b;
   }
   const pavementShader={uniforms,side:THREE.DoubleSide,vertexShader:vert,
-    fragmentShader:'varying float kind;uniform sampler2D reliefLight;'+common+`
+    fragmentShader:'varying float kind;uniform sampler2D reliefLight,asphaltColor,clouds;uniform float fullRoadPresentation;'+common+`
     void main(){
       float grain=fbm(p.xy*6.7), mottling=fbm(p.xy*.039);
       vec2 uv=p.xy/7.5,grid=abs(fract(uv+.5)-.5)*7.5;
@@ -184,6 +184,19 @@ function makePaving(group,w,uniforms,common){
         float zone=smoothstep(45.,250.,fromEnd)*(1.-smoothstep(420.,1150.,fromEnd));
         float grooves=fbm(vec2(p.x*.019,p.y*3.2));
         color*=1.-.58*zone*(1.-smoothstep(1.,8.,abs(abs(p.y)-2.7)))*grooves;
+      }
+      if(fullRoadPresentation>.5){
+        vec2 finishUV=vec2(p.x*.92+p.y*.39,-p.x*.39+p.y*.92)/4.04;
+        float aggregate=texture2D(asphaltColor,finishUV).r;
+        float weather=noise2(p.xy*.062+vec2(8.3,13.1));
+        float wear=smoothstep(.33,.69,weather);
+        bool concrete=kind>.5&&kind<1.5;
+        vec3 mineral=mix(vec3(.67,.70,.75),vec3(1.26,1.20,1.08),wear);
+        color*=mineral*(.83+.35*clamp(aggregate*3.8,0.,1.));
+        vec3 V=normalize(cameraPosition-p);
+        float graze=pow(1.-max(0.,V.z),4.25);
+        vec3 sky=skySample(clouds,reflect(-V,vec3(0.,0.,1.)));
+        color+=sky*graze*mix(.015,.046,weather)*(concrete?.62:1.);
       }
       float shade=texture2D(reliefLight,p.xy/16000.+.5).r;
       color*=mix(vec3(.46,.58,.83),vec3(1.30,1.10,.91),shade);

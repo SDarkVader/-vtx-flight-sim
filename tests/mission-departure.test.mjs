@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
-import {missionDeparture} from '../public/mission-departure.js';
+import {missionDeparture,playgroundDepartures,selectDeparturePreset} from '../public/mission-departure.js';
 import {startupFrameReady} from '../public/startup-visibility.js';
 import {worldMatches} from '../public/world-sync.js';
 
@@ -30,7 +30,7 @@ async function startMission({variant='phantom-a10c',environment='airport',depart
  const ctx={worldUnavailable:false,world,departure:[...departure],departureExplicit:explicit,destination:[-50,20],currentEnvironment:environment,last,
   missionTransition:null,renderedParkedAircraft:parked?{world,asset,runId:last.run_id}:null,model:{visible:parked},
   renderer:{domElement:{style:{visibility:parked?'visible':'hidden'}},render(){}},modelReady:parked,
-  $:id=>els[id],guard:fn=>fn,missionDeparture,worldMatches,visualAsset:uri=>uri,stopReplay(){},updateMarkers(){},drawMaps(){},toast(){},
+  $:id=>els[id],guard:fn=>fn,missionDeparture,selectDeparturePreset,selectedPlaygroundStart:null,worldMatches,visualAsset:uri=>uri,stopReplay(){},updateMarkers(){},drawMaps(){},toast(){},
   api:async(url,body)=>{sent.push({url,body});await receipt;if(fail)throw Error('offline refusal');return {run_id:'offline-test'};},
   resetRotorInputs(){},manualRunId:null,manualChannel:{postMessage(){}},manualOwned:false,track:[],command:{},dirty:false,
   selectedFuel:()=>10,selectedWind:()=>[0,0,0]};
@@ -115,7 +115,7 @@ const syncEnd=source.indexOf(' worldSynchronizer.reconcile();',syncStart);
 assert.ok(syncStart>0 && syncEnd>syncStart && syncEnd<source.indexOf('if(v.rendering_truth?.phantom){'), 'Phantom departure synchronization runs before its branch returns');
 function syncView(view){
  const elements={dep:{value:''},dest:{value:''},'start-preset':{value:'',options:[{value:'-700,0'},{value:'-3885,0'}]}};
- const ctx={v:view,inspectionDepartureSynced:false,departureExplicit:false,departure:[-700,0],destination:[-50,20],lastRun:null,$:id=>elements[id],updateMarkers(){}};
+ const ctx={v:view,inspectionDepartureSynced:false,departureExplicit:false,departure:[-700,0],destination:[-50,20],lastRun:null,$:id=>elements[id],selectDeparturePreset,selectedPlaygroundStart:null,updateMarkers(){}};
  vm.runInNewContext(source.slice(syncStart,syncEnd),ctx);
  return elements;
 }
@@ -124,3 +124,32 @@ assert.equal(syncView(phantomView).dep.value,'-3885, 0');
 assert.equal(syncView(phantomView)['start-preset'].value,'-3885,0');
 assert.equal(syncView({...phantomView,active:false,run_id:null,mission:null}).dep.value,'-3885, 0');
 console.log('Mission start sends the extended Phantom runway threshold while retaining explicit and sandbox departures');
+
+
+const playgroundSurvey={
+ proving_loop:{start:[5317,-4890],finish:[3739.79,-4354.51],start_heading_deg:270},
+ cathedral_speedway:{routes:[
+  {id:'oval',name:'Banked Oval',start:[5106,-3770],destination:[5105,-3770],heading_deg:90,startable:true},
+  {id:'jump-stage',name:'South Jump',start:[5310,-4110],destination:[5310,-4362],heading_deg:180,startable:true},
+  {id:'draw-only',name:'Avoid staging',start:[9,9],destination:[10,10],heading_deg:45,startable:false},
+ ]},
+ cirque_stage:{ledge:{center:[-6954,6417,2162.5]},dry_finish:[-4786,3630]},
+};
+assert.deepEqual(playgroundDepartures({environment:'vaderland-33',vaderland:playgroundSurvey}),[]);
+assert.deepEqual(playgroundDepartures({environment:'vaderland-33-playgrounds'}),[]);
+const staged=playgroundDepartures({environment:'vaderland-33-playgrounds',vaderland:playgroundSurvey});
+assert.deepEqual(staged.map(({configuration,heading})=>[configuration,heading]),[['road',270],['road',90],['road',180],['vtol',141]]);
+assert.deepEqual(staged[0].destination,[3739.79,-4354.51]);
+assert.deepEqual(staged.at(-1).start,[-6954,6417]);
+assert.deepEqual(staged.at(-1).destination,[-4786,3630]);
+assert.match(staged[2].name,/experimental/);
+
+const coincidentOptions={value:'',options:[
+ {value:'-3885,0',dataset:{}},
+ {value:'5234,-3955',dataset:{playground:'speedway-dirt-west'}},
+ {value:'5234,-3955',dataset:{playground:'speedway-figure-eight'}},
+]};
+selectDeparturePreset(coincidentOptions,[5234,-3955],'speedway-figure-eight');
+assert.equal(coincidentOptions.selectedIndex,2,'keep the explicitly selected course when starts coincide');
+selectDeparturePreset(coincidentOptions,[-3885,0],'speedway-figure-eight');
+assert.equal(coincidentOptions.value,'-3885,0');

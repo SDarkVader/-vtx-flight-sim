@@ -248,7 +248,7 @@ function buildGarden(root,court){
   }
 }
 
-export function meridianRain(count){
+export function meridianRain(count,continuousFinish=false){
   return `
     uniform vec3 avenueStorefronts[${count}];
     float rainNoise(vec2 x){
@@ -262,13 +262,15 @@ export function meridianRain(count){
       float section=smoothstep(2219.,2270.,p.y)*(1.-smoothstep(2425.,2480.,p.y))*
                     (1.-smoothstep(33.,46.,abs(p.x+21.)));
       if(section<.001)return base;
-      float damp=smoothstep(.32,.64,rainNoise(p.xy*vec2(.61,.24))*.75+
-                                             rainNoise(p.xy*vec2(1.32,.86))*.25);
-      float wet=.25+.75*damp;
+      float damp=${continuousFinish
+        ?'smoothstep(.12,.87,rainNoise(p.xy*vec2(.099,.043))*.76+rainNoise(p.xy*vec2(.31,.19))*.24)'
+        :'smoothstep(.32,.64,rainNoise(p.xy*vec2(.61,.24))*.75+rainNoise(p.xy*vec2(1.32,.86))*.25)'};
+      float wet=${continuousFinish?'.55+.36*damp':'.25+.75*damp'};
       vec3 N=normalize(vec3(bump.xy*(.09+rough*.06),1.));
       vec3 ray=reflect(-V,N);
       float fresnel=pow(1.-clamp(dot(N,V),0.,1.),2.4);
-      vec3 c=base*mix(.74,.40,damp)+sky*(.13+fresnel*.38)*wet;
+      vec3 c=${continuousFinish?'base*mix(.88,.74,damp)+sky*(.075+fresnel*.26)*wet'
+        :'base*mix(.74,.40,damp)+sky*(.13+fresnel*.38)*wet'};
       if(ray.x>.001){
         for(int j=0;j<${count};j++){
           vec3 src=avenueStorefronts[j];
@@ -277,7 +279,8 @@ export function meridianRain(count){
           vec3 hit=p+ray*d;
           float local=1.-smoothstep(4.5,16.,abs(hit.y-src.y));
           float panel=exp(-abs(hit.z-src.z)*.75)*local;
-          float jamb=.28+.72*pow(.5+.5*cos(hit.y*2.5),.68);
+          float jamb=${continuousFinish?'.68+.32*pow(.5+.5*cos(hit.y*2.5),.68)'
+            :'.28+.72*pow(.5+.5*cos(hit.y*2.5),.68)'};
           float lamp=exp(-abs(hit.y-src.y)*.43-abs(hit.z-src.z-1.5)*2.1);
           vec3 tint=j%3==1?vec3(.74,.33,.10):vec3(1.37,.51,.115);
           c+=tint*(panel*jamb*.35+lamp*.26)*wet*(.34+1.15*night)*(1./(1.+.0027*d));

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {meridianStreets} from './meridian-streets.js';
+import {hasVaderland33Layout} from './presentation-version.js';
 
 const STREETS = new Set(['West Exchange Crescent', 'Orchard Rise']);
 const WARD = [-3060, 2290, -2220, 3470];
@@ -96,7 +97,7 @@ function frontage({kind,center:[x,y],half:[a,b]},point) {
 }
 
 export function planWestFrontages(world, ground) {
-  if(world.id !== 'vaderland-33' || !world.vaderland?.quarter) return [];
+  if(!hasVaderland33Layout(world) || !world.vaderland?.quarter) return [];
   const roads = meridianStreets(world).filter(road => road.points.length>1 && road.width_m>0 &&
     overlaps(bounds(road.points),WARD,road.width_m+MAX_LENGTH));
   const streets = roads.filter(road => STREETS.has(road.name));

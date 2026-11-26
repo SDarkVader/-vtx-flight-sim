@@ -29,6 +29,8 @@ import {buildWestFrontages} from './west-frontages.js?v=20261124-west-frontages'
 import {cityDensity,DENSITY_BOUNDS} from './city-density.js';
 import {buildAlpineResort} from './alpine-resort.js';
 import {meridianStreets} from './meridian-streets.js';
+import {hasVaderland33Layout,presentationVersion} from './presentation-version.js';
+import {buildPlaygroundsScenery,playgroundsFeatures} from './playgrounds.js';
 
 const vertex = `
 varying vec3 p;
@@ -141,6 +143,7 @@ uniform sampler2D upland;
 uniform sampler2D civic;
 uniform sampler2D granite;
 uniform float hasCivic;
+uniform float fullRoadPresentation;
 uniform float fallsSurvey;
 uniform float marinaSurvey;
 uniform float raceOn;
@@ -310,7 +313,24 @@ void main(){
       vec3 blocks=mix(court,paving,smoothstep(.42,.62,patchA));
       blocks=mix(blocks,green,smoothstep(.60,.74,patchB)*.8);
       vec3 nightLift=vec3(.36,.40,.47);
-      float district=smoothstep(.07,.54,occupancyAt(p.xy))*(.80+.14*patchA);
+      float occupied=occupancyAt(p.xy);
+      if(fullRoadPresentation>.5){
+        // Blend continuous court materials in world coordinates, underneath the authored streets.
+        // The two displaced scales keep wear and paving from forming a repeating square pattern.
+        vec2 uv=vec2(dot(p.xy,vec2(.86,.51)),dot(p.xy,vec2(-.51,.86)));
+        float aggregate=texture2D(granite,uv/1.27).r;
+        float worn=texture2D(upland,uv/6.8+vec2(.37,.63)).r;
+        float greenPatch=smoothstep(.48,.70,patchB+(patchA-.51)*.48);
+        float busy=smoothstep(.12,.63,occupied);
+        vec3 brownStone=mix(vec3(.081,.063,.049),vec3(.244,.198,.142),patchA);
+        vec3 greyStone=mix(vec3(.057,.071,.084),vec3(.148,.158,.151),worn);
+        vec3 variedPaving=mix(greyStone,brownStone,smoothstep(.30,.61,patchA));
+        variedPaving*=.76+aggregate*.66+grain*.21;
+        float planted=greenPatch*mix(.79,.42,busy);
+        blocks=mix(variedPaving,green*(.60+.94*worn),planted);
+        nightLift+=vec3(.30,.19,.077)*busy*(.56+patchA*.44);
+      }
+      float district=smoothstep(.07,.54,occupied)*(.80+.14*patchA);
       floorLight=mix(floorLight,blocks*mix(vec3(1.),nightLift,night),district);
     }else{
       vec2 q=abs((p.xy-vec2(0.,2480.))/vec2(1050.,1050.));float district=1.-smoothstep(.93,1.05,max(q.x,q.y));
@@ -323,8 +343,11 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-function terrainTiles(group,w,uniforms) {
+function terrainTiles(group,w,uniforms,speedwayBounds) {
   const h=w.heights_m, n=h.length, step=2*w.half_m/(n-1), tile=80;
+  // The two-metre Speedway survey replaces the exact covered cells of the main survey.
+  const inSpeedway=(x,y)=>speedwayBounds && x>speedwayBounds[0] && x<speedwayBounds[2]
+    && y>speedwayBounds[1] && y<speedwayBounds[3];
   // The surveyed pavement draws at the terrain height, so leave its footprint to that mesh.
   const material=new THREE.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:terrainFragment});
   let runwayBounds, runwayTerrain;
@@ -344,17 +367,28 @@ function terrainTiles(group,w,uniforms) {
     let face=0;
     for(let v=0;v<ny;v++) for(let u=0;u<nx;u++){
       const i=i0+u,j=j0+v,k=v*nx+u;
-      pos.set([i*step-w.half_m,j*step-w.half_m,h[j][i]],k*3);
-      const x0=Math.max(0,i-1),x1=Math.min(n-1,i+1),y0=Math.max(0,j-1),y1=Math.min(n-1,j+1);
+      const east=i*step-w.half_m,north=j*step-w.half_m;
+      pos.set([east,north,h[j][i]],k*3);
+      let x0=Math.max(0,i-1),x1=Math.min(n-1,i+1),y0=Math.max(0,j-1),y1=Math.min(n-1,j+1);
+      if(speedwayBounds&&!inSpeedway(east,north)){
+        // Ignore submerged vertices of the coarse collision grid in boundary lighting.
+        if(inSpeedway(east-step,north))x0=i;
+        if(inSpeedway(east+step,north))x1=i;
+        if(inSpeedway(east,north-step))y0=j;
+        if(inSpeedway(east,north+step))y1=j;
+      }
       const dx=(h[j][x1]-h[j][x0])/((x1-x0)*step),dy=(h[y1][i]-h[y0][i])/((y1-y0)*step);
       const length=Math.hypot(dx,dy,1);
       normals.set([-dx/length,-dy/length,1/length],k*3);
-      if(u<nx-1 && v<ny-1){indices.set([k,k+1,k+nx+1,k,k+nx+1,k+nx],face);face+=6;}
+      if(u<nx-1 && v<ny-1 && !inSpeedway(east+step*.5,north+step*.5)){
+        indices.set([k,k+1,k+nx+1,k,k+nx+1,k+nx],face);
+        face+=6;
+      }
     }
     const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.BufferAttribute(pos,3));
     g.setAttribute('normal',new THREE.BufferAttribute(normals,3));
-    g.setIndex(new THREE.BufferAttribute(indices,1));g.computeBoundingSphere();
+    g.setIndex(new THREE.BufferAttribute(face===indices.length?indices:indices.subarray(0,face),1));g.computeBoundingSphere();
     const intersectsRunway=runwayBounds && i0*step-w.half_m<runwayBounds.z
       && (i0+nx-1)*step-w.half_m>runwayBounds.x && j0*step-w.half_m<runwayBounds.w
       && (j0+ny-1)*step-w.half_m>runwayBounds.y;
@@ -497,10 +531,39 @@ function facadeMaterial(uniforms){
   return material;
 }
 
-function roadPaint(group,w,ground,uniforms){
-  const positions=[],colors=[],indices=[],lighting=[];
+function roadPaint(group,w,ground,uniforms,playgrounds){
+  const positions=[],colors=[],indices=[],lighting=[],surfaceWeights=[];
   const urbanKinds=new Set(['street','arterial','boulevard','local','lane']);
   const finishes={track:'#796957',lane:'#514a42',cycleway:'#63483d',local:'#3f4141'};
+  const streetFinishes={boulevard:'#36424e',arterial:'#3e4448',street:'#434342',local:'#4d4a44',lane:'#524a40',cycleway:'#685047'};
+  const fullRoad=hasVaderland33Layout(w), streets=meridianStreets(w);
+  // Keep continuous side markings out of paved crossings without moving either road.
+  // Bucket the original centre lines so only nearby routes are visited for each paint segment.
+  const intersectionCells=new Map(),cellSize=100;
+  if(fullRoad)for(const route of streets){
+    if(!urbanKinds.has(route.kind)||route.deck_z_m!==undefined)continue;
+    for(let i=1;i<route.points.length;i++){
+      const [ax,ay]=route.points[i-1],[x,y]=route.points[i];
+      const dx=x-ax,dy=y-ay,squared=dx*dx+dy*dy,reach=route.width_m/2-.43;
+      if(squared<1e-6||reach<=0)continue;
+      const seg={route,ax,ay,dx,dy,squared,reach};
+      for(let row=Math.floor((Math.min(ay,y)-reach)/cellSize);row<=Math.floor((Math.max(ay,y)+reach)/cellSize);row++)
+        for(let col=Math.floor((Math.min(ax,x)-reach)/cellSize);col<=Math.floor((Math.max(ax,x)+reach)/cellSize);col++){
+          const key=col+'/'+row;
+          if(!intersectionCells.has(key))intersectionCells.set(key,[]);
+          intersectionCells.get(key).push(seg);
+        }
+    }
+  }
+  function insideCrossing(x,y,road,edgeX,edgeY){
+    const edgeLength=Math.hypot(edgeX,edgeY);
+    const nearby=intersectionCells.get(Math.floor(x/cellSize)+'/'+Math.floor(y/cellSize));
+    return nearby?.some(({route,ax,ay,dx,dy,squared,reach})=>{
+      if(route===road||Math.abs(edgeX*dy-edgeY*dx)<.25*edgeLength*Math.sqrt(squared))return false;
+      const along=((x-ax)*dx+(y-ay)*dy)/squared;
+      return along>=0&&along<=1&&Math.hypot(x-ax-along*dx,y-ay-along*dy)<reach;
+    })??false;
+  }
   const yard=w.vaderland.meridian_yard;
   const yardRoads=yard?w.vaderland.routes.filter(r=>r.kind==='experimental'):[];
   const junctions=yard?[w.vaderland.routes.find(r=>r.name==='Exchange Boulevard'),...yardRoads]:[];
@@ -527,18 +590,34 @@ function roadPaint(group,w,ground,uniforms){
       });
     });
   }
-  function strip(points,width,offset,color,deck,road,streetLight=0){
+  function strip(points,width,offset,color,deck,road,streetLight=0,surface=0){
     const shade=new THREE.Color(color);
-    const emit=(last,pair)=>{
+    const cutCrossings=fullRoad&&road&&deck===undefined&&urbanKinds.has(road.kind)&&surface<=0;
+    const emitSegment=(last,pair)=>{
       const x=(last[0].x+last[1].x+pair[0].x+pair[1].x)*.25;
       const y=(last[0].y+last[1].y+pair[0].y+pair[1].y)*.25;
-      if(road&&offset!==0&&underOtherRoad(x,y,road))return;
+      if((cutCrossings&&insideCrossing(x,y,road,pair[0].x-last[0].x,pair[0].y-last[0].y))||
+        (road&&offset!==0&&underOtherRoad(x,y,road)))return;
       const triangles=[[last[0],pair[0],last[1]],[pair[0],pair[1],last[1]]];
-      const coords=deck===undefined ? ground.drapeTriangles(triangles,{offset:offset===0?.012:.024}).pos
-        :triangles.flat().flatMap(p=>[p.x,p.y,deck+.025]);
+      const height=fullRoad?(surface>0?.012:surface<0?.016:.029):(offset===0?.012:.024);
+      const coords=deck===undefined ? ground.drapeTriangles(triangles,{offset:height}).pos
+        :triangles.flat().flatMap(p=>[p.x,p.y,deck+(fullRoad&&!surface?.037:.025)]);
       for(let j=0;j<coords.length;j+=3){
         indices.push(positions.length/3);positions.push(coords[j],coords[j+1],coords[j+2]);colors.push(shade.r,shade.g,shade.b);
         lighting.push(streetLight);
+        surfaceWeights.push(surface);
+      }
+    };
+    const emit=(last,pair)=>{
+      if(!cutCrossings){emitSegment(last,pair);return;}
+      const steps=Math.max(1,Math.ceil(Math.hypot(pair[0].x-last[0].x,pair[0].y-last[0].y)/3.2));
+      let start=last;
+      for(let k=1;k<=steps;k++){
+        const fraction=k/steps;
+        const finish=last.map((from,i)=>({
+          x:from.x+(pair[i].x-from.x)*fraction,y:from.y+(pair[i].y-from.y)*fraction,a:[],
+        }));
+        emitSegment(start,finish);start=finish;
       }
     };
     if(road?.kind==='experimental'||road?.kind==='marina-link'||road?.mitre){
@@ -562,7 +641,7 @@ function roadPaint(group,w,ground,uniforms){
     for(let i=1;i<points.length;i++){
       const [x0,y0]=points[i-1],[x1,y1]=points[i],len=Math.hypot(x1-x0,y1-y0);
       const nx=-(y1-y0)/len,ny=(x1-x0)/len;
-      const nearYard=road&&offset!==0&&Math.min(x0,x1)<1165&&Math.max(x0,x1)>910;
+      const nearYard=road&&junctions.includes(road)&&offset!==0&&Math.min(x0,x1)<1165&&Math.max(x0,x1)>910;
       const steps=Math.ceil(len/(nearYard?1.4:12));
       let last;
       for(let k=0;k<=steps;k++){
@@ -577,17 +656,34 @@ function roadPaint(group,w,ground,uniforms){
       }
     }
   }
-  for(const r of meridianStreets(w)){
+  for(const r of streets){
+    if(playgrounds?.roadNames.has(r.name))continue;
     if(r.kind==='taxi' || r.kind==='boardwalk' || r.kind==='arrivals' || r.kind==='speedway' || r.kind==='vertical-loop' || r.kind==='quarry')continue;
     const junction=junctions.includes(r)?r:undefined;
-    const mitred=junction??(r.mitre?r:undefined);
+    const urban=fullRoad&&urbanKinds.has(r.kind);
+    const mitred=junction??(r.mitre||urban?r:undefined);
     const streetLight=w.vaderland.neighbourhoods&&urbanKinds.has(r.kind)
       ?(r.width_m>=15||r.kind==='boulevard'?2:1):0;
-    strip(r.points,r.width_m,0,r.surface_color??finishes[r.kind]??'#323942',r.deck_z_m,mitred,streetLight);
-    const edge=r.edge_color??(r.kind==='viaduct'?'#ffad55':r.kind==='express'?'#e6c58d':'#9da29d');
+    if(urban&&r.mitre&&r.deck_z_m===undefined&&r.kind!=='lane'){
+      // The surveyed outer wards use walkable stone shoulders and a narrow planted verge.
+      const pathWidth=r.width_m>=24?3.3:r.width_m>=14?2.15:1.30;
+      const vergeWidth=r.width_m>=24?2.25:1.25;
+      for(const side of [-1,1]){
+        const roadside=r.width_m/2+.09;
+        strip(r.points,vergeWidth,side*(roadside+pathWidth+vergeWidth/2),'#536445',undefined,mitred,.65,-2);
+        strip(r.points,pathWidth,side*(roadside+pathWidth/2),'#828079',undefined,mitred,.65,-1);
+        strip(r.points,.15,side*roadside,'#999587',undefined,mitred);
+      }
+    }
+    const secondaryFinish=['track','lane','cycleway'].includes(r.kind);
+    const surfaceWeight=secondaryFinish?.35:1;
+    strip(r.points,r.width_m,0,r.surface_color??(fullRoad?streetFinishes[r.kind]:undefined)??finishes[r.kind]??'#323942',
+      r.deck_z_m,mitred,streetLight,surfaceWeight);
+    const localEdge=urban&&['street','local'].includes(r.kind);
+    const edge=r.edge_color??(r.kind==='viaduct'?'#ffad55':r.kind==='express'?'#e6c58d':localEdge?'#686963':'#9da29d');
     if(r.kind!=='lane'&&r.kind!=='cycleway')
-      for(const side of [-1,1])strip(r.points,r.kind==='viaduct'?1.05:.48,(r.width_m/2-.65)*side,edge,r.deck_z_m,mitred);
-    if((r.width_m>40||r.kind==='boulevard')&&r.kind!=='apron')strip(r.points,.55,0,'#dfc887',r.deck_z_m);
+      for(const side of [-1,1])strip(r.points,r.kind==='viaduct'?1.05:localEdge?.21:.48,(r.width_m/2-.65)*side,edge,r.deck_z_m,mitred);
+    if((r.width_m>40||r.kind==='boulevard')&&r.kind!=='apron')strip(r.points,.55,0,'#dfc887',r.deck_z_m,urban?r:undefined);
     if(r.kind==='marina-link'&&r.width_m>10){
       let station=0;
       for(let i=1;i<r.points.length;i++){
@@ -605,7 +701,7 @@ function roadPaint(group,w,ground,uniforms){
     }
     if(r.lanes_each_way===2){
       const medianEdge=r.median_m/2, divider=medianEdge+r.lane_width_m;
-      for(const sign of [-1,1])strip(r.points,.17,sign*medianEdge,'#e0ae58');
+      for(const sign of [-1,1])strip(r.points,.17,sign*medianEdge,'#e0ae58',undefined,urban?r:undefined);
       let station=0;
       for(let i=1;i<r.points.length;i++){
         const a=r.points[i-1],b=r.points[i],dx=b[0]-a[0],dy=b[1]-a[1],length=Math.hypot(dx,dy);
@@ -613,7 +709,7 @@ function roadPaint(group,w,ground,uniforms){
           const u=Math.max(0,(mark-station)/length),v=Math.min(1,(mark+4-station)/length);
           if(v<=u)continue;
           const dash=[[a[0]+dx*u,a[1]+dy*u],[a[0]+dx*v,a[1]+dy*v]];
-          for(const sign of [-1,1])strip(dash,.19,sign*divider,'#e5dfcb');
+          for(const sign of [-1,1])strip(dash,.19,sign*divider,'#e5dfcb',undefined,urban?r:undefined);
         }
         station+=length;
       }
@@ -622,24 +718,26 @@ function roadPaint(group,w,ground,uniforms){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   g.setAttribute('streetLight',new THREE.Float32BufferAttribute(lighting,1));
+  g.setAttribute('roadSurfaceWeight',new THREE.Float32BufferAttribute(surfaceWeights,1));
   g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.setIndex(indices);
   const paint=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide,
     polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4});
   if(w.vaderland.gallery){
+    const district=w.vaderland.operations,court=w.vaderland.parallax_court,surveyed=w.vaderland.frontage;
+    const fixtures=surveyed?.lights.filter(l=>l.site==='frontage')??[];
+    paint.customProgramCacheKey=()=>JSON.stringify([fullRoad,!!playgrounds,!!district,!!court,court?.storefronts.length,!!surveyed,fixtures.length]);
     paint.onBeforeCompile=shader=>{
-      const district=w.vaderland.operations,court=w.vaderland.parallax_court;
       Object.assign(shader.uniforms,{streetDensity:uniforms.cityDensity,streetBounds:uniforms.cityDensityBounds,streetNight:uniforms.night});
       if(court)shader.uniforms.avenueStorefronts={value:court.storefronts.map(p=>new THREE.Vector3(...p))};
       if(district)Object.assign(shader.uniforms,{roadSky:uniforms.clouds,roadStone:uniforms.paving});
-      const surveyed=w.vaderland.frontage,fixtures=surveyed?.lights.filter(l=>l.site==='frontage')??[];
       if(surveyed)Object.assign(shader.uniforms,{asphaltMap:uniforms.asphaltColor,normalRoad:uniforms.asphaltNormal,roughRoad:uniforms.asphaltRough,
         skyDay:uniforms.daySky,skyNight:uniforms.nightSky,afterdark:uniforms.night,bollards:{value:fixtures.map(l=>new THREE.Vector3(...l.xyz))}});
-      shader.vertexShader='attribute float streetLight;varying float roadLight;varying vec3 roadPoint;\n'+
-        shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPoint=position;roadLight=streetLight;');
+      shader.vertexShader='attribute float streetLight,roadSurfaceWeight;varying float roadLight,roadSurface;varying vec3 roadPoint;\n'+
+        shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPoint=position;roadLight=streetLight;roadSurface=roadSurfaceWeight;');
       shader.fragmentShader=(surveyed?'uniform sampler2D asphaltMap,normalRoad,roughRoad,skyDay,skyNight;uniform float afterdark;uniform vec3 bollards['+fixtures.length+'];':'')+
-        (court?meridianRain(court.storefronts.length):'')+
+        (court?meridianRain(court.storefronts.length,fullRoad):'')+
         (district?'uniform sampler2D roadSky;uniform sampler2D roadStone;':'')+
-        'uniform sampler2D streetDensity;uniform vec4 streetBounds;uniform float streetNight;varying float roadLight;varying vec3 roadPoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+        'uniform sampler2D streetDensity;uniform vec4 streetBounds;uniform float streetNight;varying float roadLight,roadSurface;varying vec3 roadPoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         float bore=smoothstep(2898.,2915.,roadPoint.x)*(1.-smoothstep(3485.,3502.,roadPoint.x))*(1.-smoothstep(10.75,13.,abs(roadPoint.y+4350.)));
         float bay=.5+.5*cos((roadPoint.x-2900.)*.392699);
@@ -652,10 +750,20 @@ function roadPaint(group,w,ground,uniforms){
         vec2 uv=vec2(fract(.595+atan(R.x,R.y)/6.283185),clamp(R.z+.035,.01,.98));
         float grain=texture2D(roadStone,roadPoint.xy/2.82).r;
         float frost=texture2D(roadStone,roadPoint.xy/23.).g;
-        float asphalt=1.-smoothstep(.085,.16,dot(diffuseColor.rgb,vec3(.25,.62,.13)));
+        float asphalt=${fullRoad?'max(0.,roadSurface)':'1.-smoothstep(.085,.16,dot(diffuseColor.rgb,vec3(.25,.62,.13)))'};
         vec3 grit=diffuseColor.rgb*(.56+clamp(grain*2.,0.,.85));
         vec3 sheen=texture2D(roadSky,uv).rgb*pow(1.-abs(V.z),3.5)*(.11+.20*frost);
-        diffuseColor.rgb=mix(diffuseColor.rgb,grit+sheen*(1.-bore),asphalt);`:''}
+        ${fullRoad?`
+        if(roadSurface<0.){
+          bool planted=roadSurface<-1.5;
+          vec2 detail=vec2(roadPoint.x*.884+roadPoint.y*.467,roadPoint.y*.884-roadPoint.x*.467);
+          float gravel=texture2D(roadStone,detail/(planted?1.37:2.49)).r;
+          float wear=texture2D(roadStone,detail/10.4+vec2(.63,.37)).g;
+          vec3 tint=planted?mix(vec3(.53,.74,.53),vec3(1.14,1.04,.69),wear):
+            mix(vec3(.76,.81,.90),vec3(1.16,1.08,.94),wear);
+          diffuseColor.rgb*=tint*(.72+clamp(gravel*.95,0.,.52))*mix(1.,.57,streetNight);
+        }
+        `:'diffuseColor.rgb=mix(diffuseColor.rgb,grit+sheen*(1.-bore),asphalt);'}`:''}
         ${surveyed?`
         vec2 roadUV=roadPoint.xy/4.04;vec3 grainColor=texture2D(asphaltMap,roadUV).rgb;
         vec3 N=texture2D(normalRoad,roadUV).rgb*2.-1.;
@@ -664,6 +772,16 @@ function roadPaint(group,w,ground,uniforms){
         vec3 reflected=mix(texture2D(skyDay,direction).rgb,texture2D(skyNight,direction).rgb,afterdark);
         float grazing=pow(1.-max(0.,dot(V,N)),3.4);
         vec3 litRoad=grainColor*mix(vec3(.65,.69,.76),vec3(.060,.093,.18),afterdark)+reflected*grazing*(.80-.50*rough);
+        ${fullRoad?`
+        vec2 wearUV=vec2(roadPoint.x*.79+roadPoint.y*.61,-roadPoint.x*.61+roadPoint.y*.79)/19.6;
+        float wear=texture2D(roughRoad,wearUV).r;
+        vec3 stone=texture2D(asphaltMap,wearUV*.69+vec2(.67,.21)).rgb;
+        vec3 base=diffuseColor.rgb*(.67+.76*clamp(grainColor*3.2,vec3(0.),vec3(1.)));
+        base=mix(base,base*(.73+.66*clamp(stone*3.6,vec3(0.),vec3(1.))),.39);
+        base*=mix(vec3(.94,1.02,1.13),vec3(.70,.76,.90),afterdark);
+        float satin=.18+.27*(1.-rough)*mix(.74,1.,wear);
+        litRoad=base+reflected*grazing*satin;
+        `:''}
         if(abs(roadPoint.x-1000.)<180.&&abs(roadPoint.y+351.)<86.){
           for(int i=0;i<${fixtures.length};i++){
             vec3 delta=bollards[i]-roadPoint;vec3 L=normalize(delta),H=normalize(L+V);
@@ -678,12 +796,19 @@ function roadPaint(group,w,ground,uniforms){
           vec2 uvStreet=(roadPoint.xy-streetBounds.xy)/streetBounds.zw;
           if(all(greaterThanEqual(uvStreet,vec2(0.)))&&all(lessThanEqual(uvStreet,vec2(1.)))){
             float busy=smoothstep(.09,.64,texture2D(streetDensity,uvStreet).r);
-            float spacing=.44+.27*sin(dot(roadPoint.xy,vec2(.025,.017)))+.19*cos(dot(roadPoint.xy,vec2(.011,-.026)));
+            float spacing=${fullRoad?'.48':'.44+.27*sin(dot(roadPoint.xy,vec2(.025,.017)))+.19*cos(dot(roadPoint.xy,vec2(.011,-.026)))'};
             vec3 streetTone=mix(vec3(.174,.071,.021),vec3(.059,.067,.075),step(1.5,roadLight));
             diffuseColor.rgb+=streetTone*streetNight*busy*(.38+.62*smoothstep(.26,.82,spacing));
           }
         }
       `);
+      if(playgrounds){
+        shader.uniforms.speedwayBounds={value:new THREE.Vector4(...playgrounds.bounds)};
+        shader.fragmentShader='uniform vec4 speedwayBounds;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+          #include <clipping_planes_fragment>
+          if(all(greaterThanEqual(roadPoint.xy,speedwayBounds.xy)) && all(lessThan(roadPoint.xy,speedwayBounds.zw))) discard;
+        `);
+      }
     };
   }
   const mesh=new THREE.Mesh(g,paint);mesh.name='Surveyed roads';group.add(mesh);
@@ -943,10 +1068,11 @@ function pineCrown(){
   return mesh;
 }
 
-function structures(group,w,uniforms){
+function structures(group,w,uniforms,playgrounds){
   const blocks=[],drums=[],pines=[],trunks=[],engineering=[],columns=[];
   const boxIds=[],columnIds=[],market=new Set(w.vaderland.quarter?.retained??[]);
   for(const o of w.obstacles){
+    if(playgrounds?.obstacleIds.has(o.id))continue;
     if(neighbourhoodSolid(o.id)||lanternRaceSolid(o.id))continue;
     if(market.has(o.id)||o.id.startsWith('crest-gardens-')||(w.vaderland.city_lights&&avenueParcel(o)))continue;
     const [x,y,z]=o.center,[a,b,c]=o.half;
@@ -960,7 +1086,7 @@ function structures(group,w,uniforms){
     }else if(o.role==='architecture'){
       drums.push([x,y,z,a*2,a*2,c*2,o.color]);
       if(o.id==='airport-rotunda-crown')roofMark(group,o);
-      if(Number(w.version)>=5 && o.id==='airport-rotunda-drum')terminalFascia(group,o);
+      if(presentationVersion(w)>=5 && o.id==='airport-rotunda-drum')terminalFascia(group,o);
     }else if(o.role==='conifer'){
       trunks.push([x,y,z,2*a,2*a,2*c,'#645443']);
       pines.push([x,y,z+c*.12,o.crown_radius_m*2,o.crown_radius_m*2,c*1.76,o.color]);
@@ -995,7 +1121,7 @@ function structures(group,w,uniforms){
   if(boxes)boxes.userData.sceneryIds=boxIds;
   if(piers)piers.userData.sceneryIds=columnIds;
   instanced(group,new THREE.CylinderGeometry(.5,.5,1,5).rotateX(Math.PI/2),new THREE.MeshStandardMaterial(),trunks);
-  const detailed=Number(w.version)>=5;
+  const detailed=presentationVersion(w)>=5;
   instanced(group,w.vaderland.neighbourhoods?coniferCrown():detailed?pineCrown():new THREE.ConeGeometry(.6,1,7).rotateX(Math.PI/2),
     new THREE.MeshStandardMaterial({roughness:1,vertexColors:detailed}),pines);
   if(w.vaderland.gallery)galleryFinish(group,w,uniforms);
@@ -1177,7 +1303,7 @@ function fallsCurtain(group,w,stream,ground,uniforms){
 
 function streams(group,w,ground,uniforms){
   for(const stream of w.vaderland.streams||[]){
-    if(Number(w.version)>=6){
+    if(presentationVersion(w)>=6){
       wetChannel(group,w,stream,ground,uniforms);
       if(w.vaderland.neighbourhoods){fallsMist(group,w,stream,uniforms);fallsCurtain(group,w,stream,ground,uniforms);}
       continue;
@@ -1203,16 +1329,19 @@ function streams(group,w,ground,uniforms){
 
 export function buildVaderland(group,w,scene,camera,sky,harbour){
   const previous={fog:scene.fog,far:camera.far,sky:sky.group.visible};
-  const newest=Number(w.version)>=5;
-  const uniforms={night:{value:0},meridian:{value:newest?1:0},airfieldSurvey:{value:w.vaderland.airfield?1:0},fallsSurvey:{value:Number(w.version)>=6?1:0},clock:{value:0},
+  const version=presentationVersion(w);
+  const newest=version>=5;
+  const equivalentLayout=hasVaderland33Layout(w);
+  const playgrounds=playgroundsFeatures(w);
+  const uniforms={night:{value:0},meridian:{value:newest?1:0},airfieldSurvey:{value:w.vaderland.airfield?1:0},fallsSurvey:{value:version>=6?1:0},clock:{value:0},
     waterClock:{value:0},physicalTide:{value:w.vaderland.harbour_surface?1:0},clouds:{value:null},reliefLight:{value:null},lounge:{value:null},
     arrivalsSurvey:{value:w.vaderland.arrivals?1:0},forecourtLight:{value:null},tree0:{value:null},tree1:{value:null},tree2:{value:null},
-    upland:{value:null},granite:{value:null},civic:{value:null},hasCivic:{value:Number(w.version)>=4?1:0},
+    upland:{value:null},granite:{value:null},civic:{value:null},hasCivic:{value:version>=4?1:0},fullRoadPresentation:{value:equivalentLayout?1:0},
     marinaSurvey:{value:w.vaderland.lantern_marina?1:0}};
   let disposed=false;
   const loader=new THREE.TextureLoader();
   const resources=[];
-  const alpine=w.id==='vaderland-33'?buildAlpineResort(group,w,uniforms.night):null;
+  const alpine=equivalentLayout?buildAlpineResort(group,w,uniforms.night):null;
   if(alpine)resources.push(alpine);
   Object.assign(uniforms,{alpineOn:{value:alpine?1:0},alpineLight:{value:alpine?.texture??null},
     alpineBounds:{value:new THREE.Vector4(...(alpine?.bounds??[0,0,1,1]))}});
@@ -1297,12 +1426,12 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
       #include <colorspace_fragment>
     }`,
   }));dome.renderOrder=-120;dome.frustumCulled=false;group.add(dome);
-  terrainTiles(group,w,uniforms);
+  terrainTiles(group,w,uniforms,playgrounds?.bounds);
   if(w.vaderland.airfield){
     buildAirport(group,w,uniforms,common,instanced);
     if(!w.vaderland.arrivals)terminalFascia(group,w.obstacles.find(o=>o.id==='airport-rotunda-drum'));
   }else apron(group,w);
-  structures(group,w,uniforms);
+  structures(group,w,uniforms,playgrounds);
   let cathedralEast=null;
   const airMarks=w.vaderland.air_trials?buildAirTrialMarkers(group,w.vaderland.air_trials):null;
   const ground=w.vaderland.routes.length?createGround(w,null):null;
@@ -1315,8 +1444,8 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
   const court=w.vaderland.parallax_court?buildParallaxCourt(group,w,ground,uniforms,common):null;
   const room=w.vaderland.instrument_room?buildInstrumentRoom(group,w,uniforms,common):null;
   if(ground){
-    roadPaint(group,w,ground,uniforms);
-    if(w.id==='vaderland-33'){
+    roadPaint(group,w,ground,uniforms,playgrounds);
+    if(equivalentLayout){
       buildAvenuePlanting(group,w,ground);
       buildWestFrontages(group,w,ground,uniforms,common);
     }
@@ -1326,6 +1455,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
     if(w.vaderland.vertical_loops)buildVerticalLoops(group,w,uniforms,common);
     if(w.vaderland.cathedral_east)cathedralEast=buildCathedralEast(group,w,ground,uniforms,common);
     if(w.vaderland.lantern_marina)buildLanternMarina(group,w,ground,uniforms,common);
+    if(playgrounds)buildPlaygroundsScenery(group,playgrounds,ground,uniforms,{vertex,common,terrainFragment});
   }
   const lanternRace=w.vaderland.lantern_race?buildLanternRace(group,w,uniforms,common,ground):null;
   if(lanternRace){console.log('lantern race',JSON.stringify(lanternRace.stats));resources.push(lanternRace);}

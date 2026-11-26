@@ -7,6 +7,7 @@ import {primaryRunwayCues} from './runway-layout.js?v=20261116-runway-1';
 import {drawHarbourMap, drawHarbourBoats} from './harbour-map.js?v=20261116-harbour-3';
 import {ALPINE_ACCESS,ALPINE_LIFTS,ALPINE_ROUTES,ALPINE_ZONES} from './vaderland/alpine-layout.js';
 import {meridianStreets} from './vaderland/meridian-streets.js';
+import {hasVaderland33Layout} from './vaderland/presentation-version.js';
 
 function evalCubicBezier(p0, p1, p2, p3, t) {
   const mt = 1 - t, mt2 = mt * mt, mt3 = mt2 * mt, t2 = t * t, t3 = t2 * t;
@@ -320,7 +321,7 @@ export class TacticalMinimap {
         g.fillRect(px(x-a),py(y+b),Math.max(.65,scaleM(a*2)),Math.max(.65,scaleM(b*2)));
       }
       const r=world.runway;line([[r.x0,r.yc],[r.x1,r.yc]],r.width+8,'#f4e2b7');
-      if(world.id==='vaderland-33'){
+      if(hasVaderland33Layout(world)){
         line(ALPINE_ACCESS,12,'#e7bd7a');
         for(const route of [...ALPINE_LIFTS,...ALPINE_ROUTES]){
           if(route.kind!=='descent')g.setLineDash([3,3]);
@@ -339,6 +340,22 @@ export class TacticalMinimap {
             g.strokeText(caption,x,labelY);g.fillText(caption,x,labelY);
           }
         }
+      }
+      if(world.id==='vaderland-33-playgrounds'){
+        const speedway=world.vaderland.cathedral_speedway;
+        for(const route of speedway?.routes??[]){
+          if(!route.startable||!route.points?.length)continue;
+          const points=route.closed?[...route.points,route.points[0]]:route.points;
+          line(points,route.width_m,route.color??'#d4af84');
+        }
+        const cirque=world.vaderland.cirque_stage;
+        if(cirque?.airborne_profile?.length){
+          g.setLineDash([3,3]);
+          line(cirque.airborne_profile,2,'#add5d8');
+          g.setLineDash([]);
+        }
+        const approach=cirque?.local_access?.dry_bench;
+        if(approach?.centreline?.length)line(approach.centreline,approach.width_m,'#e2c68e');
       }
       g.font='11px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#17252a';
       for(const place of world.vaderland.places){

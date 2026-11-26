@@ -128,12 +128,23 @@ export function avenueMaterial(uniforms, common) {
         vec3 c;
         if(roof || kind==7.){
           vec2 xy=roof?p.xy:wall;
-          float folded=max(ribbon(xy.x,4.25,.035),ribbon(xy.y,7.,.039));
-          c=mix(graphite*1.9,copper*.81,step(.82,seed))*(.74+stone*.63)*(1.-folded*.47)*light;
-          c+=refl*(.07+.36*fres)+vec3(.015,.019,.031)*nightfall;
+          float roofStyle=fract(seed*19.37+.13);
+          vec2 grainUV=xy/1.85+vec2(seed*12.,seed*5.);
+          float granules=texture2D(slateColor,grainUV).r;
+          float weather=noise2(xy*.073+phase);
+          float axis=mix(xy.x,xy.y,step(.47,seed));
+          float standingSeam=ribbon(axis,1.45+.7*seed,.017)*float(roofStyle>.72);
+          vec3 membrane=mix(vec3(.050,.063,.072),vec3(.106,.121,.133),seed);
+          vec3 aggregate=mix(vec3(.119,.119,.106),vec3(.195,.161,.123),seed);
+          vec3 metalRoof=mix(vec3(.092,.123,.144),vec3(.177,.112,.069),step(.79,seed));
+          vec3 roofBase=roofStyle<.40?membrane:roofStyle<.72?aggregate:metalRoof;
+          c=roofBase*(.74+.36*granules+.27*weather)*(1.-.26*standingSeam)*light;
+          c+=refl*(.048+mix(.16,.35,step(.72,roofStyle))*fres)+roofBase*.15*nightfall;
         }else{
-          float floorH=shop?7.85:tower?3.72:3.48;
-          float bayW=shop?3.34:tower?mix(2.55,3.78,seed):residence?mix(3.05,4.15,seed):4.34;
+          float floorPitch=tower?mix(3.50,3.94,parcel):mix(3.27,3.77,parcel);
+          float occupiedHeight=max(floorPitch,top-7.85);
+          float floorH=shop?7.85:occupiedHeight/max(1.,floor(occupiedHeight/floorPitch+.5));
+          float bayW=shop?3.34:tower?mix(2.53,3.93,seed):residence?mix(3.05,4.25,seed):mix(3.62,5.02,parcel);
           vec2 pitch=vec2(bayW,floorH);
           vec2 bay=vec2(u+seed*13.,h-(shop?0.:7.85))/pitch;
           vec2 id=floor(bay),st=fract(bay);
@@ -228,8 +239,8 @@ export function avenueMaterial(uniforms, common) {
             joint=max(mx,my)*(1.-smoothstep(.075,.29,max(fwidth(u),fwidth(h))));
           }
           vec3 opaque=body*(.76+.34*stone+.16*metal)*light*(1.-.30*joint);
-          float sill=ribbon(h-7.85,floorH,.076);
-          float vertical=ribbon(u+seed*13.,bayW*(tower?3.:4.),tower?.105:.14);
+          float sill=ribbon(h-7.85,floorH,mix(.047,.119,parcel));
+          float vertical=ribbon(u+seed*13.,bayW*(2.+floor(parcel*4.)),tower?.105:.14);
           opaque=mix(opaque,(graphite*.55+refl*.075)*light+(copper*.31*direct),vertical*.86);
           opaque+=vec3(.097,.082,.069)*sill*(.48+.52*max(0.,N.x));
           float mullion=ribbon(u+seed*13.,bayW,.024);
@@ -267,7 +278,7 @@ export function avenueMaterial(uniforms, common) {
           float spineCore=exp(-spine*22.)*spineFade*float(tower);
           float spineWash=exp(-spine*3.0)*spineFade*float(tower);
           c+=hue*stripPower*(beltCore*.89+corona+spineCore*.86+spineWash*.114);
-          float mechanical=ribbon(h-7.85, floorH*(tower?9.:6.),tower?.39:.19);
+          float mechanical=ribbon(h-7.85+floorH*floor(seed*4.), floorH*(tower?7.+floor(parcel*5.):5.+floor(parcel*3.)),tower?.39:.19);
           c=mix(c,body*.56*light+refl*.09+vec3(.006,.012,.021),mechanical*(shop?.0:.61));
           float rim=1.-smoothstep(.08,.29+aa,abs(h-top+.57));
           if(!shop)c+=mix(copper,vec3(.085,.32,.36),step(.81,seed))*rim*(.27+.44*nightfall);

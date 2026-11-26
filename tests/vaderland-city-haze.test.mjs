@@ -37,7 +37,7 @@ test('the sky glow is wired to the existing opaque sky and gated to the photogra
   const source = await readFile(new URL('../public/vtx-env/vaderland/landscape.js', import.meta.url), 'utf8');
   assert.match(source, /import\s*\{[^}]*\bcitySkyGlow\b[^}]*\}\s*from\s*['"]\.\/atmosphere\.js(?:\?[^'"]+)?['"]/);
   const start = source.indexOf('const dome=new THREE.Mesh');
-  const end = source.indexOf('terrainTiles(group,w,uniforms);', start);
+  const end = source.indexOf('terrainTiles(group,w,uniforms', start);
   assert.ok(start >= 0 && end > start, 'found the background sky before the terrain draw');
   const sky = source.slice(start, end);
   assert.match(sky, /side:\s*THREE\.BackSide\s*,\s*depthWrite:\s*false\s*,\s*depthTest:\s*false/);

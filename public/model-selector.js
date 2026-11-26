@@ -48,7 +48,7 @@ async function request(path, body) {
   return result;
 }
 
-async function preview(variant, selecting, position, targetEnvironment) {
+async function preview(variant, selecting, position, targetEnvironment, configuration, heading) {
   const previous = view;
   const same = previous?.observation?.configuration?.airframe_variant === variant;
   if (selecting && same && previous.active) {
@@ -61,10 +61,10 @@ async function preview(variant, selecting, position, targetEnvironment) {
   const choice = {variant, departure:position || byId('dep').value.split(',').map(Number)};
   if (selecting && environment === current)
     document.dispatchEvent(new CustomEvent('vtx-aircraft-departure-request', {detail:choice}));
-  const payload = {airframe_variant:variant, start_configuration:startConfiguration.value, environment};
+  const payload = {airframe_variant:variant, start_configuration:configuration ?? startConfiguration.value, environment};
   if (environment === current) payload.departure = choice.departure;
-  if (variant.startsWith('phantom') && startHeading?.value)
-    payload.departure_heading_deg = Number(startHeading.value);
+  if (variant.startsWith('phantom') && (heading != null || startHeading?.value))
+    payload.departure_heading_deg = heading ?? Number(startHeading.value);
   if (previous?.active) payload.save_run_id = previous.run_id;
   const result = await request('/api/model-preview', payload);
   if (result.observation?.configuration?.airframe_variant !== variant ||
@@ -85,7 +85,7 @@ function board(value) {
   });
 }
 
-async function choose(value, {selecting=true, position, environment} = {}) {
+async function choose(value, {selecting=true, position, environment, configuration, heading} = {}) {
   if (pending || !value) throw Error('Wait for a vehicle selection.');
   pending = true;
   let failure;
@@ -97,7 +97,7 @@ async function choose(value, {selecting=true, position, environment} = {}) {
       await board(value);
       if (value.startsWith('boat:')) status.textContent = 'Ricochet helm selected.';
     } else {
-      await preview(value, selecting, position, environment);
+      await preview(value, selecting, position, environment, configuration, heading);
     }
   } catch (error) {
     try {view = await request('/api/view');} catch {view = null;}
@@ -163,7 +163,8 @@ startHeading?.addEventListener('change', () => {
   });
 });
 document.addEventListener('vtx-preview-start', e => {
-  choose(airframe.value, {selecting:false, position:e.detail.position, environment:e.detail.environment}).then(e.detail.resolve, e.detail.reject);
+  const {position, environment, configuration, heading, resolve, reject} = e.detail;
+  choose(airframe.value, {selecting:false, position, environment, configuration, heading}).then(resolve, reject);
 });
 document.addEventListener('vtx-vehicle-focus', e => {
   boatId = e.detail.boatId || null;

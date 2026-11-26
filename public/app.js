@@ -16,7 +16,7 @@ import {createWorldSynchronizer,worldMatches} from './world-sync.js?v=1';
 import {replayFrameAsset,replayCockpitReadings} from './replay-presentation.js?v=1';
 import {createSuspensionSchematic,suspensionSchematicDescriptor} from './suspension-schematic.js?v=1';
 import {knownAircraft, flownEvidence} from './aircraft-selection.js?v=1';
-import {missionDeparture} from './mission-departure.js?v=20261116-start';
+import {missionDeparture,playgroundDepartures,selectDeparturePreset} from './mission-departure.js?v=20261126-playgrounds';
 import {startupFrameReady} from './startup-visibility.js?v=20261116-start';
 import {cockpitTelemetry,phantomCockpitStates,phantomCockpitSwitches,phantomCockpitAuthority,phantomSystemIndications} from './cockpit-telemetry.js?v=20261124-wing-actions';
 import {isCockpitObstruction,setCockpitVisibility} from './cockpit-visibility.js?v=20261117-clear-sight-4';
@@ -25,6 +25,7 @@ import {isArgonRotorHousing} from './argon-cutaway.js?v=3';
 import {buildSky} from './vtx-env/sky.js?v=1';
 import {buildTerrain,heightfieldZ,makeHills,makeSkyline,makeFarForest,makeWater} from './vtx-env/landscape.js?v=1';
 import {buildVaderland} from './vtx-env/vaderland/landscape.js?v=20261124-city-r6';
+import {presentationVersion} from './vtx-env/vaderland/presentation-version.js';
 import {createAlpineExplorer} from './alpine-explorer.js';
 import {buildBuildings} from './vtx-env/buildings.js?v=3';
 import {buildAirfield} from './vtx-env/airfield.js?v=20261116-runway-1';
@@ -88,6 +89,7 @@ const cityClock=sceneryClock();
 let last=null,world=null,model=null,pick='a',cameraMode='chase',replayFrames=null,replayFrame=0,replayContext=null;
 let departure=[-700,0],destination=[-50,20],track=[],lastDecision='',lastRun=null;
 let departureExplicit=false,inspectionDepartureSynced=false,missionTransition=null,visualOnlyOffline=false;
+let selectedPlaygroundStart=null;
 let renderedParkedAircraft=null;
 let trackRun=null;
 const bodyNodes={},pitchMeshes=[],shaftSpinNodes=[];
@@ -277,7 +279,7 @@ const trafficPreviewEnabled=true;
     $('power-limit').value=c.engine_power_limit_kw;$('atmosphere-model').value=c.atmosphere_model;
     c.wind_world_mps.forEach((v,i)=>$(['wind-east','wind-north','wind-up'][i]).value=v);
    }
-   if(movedWorld)departureExplicit=false;
+   if(movedWorld){departureExplicit=false;selectedPlaygroundStart=null;}
    const xy=physicalAircraftPosition(selected.rendering_truth)?.slice(0,2);
    if(xy){departure=xy;$('dep').value=xy.join(', ');syncEnvironmentControls(selected.environment.key);}
    if(movedWorld){destination=[...selected.environment.default_destination];$('dest').value=destination.join(', ');}
@@ -574,25 +576,33 @@ function syncEnvironmentControls(envKey){
  if(preset){
   const opts=currentEnvironment.startsWith('vaderland-') ? [
     ['-3885,0','Runway 08 west threshold'],['3885,0','Runway 26 east threshold'],
-    ...(Number(world?.version)>=3?[['2845,-4350','Lantern Gallery · west entrance'],['4900,-4890','Proving ground apron']]:[]),
+    ...((world&&presentationVersion(world)>=3)?[['2845,-4350','Lantern Gallery · west entrance'],['4900,-4890','Proving ground apron']]:[]),
     ...(world?.environment===currentEnvironment ? (world.vaderland?.vertical_loops??[]).map(track=>[
       track.spawn.join(','),track.name+' access']) : []),
     ...(world?.environment===currentEnvironment ? (world.vaderland?.departure_presets??[]).map(({name,point})=>[
       point.join(','),name]) : []),
     ['custom','Custom point']] : START_PRESETS[currentEnvironment]||START_PRESETS.airport;
-  const depKey=departure.join(',');
   function option(val,label){
    const item=document.createElement('option');item.value=val;item.textContent=label;return item;
   }
-  const apply=opts.map(([val,label])=>option(val,label));
-  const trials=timeTrials();
+  const playgrounds=world?.environment===currentEnvironment ? playgroundDepartures(world) : [];
+  const stagedPoints=new Set(playgrounds.map(({start})=>start.join(',')));
+  const apply=opts.filter(([val])=>!stagedPoints.has(val)).map(([val,label])=>option(val,label));
+  const trials=timeTrials().filter(t=>!stagedPoints.has(t.spawn.join(',')));
   if(trials.length){
    const group=document.createElement('optgroup');group.label='Time trial starts';
    group.append(...trials.map(t=>option(t.spawn.join(','),t.course+' · '+t.zone)));
    apply.unshift(group);
   }
+  if(playgrounds.length){
+   const group=document.createElement('optgroup');group.label='Playgrounds starts';
+   group.append(...playgrounds.map(({id,start,name})=>{
+    const item=option(start.join(','),name);item.dataset.playground=id;return item;
+   }));
+   apply.unshift(group);
+  }
   preset.replaceChildren(...apply);
-  preset.value=[...preset.options].some(o=>o.value===depKey)?depKey:'custom';
+  selectDeparturePreset(preset,departure,selectedPlaygroundStart);
   showTimeTrial();
  }
  const rwyBtn=$('runway-start');
@@ -603,7 +613,9 @@ function syncEnvironmentControls(envKey){
  }
  const caption=$('scene-caption');
  if(caption){
-  caption.innerHTML=currentEnvironment==='vaderland-33'
+  caption.innerHTML=currentEnvironment==='vaderland-33-playgrounds'
+   ?'<span>VADERLAND PLAYGROUNDS</span><p>16 × 16 km · Proving Apron · Cathedral Speedway · Northwest Cirque</p>'
+   :currentEnvironment==='vaderland-33'
    ?'<span>VADERLAND 33</span><p>16 × 16 km · Runway 08/26 · Lantern Race and Rooftop Quarter</p>'
    :currentEnvironment.startsWith('vaderland-')
    ?'<span>VADERLAND / ALPINE COAST</span><p>16 × 16 km · Runway 08/26 · western sound and northern divide</p>'
@@ -914,7 +926,7 @@ const onMap=async(event,canvas)=>{
   }
   await choosePoint([Math.round(x*10)/10,Math.round(y*10)/10]);
 };
-async function choosePoint(p){
+async function choosePoint(p, preset){
  if(worldUnavailable){toast('Matching terrain is unavailable; wait before selecting a point.');return;}
  if(document.documentElement.dataset.vtxPreviewPending==='1')return;
  const target=pick;
@@ -926,10 +938,14 @@ async function choosePoint(p){
  if(target==='a'){
   if(!valid){toast(verdict.reason);return;}
   if(!variant){toast('Choose an aircraft first.');return;}
-  await new Promise((resolve,reject)=>document.dispatchEvent(new CustomEvent('vtx-preview-start',{detail:{position:p,resolve,reject}})));
+  const detail=variant.startsWith('phantom')&&preset
+   ? {position:p,configuration:preset.configuration,heading:preset.heading}
+   : {position:p};
+  await new Promise((resolve,reject)=>document.dispatchEvent(new CustomEvent('vtx-preview-start',{detail:{...detail,resolve,reject}})));
   departure=p;departureExplicit=true;$('dep').value=p.join(', ');
-  const preset=$('start-preset');const key=p.join(',');
-  preset.value=[...preset.options].some(o=>o.value===key)?key:'custom';
+  if(preset){destination=[...preset.destination];$('dest').value=destination.join(', ');}
+  selectedPlaygroundStart=preset?.id??null;
+  selectDeparturePreset($('start-preset'),departure,selectedPlaygroundStart);
 
  }else{
   if(last?.active){const result=await api('/api/destination',{run_id:last.run_id,destination:p});toast(result.landing_valid?'Target B changed in flight':'Target B changed; landing clearance not certified');}
@@ -961,11 +977,17 @@ for(const button of document.querySelectorAll('#environment-switch [data-environ
 if($('environment-select'))$('environment-select').onchange=guard(()=>switchEnvironment($('environment-select').value));
 function showDeparture(){
  $('dep').value=departure.join(', ');
- const key=departure.join(',');
- $('start-preset').value=[...$('start-preset').options].some(o=>o.value===key)?key:'custom';
+ selectDeparturePreset($('start-preset'),departure,selectedPlaygroundStart);
  showTimeTrial();
 }
-$('start-preset').onchange=guard(async()=>{const value=$('start-preset').value;if(value==='custom')return;pick='a';try{await choosePoint(value.split(',').map(Number));}finally{showDeparture();}});
+$('start-preset').onchange=guard(async()=>{
+ const item=$('start-preset').selectedOptions[0];
+ if(!item||item.value==='custom')return;
+ const stagedId=item.dataset.playground;
+ const preset=stagedId ? playgroundDepartures(world).find(choice=>choice.id===stagedId) : undefined;
+ pick='a';
+ try{await choosePoint(item.value.split(',').map(Number),preset);}finally{showDeparture();}
+});
 $('map').onclick=guard(e=>onMap(e,$('map')));$('large-map').onclick=guard(e=>onMap(e,$('large-map')));
 function setPick(p){pick=p;$('pick-a').classList.toggle('selected',p==='a');$('pick-b').classList.toggle('selected',p==='b');$('large-pick').textContent=p.toUpperCase();}
 $('runway-start').onclick=guard(async()=>{pick='a';const pt=currentEnvironment==='sandbox'?[-700,0]:[-3885,0];await choosePoint(pt);toast(currentEnvironment==='sandbox'?'Departure set at sandbox runway 09 threshold: X -700 m, Y 0 m.':'Departure set at the west runway threshold: X -3885 m, Y 0 m.');});
@@ -1017,8 +1039,7 @@ $('start').onclick=guard(async()=>{
  const variant=$('airframe').value,phantom=variant.startsWith('phantom');
  departure=missionDeparture({departure,explicit:departureExplicit,variant,environment:currentEnvironment,runway:world?.runway});
  $('dep').value=departure.join(', ');
- const departureKey=departure.join(',');
- $('start-preset').value=[...$('start-preset').options].some(option=>option.value===departureKey)?departureKey:'custom';
+ selectDeparturePreset($('start-preset'),departure,selectedPlaygroundStart);
  updateMarkers();drawMaps();
  const request={environment:currentEnvironment,departure,destination,ignore_scenery_collisions:$('ignore-scenery').checked,
   landing_precision_m:$('landing-precision').value===''?null:Number($('landing-precision').value),authority:$('pilot').value,
@@ -1484,11 +1505,11 @@ function updateView(v){
   const position=t?.body_poses?.airframe?.position;
   if(!v.active && !v.mission && Array.isArray(position) && position.length>=2 && position.slice(0,2).every(Number.isFinite)){
    departure=position.slice(0,2);$('dep').value=departure.join(', ');
-   const key=departure.join(',');$('start-preset').value=[...$('start-preset').options].some(option=>option.value===key)?key:'custom';updateMarkers();
+   selectDeparturePreset($('start-preset'),departure,selectedPlaygroundStart);updateMarkers();
   }
   inspectionDepartureSynced=true;
  }
- if(v.run_id!==lastRun){lastRun=v.run_id;if(v.mission){departure=[...v.mission.departure];$('dep').value=departure.join(', ');const key=departure.join(',');$('start-preset').value=[...$('start-preset').options].some(option=>option.value===key)?key:'custom';updateMarkers();}}
+ if(v.run_id!==lastRun){lastRun=v.run_id;if(v.mission){departure=[...v.mission.departure];$('dep').value=departure.join(', ');selectDeparturePreset($('start-preset'),departure,selectedPlaygroundStart);updateMarkers();}}
  if(v.mission&&(destination[0]!==v.mission.destination[0]||destination[1]!==v.mission.destination[1])){destination=[...v.mission.destination];$('dest').value=destination.join(', ');updateMarkers();}
  worldSynchronizer.reconcile();
  if(boatViewId){

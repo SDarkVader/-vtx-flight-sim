@@ -29,7 +29,7 @@ export async function buildTerminal(group,w,uniforms,common){
       varying vec3 p;varying vec3 n;
       void main(){vec4 q=modelMatrix*vec4(position,1.);p=q.xyz;
         n=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*viewMatrix*q;}`,
-      fragmentShader:'uniform sampler2D clouds;uniform sampler2D lounge;uniform sampler2D reliefLight;uniform sampler2D roofMark;uniform sampler2D bandMark;'+common+`
+      fragmentShader:'uniform sampler2D clouds;uniform sampler2D lounge;uniform sampler2D reliefLight;uniform sampler2D roofMark;uniform sampler2D bandMark;uniform float fullRoadPresentation;'+common+`
       float seam(float x,float pitch,float thickness){
         float pix=fwidth(x);float s=abs(fract(x/pitch+.5)-.5)*pitch;
         return (1.-smoothstep(thickness,thickness+min(pix,pitch*.25),s))*(1.-smoothstep(pitch*.19,pitch*.65,pix));
@@ -85,6 +85,20 @@ export async function buildTerminal(group,w,uniforms,common){
           }
         }else if(kind==8){
           c=mix(vec3(.18,.18,.18),vec3(.39,.35,.30),.5+.5*dot(N,sun))+sky*.12;
+          if(fullRoadPresentation>.5){
+            vec2 tower=p.xy-vec2(116.,-235.);
+            float column=atan(tower.y,tower.x)*6.4;
+            float pours=seam(p.z,3.65,.024);
+            float weather=noise2(vec2(column*.32,p.z*.049));
+            float runoff=noise2(vec2(column*1.72,p.z*.036));
+            float pores=noise2(vec2(column*9.8,p.z*9.8));
+            vec3 concrete=mix(vec3(.171,.179,.184),vec3(.333,.291,.237),weather);
+            concrete*=.79+.29*grain+.10*pores-.12*runoff;
+            concrete*=1.-.34*pours;
+            float plinth=1.-smoothstep(2.1,5.0,p.z);
+            c=concrete*(.61+.68*direct-.17*plinth)+sky*.079;
+            c+=vec3(.159,.104,.053)*(1.-smoothstep(1.7,18.,p.z))*(.67+.22*grain);
+          }
         }else{
           float seamLine=hub?max(seam(radius,5.0,.043),seam(ang*60.,6.73198,.034)):seam(along,2.35,.040);
           c=mix(vec3(.040,.060,.088),vec3(.096,.121,.137),grain)*(.68+.64*direct);
