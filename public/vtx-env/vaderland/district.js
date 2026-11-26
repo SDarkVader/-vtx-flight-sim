@@ -219,17 +219,28 @@ export function district(group,w,uniforms,common,optics){
           c=marble*vec3(.60,.66,.73)*mix(1.,.19,night)+skySample(clouds,reflect(-V,N))*reflectance;
           vec2 pool=abs(fract((xy+vec2(5.5,3.))/vec2(22.,8.))-.5);
           c+=vec3(.19,.082,.023)*exp(-pool.x*pool.x*65.-pool.y*pool.y*23.);`:''}
-       ${market?`vec2 tile=xy/vec2(1.62,.81);
+       ${market?`vec2 pitch=vec2(1.62,.81);
+          vec2 tile=xy/pitch;
           tile.x+=.5*mod(floor(tile.y),2.);
-          vec2 cell=floor(tile),edge=(.5-abs(fract(tile)-.5))*vec2(1.62,.81);
-          float gap=min(edge.x,edge.y);
-          float join=1.-smoothstep(.006,.016+fwidth(gap)*.70,gap);
-          float dressing=hash(cell);
-          vec2 sampleUV=(xy+vec2(dressing*6.,hash(cell+4.)*6.))/2.8;
-          vec3 slab=texture2D(slateColor,sampleUV).rgb;
-          vec3 bumped=texture2D(slateNormal,sampleUV).xyz*2.-1.;
+          vec2 cell=floor(tile),edge=(.5-abs(fract(tile)-.5))*pitch;
+          // Filter the mortar in world metres, before the repeating edges fold the derivatives.
+          vec2 worldDx=dFdx(xy),worldDy=dFdy(xy);
+          vec2 pixel=max(abs(worldDx)+abs(worldDy),vec2(.001));
+          vec2 halfPixel=pixel*.5,halfJoint=vec2(.014);
+          vec2 overlap=min(edge+halfPixel,halfJoint)-max(edge-halfPixel,-halfJoint);
+          vec2 coverage=clamp(overlap/pixel,0.,1.);
+          vec2 resolved=1.-smoothstep(vec2(.21),vec2(.72),pixel/pitch);
+          resolved.x=min(resolved.x,resolved.y);
+          coverage=mix(2.*halfJoint/pitch,coverage,resolved);
+          float join=1.-(1.-coverage.x)*(1.-coverage.y);
+          float slabSeed=hash(cell),dressing=mix(.5,slabSeed,min(resolved.x,resolved.y));
+          vec2 stoneUV=xy/2.8;
+          vec2 sampleUV=stoneUV+(vec2(slabSeed,hash(cell+4.))-.5)*.16;
+          vec2 stoneDx=worldDx/2.8,stoneDy=worldDy/2.8;
+          vec3 slab=textureGrad(slateColor,sampleUV,stoneDx,stoneDy).rgb;
+          vec3 bumped=textureGrad(slateNormal,sampleUV,stoneDx,stoneDy).xyz*2.-1.;
           vec3 N=normalize(vec3(bumped.xy*.58,1.)),V=normalize(cameraPosition-p);
-          float polish=clamp(1.-texture2D(slateRough,sampleUV).r,.12,.82);
+          float polish=clamp(1.-textureGrad(slateRough,sampleUV,stoneDx,stoneDy).r,.12,.82);
           vec3 R=reflect(-V,N);float fres=pow(1.-max(dot(V,N),0.),3.);
           c=slab*.72*mix(vec3(.88,.97,1.05),vec3(.41,.50,.59),night)*(.76+.39*dressing);
           c+=vec3(.040,.052,.064)*(.7+.4*dressing);

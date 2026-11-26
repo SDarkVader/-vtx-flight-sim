@@ -26,6 +26,7 @@ import {buildLanternRace,lanternRaceSolid} from './lantern-race.js';
 import {buildAtmosphere,citySkyGlow,twilightAtmosphere} from './atmosphere.js?v=20261126-twilight-r1';
 import {buildAvenuePlanting} from './avenue-planting.js';
 import {buildNorthMewsGardens} from './north-mews-gardens.js';
+import {buildMeridianPublicRealm} from './meridian-public-realm.js';
 import {buildWoodland,valleyGroundMaterial} from './woodland-dressing.js';
 import {buildWaterChart,buildVaderlandWaterMaterial,waterChartShader,coastalWetRockShader} from './water-optics.js';
 import {meridianCourtField,meridianCourtShader} from './meridian-courts.js';
@@ -168,6 +169,9 @@ uniform vec4 alpineBounds;
 uniform vec4 runwayBounds;
 #endif
 ${valleyGroundMaterial}
+float cliffErosion(vec2 uv){
+  return .68*noise2(uv)+.32*noise2(uv*2.09+vec2(23.,7.));
+}
 void main(){
   #ifdef SURVEYED_RUNWAY
   if(all(greaterThanEqual(p.xy,runwayBounds.xy)) && all(lessThan(p.xy,runwayBounds.zw))) discard;
@@ -234,10 +238,17 @@ void main(){
       float layer=p.z+dot(p.xy,vec2(.10,-.064))+warp;
       float strata=fbm(vec2(layer*.042,(p.x+p.y)*.0017));
       float bed=noise2(vec2(layer*.36,(p.x-p.y)*.009));
-      vec2 down=normalize(normal.xy+vec2(1e-4));
-      float across=dot(p.xy,vec2(-down.y,down.x));
-      float gully=fbm(vec2(across*.052,p.z*.0055+across*.0009));
       float steep=smoothstep(.22,.72,slope);
+      float gully=.5;
+      if(steep>0.){
+        // Keep the erosion coordinates fixed in world space as the terrain normal turns.
+        float fault=.46*(strata-.5);
+        float vertical=p.z*.020;
+        vec2 eastFace=vec2(p.y*.048+fault,vertical+p.y*.006);
+        vec2 northFace=vec2(p.x*.048+fault+17.,vertical-p.x*.006+11.);
+        vec2 sideWeights=weights.xy/max(weights.x+weights.y,.001);
+        gully=dot(sideWeights,vec2(cliffErosion(eastFace),cliffErosion(northFace)));
+      }
       vec3 rock=mix(vec3(.046,.075,.120),vec3(.345,.225,.153),smoothstep(.30,.76,strata));
       rock=mix(rock,vec3(.13,.15,.19),.21*bed);
       rock*=mix(1.,.58+.62*gully,steep);
@@ -1514,6 +1525,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
       buildAvenuePlanting(group,w,ground);
       buildWestFrontages(group,w,ground,uniforms,common);
       northMewsGardens=buildNorthMewsGardens(group,ground,uniforms,common,optics);
+      buildMeridianPublicRealm(group,ground,uniforms,common);
     }
     if(w.vaderland.speedway)buildNightVelocity(group,w,ground,uniforms);
     if(w.vaderland.cathedral)buildCathedral(group,w,ground,uniforms,common);

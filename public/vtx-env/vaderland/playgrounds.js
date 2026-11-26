@@ -45,19 +45,45 @@ function surveyedMaterial(uniforms, vertex, common) {
       + vertex.replace('p = positionWorld.xyz;', 'p = positionWorld.xyz; tone = surfaceTone; guide = surfaceGuide;'),
     fragmentShader: 'uniform sampler2D asphaltColor; uniform sampler2D granite; varying vec3 tone, guide;\n'
       + common + `
+      float ledgeMark(vec2 offset,vec2 halfSize,vec2 filterWidth){
+        vec2 edge=1.-smoothstep(halfSize-filterWidth,halfSize+filterWidth,abs(offset));
+        vec2 coverage=edge*min(halfSize/filterWidth,vec2(1.));
+        return coverage.x*coverage.y;
+      }
       void main(){
         vec3 normal=normalize(n);
         float light=max(dot(normal,sun),0.);
         float aggregate=texture2D(asphaltColor,p.xy*.39+vec2(p.z*.09)).r;
         float grain=fbm(p.xy*.76+vec2(p.z*.11));
         vec3 surface=tone*(.72+.55*aggregate+.22*grain);
-        if(guide.z>1.5){
+        if(guide.z>2.5 && guide.z<4.5){
+          // The exposed deck and its stepping threshold use a coarse nonslip finish.
+          float grit=texture2D(granite,p.xy*.42).r;
+          float wear=fbm(p.xy*.16);
+          surface=tone*(.60+1.40*grit)*(.75+.32*grain+.34*wear);
+          if(guide.z<3.5){
+            // Five edge ticks and two rear guides share the take-off direction.
+            vec2 antialias=max(fwidth(guide.xy)*.53,vec2(.012));
+            float tick=2.*clamp(floor(guide.x*.5+.5),-2.,2.);
+            float departure=ledgeMark(guide.xy-vec2(tick,4.95),vec2(.50,.14),antialias);
+            float rear=ledgeMark(vec2(abs(guide.x)-1.32,guide.y+4.95),vec2(.10,.32),antialias);
+            surface=mix(surface,vec3(.58,.36,.14),max(departure,rear)*(.82+.12*wear));
+          }
+        }else if(guide.z>1.5){
           vec3 weights=pow(abs(normal),vec3(4.));
           weights/=max(dot(weights,vec3(1.)),.001);
           float stone=texture2D(granite,p.yz*.19).r*weights.x
             +texture2D(granite,p.xz*.19).r*weights.y
             +texture2D(granite,p.xy*.19).r*weights.z;
           surface=tone*(.55+2.05*stone)*(.77+.43*grain);
+          if(guide.z>4.5){
+            // Follow the surrounding gneiss strata and shade the surveyed contact line.
+            float bed=p.z+dot(p.xy,vec2(.10,-.064))+4.3*fbm(p.xy*.017);
+            float bedding=fbm(vec2(bed*.19,(p.x+p.y)*.034));
+            float stained=1.-smoothstep(.25,3.1,guide.x);
+            surface*=.68+.57*bedding;
+            surface*=mix(vec3(1.),vec3(.57,.67,.73),stained*.63);
+          }
         }else if(guide.z>.5){
           float edge=1.-smoothstep(.07,.13,abs(abs(guide.x)-6.55));
           float dash=(1.-smoothstep(.065,.12,abs(guide.x)))*step(.56,fract(guide.y/13.));
@@ -407,16 +433,24 @@ function addSpeedwaySigns(group, {signs = [], lights = []}) {
 
 function addCirque(group, features, ground, material) {
   const shelf = surfaceBatch(), bench = surfaceBatch();
-  const stone = new THREE.Color('#75828a');
-  const rockGuide = [[0,0,2],[0,0,2],[0,0,2]];
+  const rock = new THREE.Color('#596476'), deck = new THREE.Color('#646971');
+  const ledge = features.cirque.ledge;
+  const [east,north] = ledge.center;
+  const [firstEast,firstNorth] = features.cirque.airborne_profile[0];
+  const forward = new THREE.Vector2(firstEast-east,firstNorth-north).normalize();
+  const right = new THREE.Vector2(forward.y,-forward.x);
   for (const block of features.cirqueSolids) {
     const geometry = new THREE.BoxGeometry(...block.half.map(value => value * 2));
     geometry.translate(...block.center);
-    const points = geometry.getAttribute('position');
+    const points = geometry.getAttribute('position'), normals = geometry.getAttribute('normal');
     for (let i = 0; i < geometry.index.count; i += 3) {
+      const up = normals.getZ(geometry.index.getX(i)) > .5;
       const triangle = Array.from({length:3},(_,j) => new THREE.Vector3()
         .fromBufferAttribute(points,geometry.index.getX(i+j)).toArray());
-      shelf.face(triangle,stone,rockGuide);
+      const guides = triangle.map(([x,y,z]) => up
+        ? [(x-east)*right.x+(y-north)*right.y,(x-east)*forward.x+(y-north)*forward.y,block.id===ledge.id?3:4]
+        : [z-ground.heightAt(x,y),0,5]);
+      shelf.face(triangle,up?deck:rock,guides);
     }
     geometry.dispose();
   }
