@@ -37,6 +37,8 @@ var _submitted_controls: Dictionary = {}
 var _submitted_run: Variant = null
 var _field_apply_times: Dictionary = {}
 var _pending_pause: Variant = null
+var _ending_run: Variant = null
+var _pending_end := false
 
 
 func start() -> void:
@@ -91,11 +93,15 @@ func accepts_world(world: Dictionary) -> bool:
 		and world.get("displayed_world_sha256") == scenario.world_hash
 
 
-func start_flight() -> void:
-	if not _ready or _closing or _failed or bool(last_view.get("active", false)):
+func inspection_only() -> bool:
+	return bool(scenario.get("inspection_only", false))
+
+
+func start_flight(route: Dictionary = {}) -> void:
+	if not _ready or _closing or _failed or inspection_only() or bool(last_view.get("active", false)):
 		return
-	var departure: Array = _world.get("default_departure", [])
-	var destination: Array = _world.get("default_destination", [])
+	var departure: Array = route.get("start", scenario.get("departure", _world.get("default_departure", [])))
+	var destination: Array = route.get("destination", scenario.get("destination", _world.get("default_destination", [])))
 	if departure.size() != 2 or destination.size() != 2:
 		_fail("The selected world did not provide a usable departure.")
 		return
@@ -104,9 +110,9 @@ func start_flight() -> void:
 		"environment": scenario.environment,
 		"departure": departure,
 		"destination": destination,
-		"departure_heading_deg": scenario.start_heading_deg,
+		"departure_heading_deg": float(route.get("heading_deg", scenario.start_heading_deg)),
 		"authority": "manual",
-		"label": "Native Phantom A10-D flight" if scenario_key == "standard" else scenario.title,
+		"label": route.get("name", "Native Phantom A10-D flight" if scenario_key == "standard" else scenario.title),
 		"phantom": {"start_configuration": scenario.start_configuration},
 	})
 
@@ -118,7 +124,8 @@ func send_controls(patch: Dictionary) -> void:
 
 
 func accepts_controls() -> bool:
-	return _ready and not _closing and not _failed and FlightActions.manual_flight(last_view) \
+	return _ready and not _closing and not _failed and not inspection_only() and _ending_run == null \
+		and FlightActions.manual_flight(last_view) \
 		and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
 
 
@@ -131,10 +138,21 @@ func field_in_transit(field: String) -> bool:
 
 
 func pause(paused: bool) -> void:
-	if _ready and not _closing and not _failed and bool(last_view.get("active", false)) \
+	if _ready and not _closing and not _failed and _ending_run == null and bool(last_view.get("active", false)) \
 			and last_view.get("authority") == "manual" and last_view.get("mode") == "live" \
 			and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC:
 		_pending_pause = paused
+
+
+func end_speedway_run() -> bool:
+	if not scenario.get("speedway_routes", false) or not _ready or _closing or _failed or _ending_run != null \
+			or not last_view.get("active", false) or last_view.get("authority") != "manual":
+		return false
+	_ending_run = last_view.get("run_id")
+	_pending_end = _ending_run != null
+	_pending_controls.clear()
+	_pending_pause = null
+	return _pending_end
 
 
 func quit() -> void:
@@ -179,6 +197,10 @@ func _process(_delta: float) -> void:
 		return
 	if not _ready or not _command_path.is_empty():
 		return
+	if _pending_end:
+		_pending_end = false
+		_send("/api/stop", {"reason": "Operator ended Cathedral Speedway run"})
+		return
 	if _pending_pause != null:
 		var request := {"paused": _pending_pause}
 		_pending_pause = null
@@ -211,6 +233,12 @@ func _readiness_check() -> void:
 		or state.get("scenario") != scenario_key or state.get("world_hash") != scenario.world_hash
 	):
 		_fail("The local simulator reported a mismatched identity.")
+		return
+	if inspection_only() and (
+		identity.get("launch_available") != false or identity.get("experimental") != true
+		or identity.get("simulation_only") != true or str(identity.get("config_sha256", "")).length() != 64
+	):
+		_fail("The supported Harpy inspection identity was not provided.")
 		return
 	# The local launcher writes the existing API world payload before publishing readiness.
 	# This transfers the 27 MB world once without delaying the live snapshot connection.
@@ -251,6 +279,12 @@ func _poll_views(now: int) -> void:
 	if truth.get("variant") != scenario.aircraft or world.get("displayed_world_sha256") != scenario.world_hash:
 		_fail("The VTX simulator changed the selected aircraft or world.")
 		return
+	if inspection_only() and (
+		value.get("mode") != "preview" or value.get("active") != false
+		or truth.get("simulation_only") != true or truth.get("config_sha256") != runtime_identity.get("config_sha256")
+	):
+		_fail("The Harpy inspection received an unexpected aircraft state.")
+		return
 	_last_snapshot_msec = now
 	if value.get("run_id") != last_view.get("run_id"):
 		_pending_controls.clear()
@@ -258,6 +292,9 @@ func _poll_views(now: int) -> void:
 		_submitted_controls.clear()
 		_submitted_run = null
 		_field_apply_times.clear()
+	if not value.get("active", false) or value.get("run_id") != _ending_run:
+		_ending_run = null
+		_pending_end = false
 	if value.get("authority") != "manual" or value.get("mode") != "live":
 		_pending_pause = null
 	last_view = value

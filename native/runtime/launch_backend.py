@@ -56,22 +56,11 @@ def serve(root, session, parent_pid, scenario_key, scenario):
     os.environ["VTX_CLOUD_ACCESS_TOKEN"] = access_token
 
     import uvicorn
-    from vtx import live_server as simulator
-
     parent = WindowsParent(parent_pid)
-    candidate_lifespan = simulator.app.router.lifespan_context
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as listener:
             listener.bind(("127.0.0.1", 0))
             port = listener.getsockname()[1]
-            server = uvicorn.Server(uvicorn.Config(
-                simulator.app,
-                host="127.0.0.1",
-                port=port,
-                access_log=False,
-                use_colors=False,
-                timeout_graceful_shutdown=5,
-            ))
 
             async def watch_parent():
                 while parent.is_running() and not (session / "stop-server.flag").exists():
@@ -79,20 +68,9 @@ def serve(root, session, parent_pid, scenario_key, scenario):
                 server.should_exit = True
 
             @asynccontextmanager
-            async def native_lifespan(app):
-                simulator.get_lab()
-                preview = {
-                    "airframe_variant": scenario["aircraft"],
-                    "environment": scenario["environment"],
-                    "start_configuration": scenario["start_configuration"],
-                }
-                if scenario_key != "standard":
-                    preview["departure_heading_deg"] = scenario["start_heading_deg"]
-                await simulator.model_preview(preview)
-                identity = await simulator.identity()
+            async def publish_readiness(identity, world):
                 if identity.get("variant") != scenario["aircraft"] or identity.get("verified") is not True:
                     raise ValueError("The selected aircraft failed the candidate identity checks.")
-                world = await simulator.world()
                 if (
                     world.get("id") != scenario["environment"]
                     or world.get("version") != scenario["version"]
@@ -101,24 +79,68 @@ def serve(root, session, parent_pid, scenario_key, scenario):
                     raise ValueError("The runtime did not load the reviewed scenario world.")
                 if not parent.is_running() or (session / "stop-server.flag").exists():
                     raise RuntimeError("The native game closed during startup.")
-                async with candidate_lifespan(app):
-                    watcher = asyncio.create_task(watch_parent())
-                    try:
-                        write_json(session / "initial-world.json", world)
-                        write_json(session / "ready.json", {
-                            "pid": os.getpid(),
-                            "port": port,
-                            "token": access_token,
-                            "identity": identity,
-                            "scenario": scenario_key,
-                            "world_hash": scenario["world_hash"],
-                        })
-                        yield
-                    finally:
-                        watcher.cancel()
-                        await asyncio.gather(watcher, return_exceptions=True)
+                watcher = asyncio.create_task(watch_parent())
+                try:
+                    write_json(session / "initial-world.json", world)
+                    write_json(session / "ready.json", {
+                        "pid": os.getpid(),
+                        "port": port,
+                        "token": access_token,
+                        "identity": identity,
+                        "scenario": scenario_key,
+                        "world_hash": scenario["world_hash"],
+                    })
+                    yield
+                finally:
+                    watcher.cancel()
+                    await asyncio.gather(watcher, return_exceptions=True)
 
-            simulator.app.router.lifespan_context = native_lifespan
+            if scenario.get("inspection_only"):
+                from cirque_session import CirquePreview, create_app
+                from vtx.world import make_world
+
+                preview = CirquePreview(make_world(scenario["environment"]), scenario["world_hash"])
+
+                @asynccontextmanager
+                async def native_preview(_app):
+                    async with publish_readiness(preview.identity, preview.world):
+                        yield
+
+                app = create_app(preview, access_token, native_preview)
+            else:
+                from vtx import live_server as simulator
+
+                app = simulator.app
+                candidate_lifespan = app.router.lifespan_context
+
+                @asynccontextmanager
+                async def native_lifespan(app):
+                    simulator.get_lab()
+                    request = {
+                        "airframe_variant": scenario["aircraft"],
+                        "environment": scenario["environment"],
+                        "start_configuration": scenario["start_configuration"],
+                    }
+                    if scenario_key != "standard":
+                        request["departure_heading_deg"] = scenario["start_heading_deg"]
+                    if "departure" in scenario:
+                        request["departure"] = scenario["departure"]
+                    await simulator.model_preview(request)
+                    identity = await simulator.identity()
+                    world = await simulator.world()
+                    async with candidate_lifespan(app), publish_readiness(identity, world):
+                        yield
+
+                app.router.lifespan_context = native_lifespan
+
+            server = uvicorn.Server(uvicorn.Config(
+                app,
+                host="127.0.0.1",
+                port=port,
+                access_log=False,
+                use_colors=False,
+                timeout_graceful_shutdown=5,
+            ))
             server.run(sockets=[listener])
             if not server.started:
                 raise RuntimeError("The local simulator failed to start. See backend.log.")

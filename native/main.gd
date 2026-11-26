@@ -5,6 +5,8 @@ const WorldView = preload("res://world/meridian_world.gd")
 const AircraftView = preload("res://flight/phantom_view.gd")
 const FlightInput = preload("res://flight/flight_input.gd")
 const FlightActions = preload("res://flight/flight_actions.gd")
+const HarpyView = preload("res://flight/harpy_view.gd")
+const SpeedwayRouteMap = preload("res://world/speedway_route_map.gd")
 const AdvancedGraphics = preload("res://graphics/advanced_graphics.gd")
 const GraphicsSettings = preload("res://graphics/graphics_settings.gd")
 const CockpitRadio = preload("res://radio/cockpit_radio.gd")
@@ -143,6 +145,14 @@ var capture_action := ""
 var help_device := GUIDE_KEYBOARD
 var expanded_cockpit := false
 var scene_quality := "high"
+var speedway_button: Button
+var speedway_end_button: Button
+var speedway_panel: PanelContainer
+var speedway_picker: OptionButton
+var speedway_map: SpeedwayRouteMap
+var speedway_route: Dictionary = {}
+var speedway_ending := false
+var speedway_dawn := false
 
 
 func _ready() -> void:
@@ -161,6 +171,8 @@ func _ready() -> void:
 			screenshot_path = arg.trim_prefix("--screenshot=")
 		elif arg.begins_with("--scenario="):
 			scenario = arg.trim_prefix("--scenario=")
+		elif arg == "--speedway-dawn":
+			speedway_dawn = true
 		elif arg == "--meridian-benchmark":
 			benchmark_requested = true
 		elif arg.begins_with("--meridian-benchmark="):
@@ -176,7 +188,11 @@ func _ready() -> void:
 			benchmark_vsync = false
 		elif arg.begins_with("--graphics-receipt="):
 			benchmark_receipt_path = arg.trim_prefix("--graphics-receipt=")
-	bridge.select_scenario(scenario)
+	bridge.select_scenario("standard" if benchmark_requested else scenario)
+	if bridge.inspection_only():
+		aircraft.free()
+		aircraft = HarpyView.new()
+		camera_mode = ORBIT_CAMERA
 	if not benchmark_requested and not verify_only:
 		if AdvancedGraphics.apply_saved_adapter():
 			get_tree().quit()
@@ -196,6 +212,10 @@ func _ready() -> void:
 	camera.position = Vector3(-3830.0, 24.0, 66.0)
 	camera.look_at(Vector3(-3885.0, 3.0, 0.0), Vector3.UP)
 	create_hud()
+	if bridge.inspection_only():
+		pause_button.hide()
+		pitch_row.hide()
+		pad_status.hide()
 	if benchmark_requested:
 		if benchmark_use_profile:
 			GraphicsSettings.apply(get_viewport(), appearance)
@@ -264,6 +284,8 @@ func create_hud() -> void:
 	pause_button.disabled = true
 	pause_button.pressed.connect(toggle_pause)
 	header_row.add_child(pause_button)
+	if bridge.scenario.get("speedway_routes", false) and not verify_only:
+		create_speedway_picker(hud, header_row)
 
 	footer_panel = PanelContainer.new()
 	hud.add_child(footer_panel)
@@ -318,6 +340,81 @@ func create_hud() -> void:
 			configuration.text = "Warm-up and measured repeat"
 			pad_status.hide()
 	fit_controls_panel.call_deferred()
+
+
+func create_speedway_picker(hud: CanvasLayer, header: HBoxContainer) -> void:
+	speedway_end_button = Button.new()
+	speedway_end_button.focus_mode = Control.FOCUS_NONE
+	speedway_end_button.text = "End run"
+	speedway_end_button.tooltip_text = "Finish recording this run and return to route selection."
+	speedway_end_button.hide()
+	speedway_end_button.pressed.connect(end_speedway_run)
+	header.add_child(speedway_end_button)
+	speedway_button = Button.new()
+	speedway_button.focus_mode = Control.FOCUS_NONE
+	speedway_button.text = "Speedway map"
+	speedway_button.disabled = true
+	speedway_button.pressed.connect(func() -> void: speedway_panel.visible = not speedway_panel.visible)
+	header.add_child(speedway_button)
+	speedway_panel = PanelContainer.new()
+	hud.add_child(speedway_panel)
+	speedway_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	speedway_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	speedway_panel.offset_right = -22.0
+	speedway_panel.offset_top = 83.0
+	speedway_panel.add_theme_stylebox_override("panel", tray_style())
+	var contents := VBoxContainer.new()
+	contents.add_theme_constant_override("separation", 8)
+	speedway_panel.add_child(contents)
+	speedway_picker = OptionButton.new()
+	speedway_picker.focus_mode = Control.FOCUS_NONE
+	speedway_picker.item_selected.connect(select_speedway_route)
+	contents.add_child(speedway_picker)
+	speedway_map = SpeedwayRouteMap.new()
+	contents.add_child(speedway_map)
+	speedway_panel.hide()
+
+
+func load_speedway_routes() -> void:
+	if not is_instance_valid(speedway_picker):
+		return
+	var survey: Dictionary = world_data.get("vaderland", {})
+	var course: Dictionary = survey.get("cathedral_speedway", {})
+	var routes: Array[Dictionary] = []
+	var default_index := 0
+	for route: Dictionary in course.get("routes", []):
+		if route.get("points", []).size() >= 2:
+			routes.append(route)
+		if not route.get("startable", false) or route.get("start", []).size() != 2 \
+				or route.get("destination", []).size() != 2 or not route.has("heading_deg"):
+			continue
+		var label := str(route.get("name", "Route"))
+		if route.get("id") == "jump-stage":
+			label += " (experimental)"
+		var index := speedway_picker.item_count
+		speedway_picker.add_item(label)
+		speedway_picker.set_item_metadata(index, route)
+		if route.get("id") == bridge.scenario.get("route_id"):
+			default_index = index
+	speedway_map.configure(routes, survey.get("routes", []))
+	if speedway_picker.item_count > 0:
+		speedway_picker.select(default_index)
+		select_speedway_route(default_index)
+		speedway_button.disabled = false
+		speedway_panel.show()
+
+
+func select_speedway_route(index: int) -> void:
+	var route: Variant = speedway_picker.get_item_metadata(index)
+	speedway_route = route if route is Dictionary else {}
+	speedway_map.select(str(speedway_route.get("id", "")))
+
+
+func end_speedway_run() -> void:
+	if bridge.end_speedway_run():
+		speedway_ending = true
+		speedway_end_button.disabled = true
+		pause_button.disabled = true
 
 
 func make_pitch_slider(controls: VBoxContainer) -> void:
@@ -771,13 +868,15 @@ func on_world(payload: Dictionary) -> void:
 
 
 func build_world() -> void:
-	world_ready = world.build(world_data, not verify_only)
+	var light := &"dawn" if bridge.scenario.get("speedway_routes", false) and speedway_dawn else &"dusk"
+	world_ready = world.build(world_data, not verify_only, light)
 	if not world_ready:
 		on_fault("The native terrain and city could not be built")
 		return
 	if is_instance_valid(graphics_panel):
 		graphics_panel.set_active_appearance(world.detailed_city, expanded_cockpit)
 	apply_scene_quality(scene_quality)
+	load_speedway_routes()
 	status.text = "Waiting for the first aircraft pose"
 
 
@@ -810,9 +909,16 @@ func on_view(view: Dictionary) -> void:
 	if is_active:
 		starting = false
 	if flight_ready and not verify_only:
-		start_button.disabled = is_active or starting
+		start_button.disabled = bridge.inspection_only() or is_active or starting
 		pause_button.disabled = not is_active
 		pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
+		if is_instance_valid(speedway_picker):
+			speedway_picker.disabled = is_active or starting
+			if not is_active:
+				speedway_ending = false
+			speedway_end_button.visible = is_active
+			speedway_end_button.disabled = speedway_ending
+			pause_button.disabled = not is_active or speedway_ending
 
 
 func sync_power(command: Dictionary, changed_run: bool) -> void:
@@ -838,20 +944,23 @@ func _process(delta: float) -> void:
 	if latest.is_empty() or closing:
 		return
 	aircraft.update_from_view(latest, delta)
+	if is_instance_valid(speedway_map) and aircraft.pose_ready:
+		speedway_map.track_player(aircraft.global_position, aircraft.global_basis.x)
 	if world_ready:
 		world.set_simulation_time(float(latest.get("scenery_time_s", 0.0)))
 	update_camera(delta)
 	update_hud()
 	if world_ready and aircraft.pose_ready and aircraft.articulation_ready and not flight_ready:
 		var truth: Dictionary = latest.get("rendering_truth", {})
-		if truth.get("variant") != "phantom-a10d" or truth.get("config_sha256") != AIRCRAFT_CONFIG:
-			on_fault("The first native pose differs from the approved Phantom A10-D")
+		var config: Variant = bridge.runtime_identity.get("config_sha256") if bridge.inspection_only() else AIRCRAFT_CONFIG
+		if truth.get("variant") != bridge.scenario.aircraft or truth.get("config_sha256") != config:
+			on_fault("The first native pose differs from the reviewed aircraft")
 			return
 		flight_ready = true
-		start_button.disabled = verify_only
+		start_button.disabled = verify_only or bridge.inspection_only()
 	if flight_ready and verify_only and not receipt_armed:
 		ready_frame_count += 1
-		if ready_frame_count == 8 and not control_smoke:
+		if ready_frame_count == 8 and not control_smoke and bridge.scenario_key == "standard":
 			camera_mode = 2
 		if ready_frame_count >= 22:
 			readiness_test()
@@ -876,15 +985,15 @@ func update_camera(delta: float) -> void:
 	if forward.length_squared() < 0.1:
 		forward = Vector3.RIGHT
 	if camera_mode == ORBIT_CAMERA:
-		orbit_azimuth = atan2(forward.z, forward.x) + deg_to_rad(155.0)
+		orbit_azimuth = atan2(forward.z, forward.x) + deg_to_rad(-48.0 if bridge.inspection_only() else 155.0)
 		orbit_elevation = deg_to_rad(16.0)
-		orbit_distance = ORBIT_START_DISTANCE
+		orbit_distance = 4.8 if bridge.inspection_only() else ORBIT_START_DISTANCE
 		orbit_initialised = true
 		update_orbit_camera(target)
 		return
 	if camera_mode == 1:
 		chase_initialised = false
-		camera.position = target + forward * 2.4 + Vector3.UP * 2.1
+		camera.position = target + forward * (0.28 if bridge.inspection_only() else 2.4) + Vector3.UP * (0.62 if bridge.inspection_only() else 2.1)
 		camera.look_at(camera.position + forward * 60.0, Vector3.UP)
 		return
 	if camera_mode == 2:
@@ -908,8 +1017,13 @@ func update_camera(delta: float) -> void:
 	# Anchor the eye and aim together so vertical motion cannot pitch the horizon.
 	var chase_forward := Vector3(cos(chase_heading), 0.0, sin(chase_heading))
 	var chase_right := chase_forward.cross(Vector3.UP)
-	camera.position = chase_anchor - chase_forward * 45.0 + chase_right * 10.0 + Vector3.UP * 17.0
-	camera.look_at(chase_anchor + chase_forward * 13.0 + Vector3.UP * 1.1, Vector3.UP)
+	if bridge.scenario.get("start_configuration") == "road" and latest.get("active", false):
+		camera.position = chase_anchor - chase_forward * 13.0 + chase_right * 1.5 + Vector3.UP * 2.75
+		camera.position.y = maxf(camera.position.y, world.terrain_height_at(camera.position) + 0.55)
+		camera.look_at(chase_anchor + chase_forward * 11.0 + Vector3.UP * 0.8, Vector3.UP)
+	else:
+		camera.position = chase_anchor - chase_forward * 45.0 + chase_right * 10.0 + Vector3.UP * 17.0
+		camera.look_at(chase_anchor + chase_forward * 13.0 + Vector3.UP * 1.1, Vector3.UP)
 
 
 func update_orbit_camera(target: Vector3) -> void:
@@ -939,6 +1053,14 @@ func set_camera_mode(mode: int) -> void:
 func update_hud() -> void:
 	if not world_ready:
 		return
+	if bridge.inspection_only():
+		var truth: Dictionary = latest.get("rendering_truth", {})
+		if flight_ready:
+			status.text = "Harpy inspection only"
+			status.modulate = ACCENT
+		instruments.text = "Northwest Cirque  ·  %.1f m" % float(latest.get("observation", {}).get("baro_m", 0.0))
+		configuration.text = "Supported on the ledge" if truth.get("supported", false) else "Waiting for supported pose"
+		return
 	update_pitch_slider()
 	update_yaw_trim()
 	var obs: Dictionary = latest.get("observation", {})
@@ -955,6 +1077,16 @@ func update_hud() -> void:
 	instruments.text = "ALT  %.1f m     AIRSPEED  %.1f m/s     V/S  %+.1f m/s     LIFT COLLECTIVE  %.0f%%     FORWARD BOOST  %.0f%%     WHEEL DRIVE  %s" % [
 		alt, speed, vertical, lift * 100.0, (float(pair[0]) + float(pair[1])) * 50.0, "ON" if driving else "OFF"
 	]
+	if bridge.scenario.get("start_configuration") == "road" and latest.get("active", false) and velocity.size() >= 2:
+		var ground_speed := Vector2(float(velocity[0]), float(velocity[1])).length() * 3.6
+		var route_name := str(speedway_route.get("name", bridge.scenario.title))
+		instruments.text = "%s     GROUND SPEED  %.0f km/h     WHEEL DRIVE  %s     BOOST  %.0f%%" % [
+			route_name, ground_speed, "ON" if driving else "OFF", (float(pair[0]) + float(pair[1])) * 50.0]
+		var timing: Dictionary = latest.get("course_timing", {}).get(route_name, {})
+		if timing.get("start") != null:
+			instruments.text += "     LAP %.2f s" % (float(obs.get("t_s", 0.0)) - float(timing["start"]))
+		if timing.get("best") != null:
+			instruments.text += "     BEST %.2f s" % float(timing["best"])
 	var leg_demand: Array = command.get("leg_extension_m", [])
 	var leg_actual: Array = obs.get("leg_extension_m", [])
 	var gear_text := "Landing legs   —"
@@ -1007,12 +1139,14 @@ func update_hud() -> void:
 
 
 func start_flight(from_pad := false) -> void:
-	if not flight_ready or starting or latest.get("active", false):
+	if not flight_ready or starting or bridge.inspection_only() or latest.get("active", false):
 		return
 	starting = true
 	start_pad_id = pilot.pad_id if from_pad and pilot.arm_pad() else -1
 	start_button.disabled = true
-	bridge.start_flight()
+	if is_instance_valid(speedway_picker):
+		speedway_picker.disabled = true
+	bridge.start_flight(speedway_route)
 
 
 func toggle_pause() -> void:
@@ -1077,10 +1211,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		var wheel_scale := pow(0.82, event.factor if event.factor > 0.0 else 1.0)
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				orbit_distance = maxf(ORBIT_MIN_DISTANCE, orbit_distance * wheel_scale)
+				orbit_distance = maxf(2.4 if bridge.inspection_only() else ORBIT_MIN_DISTANCE, orbit_distance * wheel_scale)
 				get_viewport().set_input_as_handled()
 			MOUSE_BUTTON_WHEEL_DOWN:
-				orbit_distance = minf(ORBIT_MAX_DISTANCE, orbit_distance / wheel_scale)
+				orbit_distance = minf(12.0 if bridge.inspection_only() else ORBIT_MAX_DISTANCE, orbit_distance / wheel_scale)
 				get_viewport().set_input_as_handled()
 
 
@@ -1137,6 +1271,9 @@ func on_focus_lost() -> void:
 
 
 func readiness_test() -> void:
+	if control_smoke and bridge.inspection_only():
+		write_receipt(false, "Flight controls are unavailable in inspection mode")
+		return
 	if control_smoke:
 		if not latest.get("active", false):
 			start_flight()
@@ -1178,7 +1315,17 @@ func write_receipt(passed: bool, detail: String) -> void:
 		"world_version": world_data.get("version"),
 		"world_stats": world.stats,
 		"active": bool(latest.get("active", false)),
-		"position_m": truth.get("body_poses", {}).get("airframe", {}).get("position", []),
+		"position_m": truth.get("position_enu_m", truth.get("body_poses", {}).get("airframe", {}).get("position", [])),
+		"start_configuration": latest.get("start_configuration"),
+		"departure_heading_deg": latest.get("departure_heading_deg"),
+		"view_mode": latest.get("mode"),
+		"run_id": latest.get("run_id"),
+		"inspection_only": bridge.inspection_only(),
+		"supported": truth.get("supported"),
+		"support_count": truth.get("support_count"),
+		"capabilities": truth.get("capabilities", {}),
+		"physics_world_sha256": latest.get("environment", {}).get("physics_world_sha256"),
+		"speedway_default_route_id": bridge.scenario.get("route_id"),
 		"aircraft_config": truth.get("config_sha256"),
 		"aircraft_asset_sha256": aircraft.asset_sha256,
 		"physics_identity": bridge.runtime_identity,

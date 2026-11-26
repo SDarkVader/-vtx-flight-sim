@@ -8,6 +8,14 @@ Run **Run Proving Apron.cmd** and select **Start drive**. The stock Phantom A10-
 
 The verification used stock steering, wheel, booster and brake commands in the offline simulator. Its supported runs covered the complete inversion and standstill on the runout. The measured passes are near the target speed. Treat the first manual drive as a handling test.
 
+## Open Vaderland Playgrounds
+
+**Run Vaderland Playgrounds.cmd** starts at the main airfield in the shared Playgrounds world. It includes Proving Apron, Cathedral Speedway and Northwest Cirque at their surveyed locations. The named course launchers start on the same map. Opening the executable directly still selects the standard Vaderland 33.1 world.
+
+**Run Cathedral Speedway.cmd** parks the Phantom A10-D at the banked oval. Choose a course on the **Speedway map**, then select **Start route**. Use **End run** to save a run and return to the route picker. The oval, dirt circuits, tabletop and recovery or bypass routes use the surveyed local surfaces. The high over-oval jump is experimental and exceeded the stock Phantom's landing contact limit at all five tested speeds. Use the bypass or tabletop for the qualified routes. For a dawn view run `VTX Native Flight.exe -- --scenario=cathedral-speedway --speedway-dawn`.
+
+**Run Cirque Phantom.cmd** parks the stock Phantom A10-D on the 2,177 m ledge, facing the southeast departure. **Run Cirque Harpy Inspection.cmd** opens the experimental Harpy 01 on its own four skids. Harpy inspection has no flight controls. A flight-capable model requires measured wing aerodynamics, installed booster response and axes, and fitted mass properties. The sources and outstanding measurements are in the packaged Harpy reference register.
+
 ## Run the Meridian graphics test
 
 In the Meridian Graphics package, open **Run Meridian Graphics Test.cmd**. It opens the standalone Windows renderer at 1920×1080 and 100% render scale with the Prototype High settings and no software frame cap. The same westbound route runs twice. The first pass warms up the populated city and the second collects draw intervals and viewport rendering timings. Both passes use the fixed chase camera and a recorded Phantom A10-D. No flight inputs are needed. The benchmark exits after writing the receipt to **%LOCALAPPDATA%\VTX Meridian Graphics**. Run with the window visible for a representative desktop comparison.

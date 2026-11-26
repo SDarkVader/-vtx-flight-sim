@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "f688cc2eebf212fec9cfa70cdbaa12771f37fd222fc7fc7f1583cbeef33f1d73",
+  "integrated_runtime_sha256": "d5504104b0e763bff51f6bed29f1251ffd2fdfa1c1006c332685e3c0821d4c76",
   "previous_integrated_runtimes": [
     {
       "sha256": "e861234423ec2110e63f9e27779743fe58baeeb7c3553d88618713e6c150abb7",
@@ -103,6 +103,24 @@
       "superseded": "2026-11-26",
       "reason": "The isolated Proving Apron candidate adds a separate selectable environment. The stock aircraft and Vaderland 33.1 fingerprint are unchanged.",
       "previous_model": "Environment Ultra and its checkpoints remain available at the named commit. The new and old runtimes retain their distinct checkpoint identities."
+    },
+    {
+      "sha256": "f688cc2eebf212fec9cfa70cdbaa12771f37fd222fc7fc7f1583cbeef33f1d73",
+      "commit": "5332e6defa51d3e50af80a0d145b7adaf69ad895",
+      "superseded": "2026-11-26",
+      "reason": "The standalone Proving Apron candidate remains a separate package. Playgrounds combines its geometry with Cathedral Speedway and Northwest Cirque."
+    },
+    {
+      "sha256": "3366d0a5ebb3ffbf06602672f2be2e99d0f7bc7cb582ef50606245cc677e943f",
+      "commit": "2c5c2618e936498adcc30099b8ef1aa7e240ff9a",
+      "superseded": "2026-11-26",
+      "reason": "The separately packaged Cathedral Speedway used its own opt-in world, layered local terrain and material contact boundary."
+    },
+    {
+      "sha256": "9070d2459f0c8a77e32f7f4ebb98b5ec1c6d423e7946e6a1ead8b0bba910dea2",
+      "commit": "b427ca8aeec8a78db58db48a6c2abefab4925b11",
+      "superseded": "2026-11-26",
+      "reason": "The separately packaged Northwest Cirque worlds preserve a stock Phantom start and a read-only, flight-disabled Harpy inspection."
     }
   ],
   "text_dependencies_sha256_lf": {

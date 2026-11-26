@@ -19,7 +19,7 @@ MODEL_SHA256 = "45364301f2950ca57e5b34ac73d29b0abe11471dd82f0fe0e5068da70418a93e
 RICOCHET_COMPONENT_REGISTER = "docs/ricochet/components/components.json"
 RUNTIME_REGISTRY = "inputs/flight_revisions.json"
 GAME_PATHS = (
-    "public", "inputs", "assets", "src/vtx", "docs/phantom", "evidence/source",
+    "public", "inputs", "assets", "src/vtx", "docs/phantom", "docs/harpy", "evidence/source",
     "LICENSE", "VERSION.txt", "experiments/ricochet/rc01_f03/model/RC01_F03_cad_stations.npz",
     "pilot/flight_records/20261103T125202-92636c/PILOT_RECORD.md",
     *("evidence/phantom/" + name for name in (
@@ -95,6 +95,7 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     (game / "BUILD_COMMIT").write_text(revision + "\n", encoding="ascii")
     shutil.copy2(native_source / "runtime" / "launch_backend.py", game / "launch_backend.py")
     shutil.copy2(native_source / "runtime" / "scenarios.json", game / "scenarios.json")
+    shutil.copy2(native_source / "runtime" / "cirque_session.py", game / "cirque_session.py")
     if source_hash(game / "src" / "vtx") != runtime_sha256:
         raise ValueError("Packaged source bytes do not match the verified Windows runtime.")
     for glb in (game / "public" / "assets" / "phantom-a10b-visual.glb",
@@ -129,11 +130,13 @@ game = Path(sys.argv[1])
 sys.path.insert(0, str(game / "src"))
 from vtx.live_server import make_world, world_fingerprint
 
+identities = {}
 for name, scenario in json.loads((game / "scenarios.json").read_text(encoding="utf-8")).items():
-    world = make_world(scenario["environment"])
-    if (world.id, world.version, world_fingerprint(world)) != (
-        scenario["environment"], scenario["version"], scenario["world_hash"]
-    ):
+    environment = scenario["environment"]
+    if environment not in identities:
+        world = make_world(environment)
+        identities[environment] = (world.id, world.version, world_fingerprint(world))
+    if identities[environment] != (environment, scenario["version"], scenario["world_hash"]):
         raise ValueError("The packaged world does not match the pin for " + name)
 """, str(game))
 

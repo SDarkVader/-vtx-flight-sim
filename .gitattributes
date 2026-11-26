@@ -6,6 +6,7 @@
 evidence/source/airframe_ledger_r6.json text eol=crlf
 inputs/aircraft_identity.json text eol=crlf
 inputs/flight_revisions.json text eol=lf
+native/flight/harpy_rig.gd text eol=lf
 src/vtx/proving_loop.py text eol=lf
 inputs/ricochet_profiles/*.json text eol=crlf
 docs/ricochet/components/components.json text eol=crlf
