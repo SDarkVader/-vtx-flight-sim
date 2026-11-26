@@ -31,7 +31,7 @@ export function heldControlToggles(command={},optimisticFields=new Set(),transit
   return result;
 }
 import {parseUtterance,statusReadback,createSpeech,speak} from './voice-pilot.js?v=1';
-import {cockpitTelemetry,wingDeployRequested} from './cockpit-telemetry.js?v=20261124-wing-actions';
+import {cockpitTelemetry,phantomAirbrakeSwitch,wingDeployRequested} from './cockpit-telemetry.js?v=20261126-airbrake';
 import {flapInterlockMessage} from './flap-interlock.js?v=1';
 import {renderReadout} from './phantom-readouts.js?v=1';
 import {createPatchQueue, editArrayCommand} from './phantom-command-queue.js?v=1';
@@ -165,8 +165,11 @@ export function createPhantomPanel({api,toast,canControl=()=>true}){
     toggleCockpitControl(){
       if(cockpitAvailable()){if(engaged)disengage();else engage();}
     },
+    cockpitAirbrake(){
+      return phantomAirbrakeSwitch(lastView?.rendering_truth,optimisticFields.has('airbrake')?cmd.airbrake:undefined);
+    },
     commandFromCockpit(patch){
-      if(cockpitAvailable()&&engaged)queuePatch(patch);
+      return !!(cockpitAvailable()&&engaged&&queuePatch(patch));
     },
     axisFromCockpit(field, value, index){
       if(!cockpitAvailable()||!engaged)return;

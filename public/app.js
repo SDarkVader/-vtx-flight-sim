@@ -18,7 +18,7 @@ import {createSuspensionSchematic,suspensionSchematicDescriptor} from './suspens
 import {knownAircraft, flownEvidence} from './aircraft-selection.js?v=1';
 import {missionDeparture,playgroundDepartures,selectDeparturePreset} from './mission-departure.js?v=20261126-playgrounds';
 import {startupFrameReady} from './startup-visibility.js?v=20261116-start';
-import {cockpitTelemetry,phantomCockpitStates,phantomCockpitSwitches,phantomCockpitAuthority,phantomSystemIndications} from './cockpit-telemetry.js?v=20261124-wing-actions';
+import {cockpitTelemetry,phantomCockpitStates,phantomCockpitSwitches,phantomCockpitAuthority,phantomSystemIndications} from './cockpit-telemetry.js?v=20261126-airbrake';
 import {isCockpitObstruction,setCockpitVisibility} from './cockpit-visibility.js?v=20261117-clear-sight-4';
 import {isArgonRotorHousing} from './argon-cutaway.js?v=3';
 // Vader's Taxis environment (visual only; physics collision comes from world.py).
@@ -52,7 +52,7 @@ import {VEHICLE_MODELS,DEFAULT_VISUAL_MODEL} from './vtx-env/vehicle-registry.js
 import {makeAirportModel} from './vtx-env/airport-models.js?v=2';
 import {airportViewSelection,sceneryPoseAt,sceneryPassengerSeat,sceneryPassengerSight} from './scenery-view.js?v=20261117-traffic-10';
 import {attachAirportEnergyEffects} from './vtx-env/airport-energy-effects.js?v=1';
-import {attachPhantom,updatePhantom,detachPhantomEffects} from './vtx-env/phantom-look.js?v=20261121-measured-wheels';import {createPhantomPanel} from './phantom-controls.js?v=20261124-wing-actions';let phantomRig=null,phantomPanel=null; // Phantom hooks (render + phantom-fbw-1 panel)
+import {attachPhantom,updatePhantom,detachPhantomEffects} from './vtx-env/phantom-look.js?v=20261121-measured-wheels';import {createPhantomPanel} from './phantom-controls.js?v=20261126-airbrake';let phantomRig=null,phantomPanel=null; // Phantom hooks (render + phantom-fbw-1 panel)
 
 const $=id=>document.getElementById(id);
 const phantomMissionNote=document.createElement('p');
@@ -342,6 +342,7 @@ hudOpacity.oninput=()=>{
 };
 const cockpitReadouts=[...phantomCockpitDeck.querySelectorAll('[data-system],[data-flight]')];
 const cockpitSwitches=[...phantomCockpitDeck.querySelectorAll('[data-switch]')].map(button=>({button, action:button.querySelector('[data-action]')}));
+const cockpitAirbrake=cockpitSwitches.find(({button})=>button.dataset.switch==='airbrake');
 const cockpitFlightInputs=[...phantomCockpitDeck.querySelectorAll('[data-axis]')].map(input=>{
   const {axis,axisIndex,unit}=input.dataset;
   const index=axisIndex===undefined?undefined:Number(axisIndex);
@@ -356,8 +357,18 @@ function setCockpitText(field, value){
   if(field.textContent!==value)field.textContent=value;
 }
 cockpitTake.onclick=()=>phantomPanel?.toggleCockpitControl();
+function updateCockpitAirbrake(choice, unavailable){
+  const selected=String(choice?.selected??false);
+  if(cockpitAirbrake.button.getAttribute('aria-pressed')!==selected)cockpitAirbrake.button.setAttribute('aria-pressed',selected);
+  setCockpitText(cockpitAirbrake.action,choice?.label??(unavailable?'Unavailable':''));
+}
 for(const {button} of cockpitSwitches)button.onclick=event=>{
   if(button.dataset.switch==='wings'&&event.detail>1)return;
+  if(button===cockpitAirbrake.button){
+    const choice=phantomPanel?.cockpitAirbrake();
+    if(choice&&phantomPanel.commandFromCockpit(choice.patch))updateCockpitAirbrake(phantomPanel.cockpitAirbrake());
+    return;
+  }
   const choice=displayedSwitches[button.dataset.switch];
   if(choice)phantomPanel?.commandFromCockpit(choice.patch);
 };
@@ -392,9 +403,9 @@ function updatePhantomCockpit(visible, stale, recording){
     for(const {button,action} of cockpitSwitches){
       const name=button.dataset.switch, choice=displayedSwitches[name];
       button.dataset.state=indications[name];
+      if(button===cockpitAirbrake.button)continue;
       button.setAttribute('aria-pressed',String(choice?.selected??false));
-      const unavailable=name==='airbrake'&&!stale&&raw?.phantom&&!raw.phantom.transition_ecu;
-      setCockpitText(action,choice?.label??(unavailable?'Unavailable':''));
+      setCockpitText(action,choice?.label??'');
     }
     for(const {axis,index,actual} of cockpitFlightInputs){
       if(!actual)continue;
@@ -407,6 +418,9 @@ function updatePhantomCockpit(visible, stale, recording){
       setCockpitText(actual,feedback[axis]??'—');
     }
   }
+  const airbrake=stale||recording?null:phantomPanel?.cockpitAirbrake();
+  const livePhantom=view?.rendering_truth?.phantom;
+  updateCockpitAirbrake(airbrake,!stale&&!recording&&livePhantom&&!livePhantom.transition_ecu);
   for(const axis of cockpitFlightInputs){
     const {input,format,feedback}=axis;
     const raw=stale?null:(recording??view?.rendering_truth)?.command?.[axis.axis];
@@ -420,7 +434,8 @@ function updatePhantomCockpit(visible, stale, recording){
     if(valid&&document.activeElement!==input&&Number(input.value)!==value)input.value=value;
   }
   for(const {button} of cockpitSwitches){
-    const disabled=!authority.canCommand||!displayedSwitches[button.dataset.switch];
+    const choice=button===cockpitAirbrake.button?airbrake:displayedSwitches[button.dataset.switch];
+    const disabled=!authority.canCommand||!choice;
     if(button.disabled!==disabled)button.disabled=disabled;
   }
 }

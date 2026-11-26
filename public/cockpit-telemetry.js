@@ -41,6 +41,15 @@ export function wingDeployRequested(command, measured) {
   return null;
 }
 
+export function phantomAirbrakeSwitch(truth = {}, requested) {
+  const ecu = truth?.phantom?.transition_ecu;
+  if (!ecu) return null;
+  const state = requested ?? truth.command?.airbrake ?? ecu.airbrake;
+  if (state === 'on') return {label:'Release', selected:true, patch:{airbrake:'off'}};
+  if (state === 'off') return {label:'Engage', selected:false, patch:{airbrake:'on'}};
+  return null;
+}
+
 export function phantomCockpitSwitches(truth = {}) {
   const command = truth.command ?? {};
   const four = value => Array.isArray(value) && value.length === 4 && value.every(Number.isFinite);
@@ -50,7 +59,6 @@ export function phantomCockpitSwitches(truth = {}) {
   const legs = command.leg_extension_m;
   const brake = command.brake;
   const wings = wingDeployRequested(command.wing, truth.phantom?.wing_state);
-  const airbrake = truth.phantom?.transition_ecu && (command.airbrake ?? truth.phantom.transition_ecu.airbrake);
   return {
     brakes: four(brake) ? brake.some(value => value > 0)
       ? group('brake', 'Release', 0) : group('brake', 'Apply', 1) : null,
@@ -62,8 +70,7 @@ export function phantomCockpitSwitches(truth = {}) {
       : wings === false ? single('wing', 'Deploy', 'deploy', false) : null,
     canards: command.canard_fold === 'deployed' ? single('canard_fold', 'Fold', 'folded', true)
       : command.canard_fold === 'folded' ? single('canard_fold', 'Deploy', 'deployed', false) : null,
-    airbrake: airbrake === 'on' ? single('airbrake', 'Release', 'off', true)
-      : airbrake === 'off' ? single('airbrake', 'Engage', 'on', false) : null,
+    airbrake: phantomAirbrakeSwitch(truth),
   };
 }
 

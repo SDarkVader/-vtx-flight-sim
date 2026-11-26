@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 const source=await readFile(new URL('../public/cockpit-telemetry.js',import.meta.url));
-const {cockpitTelemetry,phantomCockpitStates,phantomCockpitAuthority,phantomCockpitSwitches,phantomSystemIndications}=await import('data:text/javascript;base64,'+source.toString('base64'));
+const {cockpitTelemetry,phantomCockpitStates,phantomCockpitAuthority,phantomCockpitSwitches,phantomAirbrakeSwitch,phantomSystemIndications}=await import('data:text/javascript;base64,'+source.toString('base64'));
 
 test('Phantom instruments use live sensor readings and ground reference',()=>{
   assert.deepEqual(cockpitTelemetry({radar_altimeter_m:2.5,radar_altimeter_ground_reference_m:1.5,
@@ -69,6 +69,14 @@ test('selected switch positions remain distinct from measured indications',()=>{
   assert.equal(lights.wings,'active');
   assert.equal(lights.brakes,'inactive');
   assert.equal(lights.airbrake,'inactive');
+});
+
+test('a queued air-brake command defines the next click while telemetry catches up',()=>{
+  const truth={command:{airbrake:'off'},phantom:{transition_ecu:{airbrake:'off'}}};
+  assert.deepEqual(phantomAirbrakeSwitch(truth),{label:'Engage',selected:false,patch:{airbrake:'on'}});
+  assert.deepEqual(phantomAirbrakeSwitch(truth,'on'),{label:'Release',selected:true,patch:{airbrake:'off'}});
+  assert.equal(phantomCockpitStates({},truth).airbrake,'Off');
+  assert.equal(phantomAirbrakeSwitch({command:{airbrake:'off'}},'on'),null);
 });
 test('the flight deck offers the correct first wing command for a neutral start',()=>{
   const truth={command:{wing:'hold'},phantom:{wing_state:{left:'stowed',right:'stowed'}}};
