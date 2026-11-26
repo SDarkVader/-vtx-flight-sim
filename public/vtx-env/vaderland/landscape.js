@@ -347,7 +347,9 @@ void main(){
       }
       float district=smoothstep(.07,.54,occupied)*(.80+.14*patchA);
       #ifdef MERIDIAN_COURTS
-      if(occupied>.08){
+      vec2 fromEdge=min(p.xy-meridianCourtBounds.xy,meridianCourtBounds.xy+meridianCourtBounds.zw-p.xy);
+      float cityCourts=smoothstep(0.,110.,min(fromEdge.x,fromEdge.y));
+      if(occupied>.08&&cityCourts>.0){
         vec3 places=courtFieldAt(p.xy);
         float developed=max(places.r,places.b*.79);
         float nearWall=places.g;
@@ -363,7 +365,10 @@ void main(){
         vec3 courts=mix(parkMaterial,pavingMaterial,hardscape);
         vec3 duskCourts=courts*(vec3(.43,.49,.53)+hardscape*vec3(.23,.12,.041)*(1.-.68*nearWall));
         float imprint=smoothstep(.08,.46,occupied)*(.66+.32*developed);
-        floorLight=mix(floorLight,mix(courts,duskCourts,night)*shade,imprint);
+        vec3 dressed=mix(floorLight,mix(courts,duskCourts,night)*shade,imprint);
+        floorLight=cityCourts<1.?mix(mix(floorLight,blocks*mix(vec3(1.),nightLift,night),district),dressed,cityCourts):dressed;
+      }else{
+        floorLight=mix(floorLight,blocks*mix(vec3(1.),nightLift,night),district);
       }
       #else
       floorLight=mix(floorLight,blocks*mix(vec3(1.),nightLift,night),district);
