@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {controlDesk,architecturalLights} from './station.js';
 import {buildCourseFurniture} from './course.js';
 import {architecturalMetal,wallPerimeter} from './city-facades.js';
+import {clipOfficeInterior} from './office-liner-clipping.js';
 import {GLTFLoader} from '../../vendor/GLTFLoader.js';
 import {loadPinnedGltf} from '../../visual-identity.js';
 
@@ -146,44 +147,20 @@ const officeInteriorSpans=new Set([
   'records-glass--338.84','records-end-wall','annex-fold--1-1','annex-fold--1-0',
 ]);
 
-function officePreviewMaterial(material,preview){
-  const masked=material.clone();
-  const declaration='uniform vec4 officePreview;\n';
-  const clip=position=>`
-    vec3 officeDelta=${position}-officePreview.xyz;
-    if(officePreview.w>.5&&abs(officeDelta.x)<28.8&&dot(officeDelta.yz,officeDelta.yz)<220.671025)discard;
-  `;
-  if(masked.isShaderMaterial){
-    masked.uniforms={...material.uniforms,officePreview:preview};
-    masked.fragmentShader=declaration+material.fragmentShader.replace(/void main\s*\(\s*\)\s*\{/,
-      match=>match+clip('p'));
-  }else{
-    const cacheKey=material.customProgramCacheKey();
-    masked.customProgramCacheKey=()=>cacheKey+'/office-preview-mask';
-    masked.onBeforeRender=()=>{
-      if(masked.envMap!==material.envMap){
-        masked.envMap=material.envMap;
-        masked.needsUpdate=true;
-      }
-      if(material.envMap)masked.envMapIntensity=material.envMapIntensity;
-    };
-    masked.onBeforeCompile=(shader,renderer)=>{
-      material.onBeforeCompile(shader,renderer);
-      shader.uniforms.officePreview=preview;
-      const varying='varying vec3 officeWorldPosition;\n';
-      shader.vertexShader=varying+shader.vertexShader.replace('#include <begin_vertex>',
-        '#include <begin_vertex>\nofficeWorldPosition=(modelMatrix*vec4(transformed,1.)).xyz;');
-      shader.fragmentShader=declaration+varying+shader.fragmentShader.replace('#include <clipping_planes_fragment>',
-        '#include <clipping_planes_fragment>'+clip('officeWorldPosition'));
-    };
-  }
-  return masked;
+function geometryForBatch(batch){
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(batch.xyz,3));
+  if(batch.civicWall)g.setAttribute('wrappedCivicWall',new THREE.Float32BufferAttribute(batch.civicWall,4));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(batch.uv,2));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(batch.normals,3));
+  g.computeBoundingSphere();
+  return g;
 }
 
-export function district(group,w,uniforms,common,optics,officePreview){
+export function district(group,w,uniforms,common,optics,officeCenter){
   const root=new THREE.Group();root.name='Meridian departments';group.add(root);
   const config=w.vaderland.operations,plaza=w.vaderland.civic_district,frames=new Map(),mats=new Map(),batches=new Map();
   const fixed=new THREE.Group();root.add(fixed);
+  const officeMeshes=[];
   function moving(spec){
     if(!spec)return fixed;
     if(!frames.has(spec.name)){
@@ -192,13 +169,8 @@ export function district(group,w,uniforms,common,optics,officePreview){
     }
     return frames.get(spec.name).node;
   }
-  function material(skin,iris,officeSpan=false){
+  function material(skin,iris){
     const key=iris?'iris/'+skin:skin;
-    if(officeSpan){
-      const maskedKey='office/'+key;
-      if(!mats.has(maskedKey))mats.set(maskedKey,officePreviewMaterial(material(skin,iris),officePreview));
-      return mats.get(maskedKey);
-    }
     if(mats.has(key))return mats.get(key);
     const metalSkin = ({parallaxAlloy:'city17titanium',parallaxBronze:'city17brass'})[skin] ?? skin;
     const physical=architecturalMetal(metalSkin,uniforms,common)??optics?.material(skin,iris);if(physical){mats.set(key,physical);return physical;}
@@ -311,7 +283,7 @@ export function district(group,w,uniforms,common,optics,officePreview){
     // The earlier terminal lives in its own editable Blender asset.
     if(!o.id.startsWith('pickup-canopy-') && (o.id.startsWith('terminal-wing-')||['airport-rotunda','rotunda','tower-','signal-tower','arrivals-'].some(pre=>o.id.startsWith(pre))))continue;
     const iris=!!optics&&o.id.startsWith('iris-')&&['blacksteel','crestgold','crestsilver','blade','sandstone'].includes(o.skin);
-    const officeSpan=!!officePreview&&officeInteriorSpans.has(o.id);
+    const officeSpan=!!officeCenter&&officeInteriorSpans.has(o.id);
     const parent=moving(o.motion),id=(o.motion?.name??'fixed')+'/'+(officeSpan?'office/':'')+(iris?'iris/':'')+o.skin;
     if(!batches.has(id))batches.set(id,{parent,skin:o.skin,iris,officeSpan,xyz:[],uv:[],normals:[],spans:[],
       civicWall:wrappedCivicSkins.has(o.skin)?[]:null});
@@ -347,11 +319,12 @@ export function district(group,w,uniforms,common,optics,officePreview){
     batch.spans.push({end:batch.xyz.length/9,id:o.id});
   }
   for(const b of batches.values()){
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.xyz,3));
-    if(b.civicWall)g.setAttribute('wrappedCivicWall',new THREE.Float32BufferAttribute(b.civicWall,4));
-    g.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
-    g.setAttribute('normal',new THREE.Float32BufferAttribute(b.normals,3));g.computeBoundingSphere();
-    const n=new THREE.Mesh(g,material(b.skin,b.iris,b.officeSpan));n.name='Meridian '+b.skin;n.userData.surveySpans=b.spans;b.parent.add(n);
+    const g=geometryForBatch(b);
+    const n=new THREE.Mesh(g,material(b.skin,b.iris));n.name='Meridian '+b.skin;n.userData.surveySpans=b.spans;b.parent.add(n);
+    if(b.officeSpan){
+      const room=clipOfficeInterior(b,officeCenter);
+      officeMeshes.push({n,original:g,trimmed:geometryForBatch(room),spans:b.spans,trimmedSpans:room.spans});
+    }
     if(b.skin==='blade'&&!optics){
       const rim=new THREE.LineSegments(new THREE.EdgesGeometry(g,12),new THREE.LineBasicMaterial({color:0xb3a489}));
       b.parent.add(rim);
@@ -516,5 +489,14 @@ export function district(group,w,uniforms,common,optics,officePreview){
       node.rotation.order='ZYX';node.rotation.z=yaw;node.rotation.x=s.swing_rad*Math.sin(s.strides*angle);
     }
   }
-  return {ready,update};
+  function setOfficePreview(active){
+    for(const {n,original,trimmed,spans,trimmedSpans} of officeMeshes){
+      n.geometry=active?trimmed:original;
+      n.userData.surveySpans=active?trimmedSpans:spans;
+    }
+  }
+  function dispose(){
+    for(const {original,trimmed} of officeMeshes){original.dispose();trimmed.dispose();}
+  }
+  return {ready,update,setOfficePreview,dispose};
 }

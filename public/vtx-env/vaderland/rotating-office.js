@@ -102,7 +102,6 @@ export function buildRotatingOffice(group,{center,seed,makeArthur,pilot=false}) 
   root.name="Arthur's rotating office";
   root.position.fromArray(center);
   group.add(root);
-  const previewMask={value:new THREE.Vector4(...center,0)};
 
   const rotor=new THREE.Group();
   rotor.name='Furnished shell on the longitudinal axle';
@@ -134,10 +133,8 @@ export function buildRotatingOffice(group,{center,seed,makeArthur,pilot=false}) 
   return {
     root,
     ready,
-    previewMask,
     update(camera,seconds,pilotState) {
       root.visible=loaded&&camera.position.distanceToSquared(root.position)<245**2;
-      previewMask.value.w=root.visible?1:0;
       rotor.rotation.x=pilotState?.room_angle_rad??officeRotation(seconds);
       if(root.visible)routine?.update(seconds);
       if(pilot){

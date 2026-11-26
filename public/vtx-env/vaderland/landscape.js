@@ -1521,7 +1521,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
   const officeCenter=w.vaderland.operations?.annex?.center;
   const rotatingOffice=officeCenter&&options.rotatingOffice
     ?buildRotatingOffice(group,{...options.rotatingOffice,center:officeCenter,seed:w.seed}):null;
-  const departments=w.vaderland.operations?district(group,w,uniforms,common,optics,rotatingOffice?.previewMask):null;
+  const departments=w.vaderland.operations?district(group,w,uniforms,common,optics,rotatingOffice?officeCenter:null):null;
   const reliefFile=w.vaderland.quarter?'relief-market.png':w.vaderland.speedway?'relief-velocity.png':w.vaderland.civic_district?'relief-civic.png':w.vaderland.arrivals?'relief-arrivals.png':w.vaderland.landing?'relief-landing.png':w.vaderland.airfield?'relief-airport.png':({'1':'relief-light.png','2':'relief-city.png','3':'relief-routes.png','4':'relief-final.png',
     '5':'relief-meridian.png','6':'relief-falls.png'})[w.version]??'relief-gallery.png';
   const cityReflections=w.vaderland.city_lights?Promise.all(['Day','Night'].map(mode=>{
@@ -1722,6 +1722,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
     alpine?.update();
     room?.update(physicsTime);
     rotatingOffice?.update(cam,physicsTime,officePilotState);
+    if(rotatingOffice)departments?.setOfficePreview(rotatingOffice.root.visible);
     gardens?.update(cam);
     cathedralEast?.update(timing);
     airMarks?.(timing);
@@ -1732,6 +1733,6 @@ export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
     market?.update(cam,physicsTime);optics?.update(mode,cam,physicsTime);departments?.update(physicsTime,doors,timing,aircraftXY);
   }, dispose(){
     disposed=true;scene.fog=previous.fog;camera.far=previous.far;camera.updateProjectionMatrix();
-    sky.group.visible=previous.sky;resources.forEach(t=>t.dispose());optics?.dispose();
+    sky.group.visible=previous.sky;resources.forEach(t=>t.dispose());optics?.dispose();departments?.dispose();
   }};
 }
