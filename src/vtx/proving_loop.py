@@ -16,15 +16,14 @@ BASE_WORLD_HASH = "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317
 COURSE_FILE = PACK / "proving-loop.json.gz"
 
 
-def proving_loop_world(seed=41031):
-    world = RooftopQuarter(seed)
+def apply_proving_loop(world):
+    """Attach the reviewed course to a checked world, retaining its start and identity."""
     with gzip.open(COURSE_FILE, "rt", encoding="utf-8") as file:
         course = json.load(file)
     if (
         course["id"] != "proving-apron-grand-loop"
         or course["units"] != "m"
         or course["world_fingerprint_before_overlay"] != BASE_WORLD_HASH
-        or world_fingerprint(world) != BASE_WORLD_HASH
     ):
         raise ValueError("The Proving Apron course requires the reviewed Vaderland 33.1 survey.")
 
@@ -43,14 +42,22 @@ def proving_loop_world(seed=41031):
         raise ValueError("The Proving Apron course has invalid route identities.")
 
     profile = course["profile"]
-    world.default_departure = profile["start"]
-    world.default_destination = profile["finish"]
     world.obstacles.extend(solids)
     world._shells.extend((solid, np.asarray(solid["planes"])) for solid in solids if solid["kind"] == "mesh")
     world.vaderland["routes"].extend(routes)
     world.vaderland["places"].append({"name": "Proving Apron Grand Loop", "point": profile["start"]})
-    world.vaderland["base_environment"] = {"id": "vaderland-33", "version": "33.1", "sha256": BASE_WORLD_HASH}
     world.vaderland["proving_loop"] = profile
+    return profile
+
+
+def proving_loop_world(seed=41031):
+    world = RooftopQuarter(seed)
+    if world_fingerprint(world) != BASE_WORLD_HASH:
+        raise ValueError("The Proving Apron course requires the reviewed Vaderland 33.1 survey.")
+    profile = apply_proving_loop(world)
+    world.default_departure = profile["start"]
+    world.default_destination = profile["finish"]
+    world.vaderland["base_environment"] = {"id": "vaderland-33", "version": "33.1", "sha256": BASE_WORLD_HASH}
     world.id = world.environment_key = ENVIRONMENT
     world.version = VERSION
     world.label = "Vaderland · Proving Apron Grand Loop"

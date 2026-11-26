@@ -358,12 +358,24 @@ def _proving_loop(seed=41031):
     return proving_loop_world(seed)
 
 
+def _northwest_cirque(seed=41031):
+    from .cirque_stage import CirqueStage
+    return CirqueStage(seed)
+
+
+def _playgrounds(seed=41031):
+    from .playgrounds import playgrounds_world
+    return playgrounds_world(seed)
+
+
 def _lantern_marina(seed=41031):
     from .lantern_marina import LanternMarinaDistrict
     return LanternMarinaDistrict(seed)
 
 
 ENVIRONMENTS = {
+    'vaderland-33-playgrounds': _playgrounds,
+    'vaderland-33-nw-cirque-stage': _northwest_cirque,
     'vaderland-33-proving-loop': _proving_loop,
     'vaderland-33': _rooftop_quarter,
     'vaderland-32': _lantern_marina,
@@ -402,6 +414,8 @@ ENVIRONMENTS = {
 }
 
 ENVIRONMENT_ALIASES = {
+    'vaderland-33-playgrounds': 'vaderland-33-playgrounds',
+    'vaderland-33-nw-cirque-stage': 'vaderland-33-nw-cirque-stage',
     'vaderland-33-proving-loop': 'vaderland-33-proving-loop',
     'vaderland-33': 'vaderland-33',
     'vaderland-32': 'vaderland-32',
