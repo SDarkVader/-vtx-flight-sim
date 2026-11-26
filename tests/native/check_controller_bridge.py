@@ -55,7 +55,7 @@ def receiver(lab, token, records):
                     booster_thrust_n=[b["thrust_n"] for b in truth["boosters"]],
                 ))
                 status = 200
-                response = dict(accepted, bench_truth={
+                response = dict(accepted, bench_observation=lab.sensor_observation(), bench_truth={
                     "t_s": truth["t_s"], "command": truth["command"],
                     "phantom": {"transition_ecu": truth["phantom"]["transition_ecu"]},
                 })

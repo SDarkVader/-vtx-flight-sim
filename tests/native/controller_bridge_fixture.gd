@@ -41,8 +41,10 @@ class BenchBridge extends "res://runtime/bridge.gd":
 
 	func receive_truth(_result: int, code: int, _headers_in: PackedStringArray, body: PackedByteArray) -> void:
 		if code == 200:
-			# The bench passes back the post-step snapshot for state-dependent configuration actions.
-			last_view.rendering_truth = JSON.parse_string(body.get_string_from_utf8())["bench_truth"]
+			# Match the production snapshot fields used by state-dependent controls.
+			var snapshot: Dictionary = JSON.parse_string(body.get_string_from_utf8())
+			last_view.observation = snapshot["bench_observation"]
+			last_view.rendering_truth = snapshot["bench_truth"]
 			view_received.emit(last_view)
 
 class BenchCockpit extends NativeMain:
