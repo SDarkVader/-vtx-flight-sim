@@ -1,0 +1,29 @@
+{
+  "steps": 400,
+  "components": [
+    {
+      "name": "left-link",
+      "kind": "releasable_tensile_link",
+      "site_a": "frame_left",
+      "site_b": "payload_left",
+      "slack_length_m": 1.0,
+      "stiffness_n_m": 1000.0,
+      "damping_n_s_m": 30.0,
+      "rated_load_n": 175.0,
+      "evidence": "Synthetic verification fixture. Values demonstrate solver behaviour and do not describe hardware.",
+      "release_step": 80
+    },
+    {
+      "name": "right-link",
+      "kind": "releasable_tensile_link",
+      "site_a": "frame_right",
+      "site_b": "payload_right",
+      "slack_length_m": 1.0,
+      "stiffness_n_m": 900.0,
+      "damping_n_s_m": 25.0,
+      "rated_load_n": 160.0,
+      "evidence": "Synthetic verification fixture. Values demonstrate solver behaviour and do not describe hardware.",
+      "release_step": 160
+    }
+  ]
+}
