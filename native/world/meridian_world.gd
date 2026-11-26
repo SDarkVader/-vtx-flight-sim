@@ -7,6 +7,7 @@ const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
 const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
 const VaderlandWater = preload("res://world/vaderland_water.gd")
 const VaderlandTwinFalls = preload("res://world/vaderland_twin_falls.gd")
+const ProvingLoop = preload("res://world/proving_loop.gd")
 const ALPINE_RESORT = preload("res://world/alpine_assets/east-ridge-survey.glb")
 const LanternMarkers = preload("res://world/vaderland_lantern_markers.gd")
 const VaderlandPlanting = preload("res://world/vaderland_planting.gd")
@@ -36,6 +37,7 @@ const Entrances = preload("res://world/vaderland_entrances.gd")
 const RoofLighting = preload("res://world/vaderland_roof_lighting.gd")
 const MarketLife = preload("res://world/vaderland_market_life.gd")
 const TILE_CELLS := 80
+const VADERLAND_33_1_SHA := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
 const ROAD_STEP := 12.0
 const TRAFFIC_LIMIT := 814
 const LAMP_LIMIT := 1850
@@ -100,6 +102,7 @@ class CourseRibbon extends Triangles:
 	var grid_cells: int
 	var terrain_height: Callable
 	var offset: float
+	var surface_offset: Callable
 
 	func _init(half: float, step: float, cells: int, height: Callable, height_offset: float) -> void:
 		grid_half = half
@@ -158,9 +161,11 @@ class CourseRibbon extends Triangles:
 		if polygon.size() < 3:
 			return
 		var corners := PackedVector3Array()
+		var transition := surface_offset.is_valid()
 		for point in polygon:
 			var y: float = terrain_height.call(Vector2(point.x, point.y))
-			corners.append(Vector3(point.x, y + offset, -point.y))
+			var lift: float = surface_offset.call(point, y) if transition else offset
+			corners.append(Vector3(point.x, y + lift, -point.y))
 		for index in range(1, polygon.size() - 1):
 			var before := points.size()
 			add(corners[0], corners[index], corners[index + 1], tint)
@@ -242,6 +247,8 @@ func build(world: Dictionary, prepare_appearances := false) -> bool:
 	_build_runway(world.get("runway", {}))
 	_build_terminal(world)
 	_build_lantern_course(world)
+	if streets.has("proving_loop") and not _build_proving_loop(streets["proving_loop"]):
+		return false
 	_build_surveyed_planting(world)
 	_build_market_life(world)
 	if prepare_appearances:
@@ -440,7 +447,9 @@ func _build_market_life(world: Dictionary) -> void:
 
 
 func _build_alpine_scenery(world: Dictionary) -> void:
-	if world.get("id") != "vaderland-33":
+	var base_proving: bool = world.get("id") == "vaderland-33-proving-loop" \
+		and world.get("vaderland", {}).get("proving_loop", {}).get("world_fingerprint_before_overlay") == VADERLAND_33_1_SHA
+	if world.get("id") != "vaderland-33" and not base_proving:
 		return
 	var resort := ALPINE_RESORT.instantiate() as Node3D
 	resort.name = "Surveyed East Ridge Ski Resort"
@@ -455,6 +464,19 @@ func _build_alpine_scenery(world: Dictionary) -> void:
 	var draper := func(offset: float) -> CourseRibbon:
 		return CourseRibbon.new(_half, _step, _grid - 1, _height_at, offset)
 	stats.merge(_twin_falls.build(world, _height_at, draper, _visual_environment.get_night_amount()))
+
+
+func _build_proving_loop(payload: Dictionary) -> bool:
+	var loop := ProvingLoop.new()
+	var draper := func(offset: float) -> CourseRibbon:
+		return CourseRibbon.new(_half, _step, _grid - 1, _height_at, offset)
+	if not loop.build(payload, draper, _visual_environment.get_night_amount()):
+		loop.free()
+		return false
+	_authored_owned.merge(loop.owned_ids)
+	stats["proving_loop"] = loop.stats
+	add_child(loop)
+	return true
 
 
 func _build_terrain(runway: Dictionary) -> void:
