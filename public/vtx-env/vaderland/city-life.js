@@ -8,9 +8,11 @@ import * as THREE from 'three';
 import {heightfieldZ} from '../landscape.js';
 import {cityDensity,hash2} from './city-density.js';
 import {meridianStreets} from './meridian-streets.js';
+import {streetLightField} from './street-light-field.js';
 
 const LIT_KINDS = new Set(['street','arterial','boulevard','local','arrivals','marina-link','lane','cycleway','track','viaduct']);
 const WEST_FRONTAGES = new Set(['West Exchange Crescent','Orchard Rise']);
+const DRAPED_LIGHTS = new Set(['street','arterial','boulevard','local','lane']);
 const MERIDIAN = {x0:-3300, x1:3100, y0:500, y1:5800};
 const inMeridian = (x,y) => x>MERIDIAN.x0 && x<MERIDIAN.x1 && y>MERIDIAN.y0 && y<MERIDIAN.y1;
 const smooth=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
@@ -98,7 +100,7 @@ export function streetLampClearance(world, roads){
   };
 }
 
-export function buildCityLife(group, w, uniforms, density=cityDensity(w)){
+export function buildCityLife(group, w, uniforms, density=cityDensity(w),drapedLights=false){
   const root=new THREE.Group();root.name='Meridian city life';group.add(root);
   const time={value:0}, lit={value:0}, day={value:1};
   const shared={time,lit,day,night:uniforms.night};
@@ -107,7 +109,7 @@ export function buildCityLife(group, w, uniforms, density=cityDensity(w)){
   const lampClear=streetLampClearance(w,displayedStreets);
 
   // ---- 1. Street lamps: kept and brightened by density; open land stays unlit ------------
-  const lamps=[], levels=[], pools=[], poolLevels=[], poolAxes=[], bases=[];
+  const lamps=[], levels=[], pools=[], poolLevels=[], poolAxes=[], bases=[],roadFixtures=[];
   let rejectedLamps=0;
   for(const r of routes){
     if(r.kind==='viaduct'){                                             // bridge lighting is constant, at deck height
@@ -148,6 +150,12 @@ export function buildCityLife(group, w, uniforms, density=cityDensity(w)){
         lamps.push(x,y,top,tone);levels.push(level);bases.push(z);
         const poolStrength=Math.max(smooth(.16,.78,d),frontage*.44);
         if(poolStrength>0){
+          if(drapedLights&&DRAPED_LIGHTS.has(r.kind)&&r.deck_z_m===undefined&&
+            inMeridian(x-34,y-34)&&inMeridian(x+34,y+34)){
+            roadFixtures.push({x,y,alongX:s.tx,alongY:s.ty,inwardX:s.ty*side,inwardY:-s.tx*side,
+              lampHeight:top-z,reach:spacing*(narrow?.50:.63),level:level*poolStrength,tone});
+            continue;
+          }
           const inward=Math.max(2.2,r.width_m*.22);
           const poolX=x+s.ty*inward*side,poolY=y-s.tx*inward*side;
           pools.push(poolX,poolY,heightfieldZ(w,poolX,poolY)+.45,tone);
@@ -193,7 +201,8 @@ export function buildCityLife(group, w, uniforms, density=cityDensity(w)){
 
   return {
     density,
-    stats:{lamps:lamps.length/4,rejectedLamps,cars:cars.length/9,beacons:tops.filter(t=>t.height>=60).length},
+    roadLighting:roadFixtures.length?{...streetLightField(roadFixtures,MERIDIAN),lit}:null,
+    stats:{lamps:lamps.length/4,drapedLamps:roadFixtures.length,rejectedLamps,cars:cars.length/9,beacons:tops.filter(t=>t.height>=60).length},
     update(seconds,mode){
       time.value=seconds;
       const n=uniforms.night.value, dusk=uniforms.blueHour?.value??0;

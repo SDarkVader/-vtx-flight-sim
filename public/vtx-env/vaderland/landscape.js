@@ -26,6 +26,7 @@ import {buildLanternRace,lanternRaceSolid} from './lantern-race.js';
 import {buildAtmosphere,citySkyGlow,twilightAtmosphere} from './atmosphere.js?v=20261126-twilight-r1';
 import {buildAvenuePlanting} from './avenue-planting.js';
 import {buildNorthMewsGardens} from './north-mews-gardens.js';
+import {streetLightRange} from './street-light-field.js';
 import {buildMeridianPublicRealm} from './meridian-public-realm.js';
 import {buildWoodland,valleyGroundMaterial} from './woodland-dressing.js';
 import {buildWaterChart,buildVaderlandWaterMaterial,waterChartShader,coastalWetRockShader} from './water-optics.js';
@@ -595,7 +596,7 @@ function facadeMaterial(uniforms){
   return material;
 }
 
-function roadPaint(group,w,ground,uniforms,playgrounds){
+function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
   const positions=[],normals=[],colors=[],indices=[],lighting=[],surfaceWeights=[];
   const urbanKinds=new Set(['street','arterial','boulevard','local','lane']);
   const finishes={track:'#796957',lane:'#514a42',cycleway:'#63483d',local:'#3f4141'};
@@ -721,7 +722,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
     const urban=fullRoad&&urbanKinds.has(r.kind);
     const mitred=junction??(r.mitre||urban||cityJunctions?.has(r)?r:undefined);
     const streetLight=w.vaderland.neighbourhoods&&urbanKinds.has(r.kind)
-      ?(r.width_m>=15||r.kind==='boulevard'?2:1):0;
+      ?(r.width_m>=15||r.kind==='boulevard'?2:1)*(roadLighting&&r.deck_z_m!==undefined?-1:1):0;
     if(urban&&r.mitre&&r.deck_z_m===undefined&&r.kind!=='lane'){
       // The surveyed outer wards use walkable stone shoulders and a narrow planted verge.
       const pathWidth=r.width_m>=24?3.3:r.width_m>=14?2.15:1.30;
@@ -785,9 +786,12 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
   if(w.vaderland.gallery){
     const district=w.vaderland.operations,court=w.vaderland.parallax_court,surveyed=w.vaderland.frontage;
     const fixtures=surveyed?.lights.filter(l=>l.site==='frontage')??[];
-    paint.customProgramCacheKey=()=>JSON.stringify([fullRoad,!!playgrounds,!!district,!!court,court?.storefronts.length,!!surveyed,fixtures.length]);
+    paint.customProgramCacheKey=()=>JSON.stringify([fullRoad,!!playgrounds,!!district,!!court,court?.storefronts.length,!!surveyed,fixtures.length,!!roadLighting]);
     paint.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{streetDensity:uniforms.cityDensity,streetBounds:uniforms.cityDensityBounds,streetNight:uniforms.night});
+      if(roadLighting)Object.assign(shader.uniforms,{
+        streetSpill:{value:roadLighting.texture},spillBounds:{value:roadLighting.bounds},spillStrength:roadLighting.lit,
+      });
       if(court)shader.uniforms.avenueStorefronts={value:court.storefronts.map(p=>new THREE.Vector3(...p))};
       if(district)Object.assign(shader.uniforms,{roadSky:uniforms.clouds,roadStone:uniforms.paving});
       if(surveyed)Object.assign(shader.uniforms,{asphaltMap:uniforms.asphaltColor,normalRoad:uniforms.asphaltNormal,roughRoad:uniforms.asphaltRough,
@@ -796,6 +800,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
         shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadPoint=position;roadLight=streetLight;roadSurface=roadSurfaceWeight;');
       shader.fragmentShader=(surveyed?'uniform sampler2D asphaltMap,normalRoad,roughRoad,skyDay,skyNight;uniform float afterdark;uniform vec3 bollards['+fixtures.length+'];':'')+
         (court?meridianRain(court.storefronts.length,fullRoad):'')+
+        (roadLighting?'uniform sampler2D streetSpill;uniform vec4 spillBounds;uniform float spillStrength;':'')+
         (district?'uniform sampler2D roadSky;uniform sampler2D roadStone;':'')+
         'uniform sampler2D streetDensity;uniform vec4 streetBounds;uniform float streetNight;varying float roadLight,roadSurface;varying vec3 roadPoint;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
@@ -852,16 +857,25 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
         ${court?`litRoad=meridianAfterRain(litRoad,roadPoint,V,N,reflected,rough,afterdark);`:''}
         diffuseColor.rgb=mix(diffuseColor.rgb,litRoad,asphalt*(1.-bore));
         `:''}
-        if(roadLight>.5&&streetNight>0.){
+        if(abs(roadLight)>.5&&streetNight>0.){
           vec2 uvStreet=(roadPoint.xy-streetBounds.xy)/streetBounds.zw;
           if(all(greaterThanEqual(uvStreet,vec2(0.)))&&all(lessThanEqual(uvStreet,vec2(1.)))){
             float busy=smoothstep(.09,.64,texture2D(streetDensity,uvStreet).r);
             float spacing=${fullRoad?'.48':'.44+.27*sin(dot(roadPoint.xy,vec2(.025,.017)))+.19*cos(dot(roadPoint.xy,vec2(.011,-.026)))'};
-            vec3 streetTone=mix(${fullRoad?'vec3(.093,.069,.049)':'vec3(.174,.071,.021)'},vec3(.059,.067,.075),step(1.5,roadLight));
+            vec3 streetTone=mix(${fullRoad?'vec3(.093,.069,.049)':'vec3(.174,.071,.021)'},vec3(.059,.067,.075),step(1.5,abs(roadLight)));
             ${fullRoad?'streetTone*=mix(.48,1.,step(.01,roadSurface));':''}
             diffuseColor.rgb+=streetTone*streetNight*busy*(.38+.62*smoothstep(.26,.82,spacing));
           }
         }
+        ${roadLighting?`
+        if(roadLight>.5&&spillStrength>0.){
+          vec2 uvSpill=(roadPoint.xy-spillBounds.xy)/spillBounds.zw;
+          if(all(greaterThan(uvSpill,vec2(0.)))&&all(lessThan(uvSpill,vec2(1.)))){
+            vec3 lamp=texture2D(streetSpill,uvSpill).rgb*${streetLightRange}*spillStrength;
+            float response=roadSurface<-.5?(roadSurface<-1.5?.28:.60):1.;
+            diffuseColor.rgb+=lamp*response;
+          }
+        }`:''}
       `);
       if(playgrounds){
         shader.uniforms.speedwayBounds={value:new THREE.Vector4(...playgrounds.bounds)};
@@ -1188,12 +1202,13 @@ function structures(group,w,uniforms,playgrounds){
   if(w.vaderland.gallery)galleryFinish(group,w,uniforms);
 }
 
-function wetChannel(group,w,stream,ground,uniforms){
+function wetChannel(group,stream,ground,uniforms){
   let s=0, last;
-  const triangles=[];
+  const triangles=[],stations=[];
   for(let i=0;i<stream.points.length;i++){
     const p=stream.points[i],a=stream.points[Math.max(0,i-1)],b=stream.points[Math.min(i+1,stream.points.length-1)];
     if(i)s+=Math.hypot(p[0]-stream.points[i-1][0],p[1]-stream.points[i-1][1]);
+    stations.push(s);
     const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
     const pair=[-1,1].map(sign=>({x:p[0]-sign*dy/len*stream.width_m/2,
       y:p[1]+sign*dx/len*stream.width_m/2,a:[sign,s]}));
@@ -1236,68 +1251,108 @@ function wetChannel(group,w,stream,ground,uniforms){
         float fres=pow(1.-clamp(dot(N2,view),0.,1.),4.);
         vec3 surface=mix(deep,sky2,.10+.55*fres);
         surface+=vec3(1.,.86,.62)*pow(max(dot(reflect(-view,N2),sun),0.),180.)*1.6*(1.-night);
-        float sheet=fall*smoothstep(.35,.70,fbm(vec2(channel.x*31.,(s-clock*24.)*.16)));
+        float sheet=fall*smoothstep(.35,.70,fbm(vec2(channel.x*8.+.23*w2,(s-clock*17.)*.22)));
         float bankFoam=smoothstep(.80,.97,side)*smoothstep(.45,.70,w2);
-        float churn=clamp(foam*.8+sheet+bankFoam*.7,0.,1.);
-        river=mix(surface,mix(vec3(.30,.44,.47),vec3(.86,.92,.90),w1),churn);
+        float churn=clamp(foam*mix(.8,.46,fall)+sheet*.40+bankFoam*.7,0.,1.);
+        vec3 suds=mix(vec3(.30,.44,.47),vec3(.86,.92,.90),w1)*mix(1.,.78,fall);
+        river=mix(surface,suds,churn);
       }
       gl_FragColor=vec4(haze(river*mix(1.,.36,night)),cover);
       #include <colorspace_fragment>
     }`});
   const mesh=new THREE.Mesh(g,mat);mesh.name='Twin Falls wet bed';
   mesh.userData.skipAmbientOcclusion=true;group.add(mesh);
+  return {triangles,stations};
 }
 
-// v33: mist rising from the foot of each steep chute, found from the stream geometry.
-function fallsMist(group,w,stream,uniforms){
-  const pts=stream.points,emitters=[];
-  for(let i=4;i<pts.length-4;i++){
-    const up=pts[i-4],here=pts[i],down=pts[i+4];
-    const za=heightfieldZ(w,...up),zb=heightfieldZ(w,...here),zc=heightfieldZ(w,...down);
-    const above=(za-zb)/Math.max(1,Math.hypot(up[0]-here[0],up[1]-here[1]));
-    const below=(zb-zc)/Math.max(1,Math.hypot(down[0]-here[0],down[1]-here[1]));
-    if(above>.45&&below<.18&&!emitters.some(e=>Math.hypot(e[0]-here[0],e[1]-here[1])<60))emitters.push([here[0],here[1],zb,above]);
+function fallsProfile(w,stream){
+  const pts=stream.points,zs=pts.map(q=>heightfieldZ(w,q[0],q[1])),falls=[];
+  const grade=i=>(zs[i]-zs[i+1])/Math.max(1,Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]));
+  for(let i=0;i<pts.length-1;i++){
+    if(grade(i)<=.6)continue;
+    let last=i;
+    while(last+1<pts.length-1&&grade(last+1)>.6)last++;
+    if(zs[i]-zs[last+1]>6)falls.push([i,last+1]);
+    i=last;
   }
-  if(!emitters.length)return;
-  const count=880*emitters.length,seeds=new Float32Array(count*4),origin=new Float32Array(count*4);
+  return {zs,falls};
+}
+
+function fallsMist(group,stream,ground,uniforms,{zs,falls}){
+  if(!falls.length)return;
+  const perFall=576, count=perFall*falls.length;
+  const seeds=new Float32Array(count*4),origin=new Float32Array(count*4),drift=new Float32Array(count*3);
   let state=6151;const next=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
-  for(let i=0;i<count;i++){const e=emitters[i%emitters.length];
-    origin.set([e[0],e[1],e[2],Math.min(1.5,e[3])],i*4);for(let k=0;k<4;k++)seeds[i*4+k]=next();}
+  for(const [emitter,[lip,foot]] of falls.entries()){
+    const [x,y]=stream.points[foot];
+    const downstream=stream.points[foot+1]??stream.points[foot-1];
+    const direction=foot+1<stream.points.length?1:-1;
+    const tangent=new THREE.Vector2(downstream[0]-x,downstream[1]-y).normalize().multiplyScalar(direction);
+    const strength=THREE.MathUtils.clamp(Math.sqrt((zs[lip]-zs[foot])/42),.65,1.45);
+    for(let j=0;j<perFall;j++){
+      const i=emitter*perFall+j, spray=j>=408;
+      const seed=[next(),next(),next(),next()];
+      const across=(seed[0]-.5)*stream.width_m*(spray ? .34 : .44);
+      const lead=seed[1]*2.5;
+      const east=x+tangent.x*lead-tangent.y*across, north=y+tangent.y*lead+tangent.x*across;
+      const height=THREE.MathUtils.clamp(ground.heightAt(east,north),zs[foot],zs[foot]+2.2);
+      origin.set([east,north,height+.30,Number(spray)],i*4);
+      drift.set([tangent.x,tangent.y,strength],i*3);
+      seeds.set(seed,i*4);
+    }
+  }
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(count*3),3));
   g.setAttribute('origin',new THREE.Float32BufferAttribute(origin,4));g.setAttribute('seed',new THREE.Float32BufferAttribute(seeds,4));
-  const m=new THREE.ShaderMaterial({uniforms:{clock:uniforms.clock,night:uniforms.night},transparent:true,depthWrite:false,fog:false,
-    vertexShader:`attribute vec4 origin,seed;uniform float clock;varying float alpha;varying vec2 spin;
+  g.setAttribute('drift',new THREE.Float32BufferAttribute(drift,3));
+  const m=new THREE.ShaderMaterial({uniforms:{clock:uniforms.clock,night:uniforms.night,viewportHeight:{value:405}},transparent:true,depthWrite:false,fog:false,
+    vertexShader:`attribute vec4 origin,seed;attribute vec3 drift;uniform float clock,viewportHeight;
+      varying vec2 axis;varying float opacity,spray,phase;
       void main(){
-        float life=fract(seed.w+clock*(.05+.04*seed.z));
-        float a=seed.x*6.2831853,r=(4.+seed.y*28.)*(.35+.65*life)*origin.w;
-        vec3 p=origin.xyz+vec3(cos(a)*r,sin(a)*r,2.+life*(14.+26.*seed.z)*origin.w);
-        p.xy+=vec2(.9,.35)*life*18.;
-        float range=length(cameraPosition-p);
-        alpha=sin(life*3.14159)*(.011+.019*seed.y)*smoothstep(.0,.25,life)*(1.-smoothstep(1150.,2900.,range));
-        vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
-        gl_PointSize=clamp((12.+30.*life)*500./max(1.,-v.z),2.,160.);spin=vec2(cos(seed.z*6.),sin(seed.z*6.));
+        spray=origin.w;
+        float life=fract(seed.w+clock*mix(.31,.96,spray)*(.83+.34*seed.y));
+        vec2 lateral=vec2(-drift.y,drift.x);
+        vec2 travel=drift.xy*mix(5.+15.*seed.y,2.+7.*seed.y,spray)+lateral*(seed.x-.5)*6.;
+        float eddy=sin(life*3.141593), lift=(.8+seed.z*2.7)*eddy+.52*life;
+        float splash=(2.+5.7*seed.z)*4.*life*(1.-life);
+        vec3 p=origin.xyz+vec3(travel*life,mix(lift,splash,spray))*drift.z;
+        vec4 v=viewMatrix*vec4(p,1.);
+        float vertical=mix(.52+cos(life*3.141593)*1.2,(2.+5.7*seed.z)*4.*(1.-2.*life),spray);
+        vec3 motion=(viewMatrix*vec4(travel,vertical,0.)).xyz;
+        vec2 streak=motion.xy-v.xy*motion.z/min(v.z,-1.);
+        axis=normalize(streak+vec2(.0001));
+        phase=seed.z*6.283185+life*2.7;
+        float diameter=mix(4.3+6.1*life+.8*seed.z,.45+1.28*seed.z,spray)*sqrt(drift.z);
+        float size=diameter*projectionMatrix[1][1]*viewportHeight*.5/max(1.,-v.z);
+        float decay=smoothstep(.0,.13,life)*(1.-smoothstep(.51,1.,life));
+        opacity=mix(.018+.022*seed.y,.13+.17*seed.z,spray)*decay*min(size*size,1.);
+        opacity*=1.-smoothstep(970.,2460.,length(cameraPosition-p));
+        gl_Position=projectionMatrix*v;
+        gl_PointSize=clamp(size,1.,64.);
       }`,
-    fragmentShader:`uniform float night;varying float alpha;varying vec2 spin;
-      void main(){vec2 q=gl_PointCoord-.5;float r=dot(q,q)*4.;if(r>1.)discard;
-        float soft=(1.-r)*(1.-r);gl_FragColor=vec4(mix(vec3(.74,.79,.83),vec3(.035,.042,.06),night),alpha*soft);}`});
-  const mist=new THREE.Points(g,m);mist.frustumCulled=false;mist.renderOrder=3;mist.name='Twin Falls mist';group.add(mist);
+    fragmentShader:`uniform float night;varying vec2 axis;varying float opacity,spray,phase;
+      void main(){
+        vec2 q=(vec2(gl_PointCoord.x,1.-gl_PointCoord.y)-.5)*2.;
+        vec2 profile=vec2(dot(q,axis),dot(q,vec2(-axis.y,axis.x))*mix(1.6,3.7,spray));
+        float r=dot(profile,profile);if(r>=1.)discard;
+        float soft=(1.-r)*(1.-r);
+        float breakup=.78+.22*smoothstep(-.72,.67,sin(profile.x*4.+profile.y*2.7+phase));
+        vec3 col=mix(vec3(.33,.47,.50),vec3(.66,.76,.77),spray)*mix(1.,.20,night);
+        gl_FragColor=vec4(col,opacity*soft*breakup);
+        #include <colorspace_fragment>
+      }`});
+  const mist=new THREE.Points(g,m),viewport=new THREE.Vector4();
+  mist.onBeforeRender=renderer=>{m.uniforms.viewportHeight.value=renderer.getCurrentViewport(viewport).w;};
+  mist.frustumCulled=false;mist.renderOrder=3;mist.name='Twin Falls mist';group.add(mist);
 }
 
 // v33: free water curtains over the steep drops of a stream and a churning plunge pool where each lands.
 // The curtain follows the fall line but stands off the rock (most at mid-height), so the draped sheet on the
 // face shows behind it; it accelerates with the fall, frays at the edges and whitens as it aerates.
-function fallsCurtain(group,w,stream,ground,uniforms){
-  const pts=stream.points,zs=pts.map(q=>heightfieldZ(w,q[0],q[1])),falls=[];
-  for(let i=0;i<pts.length-1;i++){
-    const run=j=>(zs[j]-zs[j+1])/Math.max(1,Math.hypot(pts[j+1][0]-pts[j][0],pts[j+1][1]-pts[j][1]));
-    if(run(i)<=.6)continue;
-    let j=i;while(j+1<pts.length-1&&run(j+1)>.6)j++;
-    if(zs[i]-zs[j+1]>6)falls.push([i,j+1]);
-    i=j;
-  }
+function fallsCurtain(group,w,stream,ground,uniforms,channel,{zs,falls}){
   if(!falls.length)return null;
-  const P=[],UV=[],T=[],I=[],foam=[];
+  const pts=stream.points;
+  const P=[],UV=[],T=[],I=[];
   const normalAt=(x,y)=>{const e=1.5,dx=(heightfieldZ(w,x+e,y)-heightfieldZ(w,x-e,y))/(2*e),dy=(heightfieldZ(w,x,y+e)-heightfieldZ(w,x,y-e))/(2*e),l=Math.hypot(dx,dy,1);return [-dx/l,-dy/l,1/l];};
   for(const [a,b] of falls){
     const path=[];let total=0;
@@ -1318,7 +1373,6 @@ function fallsCurtain(group,w,stream,ground,uniforms){
       rows++;
     }
     for(let r=0;r<rows-1;r++){const q=base0+r*2;I.push(q,q+1,q+2,q+1,q+3,q+2);}
-    const bp=pts[b];foam.push([bp[0],bp[1],stream.width_m*.75]);
   }
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
   g.setAttribute('fall',new THREE.Float32BufferAttribute(UV,2));g.setAttribute('aeration',new THREE.Float32BufferAttribute(T,1));
@@ -1329,37 +1383,52 @@ function fallsCurtain(group,w,stream,ground,uniforms){
     void main(){
       float fallen=max(q.y,0.),speed=sqrt(9.+fallen*19.62);
       float advected=2.*fallen/(3.+speed)-clock;
-      float streak=fbm(vec2(q.x*17.+.24*sin(fallen*.12),advected*1.55));
-      float fine=noise2(vec2(q.x*61.,advected*5.7));
-      float sheet=smoothstep(.34,.78,streak*.82+fine*.34);
-      float edge=1.-smoothstep(.68+.2*fbm(vec2(fallen*.06,clock*.35)),1.,abs(q.x));
-      vec3 col=mix(vec3(.28,.52,.58),vec3(.90,.96,.96),clamp(tt*.70+sheet*.48,0.,1.));
+      float folds=fbm(vec2(q.x*5.6+.36*sin(fallen*.13+advected*.92),advected*2.15));
+      float fine=noise2(vec2(q.x*13.+.75*folds,advected*4.7));
+      float detail=1.-smoothstep(.35,1.,fwidth(q.x)*13.);
+      float sheet=smoothstep(.24,.78,.68*folds+.32*mix(.5,fine,detail));
+      float edge=1.-smoothstep(.67+.18*folds,1.,abs(q.x));
+      float aeration=smoothstep(.02,.88,tt);
+      vec3 col=mix(vec3(.14,.32,.37),vec3(.67,.76,.79),.52*aeration+.42*sheet);
       col*=.70+.40*max(dot(normalize(n),sun),0.);
       col*=mix(1.,.11,night);
-      float alpha=edge*(.30+.60*sheet)*(.72+.28*tt)*smoothstep(-1.,2.5,q.y);
+      float entry=smoothstep(-1.,2.5,q.y),outflow=1.-smoothstep(.76,1.,tt);
+      float alpha=edge*(.23+.48*sheet)*(.65+.35*aeration)*entry*outflow;
       gl_FragColor=vec4(haze(col),alpha);
       #include <colorspace_fragment>
     }`}));
   curtain.name='Falls curtains';curtain.renderOrder=4;
   curtain.userData.skipAmbientOcclusion=true;group.add(curtain);
-  // Plunge pools: foam churned outward from where each curtain lands, draped on the river.
+  // Use the surveyed bank strip and chainage, then let the turbulence fade downstream.
   const tris=[];
-  for(const [x,y,R] of foam){
-    const ring=[];for(let k=0;k<28;k++){const an=k/28*Math.PI*2;ring.push({x:x+R*Math.cos(an),y:y+R*Math.sin(an),a:[Math.cos(an),Math.sin(an)]});}
-    for(let k=0;k<28;k++)tris.push([{x,y,a:[0,0]},ring[k],ring[(k+1)%28]]);
+  const tail=stream.width_m*1.35;
+  const {triangles,stations}=channel;
+  for(const [,foot] of falls){
+    const impact=stations[foot];
+    let first=foot,last=foot;
+    while(first>0&&stations[first]>impact-.16*tail)first--;
+    while(last<stations.length-1&&stations[last]<impact+tail)last++;
+    for(const triangle of triangles.slice(first*2,last*2)){
+      tris.push(triangle.map(({x,y,a:[side,station]})=>({x,y,a:[side,(station-impact)/tail]})));
+    }
   }
   const draped=ground.drapeTriangles(tris,{offset:.07});
   const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.Float32BufferAttribute(draped.pos,3));
+  pg.setAttribute('normal',new THREE.Float32BufferAttribute(draped.nor,3));
   pg.setAttribute('local',new THREE.Float32BufferAttribute(draped.att,2));
   const pool=new THREE.Mesh(pg,new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
     vertexShader:'attribute vec2 local;varying vec2 l;'+vertex.replace('p = positionWorld.xyz;','l=local;p = positionWorld.xyz;'),
     fragmentShader:'uniform float clock;varying vec2 l;'+common+`
     void main(){
-      float r=length(l);
-      float churn=fbm(l*4.3-normalize(l+1e-4)*clock*.9)*.7+noise2(l*13.-normalize(l+1e-4)*clock*2.1)*.3;
-      float foamy=smoothstep(.36,.66,churn)*(1.-smoothstep(.55,1.,r));
-      vec3 col=vec3(.86,.91,.92)*(.72+.30*max(dot(normalize(n),sun),0.))*mix(1.,.10,night);
-      gl_FragColor=vec4(haze(col),foamy*.85);
+      float banks=1.-smoothstep(.57,.94,abs(l.x));
+      float wake=smoothstep(-.16,.035,l.y)*(1.-smoothstep(.34,1.,l.y));
+      vec2 flow=vec2(l.x*3.9,l.y*4.6-clock*.72);
+      float folds=fbm(vec2(flow.x+.27*sin(flow.y*.85),flow.y));
+      float bubbles=noise2(flow*vec2(3.2,2.));
+      float cells=smoothstep(.30,.78,folds*.72+bubbles*.28);
+      vec3 col=mix(vec3(.41,.55,.58),vec3(.76,.83,.84),cells);
+      col*= (.60+.22*max(dot(normalize(n),sun),0.))*mix(1.,.10,night);
+      gl_FragColor=vec4(haze(col),banks*wake*(.18+.49*cells));
       #include <colorspace_fragment>
     }`}));
   pool.name='Falls plunge pools';pool.renderOrder=3;
@@ -1370,8 +1439,12 @@ function fallsCurtain(group,w,stream,ground,uniforms){
 function streams(group,w,ground,uniforms){
   for(const stream of w.vaderland.streams||[]){
     if(presentationVersion(w)>=6){
-      wetChannel(group,w,stream,ground,uniforms);
-      if(w.vaderland.neighbourhoods){fallsMist(group,w,stream,uniforms);fallsCurtain(group,w,stream,ground,uniforms);}
+      const channel=wetChannel(group,stream,ground,uniforms);
+      if(w.vaderland.neighbourhoods){
+        const profile=fallsProfile(w,stream);
+        fallsMist(group,stream,ground,uniforms,profile);
+        fallsCurtain(group,w,stream,ground,uniforms,channel,profile);
+      }
       continue;
     }
     const pos=[],colors=[],index=[];
@@ -1512,15 +1585,17 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
   const woodland=equivalentLayout&&ground?buildWoodland(group,w,ground,coniferCrown()):null;
   const gardens=w.vaderland.crest_gardens?buildCrestGardens(group,w,ground,uniforms,common):null;
   const market=w.vaderland.quarter?buildMarket(group,w,ground,uniforms,common):null;
-  const cityLife=density&&!globalThis.__vtxNoCityLife?buildCityLife(group,w,uniforms,density):null;
+  const drapedLights=equivalentLayout&&!!w.vaderland.gallery&&!!w.vaderland.neighbourhoods;
+  const cityLife=density&&!globalThis.__vtxNoCityLife?buildCityLife(group,w,uniforms,density,drapedLights):null;
   if(cityLife)console.log('city life',JSON.stringify(cityLife.stats));
+  if(cityLife?.roadLighting)resources.push(cityLife.roadLighting.texture);
   const wards=w.vaderland.neighbourhoods?buildNeighbourhoods(group,w,uniforms,common):null;
   const atmosphere=density&&!globalThis.__vtxNoAtmosphere?buildAtmosphere(group,w,density):null;
   const court=w.vaderland.parallax_court?buildParallaxCourt(group,w,ground,uniforms,common):null;
   const room=w.vaderland.instrument_room?buildInstrumentRoom(group,w,uniforms,common):null;
   let northMewsGardens;
   if(ground){
-    roadPaint(group,w,ground,uniforms,playgrounds);
+    roadPaint(group,w,ground,uniforms,playgrounds,cityLife?.roadLighting);
     if(equivalentLayout){
       buildAvenuePlanting(group,w,ground);
       buildWestFrontages(group,w,ground,uniforms,common);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {leafyCluster} from './parallax-court.js';
+import {pavingJoints} from './paving-joints.js';
 
 const vertex='varying vec3 p,n;void main(){p=position;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}';
 
@@ -118,9 +119,9 @@ export function buildCrestGardens(group,world,ground,uniforms,common){
     'result+=lampInk[i]*cutoff*cone*(9./(1.7+d2))*(.36*cosine+1.6*sheen);}}',
     'return result*mix(.13,1.,night);}',
   ].join('\n');
-  function surface(name,geo,code,opts={}){
+  function surface(name,geo,code,{fragmentPrelude='',...opts}={}){
     const material=new THREE.ShaderMaterial({vertexShader:vertex,side:THREE.DoubleSide,uniforms:local,
-      fragmentShader:spill+'void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;'+
+      fragmentShader:spill+fragmentPrelude+'void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;'+
       'vec3 V=normalize(cameraPosition-p),R=reflect(-V,N);float key=max(0.,dot(N,sun));vec3 c;'+
       code+'\n#include <colorspace_fragment>\n}',...opts});
     const object=new THREE.Mesh(geo,material);object.name=name;root.add(object);
@@ -155,14 +156,13 @@ export function buildCrestGardens(group,world,ground,uniforms,common){
     'vec2 q=p.xy-gardenCenter;float border=1.-smoothstep(1.6,1.96,abs(abs(q.x)-28.3));',
     'float crossing=1.-smoothstep(3.1,3.65,abs(q.y-8.)),avenue=1.-smoothstep(4.25,5.1,abs(q.x));',
     'float path=max(avenue,max(crossing,border)),rough=texture2D(slateColor,p.xy/4.1).r;',
-    'vec2 tile=q/vec2(1.9,.91);float line=min(abs(fract(tile.x+.5)-.5),abs(fract(tile.y+.5)-.5));',
-    'float grout=smoothstep(.025,.058,line),leaf=fbm(p.xy*.245)*.47+fbm(p.xy*1.35)*.53;',
+    'float joints=pavingJointCoverage(q,vec2(1.9,.91),.014),leaf=fbm(p.xy*.245)*.47+fbm(p.xy*1.35)*.53;',
     'vec3 planted=mix(vec3(.023,.067,.041),vec3(.119,.239,.078),leaf);',
     'planted=mix(planted,vec3(.29,.145,.029),smoothstep(.60,.84,leaf)*.46);',
-    'vec3 walks=(vec3(.16,.177,.177)+rough*.26)*(.54+.46*grout);',
+    'vec3 walks=(vec3(.16,.177,.177)+rough*.26)*(1.-.46*joints);',
     'c=mix(planted,walks,path)*mix(1.13,.39,night)+lampLight(N,V,mix(.9,.37,path))*(.48+.52*path);',
     'gl_FragColor=vec4(haze(c),1.);',
-  ].join('\n'));
+  ].join('\n'),{fragmentPrelude:pavingJoints});
   const water=park.fountain;
   surface('Crest Gardens reflecting basin',new THREE.PlaneGeometry(water.half[0]*2,water.half[1]*2).translate(...water.center),[
     'vec2 q=p.xy-gardenCenter;float ripple=fbm(q*.4+vec2(clock*.17,0.))-0.5;',

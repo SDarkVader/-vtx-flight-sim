@@ -4,6 +4,7 @@ import {marketPlanting} from './optics.js';
 import {marketFootways} from './market-footways.js';
 import {avenueMaterial,avenueParcel,parcelSeed,wallPerimeter} from './city-facades.js';
 import {cityWindowDetail} from './city-window-detail.js';
+import {pavingJoints} from './paving-joints.js';
 
 const styles={shopfront:0,apartments:1,workrooms:2,masonry:3,galleryhouse:4,officeglass16:5,roof16:6,awning16:7,citybark16:8,canopy16:9,fixture16:10};
 
@@ -160,10 +161,10 @@ export function buildMarket(group,w,ground,uniforms,common){
   const paving=new THREE.ShaderMaterial({uniforms,side:THREE.DoubleSide,
     polygonOffset:true,polygonOffsetFactor:-1.5,polygonOffsetUnits:-2,
     vertexShader:'varying vec3 p,n;void main(){p=position;n=normal;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-    fragmentShader:'uniform sampler2D slateColor;'+common+`void main(){
+    fragmentShader:'uniform sampler2D slateColor;'+common+pavingJoints+`void main(){
       vec2 uv=p.xy/2.4;float grain=texture2D(slateColor,uv).r;
-      vec2 seam=abs(fract(p.xy/vec2(1.8,.88)+.5)-.5);
-      float joints=1.-smoothstep(.008,.027,min(seam.x,seam.y));vec3 V=normalize(cameraPosition-p);
+      float joints=pavingJointCoverage(p.xy,vec2(1.8,.88),.014);
+      vec3 V=normalize(cameraPosition-p);
       vec3 c=(vec3(.155,.167,.174)+grain*vec3(.30,.27,.24))*(1.-.29*joints);
       c*=mix(vec3(1.),vec3(.41,.44,.48),night);
       c+=skySample(daySky,reflect(-V,normalize(n)))*pow(1.-abs(V.z),3.)*.23;

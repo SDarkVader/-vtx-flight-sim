@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {controlDesk,architecturalLights} from './station.js';
 import {buildCourseFurniture} from './course.js';
-import {architecturalMetal} from './city-facades.js';
+import {architecturalMetal,wallPerimeter} from './city-facades.js';
 import {GLTFLoader} from '../../vendor/GLTFLoader.js';
 import {loadPinnedGltf} from '../../visual-identity.js';
 
@@ -11,6 +11,88 @@ const colours={parallaxGlass:0x405564,parallaxAlloy:0x8b9aa2,parallaxBronze:0xaa
   hallglass:0x385e75,barrelglass:0x526d84,cabglass:0x7197a3,officeglass:0x6c8c90,wingglass:0x426270,
   twist:0x3e606e,sail:0x6b7782,flute:0x647b77,lantern:0x4c5d77,exchange:0x3b505c,store:0x956d4f,beacon:0xf2ba70,
   blacksteel:0x363a45,crestsilver:0xbac5cc,crestgold:0xe4b76a,lamplens:0xffe4a4,planterstone:0x534f48,bark:0x564839};
+
+function sailWallCoordinates(shapes) {
+  const arcade=shapes.find(o=>o.id==='meridian-sail-6-arcade');
+  const lower=shapes.find(o=>o.id==='meridian-sail-6-floor-0');
+  const upper=shapes.find(o=>o.id==='meridian-sail-6-floor-1');
+  const coordinates=new Map();
+  for(const parts of [[arcade],[lower,upper]]){
+    if(parts.some(o=>!o))continue;
+    const [first]=parts, origin=first.center;
+    const z=parts.flatMap(o=>o.vertices.map(v=>v[2]+o.center[2]));
+    const base=Math.min(...z), finish=first===arcade?-1:Math.max(...z)-base;
+    // Lower Sail sections share one wrap, so their tapered joint keeps the same bay phase.
+    const footprint=parts.flatMap(o=>o.vertices.map(v=>[v[0]+o.center[0]-origin[0],v[1]+o.center[1]-origin[1]]));
+    const {u,length}=wallPerimeter(footprint);
+    if(!(length>0))continue;
+    let offset=0;
+    for(const o of parts){
+      coordinates.set(o,{u:u.slice(offset,offset+o.vertices.length),length,base,finish});
+      offset+=o.vertices.length;
+    }
+  }
+  return coordinates;
+}
+
+const sailFacadeFinish=`
+  varying vec4 sailWall;
+  vec3 sailFacade(vec3 V,vec3 N,vec3 R,vec3 sky,float sunlit,float fres){
+    bool arcade=sailWall.w<0.;
+    float h=sailWall.y;
+    float groups=max(3.,floor(sailWall.z/(arcade?15.5:14.5)+.5));
+    float panesPerGroup=arcade?3.:4.;
+    float segment=(sailWall.x/sailWall.z+.17)*groups;
+    float groupId=mod(floor(segment),groups);
+    float across=fract(segment);
+    vec2 bays=vec2(segment*panesPerGroup,arcade?(h-1.18)/7.06:h/3.86);
+    vec2 cell=vec2(mod(floor(bays.x),groups*panesPerGroup),floor(bays.y));
+    vec2 localPane=fract(bays),footprint=fwidth(bays);
+    float detail=1.-smoothstep(.34,1.04,max(footprint.x,footprint.y));
+    float structureAA=min(.075,max(.008,fwidth(segment)*.72));
+    float fromRib=min(across,1.-across);
+    float rib=1.-smoothstep(.075-structureAA,.075+structureAA,fromRib);
+    float sill=1.-smoothstep(.065,.16,localPane.y);
+    float collar=arcade?1.-smoothstep(8.08,8.62,h):1.-.66*sill;
+    float plinth=arcade?smoothstep(1.03,1.48,h):smoothstep(.19,.44,h);
+    float mullion=smoothstep(.055,.055+min(.22,max(.031,footprint.x*.72)),min(localPane.x,1.-localPane.x));
+    float glazingArea=collar*plinth*(1.-rib)*mix(.83,mullion,detail);
+
+    vec2 probeUV=vec2(atan(R.y,R.x)/tau+.5,asin(clamp(R.z,-1.,1.))/3.14159265+.5);
+    vec2 dx=dFdx(probeUV),dy=dFdy(probeUV);
+    dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+    vec3 surveyed=mix(textureGrad(cityDayReflection,probeUV,dx,dy).rgb,
+                      textureGrad(cityNightReflection,probeUV,dx,dy).rgb,night);
+    vec3 reflected=mix(sky,surveyed,cityReflectionReady*.54*(1.-smoothstep(.19,.76,R.z)));
+    float alloyRepeat=max(1.,floor(sailWall.z*.15+.5));
+    float grain=texture2D(metalPlate,vec2(sailWall.x/sailWall.z*alloyRepeat,h*.25)).r;
+    vec3 graphite=mix(vec3(.037,.052,.065),vec3(.086,.093,.099),grain);
+    vec3 graphiteLit=graphite*(.72+.83*sunlit)+reflected*(.12+.26*fres);
+    vec3 bronze=vec3(.239,.145,.071)*(.49+.73*sunlit)+reflected*vec3(.18,.12,.08)*fres;
+    float edge=(1.-smoothstep(.015,.036+structureAA,abs(fromRib-.075)))*plinth*collar;
+    float soffit=arcade?1.-smoothstep(.046,.19,abs(h-8.28)):0.;
+    vec3 metal=mix(graphiteLit,bronze,max(edge*.70,soffit*.83));
+    metal+=vec3(.24,.095,.028)*max(edge*.27,soffit*.44)*night;
+
+    float tenant=hash(vec2(groupId,arcade?29.:cell.y));
+    float roomLight=hash(cell+vec2(73.,117.));
+    float occupied=smoothstep(.27,.78,tenant*.76+roomLight*.24);
+    float viewDepth=dot(V,vec3(-N.y,N.x,0.))*.066;
+    float shopRepeats=max(1.,floor(sailWall.z/18.+.5));
+    vec2 shopUV=vec2(sailWall.x/sailWall.z*shopRepeats+.17+viewDepth,clamp(localPane.y,.03,.97));
+    vec2 officeUV=(floor(vec2(tenant,roomLight)*vec2(4.,7.))+.055+.89*clamp(localPane,.01,.99))/vec2(4.,7.);
+    vec2 du=dFdx(bays),dv=dFdy(bays);
+    vec2 shopGradient=vec2(shopRepeats/(groups*panesPerGroup),1.),officeGradient=vec2(.89/4.,.89/7.);
+    vec3 room=arcade?textureGrad(shops,shopUV,du*shopGradient,dv*shopGradient).rgb:
+                      textureGrad(offices,officeUV,du*officeGradient,dv*officeGradient).rgb;
+    vec3 warm=mix(vec3(1.,.62,.38),vec3(1.,.83,.59),tenant);
+    vec3 interior=mix(room,vec3(.19,.15,.10),1.-detail);
+    vec3 glass=vec3(.022,.038,.057)+reflected*vec3(.29,.36,.43)*(.45+.48*fres);
+    float occupancyLight=arcade?mix(.78,2.46,occupied):mix(.38,1.72,occupied);
+    glass+=interior*warm*occupancyLight*(.76+.24*sunlit)*(1.-.43*fres);
+    glass+=vec3(.31,.15,.064)*(1.-smoothstep(.02,.10,abs(localPane.y-.87)))*occupied*(arcade?.34:.19)*night;
+    return mix(metal,glass,glazingArea);
+  }`;
 
 export function district(group,w,uniforms,common,optics){
   const root=new THREE.Group();root.name='Meridian departments';group.add(root);
@@ -31,20 +113,26 @@ export function district(group,w,uniforms,common,optics){
     const physical=architecturalMetal(metalSkin,uniforms,common)??optics?.material(skin,iris);if(physical){mats.set(key,physical);return physical;}
     const transparent=['cabglass','officeglass','barrelglass','hallglass'].includes(skin);
     const city=['twist','sail','flute','lantern','exchange','store','wingglass','city17atrium'].includes(skin);
+    const sailSkin=skin==='sail'||skin==='store';
     const parallax=skin==='parallaxGlass';
     const bronze=['bronze','brightbronze','darkbronze','gold','patina','leather','visor'].includes(skin);
     const finish=new THREE.ShaderMaterial({uniforms:{...uniforms,tint:{value:new THREE.Color(colours[skin]??0x858788)}},
       transparent,depthWrite:!transparent,side:THREE.DoubleSide,vertexShader:`
-        varying vec3 p;varying vec3 n;varying vec3 local;
+        varying vec3 p;varying vec3 n;varying vec3 local;${sailSkin?'\n        attribute vec4 wrappedSailWall;varying vec4 sailWall;':''}
         void main(){vec4 world=modelMatrix*vec4(position,1.);p=world.xyz;n=normalize(mat3(modelMatrix)*normal);
-        local=position;gl_Position=projectionMatrix*viewMatrix*world;}`,
-      fragmentShader:'uniform sampler2D ceramic;uniform sampler2D clouds;uniform sampler2D lounge;uniform sampler2D offices;uniform sampler2D shops;uniform sampler2D metalPlate,cityDayReflection,cityNightReflection;uniform float cityReflectionReady;uniform vec3 tint;varying vec3 local;'+common+`
+        local=position;${sailSkin?'sailWall=wrappedSailWall;':''}gl_Position=projectionMatrix*viewMatrix*world;}`,
+      fragmentShader:'uniform sampler2D ceramic;uniform sampler2D clouds;uniform sampler2D lounge;uniform sampler2D offices;uniform sampler2D shops;uniform sampler2D metalPlate,cityDayReflection,cityNightReflection;uniform float cityReflectionReady;uniform vec3 tint;varying vec3 local;'+common+`${sailSkin?sailFacadeFinish:''}
         float lineAt(float v,float period,float width){float d=abs(fract(v/period+.5)-.5)*period;
           return (1.-smoothstep(width,width+max(.016,fwidth(v)),d))*(1.-smoothstep(period*.28,period*.75,fwidth(v)));}
         void main(){vec3 N=normalize(n);if(!gl_FrontFacing)N=-N;vec3 V=normalize(cameraPosition-p);
           float sunlit=max(dot(N,sun),0.);float fres=pow(1.-abs(dot(N,V)),3.);vec3 R=reflect(-V,N);
           vec3 sky=skySample(clouds,R);float grain=fbm(p.xy*.22+p.z*.132);
           vec3 c=tint*(.39+.85*sunlit)*(.86+.21*grain);float alpha=1.;
+          ${sailSkin?`
+          float wrapBlend=0.;
+          if(sailWall.z>0.&&abs(N.z)<.74){
+            wrapBlend=sailWall.w<0.?1.:1.-smoothstep(sailWall.w-28.,sailWall.w,sailWall.y);
+          }`:''}
           ${transparent?`float u=abs(N.x)>abs(N.y)?p.y:p.x;float frame=max(lineAt(u,3.5,.053),lineAt(p.z,3.65,.057));
             c=mix(sky*vec3(.43,.62,.76)+tint*.18,vec3(.070,.077,.076),frame);alpha=.10+.23*fres+frame*.64;`:''}
           ${parallax?`float axis=p.y*.76+p.x*.65;
@@ -71,7 +159,7 @@ export function district(group,w,uniforms,common,optics){
             c=mix(glass,vec3(.054,.070,.083)+reflected*.12,frame);
             if(abs(N.z)>.72)c=mix(c,vec3(.095,.118,.146)+reflected*.13,smoothstep(.72,.93,abs(N.z)));
           `:''}
-          ${city?`float axis=abs(N.x)>abs(N.y)?p.y:p.x;
+          ${city?`${sailSkin?'if(wrapBlend<.999){':''}float axis=abs(N.x)>abs(N.y)?p.y:p.x;
             float floors=lineAt(p.z,3.62,.15),mull=lineAt(axis,2.35,.068),fins=lineAt(axis,9.4,.12);
             vec2 win=vec2(floor(axis/2.35),floor(p.z/3.62));float light=hash(win+vec2(67.,41.));
             vec3 room=texture2D(lounge,vec2(axis/18.+dot(V,vec3(N.y,-N.x,0.))*.026,fract(p.z/10.86))).rgb;
@@ -91,7 +179,8 @@ export function district(group,w,uniforms,common,optics){
             ${skin==='city17atrium'?`vec3 halls=texture2D(lounge,vec2(axis/29.+dot(V,vec3(-N.y,N.x,0.))*.044,p.z/8.3)).rgb;
               float rib=max(lineAt(axis,4.15,.10),lineAt(p.z,4.15,.10));
               c=mix(halls*vec3(1.26,.91,.62)*(.90+.38*night)+sky*(.09+.37*fres),vec3(.028,.041,.053),rib*.91);`:''}
-            if(abs(N.z)>.74)c=tint*(.41+.60*sunlit)+sky*.22;`:''}
+            if(abs(N.z)>.74)c=tint*(.41+.60*sunlit)+sky*.22;${sailSkin?'}':''}`:''}${sailSkin?`
+          if(wrapBlend>0.)c=mix(c,sailFacade(V,N,R,sky,sunlit,fres),wrapBlend);`:''}
           ${bronze?`float key=max(dot(N,normalize(vec3(-.4,-.72,.57))),0.);
             c=tint*(.27+1.07*sunlit+.73*key)*(.83+.18*grain)+sky*(.11+.40*fres);
             c+=vec3(.89,.43,.16)*pow(max(dot(R,normalize(vec3(.84,.41,.20))),0.),15.);`:''}
@@ -123,14 +212,17 @@ export function district(group,w,uniforms,common,optics){
     mats.set(key,finish);return finish;
   }
   const shapes=w.obstacles.filter(o=>o.kind==='mesh' && (Object.hasOwn(colours,o.skin)||o.motion||o.source_visual));
+  const sailCoordinates=sailWallCoordinates(shapes);
   for(const o of shapes){
     if(o.source_visual)continue;
     // The earlier terminal lives in its own editable Blender asset.
     if(!o.id.startsWith('pickup-canopy-') && (o.id.startsWith('terminal-wing-')||['airport-rotunda','rotunda','tower-','signal-tower','arrivals-'].some(pre=>o.id.startsWith(pre))))continue;
     const iris=!!optics&&o.id.startsWith('iris-')&&['blacksteel','crestgold','crestsilver','blade','sandstone'].includes(o.skin);
     const parent=moving(o.motion),id=(o.motion?.name??'fixed')+'/'+(iris?'iris/':'')+o.skin;
-    if(!batches.has(id))batches.set(id,{parent,skin:o.skin,iris,xyz:[],uv:[],normals:[],spans:[]});
+    if(!batches.has(id))batches.set(id,{parent,skin:o.skin,iris,xyz:[],uv:[],normals:[],spans:[],
+      sailWall:o.skin==='sail'||o.skin==='store'?[]:null});
     const batch=batches.get(id),off=o.motion?.origin??[0,0,0],vertices=o.vertices.map(v=>new THREE.Vector3(...v));
+    const sailWall=sailCoordinates.get(o);
     const sum=vertices.map(()=>new THREE.Vector3());
     const normal=o.faces.map(([i,j,k])=>{const n=new THREE.Vector3().crossVectors(
       vertices[j].clone().sub(vertices[i]),vertices[k].clone().sub(vertices[i])).normalize();
@@ -139,9 +231,17 @@ export function district(group,w,uniforms,common,optics){
     o.faces.forEach((f,i)=>{
       const azimuth=iris?f.map(k=>Math.atan2(vertices[k].z+o.center[2]-18,vertices[k].y+o.center[1]+325)):[];
       const seam=iris&&Math.max(...azimuth)-Math.min(...azimuth)>Math.PI;
+      const wrap=sailWall?f.map(k=>sailWall.u[k]):[];
+      const wrapSeam=sailWall&&Math.max(...wrap)-Math.min(...wrap)>sailWall.length/2;
       for(const [j,k] of f.entries()){
       const v=vertices[k];batch.xyz.push(v.x+o.center[0]-off[0],v.y+o.center[1]-off[1],v.z+o.center[2]-off[2]);
       const n=smooth&&Math.abs(normal[i].z)<.92?sum[k].clone().normalize():normal[i];batch.normals.push(n.x,n.y,n.z);
+      if(batch.sailWall){
+        if(sailWall){
+          const along=wrap[j]+(wrapSeam&&wrap[j]<sailWall.length/2?sailWall.length:0);
+          batch.sailWall.push(along,v.z+o.center[2]-sailWall.base,sailWall.length,sailWall.finish);
+        }else batch.sailWall.push(0,0,0,0);
+      }
       const [x,y,z]=batch.xyz.slice(-3),a=Math.abs(n.x),b=Math.abs(n.y),c=Math.abs(n.z);
       if(iris){
         const angle=azimuth[j]+(seam&&azimuth[j]<0?Math.PI*2:0);
@@ -154,6 +254,7 @@ export function district(group,w,uniforms,common,optics){
   }
   for(const b of batches.values()){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.xyz,3));
+    if(b.sailWall)g.setAttribute('wrappedSailWall',new THREE.Float32BufferAttribute(b.sailWall,4));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
     g.setAttribute('normal',new THREE.Float32BufferAttribute(b.normals,3));g.computeBoundingSphere();
     const n=new THREE.Mesh(g,material(b.skin,b.iris));n.name='Meridian '+b.skin;n.userData.surveySpans=b.spans;b.parent.add(n);

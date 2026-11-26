@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import * as THREE from 'three';
 import {buildCityLife,streetLampClearance} from '../public/vtx-env/vaderland/city-life.js';
+import {streetLightField} from '../public/vtx-env/vaderland/street-light-field.js';
 
 const flat={heights_m:[[0,0],[0,0]],half_m:200,obstacles:[]};
 const across={kind:'local',width_m:10,points:[[-55,0],[55,0]]};
@@ -55,4 +56,35 @@ test('production street lights remove the pole, head and light pool at crossing 
     point.setFromMatrixPosition(matrix);
     assert.equal(clear(point.x,point.y,0,2*point.z+.55),true);
   }
+});
+
+test('road spill stays near its fixture, falls toward the unlit road and preserves tint',()=>{
+  const field=streetLightField([{
+    x:0,y:0,alongX:1,alongY:0,inwardX:0,inwardY:1,lampHeight:9.5,reach:20,level:1,tone:1,
+  }],{x0:-24,x1:24,y0:-16,y1:24},1);
+  const {data,width}=field.texture.image;
+  const pixel=(x,y)=>Array.from(data.slice(((y+16)*width+x+24)*4,((y+16)*width+x+24)*4+3));
+  const [r,g,b]=pixel(0,6);
+  assert.ok(r>g&&g>b&&b>0);
+  assert.ok(r>pixel(0,0)[0]);
+  assert.deepEqual(pixel(0,22),[0,0,0]);
+  assert.deepEqual(pixel(22,6),[0,0,0]);
+  field.texture.dispose();
+});
+
+test('mapped city spill replaces each eligible planar pool once and keeps elevated lamps',()=>{
+  const main={kind:'street',width_m:18,points:[[-90,2100],[90,2100]]};
+  const deck={kind:'viaduct',width_m:12,deck_z_m:35,points:[[-110,2240],[110,2240]]};
+  const w={...flat,vaderland:{routes:[main,deck]}};
+  const group=new THREE.Group();
+  const {stats,roadLighting,update}=buildCityLife(group,w,{night:{value:.6}},{sample:()=>1},true);
+  const posts=group.getObjectByName('Street lamp posts');
+  const pools=group.getObjectByName('Street light pools');
+  assert.ok(stats.drapedLamps>0);
+  assert.ok(pools.geometry.instanceCount>0);
+  assert.equal(pools.geometry.instanceCount+stats.drapedLamps,posts.count);
+  assert.ok(roadLighting.texture.image.data.some(value=>value>0));
+  update(0,'dusk');
+  assert.equal(roadLighting.lit.value,.85);
+  roadLighting.texture.dispose();
 });
