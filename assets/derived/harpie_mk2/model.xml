@@ -1,0 +1,271 @@
+<mujoco model="harpie_mk2_vectored_aerospace">
+  <compiler angle="radian" inertiafromgeom="false"/>
+
+  <default>
+    <default class="harpie">
+      <joint armature="0.015" damping="0.25" frictionloss="0.02"/>
+      <default class="visual">
+        <geom contype="0" conaffinity="0" group="2"/>
+      </default>
+      <default class="collision">
+        <geom contype="2" condim="4" group="3" friction="0.9 0.015 0.003" solref="0.008" solimp="0.95 0.995" rgba="0.2 0.75 0.35 0.45"/>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <material name="nomex_graphite" metallic="0.05" roughness="0.78" rgba="0.14 0.19 0.23 1"/>
+    <material name="t1100g_carbon" metallic="0.25" roughness="0.35" rgba="0.1 0.12 0.14 1"/>
+    <material name="im7_wing_shell" metallic="0.35" roughness="0.28" rgba="0.84 0.88 0.89 1"/>
+    <material name="aerospace_amber" metallic="0.2" roughness="0.38" rgba="0.96 0.55 0.14 1"/>
+    <material name="ti64_hardware" metallic="0.8" roughness="0.32" rgba="0.56 0.61 0.65 1"/>
+    <material name="csic_cmc_nozzle" metallic="0.45" roughness="0.55" rgba="0.22 0.21 0.24 1"/>
+    <material name="helmet_visor" metallic="0.7" roughness="0.12" rgba="0.09 0.2 0.32 1"/>
+  </asset>
+
+  <worldbody>
+    <body name="harpie_mk2_vectored_aerospace">
+      <inertial pos="-0.0427535 0 1.19438" quat="0.999582 0 0.0289127 0" mass="57.041" diaginertia="2.79879 2.79822 1.06129"/>
+      <geom name="torso_chest_vis" class="visual" size="0.175 0.23" pos="0.015 0 1.21" quat="0 1 0 0" type="capsule" material="nomex_graphite"/>
+      <geom name="torso_chest_col" class="collision" size="0.175 0.23" pos="0.015 0 1.21" quat="0 1 0 0" type="capsule"/>
+      <geom name="dorsal_spine_pack_vis" class="visual" size="0.11 0.21 0.31" pos="-0.17 0 1.18" type="box" material="t1100g_carbon"/>
+      <geom name="dorsal_spine_pack_col" class="collision" size="0.11 0.21 0.31" pos="-0.17 0 1.18" type="box" rgba="0.25 0.55 0.9 0.45"/>
+      <geom name="dorsal_fairing_accent_vis" class="visual" size="0.004 0.12 0.22" pos="-0.277 0 1.2" type="box" material="aerospace_amber"/>
+      <geom name="exo_skid_rail_left_vis" class="visual" size="0.24 0.026 0.024" pos="-0.04 0.345 0.024" type="box" material="t1100g_carbon"/>
+      <geom name="exo_skid_rail_left_col" class="collision" size="0.24 0.026 0.024" pos="-0.04 0.345 0.024" type="box" rgba="0.9 0.8 0.15 0.55"/>
+      <geom name="exo_leg_boom_left_vis" class="visual" size="0.018 0.440457" pos="-0.16 0.2825 0.484" quat="0.997467 0.0711292 0 0" type="capsule" material="ti64_hardware"/>
+      <geom name="exo_leg_boom_left_col" class="collision" size="0.018 0.440457" pos="-0.16 0.2825 0.484" quat="0.997467 0.0711292 0 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+      <geom name="exo_skid_rail_right_vis" class="visual" size="0.24 0.026 0.024" pos="-0.04 -0.345 0.024" type="box" material="t1100g_carbon"/>
+      <geom name="exo_skid_rail_right_col" class="collision" size="0.24 0.026 0.024" pos="-0.04 -0.345 0.024" type="box" rgba="0.9 0.8 0.15 0.55"/>
+      <geom name="exo_leg_boom_right_vis" class="visual" size="0.018 0.440457" pos="-0.16 -0.2825 0.484" quat="0.997467 -0.0711292 0 0" type="capsule" material="ti64_hardware"/>
+      <geom name="exo_leg_boom_right_col" class="collision" size="0.018 0.440457" pos="-0.16 -0.2825 0.484" quat="0.997467 -0.0711292 0 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+      <geom name="strut_arm_left_vis" class="visual" size="0.018 0.184932" pos="-0.05 0.35 1.38" quat="0.581187 0.697802 -0.418681 0" type="capsule" material="ti64_hardware"/>
+      <geom name="strut_arm_left_col" class="collision" size="0.018 0.184932" pos="-0.05 0.35 1.38" quat="0.581187 0.697802 -0.418681 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+      <geom name="strut_arm_right_vis" class="visual" size="0.018 0.184932" pos="-0.05 -0.35 1.38" quat="0.581187 -0.697802 -0.418681 0" type="capsule" material="ti64_hardware"/>
+      <geom name="strut_arm_right_col" class="collision" size="0.018 0.184932" pos="-0.05 -0.35 1.38" quat="0.581187 -0.697802 -0.418681 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+      <geom name="strut_aft_left_vis" class="visual" size="0.018 0.274955" pos="-0.12 0.3 0.66" quat="0.986309 0.147498 -0.073749 0" type="capsule" material="ti64_hardware"/>
+      <geom name="strut_aft_left_col" class="collision" size="0.018 0.274955" pos="-0.12 0.3 0.66" quat="0.986309 0.147498 -0.073749 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+      <geom name="strut_aft_right_vis" class="visual" size="0.018 0.274955" pos="-0.12 -0.3 0.66" quat="0.986309 -0.147498 -0.073749 0" type="capsule" material="ti64_hardware"/>
+      <geom name="strut_aft_right_col" class="collision" size="0.018 0.274955" pos="-0.12 -0.3 0.66" quat="0.986309 -0.147498 -0.073749 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+      <site name="imu_hg4930_site" size="0.032 0.025 0.018" pos="-0.16 0 1.3" type="box" group="4" rgba="0.95 0.25 0.25 0.45"/>
+      <site name="fuselage_aero_cp" size="0.04" pos="-0.05 0 1.04" group="4" rgba="0.15 0.8 0.85 0.4"/>
+      <site name="buoyancy_cb_site" size="0.04" pos="-0.11372 0 0.944338" group="4" rgba="0.2 0.6 0.95 0.45"/>
+      <body name="fuel_tank" pos="-0.16 0 1.04">
+        <inertial pos="0 0 0" mass="14" diaginertia="0.275567 0.2037 0.124367"/>
+        <geom name="fuel_bladder_vis" class="visual" size="0.075 0.145 0.195" type="box" material="aerospace_amber"/>
+        <geom name="fuel_bladder_col" class="collision" size="0.075 0.145 0.195" type="box" rgba="0.95 0.55 0.15 0.45"/>
+      </body>
+      <body name="head_neck" pos="0.00714 -1e-06 1.51915">
+        <inertial pos="0.008545 1e-06 0.152274" quat="0.707107 0 0 0.707107" mass="5.899" diaginertia="0.038684 0.035798 0.026549"/>
+        <joint name="neck_pitch" range="-0.523599 0.872665" armature="0.02" damping="2" frictionloss="0.02" axis="0 -1 0"/>
+        <geom name="helmet_shell_vis" class="visual" size="0.135 0.115 0.145" pos="0.01 0 0.15" type="ellipsoid" material="aerospace_amber"/>
+        <geom name="helmet_visor_vis" class="visual" size="0.08 0.095 0.065" pos="0.08 0 0.15" type="ellipsoid" material="helmet_visor"/>
+        <geom name="helmet_col" class="collision" size="0.142 0.115 0.145" pos="0.02 0 0.15" type="ellipsoid" rgba="0.95 0.55 0.15 0.45"/>
+      </body>
+      <body name="upper_arm_l" pos="0.015685 0.181298 1.45004">
+        <inertial pos="-0.000856 0.090686 -0.109669" quat="0.94091 0.338644 0.00290743 0.000849481" mass="2.3035" diaginertia="0.0113733 0.010132 0.0034957"/>
+        <joint name="shoulder_pitch_l" range="-2.61799 0.785398" armature="0.03" damping="3" frictionloss="0.02" axis="0 1 0"/>
+        <joint name="shoulder_abduct_l" range="-0.349066 1.5708" armature="0.03" damping="3" frictionloss="0.02" axis="1 0 0"/>
+        <geom name="upper_arm_l_vis" class="visual" size="0.052 0.123275" pos="-0.0007415 0.078557 -0.0950005" quat="0.940913 0.338632 0.00319635 0" type="capsule" material="nomex_graphite"/>
+        <geom name="upper_arm_l_col" class="collision" size="0.052 0.123275" pos="-0.0007415 0.078557 -0.0950005" quat="0.940913 0.338632 0.00319635 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+        <body name="forearm_l" pos="-0.001483 0.157114 -0.190001">
+          <inertial pos="0.080281 0.058423 -0.051397" quat="0.355153 0.160852 0.839023 0.379516" mass="1.377" diaginertia="0.0062675 0.005777 0.0012045"/>
+          <joint name="elbow_flex_l" range="-2.35619 0.0872665" armature="0.02" damping="2" frictionloss="0.02" axis="0 1 0"/>
+          <geom name="forearm_l_vis" class="visual" size="0.042 0.122216" pos="0.0877585 0.0638645 -0.056184" quat="0.854315 0.305831 -0.420253 0" type="capsule" material="nomex_graphite"/>
+          <geom name="forearm_l_col" class="collision" size="0.042 0.122216" pos="0.0877585 0.0638645 -0.056184" quat="0.854315 0.305831 -0.420253 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+          <body name="hand_l" pos="0.175517 0.127729 -0.112368">
+            <inertial pos="0.049293 0.018405 -0.045081" quat="-0.177755 0.905422 -0.0742379 0.378289" mass="0.5185" diaginertia="0.00157228 0.00104662 0.000641106"/>
+            <geom name="hand_l_vis" class="visual" size="0.048" pos="0.049293 0.018405 -0.045081" material="t1100g_carbon"/>
+            <geom name="hand_l_col" class="collision" size="0.048" pos="0.049293 0.018405 -0.045081" rgba="0.25 0.55 0.9 0.45"/>
+          </body>
+        </body>
+      </body>
+      <body name="upper_arm_r" pos="0.015685 -0.181298 1.45004">
+        <inertial pos="-0.000856 -0.090686 -0.109669" quat="0.94091 -0.338644 0.00290743 -0.000849481" mass="2.3035" diaginertia="0.0113733 0.010132 0.0034957"/>
+        <joint name="shoulder_pitch_r" range="-2.61799 0.785398" armature="0.03" damping="3" frictionloss="0.02" axis="0 1 0"/>
+        <joint name="shoulder_abduct_r" range="-0.349066 1.5708" armature="0.03" damping="3" frictionloss="0.02" axis="-1 0 0"/>
+        <geom name="upper_arm_r_vis" class="visual" size="0.052 0.123275" pos="-0.0007415 -0.078557 -0.0950005" quat="0.940913 -0.338632 0.00319635 0" type="capsule" material="nomex_graphite"/>
+        <geom name="upper_arm_r_col" class="collision" size="0.052 0.123275" pos="-0.0007415 -0.078557 -0.0950005" quat="0.940913 -0.338632 0.00319635 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+        <body name="forearm_r" pos="-0.001483 -0.157114 -0.190001">
+          <inertial pos="0.080281 -0.058423 -0.051397" quat="0.379516 0.839023 0.160852 0.355153" mass="1.377" diaginertia="0.0062675 0.005777 0.0012045"/>
+          <joint name="elbow_flex_r" range="-2.35619 0.0872665" armature="0.02" damping="2" frictionloss="0.02" axis="0 1 0"/>
+          <geom name="forearm_r_vis" class="visual" size="0.042 0.122216" pos="0.0877585 -0.0638645 -0.056184" quat="0.854315 -0.305831 -0.420253 0" type="capsule" material="nomex_graphite"/>
+          <geom name="forearm_r_col" class="collision" size="0.042 0.122216" pos="0.0877585 -0.0638645 -0.056184" quat="0.854315 -0.305831 -0.420253 0" type="capsule" rgba="0.25 0.55 0.9 0.45"/>
+          <body name="hand_r" pos="0.175517 -0.127729 -0.112368">
+            <inertial pos="0.049293 -0.018405 -0.045081" quat="0.177755 0.905422 0.0742379 0.378289" mass="0.5185" diaginertia="0.00157228 0.00104662 0.000641106"/>
+            <geom name="hand_r_vis" class="visual" size="0.048" pos="0.049293 -0.018405 -0.045081" material="t1100g_carbon"/>
+            <geom name="hand_r_col" class="collision" size="0.048" pos="0.049293 -0.018405 -0.045081" rgba="0.25 0.55 0.9 0.45"/>
+          </body>
+        </body>
+      </body>
+      <body name="thigh_l" pos="0.013229 0.120377 0.935117">
+        <inertial pos="0.008785 0.020867 -0.18496" quat="0.991775 0.0530739 -0.0297943 0.112592" mass="12.036" diaginertia="0.269763 0.269762 0.0553303"/>
+        <joint name="hip_pitch_l" range="-1.91986 0.436332" armature="0.06" damping="6" frictionloss="0.02" axis="0 1 0"/>
+        <geom name="thigh_l_vis" class="visual" size="0.082 0.227522" pos="0.0107265 0.0254785 -0.225836" quat="0.998146 0.0560952 -0.0236162 0" type="capsule" material="nomex_graphite"/>
+        <geom name="thigh_l_col" class="collision" size="0.082 0.227522" pos="0.0107265 0.0254785 -0.225836" quat="0.998146 0.0560952 -0.0236162 0" type="capsule"/>
+        <body name="shank_l" pos="0.021453 0.050957 -0.451673">
+          <inertial pos="-0.015675 0.028992 -0.178294" quat="0.995821 0.0804327 0.0431393 0.00333011" mass="3.6805" diaginertia="0.0394643 0.0379073 0.0065174"/>
+          <joint name="knee_pitch_l" range="-0.0872665 2.0944" armature="0.04" damping="4" frictionloss="0.02" axis="0 1 0"/>
+          <geom name="shank_l_vis" class="visual" size="0.056 0.206274" pos="-0.0178325 0.032983 -0.202838" quat="0.995826 0.0802846 0.0434065 0" type="capsule" material="nomex_graphite"/>
+          <geom name="shank_l_col" class="collision" size="0.056 0.206274" pos="-0.0178325 0.032983 -0.202838" quat="0.995826 0.0802846 0.0434065 0" type="capsule"/>
+          <body name="foot_l" pos="-0.035665 0.065966 -0.405675">
+            <inertial pos="0.115835 0 -0.032638" quat="0 0.707107 0 0.707107" mass="1.1645" diaginertia="0.005295 0.004812 0.001233"/>
+            <joint name="ankle_pitch_l" range="-0.436332 0.698132" armature="0.02" damping="2" frictionloss="0.02" axis="0 1 0"/>
+            <geom name="boot_l_vis" class="visual" size="0.18 0.064 0.0388845" pos="0 0 -0.0388845" type="box" material="t1100g_carbon"/>
+            <geom name="boot_l_col" class="collision" size="0.18 0.064 0.0388845" pos="0 0 -0.0388845" type="box" rgba="0.9 0.8 0.15 0.55"/>
+          </body>
+        </body>
+      </body>
+      <body name="thigh_r" pos="0.013229 -0.120377 0.935117">
+        <inertial pos="0.008785 -0.020867 -0.18496" quat="0.991775 -0.0530739 -0.0297943 -0.112592" mass="12.036" diaginertia="0.269763 0.269762 0.0553303"/>
+        <joint name="hip_pitch_r" range="-1.91986 0.436332" armature="0.06" damping="6" frictionloss="0.02" axis="0 1 0"/>
+        <geom name="thigh_r_vis" class="visual" size="0.082 0.227522" pos="0.0107265 -0.0254785 -0.225836" quat="0.998146 -0.0560952 -0.0236162 0" type="capsule" material="nomex_graphite"/>
+        <geom name="thigh_r_col" class="collision" size="0.082 0.227522" pos="0.0107265 -0.0254785 -0.225836" quat="0.998146 -0.0560952 -0.0236162 0" type="capsule"/>
+        <body name="shank_r" pos="0.021453 -0.050957 -0.451673">
+          <inertial pos="-0.015675 -0.028992 -0.178294" quat="0.995821 -0.0804327 0.0431393 -0.00333011" mass="3.6805" diaginertia="0.0394643 0.0379073 0.0065174"/>
+          <joint name="knee_pitch_r" range="-0.0872665 2.0944" armature="0.04" damping="4" frictionloss="0.02" axis="0 1 0"/>
+          <geom name="shank_r_vis" class="visual" size="0.056 0.206274" pos="-0.0178325 -0.032983 -0.202838" quat="0.995826 -0.0802846 0.0434065 0" type="capsule" material="nomex_graphite"/>
+          <geom name="shank_r_col" class="collision" size="0.056 0.206274" pos="-0.0178325 -0.032983 -0.202838" quat="0.995826 -0.0802846 0.0434065 0" type="capsule"/>
+          <body name="foot_r" pos="-0.035665 -0.065966 -0.405675">
+            <inertial pos="0.115835 0 -0.032638" quat="0 0.707107 0 0.707107" mass="1.1645" diaginertia="0.005295 0.004812 0.001233"/>
+            <joint name="ankle_pitch_r" range="-0.436332 0.698132" armature="0.02" damping="2" frictionloss="0.02" axis="0 1 0"/>
+            <geom name="boot_r_vis" class="visual" size="0.18 0.064 0.0388845" pos="0 0 -0.0388845" type="box" material="t1100g_carbon"/>
+            <geom name="boot_r_col" class="collision" size="0.18 0.064 0.0388845" pos="0 0 -0.0388845" type="box" rgba="0.9 0.8 0.15 0.55"/>
+          </body>
+        </body>
+      </body>
+      <body name="wing_left" pos="-0.22 0.576883 0.869097">
+        <inertial pos="0 0 0" mass="5.673" diaginertia="1.13105 0.335936 0.802777"/>
+        <geom name="wing_left_b0_vis" class="visual" size="0.034 0.190161 0.484812" pos="0 -0.401383 -0.0579066" quat="0.990816 -0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_left_b0_col" class="collision" size="0.036 0.190161 0.484812" pos="0 -0.401383 -0.0579066" quat="0.990816 -0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_left_b1_vis" class="visual" size="0.034 0.196908 0.417865" pos="0 -0.0698834 -0.150102" quat="0.990816 -0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_left_b1_col" class="collision" size="0.036 0.196908 0.417865" pos="0 -0.0698834 -0.150102" quat="0.990816 -0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_left_b2_vis" class="visual" size="0.034 0.183414 0.27474" pos="0 0.255117 -0.160059" quat="0.990816 -0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_left_b2_col" class="collision" size="0.036 0.183414 0.27474" pos="0 0.255117 -0.160059" quat="0.990816 -0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_left_b3_vis" class="visual" size="0.034 0.176668 0.226618" pos="0 0.560617 -0.259112" quat="0.990816 -0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_left_b3_col" class="collision" size="0.036 0.176668 0.226618" pos="0 0.560617 -0.259112" quat="0.990816 -0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_left_spar_vis" class="visual" size="0.0355 0.682105 0.055" pos="0 0.0731166 -0.0122232" quat="0.983329 -0.181833 0 0" type="box" material="t1100g_carbon"/>
+        <geom name="winglet_left_vis" class="visual" size="0.11 0.014 0.2568" pos="-0.09 0.723117 -0.370649" type="box" material="aerospace_amber"/>
+        <geom name="winglet_left_col" class="collision" size="0.11 0.014 0.2568" pos="-0.09 0.723117 -0.370649" type="box" rgba="0.95 0.55 0.15 0.45"/>
+        <site name="winglet_left_site" size="0.04 0.015 0.06" pos="-0.09 0.723117 -0.370649" type="box" group="4" rgba="0.95 0.55 0.15 0.4"/>
+        <site name="wing_ac_left_in" size="0.035" pos="0 -0.267524 0.142441" group="4" rgba="0.15 0.8 0.85 0.4"/>
+        <site name="wing_ac_left_out" size="0.035" pos="0 0.376127 -0.104028" group="4" rgba="0.15 0.8 0.85 0.4"/>
+        <body name="elevon_left" pos="0 0.398117 -0.468211" quat="0.999415 -0.0341908 0 0">
+          <inertial pos="0 0 -0.0738375" mass="0.427" diaginertia="0.0135605 0.000812435 0.0128209"/>
+          <joint name="elevon_left_hinge" range="-0.436332 0.436332" armature="0.005" damping="0.4" frictionloss="0.02" axis="0 -1 0"/>
+          <geom name="elevon_left_vis" class="visual" size="0.016 0.299701 0.0738375" pos="0 0 -0.0738375" type="box" material="aerospace_amber"/>
+          <geom name="elevon_left_col" class="collision" size="0.016 0.299701 0.0738375" pos="0 0 -0.0738375" type="box" rgba="0.95 0.55 0.15 0.48"/>
+        </body>
+      </body>
+      <body name="wing_right" pos="-0.22 -0.576883 0.869097">
+        <inertial pos="0 0 0" mass="5.673" diaginertia="1.13105 0.335936 0.802777"/>
+        <geom name="wing_right_b0_vis" class="visual" size="0.034 0.190161 0.484812" pos="0 0.401383 -0.0579066" quat="0.990816 0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_right_b0_col" class="collision" size="0.036 0.190161 0.484812" pos="0 0.401383 -0.0579066" quat="0.990816 0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_right_b1_vis" class="visual" size="0.034 0.196908 0.417865" pos="0 0.0698834 -0.150102" quat="0.990816 0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_right_b1_col" class="collision" size="0.036 0.196908 0.417865" pos="0 0.0698834 -0.150102" quat="0.990816 0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_right_b2_vis" class="visual" size="0.034 0.183414 0.27474" pos="0 -0.255117 -0.160059" quat="0.990816 0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_right_b2_col" class="collision" size="0.036 0.183414 0.27474" pos="0 -0.255117 -0.160059" quat="0.990816 0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_right_b3_vis" class="visual" size="0.034 0.176668 0.226618" pos="0 -0.560617 -0.259112" quat="0.990816 0.135216 0 0" type="box" material="im7_wing_shell"/>
+        <geom name="wing_right_b3_col" class="collision" size="0.036 0.176668 0.226618" pos="0 -0.560617 -0.259112" quat="0.990816 0.135216 0 0" type="box" rgba="0.25 0.55 0.9 0.42"/>
+        <geom name="wing_right_spar_vis" class="visual" size="0.0355 0.682105 0.055" pos="0 -0.0731166 -0.0122232" quat="0.983329 0.181833 0 0" type="box" material="t1100g_carbon"/>
+        <geom name="winglet_right_vis" class="visual" size="0.11 0.014 0.2568" pos="-0.09 -0.723117 -0.370649" type="box" material="aerospace_amber"/>
+        <geom name="winglet_right_col" class="collision" size="0.11 0.014 0.2568" pos="-0.09 -0.723117 -0.370649" type="box" rgba="0.95 0.55 0.15 0.45"/>
+        <site name="winglet_right_site" size="0.04 0.015 0.06" pos="-0.09 -0.723117 -0.370649" type="box" group="4" rgba="0.95 0.55 0.15 0.4"/>
+        <site name="wing_ac_right_in" size="0.035" pos="0 0.267524 0.142441" group="4" rgba="0.15 0.8 0.85 0.4"/>
+        <site name="wing_ac_right_out" size="0.035" pos="0 -0.376127 -0.104028" group="4" rgba="0.15 0.8 0.85 0.4"/>
+        <body name="elevon_right" pos="0 -0.398117 -0.468211" quat="0.999415 0.0341908 0 0">
+          <inertial pos="0 0 -0.0738375" mass="0.427" diaginertia="0.0135605 0.000812435 0.0128209"/>
+          <joint name="elevon_right_hinge" range="-0.436332 0.436332" armature="0.005" damping="0.4" frictionloss="0.02" axis="0 -1 0"/>
+          <geom name="elevon_right_vis" class="visual" size="0.016 0.299701 0.0738375" pos="0 0 -0.0738375" type="box" material="aerospace_amber"/>
+          <geom name="elevon_right_col" class="collision" size="0.016 0.299701 0.0738375" pos="0 0 -0.0738375" type="box" rgba="0.95 0.55 0.15 0.48"/>
+        </body>
+      </body>
+      <body name="pod_arm_left" pos="0.04 0.5 1.44">
+        <inertial pos="0 0 0" mass="3.074" diaginertia="0.0267645 0.0267645 0.00524203"/>
+        <geom name="engine_arm_left_vis" class="visual" size="0.0584 0.13815" type="cylinder" material="ti64_hardware"/>
+        <geom name="engine_arm_left_col" class="collision" size="0.0584 0.13815" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+        <body name="nozzle_arm_left" pos="0 0 -0.1535" quat="0.99863 0.052336 0 0">
+          <inertial pos="0 0 -0.04" mass="0.616" diaginertia="0.000883933 0.000883933 0.000741199"/>
+          <joint name="tvc_pitch_arm_left" range="-0.523599 0.523599" armature="0.008" damping="0.25" frictionloss="0.02" axis="0 -1 0"/>
+          <joint name="tvc_yaw_arm_left" range="-0.261799 0.261799" armature="0.008" damping="0.25" frictionloss="0.02" axis="-1 0 0"/>
+          <geom name="nozzle_arm_left_vis" class="visual" size="0.049056 0.055" pos="0 0 -0.04" type="cylinder" material="csic_cmc_nozzle"/>
+          <geom name="nozzle_arm_left_col" class="collision" size="0.049056 0.055" pos="0 0 -0.04" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+          <site name="nozzle_exit_arm_left" size="0.035 0.02" pos="0 0 -0.08" type="cylinder" group="4" rgba="0.95 0.25 0.25 0.45"/>
+        </body>
+      </body>
+      <body name="pod_arm_right" pos="0.04 -0.5 1.44">
+        <inertial pos="0 0 0" mass="3.074" diaginertia="0.0267645 0.0267645 0.00524203"/>
+        <geom name="engine_arm_right_vis" class="visual" size="0.0584 0.13815" type="cylinder" material="ti64_hardware"/>
+        <geom name="engine_arm_right_col" class="collision" size="0.0584 0.13815" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+        <body name="nozzle_arm_right" pos="0 0 -0.1535" quat="0.99863 -0.052336 0 0">
+          <inertial pos="0 0 -0.04" mass="0.616" diaginertia="0.000883933 0.000883933 0.000741199"/>
+          <joint name="tvc_pitch_arm_right" range="-0.523599 0.523599" armature="0.008" damping="0.25" frictionloss="0.02" axis="0 -1 0"/>
+          <joint name="tvc_yaw_arm_right" range="-0.261799 0.261799" armature="0.008" damping="0.25" frictionloss="0.02" axis="-1 0 0"/>
+          <geom name="nozzle_arm_right_vis" class="visual" size="0.049056 0.055" pos="0 0 -0.04" type="cylinder" material="csic_cmc_nozzle"/>
+          <geom name="nozzle_arm_right_col" class="collision" size="0.049056 0.055" pos="0 0 -0.04" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+          <site name="nozzle_exit_arm_right" size="0.035 0.02" pos="0 0 -0.08" type="cylinder" group="4" rgba="0.95 0.25 0.25 0.45"/>
+        </body>
+      </body>
+      <body name="pod_aft_left" pos="-0.08 0.38 0.4">
+        <inertial pos="0 0 0" mass="4.944" diaginertia="0.0639983 0.0639983 0.0133544"/>
+        <geom name="engine_aft_left_vis" class="visual" size="0.0735 0.16785" type="cylinder" material="ti64_hardware"/>
+        <geom name="engine_aft_left_col" class="collision" size="0.0735 0.16785" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+        <body name="nozzle_aft_left" pos="0 0 -0.1865">
+          <inertial pos="0 0 -0.04" mass="0.616" diaginertia="0.00110035 0.00110035 0.00117404"/>
+          <joint name="tvc_pitch_aft_left" range="-0.523599 0.523599" armature="0.008" damping="0.25" frictionloss="0.02" axis="0 -1 0"/>
+          <joint name="tvc_yaw_aft_left" range="-0.261799 0.261799" armature="0.008" damping="0.25" frictionloss="0.02" axis="-1 0 0"/>
+          <geom name="nozzle_aft_left_vis" class="visual" size="0.06174 0.055" pos="0 0 -0.04" type="cylinder" material="csic_cmc_nozzle"/>
+          <geom name="nozzle_aft_left_col" class="collision" size="0.06174 0.055" pos="0 0 -0.04" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+          <site name="nozzle_exit_aft_left" size="0.035 0.02" pos="0 0 -0.08" type="cylinder" group="4" rgba="0.95 0.25 0.25 0.45"/>
+        </body>
+      </body>
+      <body name="pod_aft_right" pos="-0.08 -0.38 0.4">
+        <inertial pos="0 0 0" mass="4.944" diaginertia="0.0639983 0.0639983 0.0133544"/>
+        <geom name="engine_aft_right_vis" class="visual" size="0.0735 0.16785" type="cylinder" material="ti64_hardware"/>
+        <geom name="engine_aft_right_col" class="collision" size="0.0735 0.16785" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+        <body name="nozzle_aft_right" pos="0 0 -0.1865">
+          <inertial pos="0 0 -0.04" mass="0.616" diaginertia="0.00110035 0.00110035 0.00117404"/>
+          <joint name="tvc_pitch_aft_right" range="-0.523599 0.523599" armature="0.008" damping="0.25" frictionloss="0.02" axis="0 -1 0"/>
+          <joint name="tvc_yaw_aft_right" range="-0.261799 0.261799" armature="0.008" damping="0.25" frictionloss="0.02" axis="-1 0 0"/>
+          <geom name="nozzle_aft_right_vis" class="visual" size="0.06174 0.055" pos="0 0 -0.04" type="cylinder" material="csic_cmc_nozzle"/>
+          <geom name="nozzle_aft_right_col" class="collision" size="0.06174 0.055" pos="0 0 -0.04" type="cylinder" rgba="0.95 0.55 0.15 0.45"/>
+          <site name="nozzle_exit_aft_right" size="0.035 0.02" pos="0 0 -0.08" type="cylinder" group="4" rgba="0.95 0.25 0.25 0.45"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general name="act_neck_pitch" joint="neck_pitch" ctrlrange="-0.523599 0.872665" ctrllimited="true" forcelimited="true" forcerange="-35 35" input="pos" biastype="affine" gainprm="60" biasprm="0 -60 -8"/>
+    <general name="act_shoulder_pitch_l" joint="shoulder_pitch_l" ctrlrange="-2.61799 0.785398" ctrllimited="true" forcelimited="true" forcerange="-65 65" input="pos" biastype="affine" gainprm="85" biasprm="0 -85 -12"/>
+    <general name="act_shoulder_abduct_l" joint="shoulder_abduct_l" ctrlrange="-0.349066 1.5708" ctrllimited="true" forcelimited="true" forcerange="-55 55" input="pos" biastype="affine" gainprm="75" biasprm="0 -75 -10"/>
+    <general name="act_elbow_flex_l" joint="elbow_flex_l" ctrlrange="-2.35619 0.0872665" ctrllimited="true" forcelimited="true" forcerange="-45 45" input="pos" biastype="affine" gainprm="60" biasprm="0 -60 -8"/>
+    <general name="act_shoulder_pitch_r" joint="shoulder_pitch_r" ctrlrange="-2.61799 0.785398" ctrllimited="true" forcelimited="true" forcerange="-65 65" input="pos" biastype="affine" gainprm="85" biasprm="0 -85 -12"/>
+    <general name="act_shoulder_abduct_r" joint="shoulder_abduct_r" ctrlrange="-0.349066 1.5708" ctrllimited="true" forcelimited="true" forcerange="-55 55" input="pos" biastype="affine" gainprm="75" biasprm="0 -75 -10"/>
+    <general name="act_elbow_flex_r" joint="elbow_flex_r" ctrlrange="-2.35619 0.0872665" ctrllimited="true" forcelimited="true" forcerange="-45 45" input="pos" biastype="affine" gainprm="60" biasprm="0 -60 -8"/>
+    <general name="act_hip_pitch_l" joint="hip_pitch_l" ctrlrange="-1.91986 0.436332" ctrllimited="true" forcelimited="true" forcerange="-260 260" input="pos" biastype="affine" gainprm="1400" biasprm="0 -1400 -140"/>
+    <general name="act_knee_pitch_l" joint="knee_pitch_l" ctrlrange="-0.0872665 2.0944" ctrllimited="true" forcelimited="true" forcerange="-260 260" input="pos" biastype="affine" gainprm="1400" biasprm="0 -1400 -140"/>
+    <general name="act_ankle_pitch_l" joint="ankle_pitch_l" ctrlrange="-0.436332 0.698132" ctrllimited="true" forcelimited="true" forcerange="-220 220" input="pos" biastype="affine" gainprm="1200" biasprm="0 -1200 -120"/>
+    <general name="act_hip_pitch_r" joint="hip_pitch_r" ctrlrange="-1.91986 0.436332" ctrllimited="true" forcelimited="true" forcerange="-260 260" input="pos" biastype="affine" gainprm="1400" biasprm="0 -1400 -140"/>
+    <general name="act_knee_pitch_r" joint="knee_pitch_r" ctrlrange="-0.0872665 2.0944" ctrllimited="true" forcelimited="true" forcerange="-260 260" input="pos" biastype="affine" gainprm="1400" biasprm="0 -1400 -140"/>
+    <general name="act_ankle_pitch_r" joint="ankle_pitch_r" ctrlrange="-0.436332 0.698132" ctrllimited="true" forcelimited="true" forcerange="-220 220" input="pos" biastype="affine" gainprm="1200" biasprm="0 -1200 -120"/>
+    <general name="act_elevon_left" joint="elevon_left_hinge" ctrlrange="-0.436332 0.436332" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="120" biasprm="0 -120 -8"/>
+    <general name="act_elevon_right" joint="elevon_right_hinge" ctrlrange="-0.436332 0.436332" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="120" biasprm="0 -120 -8"/>
+    <general name="act_tvc_pitch_arm_left" joint="tvc_pitch_arm_left" ctrlrange="-0.523599 0.523599" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+    <general name="act_tvc_yaw_arm_left" joint="tvc_yaw_arm_left" ctrlrange="-0.261799 0.261799" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+    <general name="act_tvc_pitch_arm_right" joint="tvc_pitch_arm_right" ctrlrange="-0.523599 0.523599" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+    <general name="act_tvc_yaw_arm_right" joint="tvc_yaw_arm_right" ctrlrange="-0.261799 0.261799" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+    <general name="act_tvc_pitch_aft_left" joint="tvc_pitch_aft_left" ctrlrange="-0.523599 0.523599" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+    <general name="act_tvc_yaw_aft_left" joint="tvc_yaw_aft_left" ctrlrange="-0.261799 0.261799" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+    <general name="act_tvc_pitch_aft_right" joint="tvc_pitch_aft_right" ctrlrange="-0.523599 0.523599" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+    <general name="act_tvc_yaw_aft_right" joint="tvc_yaw_aft_right" ctrlrange="-0.261799 0.261799" ctrllimited="true" forcelimited="true" forcerange="-12 12" input="pos" biastype="affine" gainprm="140" biasprm="0 -140 -9"/>
+  </actuator>
+
+  <sensor>
+    <accelerometer site="imu_hg4930_site" name="imu_accel"/>
+    <gyro site="imu_hg4930_site" name="imu_gyro"/>
+    <framequat objtype="site" objname="imu_hg4930_site" name="imu_quat"/>
+    <velocimeter site="imu_hg4930_site" name="imu_vel"/>
+    <subtreecom body="harpie_mk2_vectored_aerospace" name="harpie_com"/>
+  </sensor>
+</mujoco>
