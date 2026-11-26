@@ -196,7 +196,7 @@ def main():
     native_source = workspace / "export-project" if native_ref else SOURCE
     stage_game(output, revision, runtime_sha256, game_paths, native_source)
     runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision)
-    for name in ("README.md", "GODOT-LICENSE.txt"):
+    for name in ("README.md", "GODOT-LICENSE.txt", "Run VTX Mobile.cmd"):
         shutil.copy2(native_source / name, output / name)
     if file_sha(template) != template_sha256:
         raise ValueError("The Windows export template changed during the build.")

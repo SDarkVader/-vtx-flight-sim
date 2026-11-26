@@ -3,9 +3,25 @@ extends RefCounted
 
 const PATH := "user://graphics_settings.cfg"
 const RESTART_MARKER := "--vtx-saved-gpu"
+const QUALITY_PRESETS := {
+	"low": {"scale_percent": 67, "msaa": 0, "anisotropy": 1},
+	"medium": {"scale_percent": 85, "msaa": 1, "anisotropy": 3},
+	"high": {"scale_percent": 100, "msaa": 1, "anisotropy": 4},
+}
 const DEFAULTS := {
-	"scale_percent": 100, "msaa": 0, "anisotropy": 2, "vsync": true, "frame_cap": 60,
-	"gpu_index": -1, "detailed_city": true, "expanded_cockpit": false,
+	"quality": "high", "scale_percent": QUALITY_PRESETS.high.scale_percent, "scale_method": "bilinear",
+	"msaa": QUALITY_PRESETS.high.msaa, "anisotropy": QUALITY_PRESETS.high.anisotropy,
+	"vsync": true, "frame_cap": 0, "gpu_index": -1, "detailed_city": true, "expanded_cockpit": false,
+}
+const SCALE_METHODS := {
+	"bilinear": Viewport.SCALING_3D_MODE_BILINEAR,
+	"fsr1": Viewport.SCALING_3D_MODE_FSR,
+	"fsr2": Viewport.SCALING_3D_MODE_FSR2,
+}
+const SCALE_NAMES := {
+	Viewport.SCALING_3D_MODE_BILINEAR: "Bilinear",
+	Viewport.SCALING_3D_MODE_FSR: "FSR 1",
+	Viewport.SCALING_3D_MODE_FSR2: "FSR 2",
 }
 const FRAME_CAPS := [0, 30, 45, 60, 75, 90, 120, 144, 165, 240]
 const MSAA_NAMES := ["Off", "2×", "4×"]
@@ -24,9 +40,15 @@ static func load_settings() -> Dictionary:
 
 static func validated(values: Dictionary) -> Dictionary:
 	var config := DEFAULTS.duplicate()
+	var quality: Variant = values.get("quality")
+	if quality is String and QUALITY_PRESETS.has(quality):
+		config.quality = quality
+	var method: Variant = values.get("scale_method")
+	if method is String and SCALE_METHODS.has(method):
+		config.scale_method = method
 	var scale: Variant = values.get("scale_percent")
 	if scale is int:
-		config.scale_percent = clampi(scale, 50, 150)
+		config.scale_percent = clampi(scale, 50, max_scale(config.scale_method))
 	var msaa: Variant = values.get("msaa")
 	if msaa is int and msaa >= 0 and msaa < MSAA_NAMES.size():
 		config.msaa = msaa
@@ -63,10 +85,22 @@ static func save_settings(values: Dictionary) -> Error:
 	return result
 
 
+static func fsr_supported() -> bool:
+	return RenderingServer.get_current_rendering_method() == "forward_plus" and RenderingServer.get_rendering_device() != null
+
+
+static func max_scale(method: String) -> int:
+	return 150 if method == "bilinear" else 100
+
+
 static func apply(viewport: Viewport, values: Dictionary) -> void:
 	var settings := validated(values)
-	viewport.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	var mode: Viewport.Scaling3DMode = SCALE_METHODS[settings.scale_method] if fsr_supported() else Viewport.SCALING_3D_MODE_BILINEAR
+	if mode == Viewport.SCALING_3D_MODE_BILINEAR:
+		viewport.scaling_3d_mode = mode
 	viewport.scaling_3d_scale = float(settings.scale_percent) / 100.0
+	if mode != Viewport.SCALING_3D_MODE_BILINEAR:
+		viewport.scaling_3d_mode = mode
 	viewport.msaa_3d = settings.msaa
 	viewport.anisotropic_filtering_level = settings.anisotropy
 	if DisplayServer.get_name() != "headless":

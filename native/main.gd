@@ -97,6 +97,9 @@ var control_smoke := false
 var benchmark_requested := false
 var benchmark_input_path := ""
 var benchmark_receipt_path := ""
+var benchmark_frame_cap := -1
+var benchmark_use_profile := false
+var benchmark_vsync := true
 var receipt_path := ""
 var screenshot_path := ""
 var receipt_armed := false
@@ -140,12 +143,12 @@ var binding_status: Label
 var capture_action := ""
 var help_device := GUIDE_KEYBOARD
 var expanded_cockpit := false
+var scene_quality := "high"
 
 
 func _ready() -> void:
 	launched_usec = Time.get_ticks_usec()
 	get_tree().auto_accept_quit = false
-	Engine.max_fps = 60
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--readiness-only":
 			verify_only = true
@@ -161,6 +164,14 @@ func _ready() -> void:
 		elif arg.begins_with("--meridian-benchmark="):
 			benchmark_requested = true
 			benchmark_input_path = arg.trim_prefix("--meridian-benchmark=")
+		elif arg.begins_with("--benchmark-fps="):
+			var cap := arg.trim_prefix("--benchmark-fps=")
+			if cap.is_valid_int() and cap.to_int() >= 0:
+				benchmark_frame_cap = cap.to_int()
+		elif arg == "--benchmark-use-profile":
+			benchmark_use_profile = true
+		elif arg == "--benchmark-disable-vsync":
+			benchmark_vsync = false
 		elif arg.begins_with("--graphics-receipt="):
 			benchmark_receipt_path = arg.trim_prefix("--graphics-receipt=")
 	if not benchmark_requested and not verify_only:
@@ -171,6 +182,7 @@ func _ready() -> void:
 	var appearance := GraphicsSettings.load_settings()
 	world.detailed_city = appearance.detailed_city
 	expanded_cockpit = appearance.expanded_cockpit
+	scene_quality = appearance.quality
 	add_child(world)
 	add_child(aircraft)
 	camera.fov = 48.0
@@ -182,6 +194,12 @@ func _ready() -> void:
 	camera.look_at(Vector3(-3885.0, 3.0, 0.0), Vector3.UP)
 	create_hud()
 	if benchmark_requested:
+		if benchmark_use_profile:
+			GraphicsSettings.apply(get_viewport(), appearance)
+		if benchmark_frame_cap >= 0 or not benchmark_use_profile:
+			Engine.max_fps = maxi(0, benchmark_frame_cap)
+		if not benchmark_vsync and DisplayServer.get_name() != "headless":
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED, get_window().get_window_id())
 		start_meridian_benchmark()
 		return
 	Input.joy_connection_changed.connect(on_pad_connection)
@@ -276,6 +294,7 @@ func create_hud() -> void:
 		graphics_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		graphics_panel.configure(get_viewport(), camera)
 		graphics_panel.appearance_applied.connect(on_graphics_appearance_applied)
+		graphics_panel.quality_applied.connect(apply_scene_quality)
 		graphics_panel.hide()
 		graphics_panel.visibility_changed.connect(on_graphics_visibility_changed)
 		radio = CockpitRadio.new()
@@ -698,6 +717,11 @@ func on_graphics_visibility_changed() -> void:
 	pilot.set_keyboard_capture(graphics_panel.visible or not capture_action.is_empty())
 
 
+func apply_scene_quality(quality: String) -> void:
+	scene_quality = quality
+	get_tree().call_group("vtx_world_graphics_quality", "set_graphics_quality", quality)
+
+
 func on_graphics_appearance_applied(detail: bool, expanded: bool) -> void:
 	expanded_cockpit = expanded
 	if world_ready:
@@ -749,6 +773,7 @@ func build_world() -> void:
 		return
 	if is_instance_valid(graphics_panel):
 		graphics_panel.set_active_appearance(world.detailed_city, expanded_cockpit)
+	apply_scene_quality(scene_quality)
 	status.text = "Waiting for the first Phantom pose"
 
 

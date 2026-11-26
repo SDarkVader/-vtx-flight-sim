@@ -1,6 +1,7 @@
 extends Node
 ## Replays retained Phantom views through the native renderer with no simulator process.
 
+const RenderSizeProbe = preload("res://graphics/render_size_probe.gd")
 const WORLD_SHA := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
 const AIRFRAME_CONFIG_SHA := "58d12857e3d38b50deeefa982974f4e54bd37f72823218a3e5c31b9000144ba3"
 
@@ -11,6 +12,8 @@ var _route: Dictionary
 var _frames: Array
 var _duration_s := 0.0
 var _viewport_rid: RID
+var _render_probe: RenderSizeProbe
+var _render_sizes := {}
 var _pass := 0
 var _finished := false
 var _endpoint_drawn := false
@@ -55,8 +58,12 @@ func start(host: Node, input_path: String, output_path: String) -> void:
 	if not _host.aircraft.articulation_ready:
 		_finish("The native Phantom A10-D articulation is unavailable.")
 		return
+	_host.apply_scene_quality(_host.scene_quality)
 	_viewport_rid = _host.get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(_viewport_rid, true)
+	_render_probe = RenderSizeProbe.new()
+	RenderSizeProbe.attach(_host.camera, _render_probe)
+	_render_probe.enabled = true
 	RenderingServer.frame_post_draw.connect(_on_frame_post_draw)
 	get_tree().create_timer(_duration_s * 2.0 + 60.0, true, false, true).timeout.connect(_on_timeout)
 	_begin_pass()
@@ -142,6 +149,11 @@ func _apply_pose(delta: float) -> void:
 func _on_frame_post_draw() -> void:
 	if _finished or _endpoint_drawn:
 		return
+	if _render_probe.enabled:
+		_render_sizes = _render_probe.snapshot()
+		var internal: Vector2i = _render_sizes.internal
+		if internal.x > 0:
+			_render_probe.enabled = false
 	var now := Time.get_ticks_usec()
 	if _started_usec == 0:
 		_started_usec = now
@@ -236,6 +248,10 @@ func _finish(problem: String) -> void:
 		RenderingServer.frame_post_draw.disconnect(_on_frame_post_draw)
 	if _viewport_rid.is_valid():
 		RenderingServer.viewport_set_measure_render_time(_viewport_rid, false)
+	if _render_probe != null:
+		_render_probe.enabled = false
+	var internal_px: Vector2i = _render_sizes.get("internal", Vector2i.ZERO)
+	var output_px: Vector2i = _render_sizes.get("output", Vector2i.ZERO)
 	var viewport := _host.get_viewport()
 	var window_px := DisplayServer.window_get_size()
 	var viewport_px := viewport.get_texture().get_size()
@@ -261,10 +277,16 @@ func _finish(problem: String) -> void:
 			"adapter": RenderingServer.get_video_adapter_name(),
 			"driver": driver,
 			"method": method,
-			"preset": "Prototype High",
+			"preset": "Saved graphics profile" if _host.benchmark_use_profile else "Prototype High",
+			"scene_quality": _host.scene_quality,
 			"window_client_px": [window_px.x, window_px.y],
 			"viewport_texture_px": [int(viewport_px.x), int(viewport_px.y)],
+			"internal_3d_px": [internal_px.x, internal_px.y],
+			"output_px": [output_px.x, output_px.y],
+			"measured_scaling_mode": _render_sizes.get("scaling_mode", -1),
 			"render_scale": viewport.scaling_3d_scale,
+			"msaa_3d": viewport.msaa_3d,
+			"anisotropy": viewport.anisotropic_filtering_level,
 			"scale_mode": viewport.scaling_3d_mode,
 			"cap_fps": Engine.max_fps,
 			"vsync_mode": DisplayServer.window_get_vsync_mode(),

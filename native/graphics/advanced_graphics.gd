@@ -2,6 +2,7 @@ extends PanelContainer
 ## Controls the native flight viewport and reports the effective rendering state.
 
 signal appearance_applied(detailed_city: bool, expanded_cockpit: bool)
+signal quality_applied(quality: String)
 
 const Settings = preload("res://graphics/graphics_settings.gd")
 const RenderSizeProbe = preload("res://graphics/render_size_probe.gd")
@@ -9,7 +10,9 @@ const INK := Color("#e8f0ee")
 const SUBDUED := Color("#a5bab8")
 const ACCENT := Color("#94ebd1")
 
+var quality_picker: OptionButton
 var scale_slider: HSlider
+var scale_method_picker: OptionButton
 var msaa_picker: OptionButton
 var anisotropy_picker: OptionButton
 var vsync_toggle: CheckButton
@@ -30,6 +33,7 @@ var _monitoring := false
 var _draft_gpu_index := -1
 var _saved_gpu_index := -1
 var _launch_gpu_index := -1
+var _active_quality := "high"
 var _active_detailed_city: Variant = null
 var _active_expanded_cockpit: Variant = null
 var _refresh_elapsed := 0.0
@@ -69,6 +73,9 @@ func configure(viewport: Viewport, camera: Camera3D = null) -> void:
 	_launch_gpu_index = saved.gpu_index
 	_saved_gpu_index = saved.gpu_index
 	Settings.apply(viewport, saved)
+	_active_quality = saved.quality
+	for index in range(1, scale_method_picker.item_count):
+		scale_method_picker.set_item_disabled(index, not Settings.fsr_supported())
 	_read_controls(saved)
 	anisotropy_picker.disabled = not _has_render_device
 	_status.text = "Startup settings loaded."
@@ -146,12 +153,14 @@ func effective_settings() -> Dictionary:
 		"driver": RenderingServer.get_current_rendering_driver_name(),
 		"api_version": RenderingServer.get_video_adapter_api_version(),
 		"renderer": RenderingServer.get_current_rendering_method(),
+		"quality": _active_quality,
 		"detailed_city": _active_detailed_city,
 		"expanded_cockpit": _active_expanded_cockpit,
 		"viewport_px": viewport_size,
 		"internal_px": measured_sizes.get("internal", Vector2i.ZERO),
 		"scale": _target_viewport.scaling_3d_scale,
 		"scaling_mode": _target_viewport.scaling_3d_mode,
+		"measured_scaling_mode": measured_sizes.get("scaling_mode", -1),
 		"msaa": _target_viewport.msaa_3d,
 		"anisotropy": _target_viewport.anisotropic_filtering_level,
 		"vsync": vsync,
@@ -210,6 +219,16 @@ func _build_panel() -> void:
 	options.add_theme_constant_override("h_separation", 18)
 	options.add_theme_constant_override("v_separation", 4)
 	_settings_body.add_child(options)
+	options.add_child(_label("Quality preset", 14, SUBDUED))
+	quality_picker = _picker(["Low", "Medium", "High"])
+	quality_picker.tooltip_text = "Sets scene effects, render scale, antialiasing and anisotropic filtering. You can adjust these render settings afterwards."
+	quality_picker.item_selected.connect(_quality_changed)
+	options.add_child(quality_picker)
+	options.add_child(_label("3D scaling method", 14, SUBDUED))
+	scale_method_picker = _picker(Settings.SCALE_NAMES.values())
+	scale_method_picker.tooltip_text = "Bilinear works on all renderers. FSR 1 and FSR 2 require Forward+."
+	scale_method_picker.item_selected.connect(_scale_method_changed)
+	options.add_child(scale_method_picker)
 	options.add_child(_label("3D render scale", 14, SUBDUED))
 	var scale_row := HBoxContainer.new()
 	scale_row.add_theme_constant_override("separation", 8)
@@ -222,7 +241,7 @@ func _build_panel() -> void:
 	scale_slider.step = 1
 	scale_slider.scrollable = false
 	scale_slider.focus_mode = Control.FOCUS_ALL
-	scale_slider.tooltip_text = "3D-only scale. 100% is native. Smaller values use bilinear upscaling."
+	scale_slider.tooltip_text = "Scales the 3D scene. The cockpit display remains at output resolution."
 	scale_slider.value_changed.connect(_scale_changed)
 	scale_row.add_child(scale_slider)
 	_scale_readout = _label("100%", 14, INK)
@@ -231,7 +250,7 @@ func _build_panel() -> void:
 
 	options.add_child(_label("3D antialiasing", 14, SUBDUED))
 	msaa_picker = _picker(Settings.MSAA_NAMES)
-	msaa_picker.tooltip_text = "Multisample antialiasing of 3D edges. Higher samples cost more GPU time."
+	msaa_picker.tooltip_text = "Multisample antialiasing of 3D edges. FSR 2 includes temporal antialiasing."
 	options.add_child(msaa_picker)
 	options.add_child(_label("Anisotropic limit", 14, SUBDUED))
 	anisotropy_picker = _picker(Settings.ANISOTROPY_NAMES)
@@ -327,6 +346,9 @@ func _picker(options: Array) -> OptionButton:
 
 
 func _read_controls(values: Dictionary) -> void:
+	quality_picker.select(Settings.QUALITY_PRESETS.keys().find(values.quality))
+	scale_method_picker.select(Settings.SCALE_METHODS.keys().find(values.scale_method))
+	scale_slider.max_value = Settings.max_scale(values.scale_method)
 	scale_slider.set_value_no_signal(values.scale_percent)
 	_scale_readout.text = "%d%%" % int(scale_slider.value)
 	msaa_picker.select(values.msaa)
@@ -338,6 +360,22 @@ func _read_controls(values: Dictionary) -> void:
 	cockpit_picker.select(int(values.expanded_cockpit))
 	_draft_gpu_index = values.gpu_index
 	_update_gpu_control()
+
+
+func _quality_changed(index: int) -> void:
+	var preset: Dictionary = Settings.QUALITY_PRESETS.values()[index]
+	scale_method_picker.select(0)
+	scale_slider.max_value = Settings.max_scale("bilinear")
+	scale_slider.set_value_no_signal(preset.scale_percent)
+	msaa_picker.select(preset.msaa)
+	anisotropy_picker.select(preset.anisotropy)
+	_scale_changed(scale_slider.value)
+
+
+func _scale_method_changed(index: int) -> void:
+	var method: String = Settings.SCALE_METHODS.keys()[index]
+	scale_slider.max_value = Settings.max_scale(method)
+	_scale_changed(scale_slider.value)
 
 
 func _scale_changed(value: float) -> void:
@@ -384,7 +422,9 @@ func _apply_controls() -> void:
 	if not is_instance_valid(_target_viewport):
 		return
 	var settings := {
+		"quality": Settings.QUALITY_PRESETS.keys()[quality_picker.selected],
 		"scale_percent": int(scale_slider.value),
+		"scale_method": Settings.SCALE_METHODS.keys()[scale_method_picker.selected],
 		"msaa": msaa_picker.selected,
 		"anisotropy": anisotropy_picker.selected,
 		"vsync": vsync_toggle.button_pressed,
@@ -393,9 +433,10 @@ func _apply_controls() -> void:
 		"detailed_city": city_picker.selected == 1,
 		"expanded_cockpit": cockpit_picker.selected == 1,
 	}
+	var previous_mode := _target_viewport.scaling_3d_mode
 	var previous_scale := _target_viewport.scaling_3d_scale
 	Settings.apply(_target_viewport, settings)
-	if _probe != null and not is_equal_approx(_target_viewport.scaling_3d_scale, previous_scale):
+	if _probe != null and (previous_mode != _target_viewport.scaling_3d_mode 			or not is_equal_approx(_target_viewport.scaling_3d_scale, previous_scale)):
 		_probe.invalidate()
 	var result := Settings.save_settings(settings)
 	if result == OK:
@@ -404,6 +445,8 @@ func _apply_controls() -> void:
 	_status.text = "Applied for this session. Could not save." if result != OK else "Applied and saved."
 	_status.tooltip_text = _status.text
 	appearance_applied.emit(settings.detailed_city, settings.expanded_cockpit)
+	_active_quality = settings.quality
+	quality_applied.emit(settings.quality)
 	_update_effective_values()
 
 
@@ -422,11 +465,7 @@ func _open_windows_settings() -> void:
 
 func _attach_probe(camera: Camera3D) -> void:
 	_probe = RenderSizeProbe.new()
-	var compositor := camera.compositor.duplicate() as Compositor if camera.compositor != null else Compositor.new()
-	var effects := compositor.compositor_effects
-	effects.append(_probe)
-	compositor.compositor_effects = effects
-	camera.compositor = compositor
+	RenderSizeProbe.attach(camera, _probe)
 
 
 func _update_monitoring() -> void:
@@ -455,15 +494,20 @@ func _update_effective_values() -> void:
 	if info.is_empty():
 		return
 	var method: String = {"mobile": "Forward Mobile", "forward_plus": "Forward+", "gl_compatibility": "Compatibility"}.get(info.renderer, info.renderer)
-	_device_readout.text = "Active GPU %s   ·   %s %s   ·   %s" % [info.adapter, str(info.driver).capitalize(), info.api_version, method]
+	_device_readout.text = "Active GPU %s   ·   %s %s   ·   %s" % [info.adapter, str(info.driver).to_upper(), info.api_version, method]
 	var internal: Vector2i = info.internal_px
 	var output: Vector2i = info.viewport_px
 	var size := "%d×%d" % [internal.x, internal.y] if internal.x > 0 else "—"
 	var scale := roundi(float(info.scale) * 100.0)
-	var filter := "Bilinear" if scale != 100 else "Native"
+	var mode: int = info.measured_scaling_mode if info.measured_scaling_mode >= 0 else info.scaling_mode
+	var filter: String = Settings.SCALE_NAMES.get(mode, "Unavailable")
+	if scale == 100:
+		filter = "FSR 2 temporal AA" if mode == Viewport.SCALING_3D_MODE_FSR2 else "Native"
 	_buffer_readout.text = "3D buffer %s   ·   Output %d×%d   ·   %d%% %s" % [size, output.x, output.y, scale, filter]
 	var anisotropy: String = Settings.ANISOTROPY_NAMES[info.anisotropy] if _has_render_device else "unavailable"
-	_quality_readout.text = "MSAA %s   ·   Anisotropic limit %s" % [Settings.MSAA_NAMES[info.msaa], anisotropy]
+	_quality_readout.text = "%s scene   ·   MSAA %s   ·   Anisotropic limit %s" % [info.quality.capitalize(), Settings.MSAA_NAMES[info.msaa], anisotropy]
+	if scale_method_picker.selected > 0 and not Settings.fsr_supported():
+		_quality_readout.text += "   ·   Saved FSR requires Forward+"
 	var gpu_text := "%.2f ms viewport GPU" % info.gpu_ms if float(info.gpu_ms) > 0.0 else "Viewport GPU —"
 	var cap_text := "%d FPS cap" % info.frame_cap if info.frame_cap > 0 else "No FPS cap"
 	var sync_text: String = {
