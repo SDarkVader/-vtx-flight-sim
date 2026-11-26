@@ -22,15 +22,6 @@ void vertex() {
 	normal_site = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
-float rain_noise(vec2 p) {
-	vec2 cell = floor(p);
-	vec2 w = fract(p);
-	w = w * w * (3.0 - 2.0 * w);
-	vec4 r = fract(sin(vec4(dot(cell, vec2(127.1, 311.7))) +
-		vec4(0.0, 127.1, 311.7, 438.8)) * 43758.545);
-	return mix(mix(r.x, r.y, w.x), mix(r.z, r.w, w.x), w.y);
-}
-
 float stripe(float distance_to_line, float half_width) {
 	float aa = max(0.006, fwidth(distance_to_line));
 	return (1.0 - smoothstep(max(0.0, half_width - aa * 0.48),
@@ -70,7 +61,8 @@ vec3 storefront_bounce(vec3 ray, float wetness) {
 				float lamp = exp(-side * 0.43 - abs(high - 1.5) * 2.1);
 				vec3 tint = i % 3 == 1 ? vec3(0.74, 0.33, 0.10) : vec3(1.37, 0.51, 0.115);
 				light += tint * (panel * jamb * 0.35 + lamp * 0.26)
-					* wetness * (0.34 + 1.15 * night_amount) / (1.0 + 0.0027 * reach);
+					* wetness * (0.34 + 1.15 * night_amount) * (1.0 - smoothstep(190.0, 260.0, reach))
+					/ (1.0 + 0.0027 * reach);
 			}
 		}
 	}
@@ -79,13 +71,16 @@ vec3 storefront_bounce(vec3 ray, float wetness) {
 
 void fragment() {
 	vec2 survey = vec2(site.x, -site.z);
-	vec2 uv = site.xz / 4.04;
+	vec2 uv = site.xz / 3.8;
+	const mat2 alternate_orientation = mat2(vec2(0.78, 0.63), vec2(-0.63, 0.78));
+	vec2 alternate_uv = alternate_orientation * uv * 1.58 + vec2(0.24, 0.39);
 	vec3 normal = normalize(normal_site);
 	vec3 view = normalize(CAMERA_POSITION_WORLD - site);
-	vec3 grain = texture(asphalt, uv).rgb;
-	float rough = texture(asphalt_roughness, uv).r;
-	vec2 bump = texture(asphalt_normal, uv).rg * 2.0 - 1.0;
-	vec3 textured_normal = normalize(normal + vec3(bump.x, 0.0, -bump.y) * 0.25);
+	float grain = mix(texture(asphalt, uv).r, texture(asphalt, alternate_uv).r, 0.52);
+	float rough = mix(texture(asphalt_roughness, uv).r,
+		texture(asphalt_roughness, alternate_uv).r, 0.52);
+	vec2 bump = (texture(asphalt_normal, alternate_uv).rg * 2.0 - 1.0);
+	vec3 textured_normal = normalize(normal + vec3(bump.x, 0.0, -bump.y) * 0.075);
 	NORMAL = normalize((VIEW_MATRIX * vec4(textured_normal, 0.0)).xyz);
 	if (surface_kind == 1) {
 		float stone = texture(paving, site.xz / 2.40).r;
@@ -95,7 +90,7 @@ void fragment() {
 		ROUGHNESS = 0.69;
 		SPECULAR = 0.38;
 	} else if (COLOR.a < 0.5) {
-		ALBEDO = COLOR.rgb * (0.79 + grain.r * 0.68);
+		ALBEDO = COLOR.rgb * (0.91 + grain * 0.27);
 		EMISSION = COLOR.rgb * 0.027;
 		ROUGHNESS = 0.74;
 	} else {
@@ -103,19 +98,22 @@ void fragment() {
 		float district = (1.0 - smoothstep(500.0, 1550.0, distance(survey, vec2(-12.0, 2328.0))));
 		float court = smoothstep(2219.0, 2270.0, survey.y) * (1.0 - smoothstep(2425.0, 2480.0, survey.y))
 			* (1.0 - smoothstep(33.0, 46.0, abs(survey.x + 21.0)));
-		float damp = smoothstep(0.32, 0.64, rain_noise(survey * vec2(0.61, 0.24)) * 0.75
-			+ rain_noise(survey * vec2(1.32, 0.86)) * 0.25);
-		float wet = court * (0.25 + 0.75 * damp);
+		// The course and street share the same physical finish wherever they meet.
+		// All detail and glossy response are in world space, including the overlap.
+		float wet = district * 0.19 + court * 0.81;
+		normal = normalize(mix(vec3(0.0, 1.0, 0.0), normal, 0.48));
+		textured_normal = normalize(normal + vec3(bump.x, 0.0, -bump.y) * (0.025 + (1.0 - wet) * 0.058));
+		NORMAL = normalize((VIEW_MATRIX * vec4(textured_normal, 0.0)).xyz);
 		float grazed = pow(1.0 - max(0.0, dot(view, textured_normal)), 3.0);
-		vec3 reflected = skyline(reflect(-view, textured_normal), district * (0.65 - rough * 0.12));
-		ALBEDO = mix(COLOR.rgb * 0.48, grain * vec3(0.76, 0.81, 0.93), 0.70) * (1.0 - wet * 0.45);
-		ROUGHNESS = mix(0.67 + rough * 0.20, 0.28 + rough * 0.22, max(wet, float(race) * 0.65));
-		SPECULAR = 0.43 + wet * 0.16;
+		vec3 reflected = skyline(reflect(-view, textured_normal), district * 0.59);
+		vec3 base = mix(COLOR.rgb * 0.41, vec3(0.086, 0.092, 0.108), district);
+		ALBEDO = base * (0.90 + grain * 0.34) * (1.0 - wet * 0.30);
+		ROUGHNESS = mix(0.70, 0.27, wet) + rough * 0.067;
+		SPECULAR = 0.40 + wet * 0.21;
 		METALLIC = 0.09 * wet;
-		EMISSION = reflected * grazed * ((0.18 + (race ? 0.21 : 0.04)) + wet * 0.37);
+		EMISSION = reflected * (grazed * (0.16 + wet * 0.52) + court * 0.068);
 		if (court > 0.001) {
-			vec3 smoothed = normalize(normal + vec3(bump.x, 0.0, -bump.y) * (0.09 + rough * 0.06));
-			EMISSION += storefront_bounce(reflect(-view, smoothed), wet) * 0.84;
+			EMISSION += storefront_bounce(reflect(-view, textured_normal), wet) * 0.84;
 		}
 		if (race) {
 			float u = abs(UV.x);

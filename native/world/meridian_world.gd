@@ -567,9 +567,9 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 	for route in MeridianStreets.ROUTES:
 		surveyed.append(route)
 	var roads := Triangles.new()
-	var race := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.25)
+	var race := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.186)
 	var avenue := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.17)
-	var avenue_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.225)
+	var avenue_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.179)
 	var median_tint := Color(0.46, 0.43, 0.35)
 	for road in surveyed:
 		var kind := str(road.get("kind", ""))
@@ -589,8 +589,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		var speedway := kind == "speedway" and detailed_city
 		var at_avenue: bool = detailed_city and not elevated and road.get("name") == "Meridian Avenue"
 		var marks := _road_markings(road, kind, width, urban) if detailed_city else []
-		var joins := _miter_vectors(points) if detailed_city and (road.get("mitre", false) \
-			or kind in ["experimental", "marina-link", "speedway"]) else PackedVector2Array()
+		var joins := _miter_vectors(points) if detailed_city else PackedVector2Array()
 		var phase := 0.0
 		var next_lamp := 8.0
 		var next_mark := 0.0
