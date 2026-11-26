@@ -77,7 +77,15 @@ export function buildNightVelocity(group, world, ground, uniforms) {
         vec2 uv=wp.xy/4.04;vec3 V=normalize(cameraPosition-wp);
         float rough=texture2D(asphaltRough,uv).r;
         vec3 n=texture2D(asphaltNormal,uv).rgb*2.-1.;
-        vec3 N=normalize(up+vec3(n.xy*.31,0.));vec3 R=reflect(-V,N);
+        ${continuous?`
+        // Decorrelate the repeated normal tile before it enters the grazing reflection.
+        vec2 seams=vec2(wp.x*.79+wp.y*.61,-wp.x*.61+wp.y*.79)/6.91+vec2(.31,.47);
+        vec2 secondNormal=texture2D(asphaltNormal,seams).rg*2.-1.;
+        secondNormal=vec2(secondNormal.x*.79-secondNormal.y*.61,secondNormal.x*.61+secondNormal.y*.79);
+        n.xy=mix(n.xy,secondNormal,.48);
+        rough=mix(rough,texture2D(asphaltRough,seams).r,.43);
+        `:''}
+        vec3 N=normalize(up+vec3(n.xy*${continuous?'.16':'.31'},0.));vec3 R=reflect(-V,N);
         vec2 sky=vec2(fract(atan(R.y,R.x)/6.2831853),clamp(asin(max(0.,R.z))*.63662,.001,.999));
         vec2 ds=dFdx(sky),dt=dFdy(sky);ds.x-=floor(ds.x+.5);dt.x-=floor(dt.x+.5);
         vec3 reflected=mix(textureGrad(daySky,sky,ds,dt).rgb,textureGrad(nightSky,sky,ds,dt).rgb,night);

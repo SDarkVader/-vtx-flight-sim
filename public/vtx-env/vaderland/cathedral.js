@@ -46,7 +46,8 @@ export function buildCathedral(group, world, ground, uniforms, common) {
   const local={...uniforms,roofRock:uniforms.granite};
   const batches=new Map();
   for(const o of world.obstacles){
-    if(!o.id.startsWith('cathedral-'))continue;
+    // Speedway has its own bridge renderer even though its collider IDs also start with cathedral-.
+    if(!o.id.startsWith('cathedral-')||!Object.hasOwn(story,o.skin))continue;
     if(!batches.has(o.skin))batches.set(o.skin,{pos:[],spans:[]});
     const b=batches.get(o.skin);
     for(const face of o.faces)for(const i of face){
