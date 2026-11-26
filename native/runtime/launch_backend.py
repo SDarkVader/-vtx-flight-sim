@@ -46,6 +46,8 @@ def write_json(path, value):
 
 def serve(root, session, parent_pid, scenario_key, scenario):
     os.chdir(root)
+    # Windows embedded Python uses an isolated ._pth and does not add the launcher directory.
+    sys.path.insert(0, str(root))
     sys.path.insert(0, str(root / "src"))
     sys.dont_write_bytecode = True
     os.environ["VTX_DATA_ROOT"] = str(session)
