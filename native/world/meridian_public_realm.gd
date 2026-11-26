@@ -5,6 +5,7 @@ const Survey = preload("res://world/meridian_public_realm_data.gd")
 const PIN = preload("res://world/meridian_footways.gd")
 const SHADER := preload("res://world/vaderland_public_realm.gdshader")
 const PAVING := preload("res://world/surface_textures/meridian-paving.webp")
+const SLATE := preload("res://world/facade_textures/slate-base.webp")
 
 var stats := {}
 
@@ -29,6 +30,8 @@ func build(world: Dictionary, night: float) -> bool:
 		finish.shader = SHADER
 		finish.set_shader_parameter("paving", PAVING)
 		finish.set_shader_parameter("meadow", entry.meadow)
+		finish.set_shader_parameter("planter", entry.get("planter", false))
+		finish.set_shader_parameter("slate", SLATE)
 		finish.set_shader_parameter("night_amount", night)
 		var surface := MeshInstance3D.new()
 		surface.name = "Surveyed walk and garden beds"

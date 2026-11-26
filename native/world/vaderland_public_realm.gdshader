@@ -3,6 +3,8 @@ render_mode cull_disabled, depth_prepass_alpha;
 
 uniform sampler2D paving : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool meadow = false;
+uniform bool planter = false;
+uniform sampler2D slate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float night_amount = 0.65;
 varying vec3 site;
 
@@ -33,6 +35,13 @@ void fragment() {
 	} else {
 		float fine = 1.0 - smoothstep(0.05, 0.23, fwidth(rotated.y));
 		stone = mix(stone, vec3(0.27, 0.173, 0.083), inlay * plate * fine * 0.45);
+	}
+	if (planter) {
+		float grit = texture(slate, rotated / 0.73).r;
+		float flecks = texture(slate, rotated * 3.71 + vec2(0.31, 0.14)).g;
+		vec3 compost = mix(vec3(0.043,0.033,0.024),vec3(0.118,0.081,0.048),grit);
+		vec3 mineral = mix(vec3(0.062,0.077,0.090),vec3(0.181,0.190,0.171),grit);
+		ground = mix(compost,mineral,smoothstep(0.27,0.73,variation))*mix(0.83,1.12,flecks);
 	}
 	ALBEDO = mix(stone, ground, vegetation);
 	EMISSION = vec3(0.035, 0.017, 0.005) * inlay * plate * night_amount * (1.0 - vegetation);

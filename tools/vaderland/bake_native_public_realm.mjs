@@ -1,6 +1,7 @@
 import {readFileSync, writeFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {createGround} from '../../public/vtx-env/ground.js';
+import {buildIrisForecourt} from '../../public/vtx-env/vaderland/iris-forecourt.js';
 import {buildMeridianPublicRealm} from '../../public/vtx-env/vaderland/meridian-public-realm.js';
 import {MARKET_FOOTWAY_WORLD_PINS} from '../../public/vtx-env/vaderland/market-footway-survey.js';
 
@@ -19,6 +20,17 @@ function generate(world){
   if(MARKET_FOOTWAY_WORLD_PINS[world.id]!==world.displayed_world_sha256)throw Error('Unreviewed realm terrain');
   const group=new THREE.Group();
   buildMeridianPublicRealm(group,createGround(world,null),{},'');
+  const iris=new THREE.Group();
+  iris.name='Iris forecourt planter caps';
+  buildIrisForecourt(iris,world,{},'');
+  if(iris.children.length===2){
+    const caps=iris.children[0].geometry;
+    caps.computeVertexNormals();
+    const surface=new Float32Array(caps.attributes.position.count*2);
+    for(let i=0;i<surface.length;i+=2)surface[i]=1;
+    caps.setAttribute('finish',new THREE.Float32BufferAttribute(surface,2));
+    group.add(iris);
+  }
   const sites=[];
   const matrix=new THREE.Matrix4(), color=new THREE.Color();
   let leaf;
@@ -34,7 +46,7 @@ function generate(world){
       const m=matrix.elements;
       objects.push(m[0],m[4],m[8],m[12],m[1],m[5],m[9],m[13],m[2],m[6],m[10],m[14],color.r,color.g,color.b,1);
     }
-    sites.push({name:root.name,meadow:ground.name.startsWith('Gravel'),position:convert(position.array),
+    sites.push({name:root.name,meadow:ground.name.startsWith('Gravel'),...(root===iris?{planter:true}:{}),position:convert(position.array),
       normals:convert(normal.array),uv:encode(finish.array),foliage:encode(objects)});
   }
   return {sites,leaf:{position:convert(leaf.attributes.position.array),normal:convert(leaf.attributes.normal.array),

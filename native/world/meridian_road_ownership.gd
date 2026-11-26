@@ -18,6 +18,12 @@ const PRIORITY := {
 var _rank := {}
 var _faces: Array[Dictionary] = []
 var _cells := {}
+var _area: Rect2
+
+
+func _init(area := MERIDIAN_BOUNDS) -> void:
+	_area = area
+
 
 
 func add(
@@ -65,9 +71,9 @@ func covers_footprint(face: PackedVector2Array) -> bool:
 	for point in face:
 		if not point.is_finite():
 			return false
-		if point.x < MERIDIAN_BOUNDS.position.x or point.y < MERIDIAN_BOUNDS.position.y:
+		if point.x < _area.position.x or point.y < _area.position.y:
 			return false
-		if point.x > MERIDIAN_BOUNDS.end.x or point.y > MERIDIAN_BOUNDS.end.y:
+		if point.x > _area.end.x or point.y > _area.end.y:
 			return false
 	return true
 
@@ -107,7 +113,7 @@ func contains_pole(point: Vector2, radius: float) -> bool:
 		return false
 	var half := Vector2.ONE * radius
 	var probe := Rect2(point - half, half * 2.0)
-	if not MERIDIAN_BOUNDS.intersects(probe, true):
+	if not _area.intersects(probe, true):
 		return false
 	var reach_squared := (radius + EDGE_EPSILON) * (radius + EDGE_EPSILON)
 	for face_id: int in _nearby(probe.grow(EDGE_EPSILON)):
@@ -135,7 +141,7 @@ func _add_face(route: int, points: PackedVector2Array) -> void:
 	if absf(area) <= MIN_AREA_TWICE:
 		return
 	var rect := _bounds(points)
-	if not rect.intersects(MERIDIAN_BOUNDS, true):
+	if not rect.intersects(_area, true):
 		return
 	var normals := PackedVector2Array()
 	for edge in range(points.size()):

@@ -8,6 +8,9 @@ const PublicRealm = preload("res://world/meridian_public_realm.gd")
 const IrisOffice = preload("res://world/vaderland_iris_office.gd")
 const IrisExterior = preload("res://world/vaderland_iris_exterior.gd")
 const CivicPlaza = preload("res://world/vaderland_civic_plaza.gd")
+const SurveyedAirfield = preload("res://world/vaderland_airfield.gd")
+const AirfieldServices = preload("res://world/vaderland_airfield_services.gd")
+const TerminalConcourse = preload("res://world/vaderland_terminal_concourse.gd")
 const VaderlandEnvironment = preload("res://world/vaderland_environment.gd")
 const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
 const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
@@ -56,6 +59,8 @@ const PROVING_LOOP_ROUTES := {
 const ROAD_STEP := 12.0
 const CITY_ROAD_OFFSET := 0.17
 const CITY_PAINT_OFFSET := 0.183
+const AIRPORT_LANDING_ROADS := ["Airport landing road", "Airport Landing lay-by"]
+const AIRPORT_LANDING_JUNCTION := Rect2(120.0, -607.0, 200.0, 161.0)
 const STREET_POLE_CLEARANCE := 0.22
 const TRAFFIC_EXCLUDED_KINDS := ["arrivals", "local", "track", "lane", "cycleway", "viaduct"]
 const TRAFFIC_LIMIT := 814
@@ -227,6 +232,7 @@ var _iris_bollards := PackedVector3Array()
 var _iris_office: IrisOffice
 var _iris_exterior: IrisExterior
 var _civic_plaza: CivicPlaza
+var _airfield_services: AirfieldServices
 var _authored_owned: Dictionary = {}
 var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
@@ -302,8 +308,10 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 	_add_water(world)
 	_build_alpine_scenery(world)
 	_build_cirque_stage(world)
-	_build_runway(world.get("runway", {}))
+	_build_airfield(world)
 	_build_terminal(world)
+	_build_terminal_concourse(world)
+	_build_airfield_services(world)
 	_build_iris(world)
 	_build_civic_plaza(world)
 	_build_lantern_course(world)
@@ -456,6 +464,8 @@ func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
 			_iris_office.set_simulation_time(sim_seconds)
 		if _civic_plaza != null:
 			_civic_plaza.set_simulation_time(sim_seconds)
+		if _airfield_services != null:
+			_airfield_services.set_simulation_time(sim_seconds)
 		_scenery_tick = scenery_tick
 	if _vehicles == null:
 		return
@@ -519,6 +529,15 @@ func _build_terminal(world: Dictionary) -> void:
 	_authored_owned.merge(terminal.owned_ids)
 	stats["surveyed_terminal"] = terminal.stats
 	add_child(terminal)
+
+
+func _build_terminal_concourse(world: Dictionary) -> void:
+	var concourse := TerminalConcourse.new()
+	if not concourse.build(world, _visual_environment.get_night_amount()):
+		concourse.free()
+		return
+	add_child(concourse)
+	stats["terminal_concourse"] = concourse.stats
 
 
 func _build_iris(world: Dictionary) -> void:
@@ -884,6 +903,33 @@ func _add_water(world: Dictionary) -> void:
 	_attach(water, "Surveyed coastal water", _water_material)
 
 
+func _build_airfield(world: Dictionary) -> void:
+	var airfield := SurveyedAirfield.new()
+	if not airfield.build(world, _visual_environment.get_night_amount()):
+		airfield.free()
+		_build_runway(world.get("runway", {}))
+		return
+	add_child(airfield)
+	var route_count := 0
+	for route: Dictionary in world.get("vaderland", {}).get("routes", []):
+		if route.get("kind") in ["arrivals", "taxi"]:
+			_authored_routes[route["name"]] = true
+			route_count += 1
+	airfield.stats["surveyed_route_count"] = route_count
+	stats["surveyed_airfield"] = airfield.stats
+
+
+func _build_airfield_services(world: Dictionary) -> void:
+	var services := AirfieldServices.new()
+	if not services.build(world, _visual_environment.get_night_amount()):
+		services.free()
+		return
+	_airfield_services = services
+	_authored_owned.merge(services.owned_ids)
+	stats["surveyed_airport_services"] = services.stats
+	add_child(services)
+
+
 func _build_runway(runway: Dictionary) -> void:
 	if runway.is_empty():
 		return
@@ -928,13 +974,17 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 	for route in MeridianStreets.ROUTES:
 		surveyed.append(route)
 	var ownership := RoadOwnership.new()
+	var airport_ownership := RoadOwnership.new(AIRPORT_LANDING_JUNCTION)
 	var alignments: Array[PackedVector2Array] = []
 	var mitres: Array[PackedVector2Array] = []
 	for road_index in surveyed.size():
 		var road: Dictionary = surveyed[road_index]
 		var points := _street_points(road)
 		var joins := _miter_vectors(points) if points.size() >= 2 else PackedVector2Array()
-		ownership.add(road_index, road, points, joins, ROAD_STEP)
+		if road.get("name") in AIRPORT_LANDING_ROADS:
+			airport_ownership.add(road_index, road, points, joins, ROAD_STEP)
+		else:
+			ownership.add(road_index, road, points, joins, ROAD_STEP)
 		alignments.append(points)
 		mitres.append(joins)
 	var roads := Triangles.new()
@@ -963,8 +1013,10 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		var urban := kind in STREET_KINDS
 		var speedway := kind == "speedway" and detailed_city
 		var at_avenue: bool = detailed_city and not elevated and road.get("name") == "Meridian Avenue"
+		var draped_landing_access: bool = not elevated and road.get("name") in AIRPORT_LANDING_ROADS
+		var junction := airport_ownership if draped_landing_access else ownership
 		var marks := _road_markings(road, kind, width, urban) if detailed_city else []
-		var joins := mitres[road_index] if detailed_city else PackedVector2Array()
+		var joins := mitres[road_index] if detailed_city or draped_landing_access else PackedVector2Array()
 		var phase := 0.0
 		var next_lamp := 8.0
 		var next_mark := 0.0
@@ -984,7 +1036,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 				var end_fraction := float(part + 1) / float(pieces)
 				var start := a.lerp(b, start_fraction)
 				var end := a.lerp(b, end_fraction)
-				if not detailed_city:
+				if not detailed_city and not draped_landing_access:
 					_add_strip(roads, start, end, width, tint, level)
 					continue
 				var left := before.lerp(after, start_fraction) * (width * 0.5)
@@ -1000,21 +1052,24 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					continue
 				var corners: Array[Vector3] = [near_left, far_left, far_right, near_right]
 				var footprint := _ground_polygon(corners)
-				var city_surface := ownership.has(road_index) and ownership.covers_footprint(footprint)
-				if city_surface:
+				var owned_surface := junction.has(road_index) and junction.covers_footprint(footprint)
+				if owned_surface:
 					var sheet := avenue if at_avenue else city
-					_drape_owned(sheet, ownership, road_index, footprint, tint, true)
+					_drape_owned(sheet, junction, road_index, footprint, tint, true)
 				else:
-					var sheet: Triangles = avenue if at_avenue else roads
+					var sheet: Triangles = avenue if at_avenue else (city if draped_landing_access else roads)
 					sheet.quad(near_left, far_left, far_right, near_right, tint)
-				var paint: Triangles = avenue_paint if at_avenue else (city_paint if city_surface else roads)
+				var paint: Triangles = avenue_paint if at_avenue else (city_paint if owned_surface or draped_landing_access else roads)
 				stats["road_paint_strips"] += _paint_road_piece(paint, corners, marks, width, station, piece_length,
-					ownership if city_surface else null, road_index)
+					junction if owned_surface else null, road_index)
 			if urban and width >= 12.0:
 				while not detailed_city and next_mark <= phase + length:
 					var mark_start := a.lerp(b, (next_mark - phase) / length)
 					var mark_end := a.lerp(b, minf(1.0, (next_mark - phase + 4.0) / length))
-					_add_strip(roads, mark_start, mark_end, 0.23, median_tint, level, 0.19)
+					if draped_landing_access:
+						_add_strip(city_paint, mark_start, mark_end, 0.23, median_tint, level, 0.0, airport_ownership, road_index)
+					else:
+						_add_strip(roads, mark_start, mark_end, 0.23, median_tint, level, 0.19)
 					next_mark += 11.0
 				while next_lamp <= phase + length:
 					var pole := a.lerp(b, (next_lamp - phase) / length)
@@ -1168,14 +1223,18 @@ func _ribbon_point(corners: Array[Vector3], along: float, across: float) -> Vect
 
 func _add_strip(
 	batch: Triangles, a: Vector2, b: Vector2, width: float, tint: Color, level: float,
-	extra := 0.0
+	extra := 0.0, ownership: RoadOwnership = null, road_index := -1
 ) -> void:
 	var segment := b - a
 	if segment.length_squared() < 0.0001:
 		return
 	var edge := Vector2(-segment.y, segment.x).normalized() * (width * 0.5)
-	batch.quad(_road_point(a - edge, level, extra), _road_point(b - edge, level, extra),
-		_road_point(b + edge, level, extra), _road_point(a + edge, level, extra), tint)
+	var corners: Array[Vector3] = [_road_point(a - edge, level, extra), _road_point(b - edge, level, extra),
+		_road_point(b + edge, level, extra), _road_point(a + edge, level, extra)]
+	if ownership == null:
+		batch.quad(corners[0], corners[1], corners[2], corners[3], tint)
+	else:
+		_drape_owned(batch as CourseRibbon, ownership, road_index, _ground_polygon(corners), tint, false)
 
 
 func _road_point(xy: Vector2, level: float, extra: float) -> Vector3:
