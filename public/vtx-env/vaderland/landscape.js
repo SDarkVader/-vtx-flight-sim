@@ -34,6 +34,7 @@ import {buildWestFrontages} from './west-frontages.js?v=20261124-west-frontages'
 import {cityDensity,DENSITY_BOUNDS} from './city-density.js';
 import {buildAlpineResort} from './alpine-resort.js';
 import {meridianStreets} from './meridian-streets.js';
+import {cityRoadJunctions,mitredRoadEdges} from './road-junctions.js';
 import {hasVaderland33Layout,presentationVersion} from './presentation-version.js';
 import {buildPlaygroundsScenery,playgroundsFeatures} from './playgrounds.js';
 
@@ -589,8 +590,8 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
   const finishes={track:'#796957',lane:'#514a42',cycleway:'#63483d',local:'#3f4141'};
   const streetFinishes={boulevard:'#36424e',arterial:'#3e4448',street:'#41454a',local:'#424952',lane:'#494b4d',cycleway:'#685047'};
   const fullRoad=hasVaderland33Layout(w), streets=meridianStreets(w);
-  // Keep continuous side markings out of paved crossings without moving either road.
-  // Bucket the original centre lines so only nearby routes are visited for each paint segment.
+  const cityJunctions=fullRoad?cityRoadJunctions(streets.filter(road=>!playgrounds?.roadNames.has(road.name))):null;
+  // Other regions retain the existing paint and path breaks around crossings.
   const intersectionCells=new Map(),cellSize=100;
   if(fullRoad)for(const route of streets){
     if(!urbanKinds.has(route.kind)||route.deck_z_m!==undefined)continue;
@@ -645,12 +646,16 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
   function strip(points,width,offset,color,deck,road,streetLight=0,surface=0){
     const shade=new THREE.Color(color);
     const cutCrossings=fullRoad&&road&&deck===undefined&&urbanKinds.has(road.kind)&&surface<=0;
-    const emitSegment=(last,pair)=>{
-      const x=(last[0].x+last[1].x+pair[0].x+pair[1].x)*.25;
-      const y=(last[0].y+last[1].y+pair[0].y+pair[1].y)*.25;
-      if((cutCrossings&&insideCrossing(x,y,road,pair[0].x-last[0].x,pair[0].y-last[0].y))||
-        (road&&offset!==0&&underOtherRoad(x,y,road)))return;
-      const triangles=[[last[0],pair[0],last[1]],[pair[0],pair[1],last[1]]];
+    const emitSegment=(last,pair,cityClip=false)=>{
+      let triangles=[[last[0],pair[0],last[1]],[pair[0],pair[1],last[1]]];
+      if(cityClip)triangles=cityJunctions.clip(road,triangles,surface>0);
+      else {
+        const x=(last[0].x+last[1].x+pair[0].x+pair[1].x)*.25;
+        const y=(last[0].y+last[1].y+pair[0].y+pair[1].y)*.25;
+        if((cutCrossings&&insideCrossing(x,y,road,pair[0].x-last[0].x,pair[0].y-last[0].y))||
+          (road&&offset!==0&&underOtherRoad(x,y,road)))return;
+      }
+      if(!triangles.length)return;
       const height=fullRoad?(surface>0?.012:surface<0?.016:.029):(offset===0?.012:.024);
       const draped=deck===undefined ? ground.drapeTriangles(triangles,{offset:height}) : null;
       const coords=draped?.pos??triangles.flat().flatMap(p=>[p.x,p.y,deck+(fullRoad&&!surface?.037:.025)]);
@@ -663,6 +668,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
       }
     };
     const emit=(last,pair)=>{
+      if(deck===undefined&&cityJunctions?.covers(road,last,pair)){emitSegment(last,pair,true);return;}
       if(!cutCrossings){emitSegment(last,pair);return;}
       const steps=Math.max(1,Math.ceil(Math.hypot(pair[0].x-last[0].x,pair[0].y-last[0].y)/3.2));
       let start=last;
@@ -675,20 +681,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
       }
     };
     if(road?.kind==='experimental'||road?.kind==='marina-link'||road?.mitre){
-      const normals=points.slice(1).map(([x,y],i)=>{
-        const dx=x-points[i][0],dy=y-points[i][1],length=Math.hypot(dx,dy);
-        return [-dy/length,dx/length];
-      });
-      const last=normals.length-1;
-      const closed=road.kind!=='marina-link'&&points[0][0]===points.at(-1)[0]&&points[0][1]===points.at(-1)[1];
-      const edges=points.map(([x,y],i)=>{
-        const a=normals[i>0?i-1:closed?last:0],b=normals[i<=last?i:closed?0:last];
-        const denominator=1+a[0]*b[0]+a[1]*b[1];
-        return [-1,1].map(side=>{
-          const turn=(offset+side*width*.5)/denominator;
-          return {x:x+(a[0]+b[0])*turn,y:y+(a[1]+b[1])*turn,a:[]};
-        });
-      });
+      const edges=mitredRoadEdges(points,width,offset,road);
       for(let i=1;i<edges.length;i++)emit(edges[i-1],edges[i]);
       return;
     }
@@ -715,7 +708,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds){
     if(r.kind==='taxi' || r.kind==='boardwalk' || r.kind==='arrivals' || r.kind==='speedway' || r.kind==='vertical-loop' || r.kind==='quarry')continue;
     const junction=junctions.includes(r)?r:undefined;
     const urban=fullRoad&&urbanKinds.has(r.kind);
-    const mitred=junction??(r.mitre||urban?r:undefined);
+    const mitred=junction??(r.mitre||urban||cityJunctions?.has(r)?r:undefined);
     const streetLight=w.vaderland.neighbourhoods&&urbanKinds.has(r.kind)
       ?(r.width_m>=15||r.kind==='boulevard'?2:1):0;
     if(urban&&r.mitre&&r.deck_z_m===undefined&&r.kind!=='lane'){
