@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {meridianRain} from './parallax-court.js';
 import {hasVaderland33Layout} from './presentation-version.js';
 import {meridianWetRoad} from './meridian-wet-road.js';
+import {twilightAtmosphere,valleyInversion} from './atmosphere.js?v=20261126-valley-r2';
 
 // Arc length and cross-track position follow the same centreline as the native timer.
 // Clipping each section against the actual terrain keeps the racing surface continuous over crests.
@@ -68,7 +69,7 @@ export function buildNightVelocity(group, world, ground, uniforms) {
       uniform float night,blueHour,cityReflectionReady;varying vec3 lights[4];varying vec2 road;varying vec3 wp,up;
       ${continuous?'varying vec3 nextLights[4];varying float blend;':''}
       ${court?meridianRain(court.storefronts.length,continuous):''}
-      ${continuous?meridianWetRoad:''}
+      ${continuous?meridianWetRoad+twilightAtmosphere+valleyInversion:''}
       float stripe(float d,float halfWidth){float w=max(.006,fwidth(d));return 1.-smoothstep(halfWidth-w*.48,halfWidth+w*.52,abs(d));}
       vec3 fixture(vec3 source,vec3 N,vec3 V,float rough,vec3 color){
         vec3 delta=source-wp,L=normalize(delta),H=normalize(V+L);
@@ -128,8 +129,13 @@ export function buildNightVelocity(group, world, ground, uniforms) {
         c=mix(c,vec3(.56,.58,.56)*mix(1.,.38,night),lane*fade*.86);
         c+=edge*(lip*mix(.19,1.72,night)+inlay*.37+band*night*.31+stud*mix(.22,1.72,night))*fade;
         c+=vec3(.60,.66,.72)*outer*fade;
-        float haze=1.-exp(-distance(wp,cameraPosition)*.000090);
-        gl_FragColor=vec4(mix(c,mix(vec3(.13,.16,.21),vec3(.016,.028,.052),night),haze),1.);
+        float travel=length(wp-cameraPosition);
+        float haze=1.-exp(-travel*.000090);
+        vec3 surface=mix(c,mix(vec3(.13,.16,.21),vec3(.016,.028,.052),night),haze);
+        ${continuous?`if(blueHour>.0||night>.95)
+          surface=valleyScatter(surface,cameraPosition,(wp-cameraPosition)/max(travel,.001),
+            travel,smoothstep(.78,1.,night));`:''}
+        gl_FragColor=vec4(surface,1.);
         #include <colorspace_fragment>
       }`});
   const mesh = new THREE.Mesh(geo,mat);

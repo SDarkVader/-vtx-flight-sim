@@ -23,7 +23,7 @@ import {buildAirTrialMarkers} from './air-trials.js';
 import {buildCityLife} from './city-life.js?v=20261124-city-r6';
 import {buildNeighbourhoods,neighbourhoodSolid} from './neighbourhood.js';
 import {buildLanternRace,lanternRaceSolid} from './lantern-race.js';
-import {buildAtmosphere,citySkyGlow,twilightAtmosphere} from './atmosphere.js?v=20261126-twilight-r1';
+import {buildAtmosphere,citySkyGlow,twilightAtmosphere,valleyInversion} from './atmosphere.js?v=20261126-valley-r2';
 import {buildAvenuePlanting} from './avenue-planting.js';
 import {buildNorthMewsGardens} from './north-mews-gardens.js';
 import {buildRotatingOffice} from './rotating-office.js';
@@ -60,6 +60,7 @@ uniform float arrivalsSurvey;
 uniform float photographic;
 uniform float marketPass;
 uniform float blueHour;
+uniform float valleyAirEnabled;
 uniform sampler2D daySky;
 uniform sampler2D nightSky;
 uniform sampler2D forecourtLight;
@@ -95,11 +96,14 @@ vec2 forecourtShadow(vec2 xy){
   return mix(vec2(1.),texture2D(forecourtLight,uv).rg,smoothstep(0.,.025,boundary));
 }
 ${twilightAtmosphere}
+${valleyInversion}
 vec3 haze(vec3 color){
   float d=length(cameraPosition-p);
   if(photographic>.5&&blueHour>.0){
     vec3 ray=(p-cameraPosition)/max(d,.001);
-    return mix(color,twilightHaze(color,ray,d,p.z),blueHour);
+    vec3 dusk=twilightHaze(color,ray,d,p.z);
+    if(valleyAirEnabled>.5)dusk=valleyScatter(dusk,cameraPosition,ray,d,0.);
+    return mix(color,dusk,blueHour);
   }
   float amount=(1.-exp(-d*.000026))*exp(-max(0.,p.z)*.00020);
   vec3 air=mix(mix(vec3(.18,.20,.28),vec3(.075,.11,.20),meridian),vec3(.043,.055,.10),night);
@@ -110,7 +114,8 @@ vec3 haze(vec3 color){
       vec3 shade=mix(vec3(.067,.122,.201),vec3(.026,.044,.078),night);
       vec3 sunset=mix(vec3(.275,.171,.134),vec3(.084,.047,.037),night);
       float distanceHaze=(1.-exp(-d*.000047))*exp(-max(0.,p.z)*.00049);
-      return mix(color,mix(shade,sunset,warm*.83),distanceHaze);
+      vec3 sceneColour=mix(color,mix(shade,sunset,warm*.83),distanceHaze);
+      return valleyAirEnabled>.5&&night>.95?valleyScatter(sceneColour,cameraPosition,ray,d,1.):sceneColour;
     }
     vec3 atmosphere=mix(vec3(.112,.153,.226),vec3(.37,.204,.178),warm);
     float extinction=(1.-exp(-d*.000096))*exp(-max(0.,p.z)*.00017);
@@ -791,6 +796,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
     paint.customProgramCacheKey=()=>JSON.stringify([fullRoad,!!playgrounds,!!district,!!court,court?.storefronts.length,!!surveyed,fixtures.length,!!roadLighting]);
     paint.onBeforeCompile=shader=>{
       Object.assign(shader.uniforms,{streetDensity:uniforms.cityDensity,streetBounds:uniforms.cityDensityBounds,streetNight:uniforms.night});
+      if(fullRoad)shader.uniforms.roadBlueHour=uniforms.blueHour;
       if(roadLighting)Object.assign(shader.uniforms,{
         streetSpill:{value:roadLighting.texture},spillBounds:{value:roadLighting.bounds},spillStrength:roadLighting.lit,
       });
@@ -803,6 +809,7 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
       shader.fragmentShader=(surveyed?'uniform sampler2D asphaltMap,normalRoad,roughRoad,skyDay,skyNight;uniform float afterdark;uniform vec3 bollards['+fixtures.length+'];':'')+
         (court?meridianRain(court.storefronts.length,fullRoad):'')+
         (surveyed&&fullRoad?meridianWetRoad:'')+
+        (fullRoad?'uniform float roadBlueHour;'+twilightAtmosphere+valleyInversion:'')+
         (roadLighting?'uniform sampler2D streetSpill;uniform vec4 spillBounds;uniform float spillStrength;':'')+
         (district?'uniform sampler2D roadSky;uniform sampler2D roadStone;':'')+
         'uniform sampler2D streetDensity;uniform vec4 streetBounds;uniform float streetNight;varying float roadLight,roadSurface;varying vec3 roadPoint,roadUp;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -906,6 +913,13 @@ function roadPaint(group,w,ground,uniforms,playgrounds,roadLighting){
               }
             }
           }
+        }`:''}
+        ${fullRoad?`
+        if(roadBlueHour>.0||streetNight>.95){
+          vec3 eyeRay=roadPoint-cameraPosition;
+          float distance=length(eyeRay);
+          diffuseColor.rgb=valleyScatter(diffuseColor.rgb,cameraPosition,
+            eyeRay/max(distance,.001),distance,smoothstep(.78,1.,streetNight));
         }`:''}
       `);
       if(playgrounds){
@@ -1507,7 +1521,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
     waterClock:{value:0},physicalTide:{value:w.vaderland.harbour_surface?1:0},clouds:{value:null},reliefLight:{value:null},lounge:{value:null},
     arrivalsSurvey:{value:w.vaderland.arrivals?1:0},forecourtLight:{value:null},tree0:{value:null},tree1:{value:null},tree2:{value:null},
     upland:{value:null},granite:{value:null},civic:{value:null},hasCivic:{value:version>=4?1:0},fullRoadPresentation:{value:equivalentLayout?1:0},
-    marinaSurvey:{value:w.vaderland.lantern_marina?1:0}};
+    marinaSurvey:{value:w.vaderland.lantern_marina?1:0},valleyAirEnabled:{value:equivalentLayout?1:0}};
   let disposed=false;
   const loader=new THREE.TextureLoader();
   const resources=[];
@@ -1755,7 +1769,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour,options={}){
     if(rotatingOffice)departments?.setOfficePreview(rotatingOffice.root.visible);
     gardens?.update(cam);
     cathedralEast?.update(timing);
-    airMarks?.(timing);
+    airMarks?.(timing,cam);
     cityLife?.update(seconds,mode);
     wards?.update(seconds,timing);
     lanternRace?.update?.(seconds);

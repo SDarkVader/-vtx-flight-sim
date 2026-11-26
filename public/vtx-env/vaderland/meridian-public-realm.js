@@ -5,13 +5,17 @@ import {leafyCluster} from './parallax-court.js';
 const gardens = [
   {
     name:'Lower Market garden',
+    meadow:true,
     paths:[{walk:[[-1293.15,1633],[-1288,1634.2],[-1280.2,1637.4],[-1273,1640.2],
-      [-1266.3,1640.4],[-1253,1637],[-1242,1640],[-1231,1637],[-1228,1635]],width:2.8,viewingBay:1.55}],
+      [-1266.3,1640.4],[-1253,1637],[-1242,1640],[-1231,1637],[-1228,1635],
+      [-1223.2,1630],[-1221.9,1623.5],[-1225,1615.5],[-1230.8,1608.3],[-1238.6,1604.7],
+      [-1246.8,1604.1],[-1250.7,1601],[-1251.15,1595.31]],width:3,pullOff:1.08}],
     beds:[
-      [-1252,1646.6,7.1,2.6,.12],
-      [-1234,1645.5,6.2,2.4,-.27],
-      [-1247,1629.6,8.3,3.2,-.26],
-      [-1233,1625.3,5.1,2.2,.35],
+      [-1274.5,1618.2,12.7,7.1,.21],
+      [-1247.7,1620.8,10.2,6,-.16],
+      [-1270.7,1654.2,10,5.4,-.53],
+      [-1246.7,1653.1,10.6,6.3,.18],
+      [-1223.3,1648.9,4.75,5.1,.76],
     ],
   },
   {
@@ -31,38 +35,29 @@ const palettes = [
   ['#517255','#798d57','#55725f','#766d84','#958d68'],
   ['#406455','#697c50','#80956b','#b17c83','#b59976'],
 ];
+const meadowColors=['#476248','#596941','#75854f','#566c58','#9f815c','#7f6479','#365844'];
 
 function surfaceVertex(x,y,finish,across=0) {
   return {x,y,a:[finish,across]};
 }
 
-function pathSurface(triangles,{walk,width,viewingBay=0}) {
+function pathSurface(triangles,{walk,width,pullOff=0}) {
   const points=walk.map(([x,y])=>new THREE.Vector3(x,y,0));
   const curve=new THREE.CatmullRomCurve3(points);
-  const steps=Math.ceil(curve.getLength()/1.6);
+  const length=curve.getLength(),steps=Math.ceil(length/1.6);
   let previous;
   for(let i=0;i<=steps;i++){
     const t=i/steps,p=curve.getPointAt(t),d=curve.getTangentAt(t);
-    const bay=viewingBay*THREE.MathUtils.smoothstep(t,.57,.95);
+    const station=t*length;
+    const bay=pullOff*THREE.MathUtils.smoothstep(station,60,69)*(1-THREE.MathUtils.smoothstep(station,74,83));
     const half=width*.5*(1.+.10*Math.sin(Math.PI*t))+bay;
     const edge=[-1,1].map(side=>surfaceVertex(p.x-d.y*half*side,p.y+d.x*half*side,0,side));
     if(previous)triangles.push([previous[0],edge[0],previous[1]],[previous[1],edge[0],edge[1]]);
     previous=edge;
-    if(i===steps&&viewingBay){
-      const center=surfaceVertex(p.x,p.y,0);
-      let from=edge[1];
-      for(let k=1;k<=12;k++){
-        const angle=k*Math.PI/12;
-        const side=Math.cos(angle),forward=Math.sin(angle);
-        const to=k===12?edge[0]:surfaceVertex(p.x+(forward*d.x-side*d.y)*half,p.y+(forward*d.y+side*d.x)*half,0,side);
-        triangles.push([center,from,to]);
-        from=to;
-      }
-    }
   }
 }
 
-function bedSurface(triangles,plants,[x,y,a,b,turn],seed) {
+function bedSurface(triangles,plants,[x,y,a,b,turn],seed,meadow) {
   const cos=Math.cos(turn),sin=Math.sin(turn);
   const point=(angle,radius)=>{
     const u=a*Math.cos(angle)*radius,v=b*Math.sin(angle)*radius;
@@ -73,16 +68,49 @@ function bedSurface(triangles,plants,[x,y,a,b,turn],seed) {
   const rim=[];
   for(let i=0;i<steps;i++){
     const angle=i*Math.PI*2/steps;
-    const contour=1+.07*Math.sin(3*angle+seed)+.037*Math.cos(5*angle-seed);
+    const contour=1+.07*Math.sin(3*angle+seed)+.037*Math.cos(5*angle-seed)
+      +(meadow ? .037*Math.cos(2*angle+seed*.87) : 0);
     rim.push(surfaceVertex(...point(angle,contour),1,1));
   }
   for(let i=0;i<steps;i++)triangles.push([hub,rim[i],rim[(i+1)%steps]]);
-  const count=Math.ceil(a*b*2.16);
+  const count=Math.ceil(a*b*(meadow?1.2:2.16));
   for(let i=0;i<count;i++){
-    const angle=i*2.39996323+seed*.38,r=.88*Math.sqrt((i+.4)/count);
-    const height=.27+.83*Math.pow(.5+.5*Math.sin(i*8.93+seed),1.7);
-    plants.push({xy:point(angle,r),angle,height,seed,i});
+    const angle=i*2.39996323+seed*.38,r=(meadow ? .91 : .88)*Math.sqrt((i+.4)/count);
+    const xy=point(angle,r),[px,py]=xy;
+    const patch=meadow ? .5+.5*Math.sin(px*.41+Math.sin(py*.61))*Math.cos(py*.29+seed) : 0;
+    if(meadow&&patch<.29)continue;
+    const height=meadow ? .15+.28*patch : .27+.83*Math.pow(.5+.5*Math.sin(i*8.93+seed),1.7);
+    plants.push({xy,angle,height,seed,i});
   }
+}
+
+function meadowMaterial(uniforms,common,vertexShader){
+  return new THREE.ShaderMaterial({
+    uniforms,vertexShader,side:THREE.DoubleSide,transparent:true,depthWrite:false,
+    fragmentShader:common+`
+      varying vec2 surface;
+      uniform sampler2D granite;
+      void main(){
+        float stone=texture2D(granite,p.xy*.54).r;
+        float weather=fbm(p.xy*.16), tufts=fbm(p.xy*.67+weather*.8);
+        vec3 gravel=mix(vec3(.090,.102,.111),vec3(.28,.244,.186),stone);
+        gravel*=.82+.47*tufts;
+        float moisture=smoothstep(.27,.74,weather);
+        vec3 meadow=mix(vec3(.095,.122,.045),vec3(.033,.075,.047),moisture);
+        meadow=mix(meadow,vec3(.14,.132,.061),smoothstep(.48,.75,tufts)*.58);
+        vec3 pigment=mix(gravel,meadow*(.69+.47*stone+.38*tufts),surface.x);
+        float rim=abs(surface.y);
+        float opacity=1.-smoothstep(mix(.96,.45,surface.x),1.,rim);
+        // Let the gravel fade into the two existing stone sidewalk surfaces.
+        vec2 junction=p.xy-vec2(-1300.,1590.);
+        float distanceToRoad=min(dot(junction,vec2(.99951,.03123)),dot(junction,vec2(.05872,.99827)));
+        opacity*=mix(smoothstep(8.18,9.24,distanceToRoad),1.,surface.x);
+        float raking=.86+.14*max(dot(normalize(n),sun),0.);
+        vec3 color=pigment*raking*mix(vec3(1.),vec3(.56,.63,.71),night);
+        gl_FragColor=vec4(haze(color),opacity);
+        #include <colorspace_fragment>
+      }`,
+  });
 }
 
 function dressingMaterial(uniforms,common){
@@ -121,6 +149,7 @@ function dressingMaterial(uniforms,common){
 
 export function buildMeridianPublicRealm(group,ground,uniforms,common){
   const dressing=dressingMaterial(uniforms,common);
+  const meadow=meadowMaterial(uniforms,common,dressing.vertexShader);
   const leafGeometry=leafyCluster();
   const plantMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.86,
     side:THREE.DoubleSide,emissive:'#23311a',emissiveIntensity:.41});
@@ -130,21 +159,22 @@ export function buildMeridianPublicRealm(group,ground,uniforms,common){
     root.name=plan.name;
     const triangles=[],plants=[];
     for(const path of plan.paths)pathSurface(triangles,path);
-    for(const [i,bed] of plan.beds.entries())bedSurface(triangles,plants,bed,i+index*7);
+    for(const [i,bed] of plan.beds.entries())bedSurface(triangles,plants,bed,i+index*7,plan.meadow);
     const draped=ground.drapeTriangles(triangles,{offset:.029});
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(draped.pos,3));
     geometry.setAttribute('normal',new THREE.Float32BufferAttribute(draped.nor,3));
     geometry.setAttribute('finish',new THREE.Float32BufferAttribute(draped.att,2));
-    const hardscape=new THREE.Mesh(geometry,dressing);
-    hardscape.name='Stone walks and planting beds';
+    const hardscape=new THREE.Mesh(geometry,plan.meadow?meadow:dressing);
+    hardscape.name=plan.meadow?'Gravel link through Lower Market meadow':'Stone walks and planting beds';
     const foliage=new THREE.InstancedMesh(leafGeometry,plantMaterial,plants.length);
     foliage.name='Low ornamental planting';
-    const colors=palettes[index%palettes.length];
+    const colors=plan.meadow?meadowColors:palettes[index%palettes.length];
     for(const [i,{xy:[x,y],angle,height,seed}] of plants.entries()){
-      pose.position.set(x,y,ground.heightAt(x,y)+height*.64);
+      pose.position.set(x,y,ground.heightAt(x,y)+height*(plan.meadow ? .58 : .64));
       pose.rotation.set(.12*Math.sin(i),.20*Math.cos(i),angle);
-      pose.scale.set(.41+height*.74,.36+height*.62,height);
+      if(plan.meadow)pose.scale.set(.29+height*.62,.23+height*.61,height);
+      else pose.scale.set(.41+height*.74,.36+height*.62,height);
       pose.updateMatrix();
       foliage.setMatrixAt(i,pose.matrix);
       foliage.setColorAt(i,tint.set(colors[(i+seed)%colors.length]));

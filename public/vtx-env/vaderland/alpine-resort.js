@@ -75,18 +75,36 @@ function bulbs(lamps, ground, night) {
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(lamps.flatMap(({point:[x,y],height})=>[x,y,ground(x,y)+height]),3));
   g.setAttribute('lampColor',new THREE.Float32BufferAttribute(lamps.flatMap(({color})=>color.toArray()),3));
-  const m=new THREE.ShaderMaterial({uniforms:{night},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    vertexShader:`attribute vec3 lampColor; varying vec3 colour;
-    void main(){vec4 eye=modelViewMatrix*vec4(position,1.); colour=lampColor;
-      gl_Position=projectionMatrix*eye;gl_PointSize=clamp(15000./max(1.,-eye.z),2.6,10.);}`,
-    fragmentShader:`uniform float night;varying vec3 colour;
+  const m=new THREE.ShaderMaterial({uniforms:{night,viewportHeight:{value:540}},transparent:true,
+    depthWrite:false,blending:THREE.AdditiveBlending,vertexShader:`
+    attribute vec3 lampColor;
+    uniform float viewportHeight;
+    varying vec3 colour;
+    varying float visibility;
+    void main(){
+      vec4 eye=modelViewMatrix*vec4(position,1.);
+      colour=lampColor;
+      float warm=smoothstep(-.05,.05,lampColor.r-lampColor.b);
+      float haloMetres=mix(2.2,3.4,warm);
+      float divisor=projectionMatrix[2][3]<-.5?max(1.,-eye.z):1.;
+      float diameter=haloMetres*.5*viewportHeight*projectionMatrix[1][1]/divisor;
+      float coverage=min(diameter,1.);
+      float reach=1.-smoothstep(mix(2700.,5000.,warm),mix(6300.,11500.,warm),length(eye.xyz));
+      // Subpixel bulbs occupy one raster pixel but contribute only their projected area.
+      visibility=coverage*coverage*reach;
+      gl_Position=projectionMatrix*eye;
+      gl_PointSize=clamp(diameter,1.,10.);
+    }`,
+    fragmentShader:`uniform float night;varying vec3 colour;varying float visibility;
     void main(){float r=length(gl_PointCoord-.5);float core=1.-smoothstep(.08,.22,r);
       float glow=(1.-smoothstep(.12,.50,r))*.34;
-      gl_FragColor=vec4(colour,(core+glow)*min(1.,night*1.7));
+      gl_FragColor=vec4(colour,(core+glow)*min(1.,night*1.7)*visibility);
       #include <colorspace_fragment>
     }`});
   const points=new THREE.Points(g,m);
   points.name='East Ridge piste and lodge lights';
+  const viewport=new THREE.Vector4();
+  points.onBeforeRender=renderer=>{m.uniforms.viewportHeight.value=renderer.getCurrentViewport(viewport).w;};
   return points;
 }
 

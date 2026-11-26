@@ -43,6 +43,52 @@ vec3 twilightHaze(vec3 color,vec3 ray,float distance,float altitude){
 }
 `;
 
+export const valleyInversion=`
+  float meanLayerDensity(float firstZ,float lastZ,float baseZ,float height){
+    float bottom=min(firstZ,lastZ)-baseZ,top=max(firstZ,lastZ)-baseZ;
+    if(top<=0.)return 1.;
+    float rise=top-bottom;
+    if(rise<2.)return exp(-max(0.,.5*(top+bottom))/height);
+    float below=max(0.,-bottom);
+    float above=height*(exp(-max(bottom,0.)/height)-exp(-top/height));
+    return clamp((below+above)/rise,0.,1.);
+  }
+
+  // Integrate only the part of the view ray crossing the low basin.
+  float basinPath(vec3 eye,vec3 ray,float start,float end,vec2 centre,vec2 extent,vec2 layer){
+    vec2 o=(eye.xy-centre)/extent,dir=ray.xy/extent;
+    float a=dot(dir,dir),b=dot(o,dir),c=dot(o,o)-1.;
+    if(a>1.e-12){
+      float disc=b*b-a*c;
+      if(disc<=0.)return 0.;
+      float edge=sqrt(disc);
+      start=max(start,(-b-edge)/a);
+      end=min(end,(-b+edge)/a);
+    }else if(c>=0.)return 0.;
+    if(end<=start)return 0.;
+    vec2 middle=o+dir*(.5*(start+end));
+    float segment=end-start;
+    float crossSection=clamp(1.-dot(middle,middle)-a*segment*segment/12.,0.,1.);
+    float density=meanLayerDensity(eye.z+ray.z*start,eye.z+ray.z*end,layer.x,layer.y);
+    return segment*density*crossSection;
+  }
+
+  vec3 valleyScatter(vec3 surface,vec3 eye,vec3 ray,float travel,float nightAmount){
+    if(travel<140.)return surface;
+    // The coastal basin follows the harbour, runway and Meridian plain. The second
+    // layer is restricted to the surveyed western river valley below the falls.
+    float pierAir=basinPath(eye,ray,100.,travel,vec2(-115.,1200.),vec2(2660.,3460.),vec2(18.,122.));
+    float riverAir=basinPath(eye,ray,100.,travel,vec2(-4735.,3280.),vec2(1140.,1370.),vec2(93.,74.));
+    float opticalDepth=(pierAir*.00043+riverAir*.00049)*smoothstep(140.,520.,travel);
+    if(opticalDepth<.001)return surface;
+    float veil=1.-exp(-opticalDepth);
+    vec3 cool=vec3(.074,.111,.171),warm=vec3(.158,.125,.135);
+    vec3 dusk=mix(cool,warm,twilightWestLight(ray)*.55);
+    vec3 air=mix(dusk,vec3(.024,.040,.073),nightAmount);
+    return mix(surface,air,veil*.82);
+  }
+`;
+
 export const citySkyGlow=`
 float meridianSkyGlow(vec3 ray){
   const vec3 spread=vec3(1450.,1350.,260.);

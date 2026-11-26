@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import {GLTFLoader} from '../../vendor/GLTFLoader.js';
 
+const portWash = {day:[1400,1040],dusk:[2600,1550],night:[3400,1900]};
+const amberTrim = {day:.72,dusk:.87,night:1.07};
+
 export function marketPlanting(w){
   const beds=w.obstacles.filter(o=>o.id.startsWith('plaza-linden-')).map(o=>({
     xy:o.center.slice(0,2),z:o.center[2]-o.half[2],h:o.half[2]*2.6,anchor:o.id,
@@ -36,13 +39,24 @@ export function surveyedOptics(group,w,uniforms){
     blacksteel:['alloy',0x8091a4,.92,.61],crestgold:['alloy',0xffbb61,.94,.42],
     crestsilver:['alloy',0xc8d2db,.90,.46],blade:['alloy',0x777d89,.88,.60],
     vault:['alloy',0xb1ab9f,.81,.61],sandstone:['slate',0xa99a88,.17,.84],
-    basalt:['slate',0x85888d,.16,.84],planterstone:['slate',0xa39d92,.19,.80],
+    basalt:['slate',0x85888d,.16,.84],planterstone:['slate',0x9a9b96,.04,.91],
     pavestone:['slate',0xb1a89c,.08,.88],canopy:['alloy',0xd0b79a,.69,.66],
   };
   const irisFinishes={
-    blacksteel:['alloy',0x5a6e7e,.92,.43],crestgold:['alloy',0xdb9f5d,.94,.30],
-    crestsilver:['alloy',0xbed0d9,.91,.32],blade:['alloy',0x89939c,.82,.39],sandstone:['slate',0x78787b,.10,.83],
+    blacksteel:['alloy',0x697583,.88,.49],crestgold:['alloy',0xdb9f5d,.94,.39],
+    crestsilver:['alloy',0xbed0d9,.91,.40],blade:['alloy',0x89939c,.82,.43],sandstone:['slate',0x78787b,.10,.83],
   };
+  // The records stairs share a sandstone batch with foundations and distant civic stone.
+  const stairBounds=new THREE.Box3(),recordsStairs=w.obstacles.filter(o=>/^records-stair-\d+$/.test(o.id))
+    .sort((a,b)=>a.center[0]-b.center[0]);
+  for(const {center:[x,y,z],half:[a,b,h]} of recordsStairs){
+    stairBounds.expandByPoint(new THREE.Vector3(x-a,y-b,z-h));
+    stairBounds.expandByPoint(new THREE.Vector3(x+a,y+b,z+h));
+  }
+  const firstStep=recordsStairs[0],lastStep=recordsStairs.at(-1),intervals=recordsStairs.length-1;
+  const stairProfile=intervals>0 ? new THREE.Vector4(stairBounds.min.x,firstStep.center[2]+firstStep.half[2],
+    (lastStep.center[0]-firstStep.center[0])/intervals,
+    (lastStep.center[2]+lastStep.half[2]-firstStep.center[2]-firstStep.half[2])/intervals) : null;
   function material(skin,iris=false){
     if(skin==='city17signal')return new THREE.MeshBasicMaterial({color:new THREE.Color(.38,1.7,1.65),toneMapped:false});
     if(skin==='lamplens')return new THREE.MeshBasicMaterial({color:new THREE.Color(3.7,2.55,1.25),toneMapped:false});
@@ -50,16 +64,37 @@ export function surveyedOptics(group,w,uniforms){
     if(!finish)return null;
     const key=iris&&irisFinishes[skin]?'iris/'+skin:skin;
     if(materials.has(key))return materials.get(key);
+    const promenadeStone=key==='planterstone', portalSteel=iris&&skin==='blacksteel';
+    const steps=key==='sandstone'&&stairProfile?.z>0;
     const [k,tint,metalness,roughness]=finish;
     const m=new THREE.MeshStandardMaterial({color:tint,map:uniforms[k+'Color'].value,normalMap:uniforms[k+'Normal'].value,
       roughnessMap:uniforms[k+'Rough'].value,metalness,roughness,side:THREE.DoubleSide,envMapIntensity:1.25});
-    if(iris&&skin==='blacksteel'){
-      // Keep broad machined panels neutral and let the existing brass reveals carry the warm key.
+    if(portalSteel||promenadeStone||steps){
+      m.customProgramCacheKey=()=>`meridian-finish-${key}`;
       m.onBeforeCompile=shader=>{
+        if(steps){
+          shader.uniforms.recordsStairMin={value:stairBounds.min};
+          shader.uniforms.recordsStairMax={value:stairBounds.max};
+          shader.uniforms.recordsStairProfile={value:stairProfile};
+          shader.vertexShader='varying vec3 surveyFinishPosition;\n'+shader.vertexShader.replace(
+            '#include <begin_vertex>','#include <begin_vertex>\nsurveyFinishPosition=(modelMatrix*vec4(position,1.)).xyz;');
+          shader.fragmentShader='varying vec3 surveyFinishPosition;uniform vec3 recordsStairMin,recordsStairMax;uniform vec4 recordsStairProfile;\n'+shader.fragmentShader;
+        }
         shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
-          float steelEnergy=dot(outgoingLight,vec3(.2126,.7152,.0722));
-          outgoingLight=mix(outgoingLight,steelEnergy*vec3(.82,.92,1.02),.62);
-          outgoingLight*=.72/(1.+.65*steelEnergy);
+          ${steps?`if(all(greaterThanEqual(surveyFinishPosition,recordsStairMin-.008))&&
+            all(lessThanEqual(surveyFinishPosition,recordsStairMax+.008))){`:''}
+          ${steps?`float tread=floor((surveyFinishPosition.x-recordsStairProfile.x+.008)/recordsStairProfile.z);
+            float treadTop=recordsStairProfile.y+max(tread,0.)*recordsStairProfile.w;
+            if(surveyFinishPosition.z<=treadTop+.008){`:''}
+          float finishEnergy=dot(outgoingLight,vec3(.2126,.7152,.0722));
+          ${portalSteel?`outgoingLight=mix(outgoingLight,finishEnergy*vec3(.88,.95,1.03),.72);`
+            :promenadeStone?`float violet=smoothstep(.01,.22,(outgoingLight.b-outgoingLight.g)/max(finishEnergy,.045));
+              outgoingLight=mix(outgoingLight,finishEnergy*vec3(.99,1.,1.035),.14+.65*violet);`
+            :`outgoingLight=mix(outgoingLight,finishEnergy*vec3(1.03,1.,.96),.37);`}
+          float peak=max(max(outgoingLight.r,outgoingLight.g),outgoingLight.b);
+          float excess=max(0.,peak-${portalSteel?'.32':'.34'});
+          outgoingLight*=1.-excess/max(peak,.001)*excess/(${portalSteel?'.46':'.35'}+excess);
+          ${steps?'}}':''}
           #include <opaque_fragment>
         `);
       };
@@ -88,12 +123,13 @@ export function surveyedOptics(group,w,uniforms){
       }
       const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(coords,3));
       const mat=new THREE.MeshBasicMaterial({color:tint,side:THREE.DoubleSide,toneMapped:false});
-      lightMetal.push({mat,tint});group.add(new THREE.Mesh(geo,mat));
+      lightMetal.push({mat,tint,guidance:active<segments});group.add(new THREE.Mesh(geo,mat));
     }
     for(const side of [-1,1]){
-      const spot=new THREE.SpotLight(side<0?0xffbc70:0x93b8e8,12000,65,.87,.7,2);
+      const cool=side>0;
+      const spot=new THREE.SpotLight(cool?0x93b8e8:0xffbc70,portWash.day[Number(cool)],58,.65,.78,2);
       spot.position.set(x+sign*8.8,y+side*17.4,z-15.2);
-      spot.target.position.set(x,y+side*5.7,z+3);group.add(spot,spot.target);portLights.push(spot);
+      spot.target.position.set(x,y+side*5.7,z+3);group.add(spot,spot.target);portLights.push({spot,cool});
     }
     for(let i=0;i<28;i++){
       const a=i*Math.PI/14,r=12.52;
@@ -109,10 +145,11 @@ export function surveyedOptics(group,w,uniforms){
   const colors={frontage:['#ffe4a4','#ffae4b'],plaza:['#ffd69c','#aa86ff'],iris:['#ffda85','#ffae46'],
     irisStatus:['#bbfff2','#59eadc'],quay:['#9fe6dd','#4ad3e4'],
     velocityCyan:['#e8f4e6','#67e8ff'],velocityViolet:['#f8dfb5','#cf86ff']};
-  const vertices=[],c0=[],c1=[],sizes=[],phase=[];
+  const vertices=[],c0=[],c1=[],sizes=[],phase=[],decorative=[];
   lamps.forEach((l,i)=>{
     vertices.push(...l.xyz);for(const [k,arr] of [[0,c0],[1,c1]])new THREE.Color(colors[l.site][k]).toArray(arr,arr.length);
     sizes.push(l.size);phase.push(l.station!==undefined?l.station/76:l.site==='irisStatus'?i*.21:l.site==='quay'?1.2:-1);
+    decorative.push(l.site==='iris'?1:0);
     if(l.site==='plaza'){
       const light=new THREE.SpotLight(0xffd29a,16500,101,.81,.68,2);
       light.position.set(...l.xyz);light.position.z+=.10;
@@ -120,21 +157,24 @@ export function surveyedOptics(group,w,uniforms){
     }
   });
   const g=new THREE.BufferGeometry();
-  for(const [key,array,n] of [['position',vertices,3],['daylight',c0,3],['afterdark',c1,3],['radius',sizes,1],['phase',phase,1]])
+  for(const [key,array,n] of [['position',vertices,3],['daylight',c0,3],['afterdark',c1,3],
+    ['radius',sizes,1],['phase',phase,1],['decorative',decorative,1]])
     g.setAttribute(key,new THREE.Float32BufferAttribute(array,n));
   const glare=new THREE.ShaderMaterial({uniforms,transparent:true,depthWrite:false,depthTest:true,blending:THREE.AdditiveBlending,
     vertexShader:`uniform float night;uniform float sceneryClock;attribute vec3 daylight;attribute vec3 afterdark;attribute float radius;
-      attribute float phase;varying vec3 lightColor;varying float strength;
+      attribute float phase,decorative;varying vec3 lightColor;varying float strength,fixture;
       void main(){vec4 q=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*q;
         lightColor=mix(daylight,afterdark,night);float range=length(q.xyz);
-        strength=(.68+.67*night)*(phase<0.?1.:.90+.10*sin(sceneryClock*1.17+phase));
+        strength=(.68+.67*night)*(phase<0.?1.:.90+.10*sin(sceneryClock*1.17+phase));fixture=decorative;
         gl_PointSize=clamp((6100.+night*2600.)*radius/max(3.,range),3.,138.);}`,
-    fragmentShader:`varying vec3 lightColor;varying float strength;
+    fragmentShader:`varying vec3 lightColor;varying float strength,fixture;
       void main(){vec2 uv=gl_PointCoord*2.-1.;float r=length(uv);if(r>=1.)discard;
         float core=exp(-r*r*175.);float halo=exp(-r*6.3)*.32;
         float streak=exp(-abs(uv.y)*90.)*exp(-abs(uv.x)*5.1)*.26;
         float diffraction=.08*exp(-abs(uv.y-uv.x)*51.)*exp(-r*9.);
-        gl_FragColor=vec4(lightColor*2.6+core*.93,(core+halo+streak+diffraction)*strength*(1.-smoothstep(.66,1.,r)));}`});
+      float bloom=core+mix(1.,.29,fixture)*(halo+streak+diffraction);
+      gl_FragColor=vec4(lightColor*mix(2.6,1.40,fixture)+core*mix(.93,.46,fixture),
+        bloom*strength*(1.-smoothstep(.66,1.,r)));}`});
   const sources=new THREE.Points(g,glare);sources.renderOrder=6;group.add(sources);
   // Scanned living plants stand inside the solid landscape beds. Foliage LODs use the same roots.
   const gltf=new GLTFLoader();
@@ -183,16 +223,23 @@ export function surveyedOptics(group,w,uniforms){
     const probe=env[mode==='dusk'?'day':mode];
     if(mood!==mode&&probe){
       mood=mode;
-      for(const m of materials.values()){m.envMap=probe;m.envMapIntensity=mode==='night'?2.9:mode==='dusk'?1.9:1.55;m.needsUpdate=true;}
+      const reflection=mode==='night'?2.9:mode==='dusk'?1.9:1.55;
+      for(const [key,m] of materials){
+        m.envMap=probe;
+        m.envMapIntensity=reflection*(key==='planterstone'?.47:key.startsWith('iris/')?.69:1.);
+        m.needsUpdate=true;
+      }
       spots.forEach((s,i)=>{s.color.set(mode==='night'?['#ffc176','#82c6f0','#ca82fa','#facda3'][i]:'#ffcf96');s.intensity=mode==='night'?22500:mode==='dusk'?18600:12000;});
-      portLights.forEach(s=>{s.intensity=mode==='night'?9400:mode==='dusk'?6700:4900;});
-      for(const {mat,tint} of lightMetal)mat.color.setHex(tint).multiplyScalar(mode==='night'?2.9:1.16);
+      for(const {spot,cool} of portLights)spot.intensity=portWash[mode][Number(cool)];
+      for(const {mat,tint,guidance} of lightMetal){
+        mat.color.setHex(tint).multiplyScalar(guidance?(mode==='night'?2.9:1.16):amberTrim[mode]);
+      }
       for(const n of subsets){for(const m of (Array.isArray(n.material)?n.material:[n.material])){m.envMap=probe;m.envMapIntensity=1.25;m.needsUpdate=true;}}
     }
     const nearPlaza=Math.hypot(cam.position.x+183,cam.position.y-2325)<900;
     spots.forEach(s=>{s.visible=nearPlaza;});
     const nearPortal=Math.hypot(cam.position.x-1000,cam.position.y+325)<350;
-    portLights.forEach(s=>{s.visible=nearPortal;});
+    portLights.forEach(({spot})=>{spot.visible=nearPortal;});
     for(const n of subsets)n.visible=nearPortal;
     if(marketTrees.length&&(!lastTreePosition||cam.position.distanceToSquared(lastTreePosition)>25)){
       lastTreePosition=cam.position.clone();
