@@ -52,6 +52,9 @@ void fragment() {
 	vec3 normal = normalize(normal_site);
 	float height = site.y;
 	float slope = 1.0 - normal.y;
+	float alpine_rock = smoothstep(620.0, 1080.0, height);
+	float face_slope = 1.0 - abs(normalize(cross(dFdx(site), dFdy(site))).y);
+	float snow_slope = mix(slope, max(slope, face_slope), alpine_rock * 0.64);
 	vec2 map_uv = vec2(survey.x, -survey.y) / map_span + 0.5;
 	vec2 urban = texture(civic, map_uv).rg;
 	vec2 occlusion = texture(relief, map_uv).rg;
@@ -82,6 +85,7 @@ void fragment() {
 	float gorge = 1.0 - smoothstep(0.64, 1.0, length((survey - vec2(-4950.0, 3580.0)) / vec2(820.0, 1130.0)));
 	outcrop = max(outcrop, smoothstep(0.065, 0.31, slope) * gorge);
 	float gully_light = 0.0;
+	float rock_texture = 0.22;
 	vec3 ground = grass;
 	if (outcrop > 0.001) {
 		vec3 weights = pow(abs(normal), vec3(4.0));
@@ -89,6 +93,7 @@ void fragment() {
 		vec3 detail = texture(gneiss, vec2(-site.z, -height) * 0.014).rgb * weights.x
 			+ texture(gneiss, site.xz * 0.014).rgb * weights.y
 			+ texture(gneiss, vec2(site.x, -height) * 0.014).rgb * weights.z;
+		rock_texture = dot(detail, vec3(0.30, 0.57, 0.13));
 		float layer = height + dot(survey, vec2(0.10, -0.064)) + field_noise(survey * 0.0021 + 7.0) * 52.0;
 		float strata = strata_noise(vec2(layer * 0.042, (survey.x + survey.y) * 0.0017));
 		float bed = field_noise(vec2(layer * 0.36, (survey.x - survey.y) * 0.009));
@@ -107,10 +112,12 @@ void fragment() {
 	}
 	float seam = strata_noise(vec2(survey.x * 0.012 + survey.y * 0.004 + height * 0.024,
 		height * 0.013 - survey.y * 0.007));
-	float snow = smoothstep(690.0, 1070.0, height + (seam - 0.42) * 440.0 - normal.z * 118.0 - slope * 350.0);
-	snow *= 1.0 - smoothstep(0.44, 0.96, slope + (seam - 0.50) * 0.38);
+	float snow = smoothstep(690.0, 1070.0, height + (seam - 0.42) * 440.0 - normal.z * 118.0 - snow_slope * 350.0);
+	snow *= 1.0 - smoothstep(0.33, 0.81, snow_slope + (seam - 0.50) * 0.38);
 	snow *= mix(1.0, 0.45, smoothstep(0.55, 0.85, ward_patch + normal.x * 0.25));
-	ground = mix(ground, vec3(0.65, 0.80, 0.99) * (0.77 + 0.23 * grain), snow);
+	float drift = field_noise(vec2(survey.x * 0.11 - height * 0.17, survey.y * 0.16 + height * 0.09));
+	vec3 snow_color = vec3(0.65, 0.80, 0.99) * (0.77 + 0.14 * drift + clamp(rock_texture, 0.0, 0.55) * 0.18);
+	ground = mix(ground, snow_color, snow);
 	float sunlit = clamp(max(0.0, dot(normal, sun_direction)) + gully_light * 0.55, 0.0, 1.2);
 	vec3 skylight = vec3(0.26, 0.39, 0.63) * occlusion.y;
 	vec3 rim = vec3(1.93, 0.99, 0.49) * sunlit * occlusion.x;

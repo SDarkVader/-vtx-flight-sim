@@ -20,6 +20,8 @@ VTX starts with the **Detailed** city on a fresh profile. The Ready message show
 
 The original Road sunset, terrain, wet street, terminal and Lantern Race assets drive the main scene. City lights are shaded from the surveyed district map. Along the Avenue, window rows follow surveyed façade bounds and some individual rooms change independently with scenery time. The Detailed city also restores the market’s surveyed doors and pedestrian paths, the red obstruction beacons and perimeter lighting at roof pads. High adds light bloom, contact shading and aircraft shadows in Forward+. The Godot-imported photographs and terminal GLB are copies of the original assets under `public/vtx-env/vaderland` and `surveyed-materials`. The sign atlas, terminal lettering, district map and Lantern Race flow texture can be rebuilt with the corresponding scripts in `tools/vaderland`.
 
+East Ridge Ski Resort includes the surveyed Meadow Traverse, Ridge Run, Storm Face and East Gully courses, with their light positions, stations, lift lines and summit marker. The separate Twin Falls reach follows its original surveyed bed and uses animated water, foam and mist. The default simulation continues using the original 33.1 terrain and collision data.
+
 ## Use the cockpit radio
 
 Select **Radio** at the bottom right. Choose **Folder** and point it to a local directory of MP3, OGG or WAV files. Select **Power** to start listening. Use **Prev**, **Next**, or turn the tuner to change tracks. The volume and mute affect the radio only. Closing the panel keeps playback running. The game remembers your folder, track and volume and starts with the radio off.
