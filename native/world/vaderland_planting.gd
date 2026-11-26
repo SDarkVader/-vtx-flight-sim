@@ -1,26 +1,30 @@
 extends Node3D
-## Road V33 photographic Arrivals stands and surveyed Lantern Race forest.
+## Road V33 photographic Arrivals stands and surveyed forests.
 
 const AIRPORT_SHADER := preload("res://world/vaderland_airfield_foliage.gdshader")
 const FOLIAGE := [preload("res://world/planting_assets/meridian-spruce.webp"),
 	preload("res://world/planting_assets/meridian-linden.webp"),
 	preload("res://world/planting_assets/meridian-pine.webp")]
 const CONTACT := preload("res://world/planting_assets/terminal-light.png")
+const FALLS_TILE_M := 512.0
 
 var owned_ids: Dictionary = {}
 var stats: Dictionary = {}
 var _seed := 7
+var _fir_crown: ArrayMesh
 
 
 func build(world: Dictionary, night_amount := 0.65) -> bool:
 	var survey: Dictionary = world.get("vaderland", {})
 	if not stats.is_empty() or survey.get("arrivals", {}).is_empty():
 		return false
-	name = "Arrivals and Lantern Race survey planting"
+	name = "Arrivals and surveyed forest planting"
 	var airport := {}
 	var race := {}
+	var falls := {}
 	var airport_count := 0
 	var race_count := 0
+	var falls_count := 0
 	for obstacle: Dictionary in world.get("obstacles", []):
 		if obstacle.get("kind") != "cylinder" or obstacle.get("role", "") not in ["", "conifer"]:
 			continue
@@ -43,6 +47,13 @@ func build(world: Dictionary, night_amount := 0.65) -> bool:
 			var tint := Color.from_string(obstacle.get("color", ""), Color("#354b42")).srgb_to_linear()
 			race[key].append([centre, size, float(half[0]), tint])
 			race_count += 1
+		elif id.begins_with("falls-fir-"):
+			var key := Vector2i(floori(centre.x / FALLS_TILE_M), floori(centre.z / FALLS_TILE_M))
+			if not falls.has(key):
+				falls[key] = []
+			var tint := Color.from_string(obstacle.get("color", ""), Color("#354b42")).srgb_to_linear()
+			falls[key].append([centre, size, float(half[0]), tint])
+			falls_count += 1
 		else:
 			continue
 		owned_ids[id] = true
@@ -61,8 +72,9 @@ func build(world: Dictionary, night_amount := 0.65) -> bool:
 		var bounds := AABB(Vector3(key.x * 440.0 - 35.0, -100.0, key.y * 440.0 - 35.0), Vector3(510.0, 400.0, 510.0))
 		_instances("Photographed Arrivals stand", card, materials[key.z], airport[key], PackedColorArray(), bounds)
 	_add_surveyed_firs(race, "Lantern Race")
-	stats = {"airport_trees": airport_count, "race_trees": race_count,
-		"airport_batches": airport.size(), "race_batches": race.size() * 2}
+	_add_surveyed_firs(falls, "Twin Falls", true)
+	stats = {"airport_trees": airport_count, "race_trees": race_count, "falls_trees": falls_count,
+		"airport_batches": airport.size(), "race_batches": race.size() * 2, "falls_batches": falls.size() * 2}
 	return true
 
 
@@ -78,6 +90,11 @@ func build_cirque_bench(obstacles: Array, centreline: Array) -> int:
 		var p: Array = obstacle.center
 		if absf(float(p[0]) - east) > 130.0 or float(p[1]) < start - 130.0 or float(p[1]) > finish + 130.0:
 			continue
+		var id: String = obstacle.id
+		owned_ids[id] = true
+		# The shared Twin Falls grove renders these surveyed trees for both world variants.
+		if id.begins_with("falls-fir-"):
+			continue
 		var half: Array = obstacle.half
 		var centre := Vector3(p[0], p[2], -p[1])
 		var key := Vector2i(floori(centre.x / 180.0), floori(centre.z / 180.0))
@@ -86,15 +103,16 @@ func build_cirque_bench(obstacles: Array, centreline: Array) -> int:
 		if not grove.has(key):
 			grove[key] = []
 		grove[key].append([centre, size, float(half[0]), tint])
-		owned_ids[obstacle.id] = true
 	_add_surveyed_firs(grove, "Cirque dry bench")
 	return owned_ids.size()
 
 
-func _add_surveyed_firs(groups: Dictionary, label: String) -> void:
+func _add_surveyed_firs(groups: Dictionary, label: String, fit_crown_radius := false) -> void:
 	if groups.is_empty():
 		return
-	var crown := _crown_mesh()
+	if _fir_crown == null:
+		_fir_crown = _crown_mesh()
+	var crown_scale := 1.0 / _mesh_radius(_fir_crown) if fit_crown_radius else 2.0
 	var crown_material := StandardMaterial3D.new()
 	crown_material.roughness = 1.0
 	crown_material.vertex_color_use_as_albedo = true
@@ -104,6 +122,7 @@ func _add_surveyed_firs(groups: Dictionary, label: String) -> void:
 	trunk.height = 1.0
 	trunk.radial_segments = 5
 	trunk.rings = 0
+	var trunk_scale := 1.0 / _mesh_radius(trunk) if fit_crown_radius else 1.0
 	var trunk_material := StandardMaterial3D.new()
 	trunk_material.albedo_color = Color("#593f31")
 	for key: Vector2i in groups:
@@ -113,12 +132,13 @@ func _add_surveyed_firs(groups: Dictionary, label: String) -> void:
 		for record: Array in groups[key]:
 			var centre: Vector3 = record[0]
 			var size: Vector2 = record[1]
-			var radius: float = record[2]
-			crown_transforms.append(Transform3D(Basis.from_scale(Vector3(size.x * 2.0, size.y * 1.76, size.x * 2.0)),
+			var radius := float(record[2]) * trunk_scale
+			var crown_width := size.x * crown_scale
+			crown_transforms.append(Transform3D(Basis.from_scale(Vector3(crown_width, size.y * 1.76, crown_width)),
 				centre + Vector3.UP * size.y * 0.12))
 			trunk_transforms.append(Transform3D(Basis.from_scale(Vector3(radius, size.y * 2.0, radius)), centre))
 			colors.append(record[3])
-		_instances(label + " surveyed fir crowns", crown, crown_material, crown_transforms, colors)
+		_instances(label + " surveyed fir crowns", _fir_crown, crown_material, crown_transforms, colors)
 		_instances(label + " surveyed fir trunks", trunk, trunk_material, trunk_transforms, PackedColorArray())
 
 
@@ -151,6 +171,14 @@ func _crown_mesh() -> ArrayMesh:
 			_colored_vertex(surface, ring[index], brightness[index] * 0.62)
 	surface.generate_normals()
 	return surface.commit()
+
+
+static func _mesh_radius(mesh: Mesh) -> float:
+	# Match the authored envelope after Godot packs the reusable mesh vertices.
+	var radius_squared := 0.0
+	for point: Vector3 in mesh.get_faces():
+		radius_squared = maxf(radius_squared, point.x * point.x + point.z * point.z)
+	return sqrt(radius_squared)
 
 
 func _random() -> float:

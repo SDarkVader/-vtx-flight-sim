@@ -22,6 +22,10 @@ uniform sampler2D course_pigment : filter_linear, repeat_disable;
 uniform float map_span = 16000.0;
 uniform vec3 sun_direction = vec3(-0.873, 0.186, -0.451);
 uniform float night_amount = 0.65;
+uniform int fall_rock_count = 0;
+uniform float fall_bank_reach = 36.0;
+uniform vec4 fall_rock_bounds;
+uniform vec4 fall_rock_segments[24];
 
 varying vec3 site;
 varying vec3 normal_site;
@@ -48,6 +52,21 @@ float field_noise(vec2 uv) {
 float strata_noise(vec2 uv) {
 	return 0.59 * field_noise(uv) + 0.30 * field_noise(uv * 2.07 + 23.0) +
 		0.11 * field_noise(uv * 4.1 + 91.0);
+}
+
+float fall_rock_wetness(vec2 survey, float grain, float slope) {
+	float distance_squared = fall_bank_reach * fall_bank_reach;
+	for (int index = 0; index < fall_rock_count; index++) {
+		vec4 segment = fall_rock_segments[index];
+		vec2 bank = survey - segment.xy;
+		vec2 tangent = segment.zw - segment.xy;
+		float station = clamp(dot(bank, tangent) / max(dot(tangent, tangent), 0.001), 0.0, 1.0);
+		vec2 offset = bank - tangent * station;
+		distance_squared = min(distance_squared, dot(offset, offset));
+	}
+	float edge = fall_bank_reach - 7.0 + 5.0 * grain;
+	float wet = 1.0 - smoothstep(19.0, edge, sqrt(distance_squared));
+	return wet * mix(0.47, 0.96, smoothstep(0.06, 0.44, slope));
 }
 
 void fragment() {
@@ -142,6 +161,15 @@ void fragment() {
 	vec3 courts = mix(vec3(0.052, 0.055, 0.062), vec3(0.130, 0.111, 0.093), ward_patch);
 	courts = mix(courts, grass * 0.68, smoothstep(0.60, 0.74, ward_green) * 0.75);
 	vec3 surface = mix(lit, courts * mix(vec3(1.0), vec3(0.36, 0.40, 0.47), night_amount), city * 0.74);
+	if (fall_rock_count > 0 && outcrop > 0.01 &&
+			all(greaterThanEqual(survey, fall_rock_bounds.xy)) && all(lessThanEqual(survey, fall_rock_bounds.zw))) {
+		float wet = fall_rock_wetness(survey, grain, max(slope, face_slope)) * min(outcrop, 1.0);
+		vec3 view = normalize(CAMERA_POSITION_WORLD - site);
+		float fresnel = 0.0204 + 0.9796 * pow(1.0 - clamp(dot(normal, view), 0.0, 1.0), 5.0);
+		float sparkle = clamp(rock_texture * 1.8, 0.0, 0.55) * (0.63 + 0.4 * grain);
+		vec3 wet_sky = vec3(0.105, 0.156, 0.226) * blue_hour * occlusion.y;
+		surface = mix(surface, surface * vec3(0.48, 0.55, 0.61) + wet_sky * fresnel * sparkle, wet);
+	}
 	vec2 piste_uv = (survey - alpine_bounds.xy) / alpine_bounds.zw;
 	if (all(greaterThan(piste_uv, vec2(0.0))) && all(lessThan(piste_uv, vec2(1.0)))) {
 		vec4 piste = texture(alpine, piste_uv);

@@ -5,11 +5,18 @@ const WATER := preload("res://world/vaderland_twin_falls.gdshader")
 const SKY_DAY := preload("res://world/facade_textures/sky-day.webp")
 const SKY_NIGHT := preload("res://world/environment_textures/sky-night.webp")
 const CURTAIN_STEP_M := 1.5
-const MIST_QUADS_PER_SITE := 84
+const CURTAIN_STRIPS := 16
+const PARTICLES_PER_FALL := 576
+const SPRAY_START := 408
 const WET_BED_OFFSET_M := 0.024
 const PLUNGE_OFFSET_M := 0.070
+const WAKE_WIDTHS := 1.35
 
 var _materials: Array[ShaderMaterial] = []
+var _terrain_wet_segments := PackedVector4Array()
+var terrain_wet_segments: PackedVector4Array:
+	get:
+		return _terrain_wet_segments
 
 
 func build(world: Dictionary, terrain_height: Callable, draper: Callable, night := 0.65) -> Dictionary:
@@ -36,6 +43,8 @@ func _build_reach(route: PackedVector3Array, width: float, height: Callable, dra
 	var wet: Object = draper.call(WET_BED_OFFSET_M)
 	var progress := 0.0
 	var previous := PackedVector4Array()
+	var banks: Array[PackedVector4Array] = []
+	var chainage := PackedFloat64Array()
 	for index in range(route.size()):
 		if index > 0:
 			progress += _survey(route[index]).distance_to(_survey(route[index - 1]))
@@ -44,6 +53,8 @@ func _build_reach(route: PackedVector3Array, width: float, height: Callable, dra
 		var left := point - across * width * 0.5
 		var right := point + across * width * 0.5
 		var row := PackedVector4Array([Vector4(left.x, left.y, -1.0, progress), Vector4(right.x, right.y, 1.0, progress)])
+		banks.append(row)
+		chainage.append(progress)
 		if not previous.is_empty():
 			wet._drape(PackedVector4Array([previous[0], row[0], previous[1]]), Color.WHITE)
 			wet._drape(PackedVector4Array([row[0], row[1], previous[1]]), Color.WHITE)
@@ -57,10 +68,16 @@ func _build_reach(route: PackedVector3Array, width: float, height: Callable, dra
 	var aeration := PackedColorArray()
 	var indices := PackedInt32Array()
 	var pools: Object = draper.call(PLUNGE_OFFSET_M)
+	var wake_length := width * WAKE_WIDTHS
 	var drop_metres := PackedFloat32Array()
 	for span in spans:
 		_append_curtain(route, span, width, height, positions, normals, uvs, aeration, indices)
-		_add_plunge_pool(pools, _survey(route[span.y]), width * 0.75)
+		var stop := chainage[span.y] + wake_length
+		var last := span.y
+		while last < chainage.size() - 1 and chainage[last] < stop:
+			last += 1
+		_add_plunge_wake(pools, banks, chainage, span.y, last, wake_length)
+		_append_terrain_wet_segments(route, chainage, span.x, last, stop)
 		drop_metres.append(route[span.x].y - route[span.y].y)
 	if not indices.is_empty():
 		var arrays := []
@@ -75,15 +92,16 @@ func _build_reach(route: PackedVector3Array, width: float, height: Callable, dra
 		curtains.surface_set_material(0, _material(2, night))
 		_attach("Twin Falls curtains", curtains)
 	if not pools.points.is_empty():
-		_attach("Twin Falls plunge pools", pools.make_mesh(_material(1, night)))
-	var mist_sites := _mist_sites(route)
-	_attach_mist(mist_sites, night)
+		var wake_material := _material(1, night)
+		wake_material.set_shader_parameter("wake_length_m", wake_length)
+		_attach("Twin Falls plunge pools", pools.make_mesh(wake_material))
+	_attach_mist(route, spans, width, height, night)
 	return {
 		"twin_falls_route_points": route.size(), "twin_falls_route_m": progress,
 		"twin_falls_width_m": width, "twin_falls_wet_bed_triangles": wet.points.size() / 3,
 		"twin_falls_curtains": spans.size(), "twin_falls_curtain_triangles": indices.size() / 3,
 		"twin_falls_drops_m": drop_metres, "twin_falls_plunge_triangles": pools.points.size() / 3,
-		"twin_falls_mist_sites": mist_sites.size(), "twin_falls_mist_quads": mist_sites.size() * MIST_QUADS_PER_SITE,
+		"twin_falls_mist_sites": spans.size(), "twin_falls_mist_quads": spans.size() * PARTICLES_PER_FALL,
 		"twin_falls_batches": get_child_count(),
 	}
 
@@ -130,46 +148,59 @@ static func _append_curtain(route: PackedVector3Array, span: Vector2i, width: fl
 		var fraction := clampf(fallen / drop, 0.0, 1.0)
 		var stand := 0.25 + 3.4 * pow(maxf(0.0, sin(PI * minf(1.0, fraction * 1.08))), 0.8)
 		var across := _across(a, b) * width * 0.5 * (0.9 + 0.14 * fraction)
-		for side in [-1.0, 1.0]:
-			var edge := en + across * float(side)
-			var normal := _terrain_normal(edge, height)
-			positions.append(_scene(edge, float(height.call(edge)) + 0.20) + normal * stand)
+		# Follow the surveyed cross-section instead of stretching a flat quad
+		# between the banks. A rock ridge can rise several metres across a row.
+		for strip in range(CURTAIN_STRIPS + 1):
+			var side := -1.0 + 2.0 * float(strip) / float(CURTAIN_STRIPS)
+			var sample := en + across * side
+			var surface_height := float(height.call(sample))
+			var normal := _terrain_normal(sample, height)
+			var local_fall := maxf(0.0, lip - surface_height)
+			positions.append(_scene(sample, surface_height + 0.20) + normal * stand)
 			normals.append(normal)
-			uvs.append(Vector2(side, fallen))
-			aeration.append(Color(fraction, 0.0, 0.0))
-	for index in range(first, positions.size() - 2, 2):
-		indices.append_array(PackedInt32Array([index, index + 1, index + 2, index + 1, index + 3, index + 2]))
+			uvs.append(Vector2(side, local_fall))
+			aeration.append(Color(clampf(local_fall / drop, 0.0, 1.0), 0.0, 0.0))
+	const ROW_VERTICES := CURTAIN_STRIPS + 1
+	for row in range(first, positions.size() - ROW_VERTICES, ROW_VERTICES):
+		for strip in range(CURTAIN_STRIPS):
+			var index := row + strip
+			var downstream := index + ROW_VERTICES
+			indices.append_array(PackedInt32Array([index, index + 1, downstream, index + 1, downstream + 1, downstream]))
 
 
-static func _add_plunge_pool(pool: Object, center: Vector2, radius: float) -> void:
-	var origin := Vector4(center.x, center.y, 0.0, 0.0)
-	for index in range(28):
-		var a := Vector2.from_angle(TAU * float(index) / 28.0)
-		var b := Vector2.from_angle(TAU * float(index + 1) / 28.0)
-		pool._drape(PackedVector4Array([origin, Vector4(center.x + radius * a.x, center.y + radius * a.y, a.x, a.y),
-			Vector4(center.x + radius * b.x, center.y + radius * b.y, b.x, b.y)]), Color.WHITE)
+static func _add_plunge_wake(pool: Object, banks: Array[PackedVector4Array],
+		chainage: PackedFloat64Array, foot: int, last: int, length: float) -> void:
+	# Select the same triangles as the wet bed, bracketing the visible wake at both ends.
+	var impact := chainage[foot]
+	var first := foot
+	while first > 0 and chainage[first] > impact - 0.16 * length:
+		first -= 1
+	var previous := _wake_row(banks[first], (chainage[first] - impact) / length)
+	for index in range(first + 1, last + 1):
+		var row := _wake_row(banks[index], (chainage[index] - impact) / length)
+		pool._drape(PackedVector4Array([previous[0], row[0], previous[1]]), Color.WHITE)
+		pool._drape(PackedVector4Array([row[0], row[1], previous[1]]), Color.WHITE)
+		previous = row
 
 
-static func _mist_sites(route: PackedVector3Array) -> Array[Vector4]:
-	var sites: Array[Vector4] = []
-	for index in range(4, route.size() - 4):
-		var point := route[index]
-		var above := _slope(route[index - 4], point)
-		var below := _slope(point, route[index + 4])
-		if above > 0.45 and below < 0.18:
-			var occupied := false
-			for site in sites:
-				var en := Vector2(site.x, -site.z)
-				if en.distance_squared_to(_survey(point)) < 3600.0:
-					occupied = true
-					break
-			if not occupied:
-				sites.append(Vector4(point.x, point.y, point.z, minf(1.5, above)))
-	return sites
+static func _wake_row(bank: PackedVector4Array, station: float) -> PackedVector4Array:
+	return PackedVector4Array([Vector4(bank[0].x, bank[0].y, bank[0].z, station),
+		Vector4(bank[1].x, bank[1].y, bank[1].z, station)])
 
 
-func _attach_mist(sites: Array[Vector4], night: float) -> void:
-	if sites.is_empty():
+func _append_terrain_wet_segments(route: PackedVector3Array, chainage: PackedFloat64Array,
+		lip: int, last: int, stop: float) -> void:
+	for index in range(lip, last):
+		var a := _survey(route[index])
+		var b := _survey(route[index + 1])
+		if chainage[index + 1] > stop:
+			b = a.lerp(b, (stop - chainage[index]) / (chainage[index + 1] - chainage[index]))
+		_terrain_wet_segments.append(Vector4(a.x, a.y, b.x, b.y))
+
+
+func _attach_mist(route: PackedVector3Array, spans: Array[Vector2i], width: float,
+		height: Callable, night: float) -> void:
+	if spans.is_empty():
 		return
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
@@ -178,20 +209,35 @@ func _attach_mist(sites: Array[Vector4], night: float) -> void:
 	instances.mesh = quad
 	instances.transform_format = MultiMesh.TRANSFORM_3D
 	instances.use_custom_data = true
-	instances.instance_count = sites.size() * MIST_QUADS_PER_SITE
-	var bounds := AABB(Vector3(sites[0].x, sites[0].y, sites[0].z), Vector3.ZERO)
+	instances.instance_count = spans.size() * PARTICLES_PER_FALL
+	var bounds := AABB(route[spans[0].y], Vector3.ZERO)
 	var state := 6151
-	for index in range(instances.instance_count):
-		var site := sites[index % sites.size()]
-		var point := Vector3(site.x, site.y, site.z)
-		bounds = bounds.expand(point)
-		var seed := Color()
-		for channel in range(4):
-			state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
-			seed[channel] = float(state) / 4294967296.0
-		instances.set_instance_transform(index, Transform3D(Basis.from_scale(Vector3.ONE * site.w), point))
-		instances.set_instance_custom_data(index, seed)
-	instances.custom_aabb = bounds.grow(110.0)
+	for emitter in range(spans.size()):
+		var span := spans[emitter]
+		var foot := route[span.y]
+		var en := _survey(foot)
+		var tangent := (_survey(route[span.y + 1]) - en).normalized() if span.y + 1 < route.size() \
+			else (en - _survey(route[span.y - 1])).normalized()
+		var lateral := Vector2(-tangent.y, tangent.x)
+		var downstream := _scene(tangent, 0.0)
+		var strength := clampf(sqrt((route[span.x].y - foot.y) / 42.0), 0.65, 1.45)
+		var basis := Basis(downstream, Vector3.UP, downstream.cross(Vector3.UP)).scaled(Vector3.ONE * strength)
+		for particle in range(PARTICLES_PER_FALL):
+			var seed := Color()
+			for channel in range(4):
+				state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
+				seed[channel] = float(state) / 4294967296.0
+			var across := (seed.r - 0.5) * width * (0.34 if particle >= SPRAY_START else 0.44)
+			var point := en + tangent * (seed.g * 2.5) + lateral * across
+			var elevation := clampf(float(height.call(point)), foot.y, foot.y + 2.2)
+			var origin := _scene(point, elevation + 0.30)
+			var index := emitter * PARTICLES_PER_FALL + particle
+			bounds = bounds.expand(origin)
+			instances.set_instance_transform(index, Transform3D(basis, origin))
+			instances.set_instance_custom_data(index, seed)
+	# The shader adds downstream drift, ballistic lift and the camera-facing profile.
+	var padding := Vector3(40.0, 14.0, 40.0)
+	instances.custom_aabb = AABB(bounds.position - padding, bounds.size + padding * 2.0)
 	var mist := MultiMeshInstance3D.new()
 	mist.name = "Twin Falls mist"
 	mist.multimesh = instances
@@ -208,6 +254,9 @@ func _material(layer: int, night: float) -> ShaderMaterial:
 	material.set_shader_parameter("blue_hour", night > 0.05 and night < 0.95)
 	material.set_shader_parameter("survey_sky_day", SKY_DAY)
 	material.set_shader_parameter("survey_sky_night", SKY_NIGHT)
+	if layer == 3:
+		material.set_shader_parameter("particles_per_fall", PARTICLES_PER_FALL)
+		material.set_shader_parameter("spray_start", SPRAY_START)
 	_materials.append(material)
 	return material
 

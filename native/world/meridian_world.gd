@@ -16,6 +16,7 @@ const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
 const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
 const VaderlandWater = preload("res://world/vaderland_water.gd")
 const VaderlandTwinFalls = preload("res://world/vaderland_twin_falls.gd")
+const FallsBridge = preload("res://world/vaderland_falls_bridge.gd")
 const ProvingLoop = preload("res://world/proving_loop.gd")
 const CIRQUE_ROCK_SHADER = preload("res://world/northwest_cirque_rock.gdshader")
 const ALPINE_RESORT = preload("res://world/alpine_assets/east-ridge-survey.glb")
@@ -238,6 +239,7 @@ var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
 var _finished_piers := {}
 var _twin_falls: VaderlandTwinFalls
+var _terrain: Node3D
 var _speedway: CathedralSpeedway
 var _traffic_lights: ShaderMaterial
 var _facade_material: ShaderMaterial
@@ -307,6 +309,7 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 		return false
 	_add_water(world)
 	_build_alpine_scenery(world)
+	_build_falls_bridge(world)
 	_build_cirque_stage(world)
 	_build_airfield(world)
 	_build_terminal(world)
@@ -632,6 +635,51 @@ func _build_alpine_scenery(world: Dictionary) -> void:
 	var draper := func(offset: float) -> CourseRibbon:
 		return CourseRibbon.new(_half, _step, _grid - 1, _height_at, offset)
 	stats.merge(_twin_falls.build(world, _height_at, draper, _visual_environment.get_night_amount()))
+	stats["twin_falls_wet_rock_tiles"] = _wet_fall_rocks(_twin_falls.terrain_wet_segments)
+
+
+func _wet_fall_rocks(segments: PackedVector4Array) -> int:
+	if segments.is_empty():
+		return 0
+	const MAX_SEGMENTS := 24
+	const BANK_REACH_M := 36.0
+	var treated := 0
+	for tile: MeshInstance3D in _terrain.get_children():
+		var aabb: AABB = tile.transform * tile.get_aabb()
+		var bounds := Rect2(Vector2(aabb.position.x, -aabb.end.z), Vector2(aabb.size.x, aabb.size.z))
+		var local_segments := PackedVector4Array()
+		var influence := Rect2()
+		for segment: Vector4 in segments:
+			var first := Vector2(segment.x, segment.y)
+			var second := Vector2(segment.z, segment.w)
+			var segment_bounds := Rect2(first, Vector2.ZERO).expand(second).grow(BANK_REACH_M)
+			if bounds.intersects(segment_bounds):
+				influence = segment_bounds if local_segments.is_empty() else influence.merge(segment_bounds)
+				local_segments.append(segment)
+		if local_segments.is_empty():
+			continue
+		var count := mini(local_segments.size(), MAX_SEGMENTS)
+		local_segments.resize(MAX_SEGMENTS)
+		var finish := tile.mesh.surface_get_material(0).duplicate() as ShaderMaterial
+		finish.set_shader_parameter("fall_rock_segments", local_segments)
+		finish.set_shader_parameter("fall_rock_count", count)
+		finish.set_shader_parameter("fall_bank_reach", BANK_REACH_M)
+		finish.set_shader_parameter("fall_rock_bounds", Vector4(influence.position.x, influence.position.y,
+			influence.end.x, influence.end.y))
+		tile.material_override = finish
+		treated += 1
+	return treated
+
+
+func _build_falls_bridge(world: Dictionary) -> void:
+	var bridge := FallsBridge.new()
+	if not bridge.build(world, _visual_environment.get_night_amount()):
+		bridge.free()
+		return
+	add_child(bridge)
+	_authored_owned.merge(bridge.owned_ids)
+	_authored_routes[bridge.owned_route_name] = true
+	stats["falls_bridge"] = bridge.stats
 
 
 func _build_proving_loop(streets: Dictionary, obstacles: Array) -> bool:
@@ -730,9 +778,9 @@ func _cirque_mark(batch: Triangles, bounds: Rect2, height: float) -> void:
 
 func _build_terrain(runway: Dictionary, course_cutout: Rect2) -> void:
 	_terrain_cutout = course_cutout
-	var terrain := Node3D.new()
-	terrain.name = "Surveyed terrain"
-	add_child(terrain)
+	_terrain = Node3D.new()
+	_terrain.name = "Surveyed terrain"
+	add_child(_terrain)
 	var clip := Rect2()
 	if not runway.is_empty():
 		var half_width := float(runway["width"]) * 0.5 + float(runway["shoulder_width"])
@@ -755,7 +803,7 @@ func _build_terrain(runway: Dictionary, course_cutout: Rect2) -> void:
 			if course_material != null and bounds.intersects(course_cutout):
 				chosen = course_material
 			var tile := _terrain_tile(column, row, chosen)
-			terrain.add_child(tile)
+			_terrain.add_child(tile)
 			stats["terrain_tiles"] += 1
 
 
@@ -1014,6 +1062,15 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		var speedway := kind == "speedway" and detailed_city
 		var at_avenue: bool = detailed_city and not elevated and road.get("name") == "Meridian Avenue"
 		var draped_landing_access: bool = not elevated and road.get("name") in AIRPORT_LANDING_ROADS
+		var bridge_approach := Vector2.INF
+		var bridge_tangent := Vector2.ZERO
+		if _authored_routes.has(FallsBridge.ROAD):
+			if road.get("name") == "Scree pass":
+				bridge_approach = points[0]
+				bridge_tangent = (points[1] - points[0]).normalized()
+			elif road.get("name") == "Canyon climb":
+				bridge_approach = points[-1]
+				bridge_tangent = (points[-2] - points[-1]).normalized()
 		var junction := airport_ownership if draped_landing_access else ownership
 		var marks := _road_markings(road, kind, width, urban) if detailed_city else []
 		var joins := mitres[road_index] if detailed_city or draped_landing_access else PackedVector2Array()
@@ -1036,7 +1093,9 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 				var end_fraction := float(part + 1) / float(pieces)
 				var start := a.lerp(b, start_fraction)
 				var end := a.lerp(b, end_fraction)
-				if not detailed_city and not draped_landing_access:
+				var bridge_tie := bridge_approach.is_finite() and minf(
+					start.distance_squared_to(bridge_approach), end.distance_squared_to(bridge_approach)) < 900.0
+				if not detailed_city and not draped_landing_access and not bridge_tie:
 					_add_strip(roads, start, end, width, tint, level)
 					continue
 				var left := before.lerp(after, start_fraction) * (width * 0.5)
@@ -1051,6 +1110,13 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 						width * 0.5, station, station + piece_length, tint)
 					continue
 				var corners: Array[Vector3] = [near_left, far_left, far_right, near_right]
+				if bridge_tie:
+					for corner in corners.size():
+						var point := corners[corner]
+						var survey := Vector2(point.x, -point.z)
+						var distance := absf((survey - bridge_approach).dot(bridge_tangent))
+						point.y -= 0.166 * (1.0 - smoothstep(0.0, 18.0, distance))
+						corners[corner] = point
 				var footprint := _ground_polygon(corners)
 				var owned_surface := junction.has(road_index) and junction.covers_footprint(footprint)
 				if owned_surface:
@@ -1058,7 +1124,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					_drape_owned(sheet, junction, road_index, footprint, tint, true)
 				else:
 					var sheet: Triangles = avenue if at_avenue else (city if draped_landing_access else roads)
-					sheet.quad(near_left, far_left, far_right, near_right, tint)
+					sheet.quad(corners[0], corners[1], corners[2], corners[3], tint)
 				var paint: Triangles = avenue_paint if at_avenue else (city_paint if owned_surface or draped_landing_access else roads)
 				stats["road_paint_strips"] += _paint_road_piece(paint, corners, marks, width, station, piece_length,
 					junction if owned_surface else null, road_index)
@@ -1068,7 +1134,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					var mark_end := a.lerp(b, minf(1.0, (next_mark - phase + 4.0) / length))
 					if draped_landing_access:
 						_add_strip(city_paint, mark_start, mark_end, 0.23, median_tint, level, 0.0, airport_ownership, road_index)
-					else:
+					elif not bridge_approach.is_finite() or mark_end.distance_squared_to(bridge_approach) >= 484.0:
 						_add_strip(roads, mark_start, mark_end, 0.23, median_tint, level, 0.19)
 					next_mark += 11.0
 				while next_lamp <= phase + length:
