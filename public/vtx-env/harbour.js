@@ -257,6 +257,8 @@ export function buildHarbour(world, {fetchModel, onError = () => {}} = {}) {
         water.position.z = state.water_level_m; routes.position.z = state.water_level_m - harbour.waterLevelM;
         for (const mark of berthNodes.values()) mark.position.z = state.water_level_m + .14;
       }
+      const chartGrid = water.material.uniforms?.waterChartGrid?.value;
+      if (chartGrid) chartGrid.w = water.position.z;
       for (const spec of state?.structures || []) {
         if (!finiteArray(spec.center, 3) || !finiteArray(spec.half_extents, 3) || !Number.isFinite(spec.yaw_deg)) continue;
         const node = structureNodes.get(spec.id) || addBox(spec.id, spec.center.slice(0, 2), 1, 1, 0);

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {marketPedestrians} from './pedestrians.js';
 import {marketPlanting} from './optics.js';
+import {marketFootways} from './market-footways.js';
 import {avenueMaterial,avenueParcel,parcelSeed,wallPerimeter} from './city-facades.js';
 
 const styles={shopfront:0,apartments:1,workrooms:2,masonry:3,galleryhouse:4,officeglass16:5,roof16:6,awning16:7,citybark16:8,canopy16:9,fixture16:10};
@@ -142,7 +143,7 @@ export function buildMarket(group,w,ground,uniforms,common){
     geom.computeBoundingSphere();const node=new THREE.Mesh(geom,b.material);node.name='Meridian occupied block';
     node.userData.surveySpans=b.spans;group.add(node);
   }
-  const pavement=ground.drapeTriangles(data.paving.map(tri=>tri.map(([x,y])=>({x,y,a:[]}))),{offset:.033});
+  const pavement=ground.drapeTriangles(marketFootways(w).map(tri=>tri.map(([x,y])=>({x,y,a:[]}))),{offset:.033});
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pavement.pos,3));
   geo.setAttribute('normal',new THREE.Float32BufferAttribute(pavement.nor,3));
   // Keep the stone surface above the terrain in distant views without lifting its geometry.

@@ -6,6 +6,43 @@
 import * as THREE from 'three';
 import {cityDensity,DENSITY_BOUNDS as LB} from './city-density.js';
 
+export const twilightAtmosphere=`
+// The same west light and height layers drive the sky, reflections and distance haze.
+const vec2 twilightWest=vec2(-.88838,.45912);
+float twilightWestLight(vec3 ray){
+  vec2 azimuth=ray.xy/max(length(ray.xy),.001);
+  return pow(max(0.,dot(azimuth,twilightWest)),4.);
+}
+vec3 twilightAir(vec3 ray){
+  float height=max(0.,ray.z);
+  vec3 horizon=mix(vec3(.173,.138,.248),vec3(.66,.284,.107),twilightWestLight(ray));
+  vec3 middle=mix(vec3(.083,.109,.235),vec3(.172,.118,.202),twilightWestLight(ray));
+  vec3 sky=mix(horizon,middle,smoothstep(.012,.34,height));
+  return mix(sky,vec3(.025,.051,.131),smoothstep(.17,.80,height));
+}
+vec3 twilightSky(vec3 ray,vec3 cloudPhoto){
+  float height=max(0.,ray.z);
+  float west=twilightWestLight(ray);
+  float luma=dot(cloudPhoto,vec3(.2126,.7152,.0722));
+  float clouds=smoothstep(.19,.60,luma);
+  vec3 air=twilightAir(ray);
+  // Keep the source cloud formations. The underside cools higher up as it loses sunset light.
+  vec3 cloud=mix(vec3(.204,.157,.275),vec3(.79,.365,.193),west);
+  cloud=mix(cloud,vec3(.095,.087,.180),smoothstep(.06,.60,height));
+  vec3 sky=mix(air,cloud,clouds*.58);
+  // Colour follows elevation, with broad contrast still coming from the photographic clouds.
+  vec3 photo=cloudPhoto*mix(vec3(.27,.39,.73),vec3(1.32,.61,.33),west*exp(-height*3.8));
+  sky=mix(sky,photo,.44);
+  return sky+vec3(.10,.022,.005)*west*west*exp(-height*10.);
+}
+vec3 twilightHaze(vec3 color,vec3 ray,float distance,float altitude){
+  float density=.29+.71*exp(-max(0.,altitude)*.00061);
+  float extinction=1.-exp(-max(0.,distance-270.)*.000107*density);
+  vec3 air=mix(vec3(.065,.108,.206),twilightAir(ray),.17);
+  return mix(color,air,extinction*.70);
+}
+`;
+
 export const citySkyGlow=`
 float meridianSkyGlow(vec3 ray){
   const vec3 spread=vec3(1450.,1350.,260.);
@@ -57,23 +94,25 @@ function particles(u,count,rain){
   const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(new Float32Array(count*3),3));
   g.setAttribute('seed',new THREE.Float32BufferAttribute(seeds,4));
-  const box=rain?new THREE.Vector3(420,420,240):new THREE.Vector3(900,900,260);
+  const box=rain?new THREE.Vector3(420,420,240):new THREE.Vector3(380,380,150);
   const m=new THREE.ShaderMaterial({uniforms:{...u,box:{value:box}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,fog:false,toneMapped:false,
     vertexShader:shared+`attribute vec4 seed;uniform vec3 box;varying vec3 tint;varying float fade;
     void main(){
       vec3 drift=${rain?'vec3(2.,1.,-17.-seed.w*6.)':'vec3(3.1,1.4,.35+seed.w*.6)'}*time;
       vec3 rel=fract(seed.xyz+(drift-cameraPosition)/box)-.5;
       vec3 p=cameraPosition+rel*box;
-      ${rain?'':'p.z=max(p.z,24.+seed.w*230.);'}
       float d=length(p-cameraPosition);
       float edge=1.-smoothstep(.36,.5,max(abs(rel.x),max(abs(rel.y),abs(rel.z))));
       float cell=${rain?'smoothstep(.58,.70,n2(p.xy/1600.+vec2(time*.004,-time*.003)))*(.4+.6*weather)':'(.35+.65*fog2(p.xy))*(.5+.6*weather)'};
       vec3 l=lightAt(p.xy);
-      tint=${rain?'vec3(.30,.33,.38)+l*.7':'l*2.0+vec3(.02,.02,.025)*(.5+.5*sin(time*2.+seed.w*40.))'};
+      tint=${rain?'vec3(.22,.25,.30)+l*.25':'l*.56'};
       fade=edge*cell*smoothstep(2.,25.,d);
+      ${rain?`fade*=(1.-smoothstep(26.,82.,d))*(1.-smoothstep(100.,174.,p.z));`
+        :`fade*=(1.-smoothstep(36.,116.,d))*(1.-smoothstep(75.,132.,p.z))
+          *smoothstep(.072,.26,max(l.r,max(l.g,l.b)));`}
       vec4 view=viewMatrix*vec4(p,1.);
       gl_Position=projectionMatrix*view;
-      gl_PointSize=clamp(${rain?'320.':'260.'}/max(1.,-view.z),${rain?'1.2,6.':'1.2,7.'});
+      gl_PointSize=clamp(${rain?'200.':'91.'}/max(1.,-view.z),${rain?'.90,4.2':'.75,2.2'});
     }`,
     fragmentShader:`varying vec3 tint;varying float fade;
     void main(){vec2 q=gl_PointCoord-.5;
@@ -86,7 +125,7 @@ function particles(u,count,rain){
 export function buildAtmosphere(group,w,density=cityDensity(w)){
   const u={cityLight:{value:cityLightMap(density)},time:{value:0},weather:{value:.7}};
   const root=new THREE.Group();root.name='Meridian atmosphere';group.add(root);
-  root.add(particles(u,9000,false),particles(u,14000,true));
+  root.add(particles(u,1200,false),particles(u,14000,true));
   return {update(seconds){
     u.time.value=seconds;
     u.weather.value=.55+.45*Math.sin(seconds*2*Math.PI/900+1.3);

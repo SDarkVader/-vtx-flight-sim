@@ -39,15 +39,21 @@ export function surveyedOptics(group,w,uniforms){
     basalt:['slate',0x85888d,.16,.84],planterstone:['slate',0xa39d92,.19,.80],
     pavestone:['slate',0xb1a89c,.08,.88],canopy:['alloy',0xd0b79a,.69,.66],
   };
-  function material(skin){
+  const irisFinishes={
+    blacksteel:['alloy',0x5a6e7e,.92,.43],crestgold:['alloy',0xdb9f5d,.94,.30],
+    crestsilver:['alloy',0xbed0d9,.91,.32],blade:['alloy',0x89939c,.82,.39],sandstone:['slate',0x78787b,.10,.83],
+  };
+  function material(skin,iris=false){
     if(skin==='city17signal')return new THREE.MeshBasicMaterial({color:new THREE.Color(.38,1.7,1.65),toneMapped:false});
     if(skin==='lamplens')return new THREE.MeshBasicMaterial({color:new THREE.Color(3.7,2.55,1.25),toneMapped:false});
-    if(!specs[skin])return null;
-    if(materials.has(skin))return materials.get(skin);
-    const [k,tint,metalness,roughness]=specs[skin];
+    const finish=iris?irisFinishes[skin]??specs[skin]:specs[skin];
+    if(!finish)return null;
+    const key=iris&&irisFinishes[skin]?'iris/'+skin:skin;
+    if(materials.has(key))return materials.get(key);
+    const [k,tint,metalness,roughness]=finish;
     const m=new THREE.MeshStandardMaterial({color:tint,map:uniforms[k+'Color'].value,normalMap:uniforms[k+'Normal'].value,
       roughnessMap:uniforms[k+'Rough'].value,metalness,roughness,side:THREE.DoubleSide,envMapIntensity:1.25});
-    m.normalScale.setScalar(k==='alloy'?.24:.66);materials.set(skin,m);return m;
+    m.normalScale.setScalar(k==='alloy'?(iris?.16:.24):(iris?.38:.66));materials.set(key,m);return m;
   }
   const lamps=w.vaderland.frontage.lights.map(v=>({...v}));
   const portLights=[], lightMetal=[];
@@ -168,7 +174,7 @@ export function surveyedOptics(group,w,uniforms){
       mood=mode;
       for(const m of materials.values()){m.envMap=probe;m.envMapIntensity=mode==='night'?2.9:mode==='dusk'?1.9:1.55;m.needsUpdate=true;}
       spots.forEach((s,i)=>{s.color.set(mode==='night'?['#ffc176','#82c6f0','#ca82fa','#facda3'][i]:'#ffcf96');s.intensity=mode==='night'?22500:mode==='dusk'?18600:12000;});
-      portLights.forEach(s=>{s.intensity=mode==='night'?20500:mode==='dusk'?16200:9800;});
+      portLights.forEach(s=>{s.intensity=mode==='night'?9400:mode==='dusk'?6700:4900;});
       for(const {mat,tint} of lightMetal)mat.color.setHex(tint).multiplyScalar(mode==='night'?2.9:1.16);
       for(const n of subsets){for(const m of (Array.isArray(n.material)?n.material:[n.material])){m.envMap=probe;m.envMapIntensity=1.25;m.needsUpdate=true;}}
     }
@@ -198,5 +204,6 @@ export function surveyedOptics(group,w,uniforms){
     }
     for(const lamp of roadLights)lamp.intensity=mode==='night'?3400:280;
   }
-  return {material,ready:Promise.all(tasks),update,dispose(){textures.forEach(t=>t.dispose());}};
+  return {material,reflectionForMode:mode=>env[mode==='night'?'night':'day'],
+    ready:Promise.all(tasks),update,dispose(){textures.forEach(t=>t.dispose());}};
 }

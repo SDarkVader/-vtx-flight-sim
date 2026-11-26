@@ -24,10 +24,11 @@ export function district(group,w,uniforms,common,optics){
     }
     return frames.get(spec.name).node;
   }
-  function material(skin){
-    if(mats.has(skin))return mats.get(skin);
+  function material(skin,iris){
+    const key=iris?'iris/'+skin:skin;
+    if(mats.has(key))return mats.get(key);
     const metalSkin = ({parallaxAlloy:'city17titanium',parallaxBronze:'city17brass'})[skin] ?? skin;
-    const physical=architecturalMetal(metalSkin,uniforms,common)??optics?.material(skin);if(physical){mats.set(skin,physical);return physical;}
+    const physical=architecturalMetal(metalSkin,uniforms,common)??optics?.material(skin,iris);if(physical){mats.set(key,physical);return physical;}
     const transparent=['cabglass','officeglass','barrelglass','hallglass'].includes(skin);
     const city=['twist','sail','flute','lantern','exchange','store','wingglass','city17atrium'].includes(skin);
     const parallax=skin==='parallaxGlass';
@@ -119,26 +120,35 @@ export function district(group,w,uniforms,common,optics){
           gl_FragColor=vec4(haze(c*mix(1.,${city?'.76':'.68'},night)),alpha);
           #include <colorspace_fragment>
         }`});
-    mats.set(skin,finish);return finish;
+    mats.set(key,finish);return finish;
   }
   const shapes=w.obstacles.filter(o=>o.kind==='mesh' && (Object.hasOwn(colours,o.skin)||o.motion||o.source_visual));
   for(const o of shapes){
     if(o.source_visual)continue;
     // The earlier terminal lives in its own editable Blender asset.
     if(!o.id.startsWith('pickup-canopy-') && (o.id.startsWith('terminal-wing-')||['airport-rotunda','rotunda','tower-','signal-tower','arrivals-'].some(pre=>o.id.startsWith(pre))))continue;
-    const parent=moving(o.motion),id=(o.motion?.name??'fixed')+'/'+o.skin;
-    if(!batches.has(id))batches.set(id,{parent,skin:o.skin,xyz:[],uv:[],normals:[],spans:[]});
+    const iris=!!optics&&o.id.startsWith('iris-')&&['blacksteel','crestgold','crestsilver','blade','sandstone'].includes(o.skin);
+    const parent=moving(o.motion),id=(o.motion?.name??'fixed')+'/'+(iris?'iris/':'')+o.skin;
+    if(!batches.has(id))batches.set(id,{parent,skin:o.skin,iris,xyz:[],uv:[],normals:[],spans:[]});
     const batch=batches.get(id),off=o.motion?.origin??[0,0,0],vertices=o.vertices.map(v=>new THREE.Vector3(...v));
     const sum=vertices.map(()=>new THREE.Vector3());
     const normal=o.faces.map(([i,j,k])=>{const n=new THREE.Vector3().crossVectors(
       vertices[j].clone().sub(vertices[i]),vertices[k].clone().sub(vertices[i])).normalize();
       for(const vertex of [i,j,k])sum[vertex].add(n);return n;});
     const smooth=(o.id.startsWith('aviator-')&&o.skin!=='gold')||o.skin==='parallaxGlass';
-    o.faces.forEach((f,i)=>{for(const k of f){
+    o.faces.forEach((f,i)=>{
+      const azimuth=iris?f.map(k=>Math.atan2(vertices[k].z+o.center[2]-18,vertices[k].y+o.center[1]+325)):[];
+      const seam=iris&&Math.max(...azimuth)-Math.min(...azimuth)>Math.PI;
+      for(const [j,k] of f.entries()){
       const v=vertices[k];batch.xyz.push(v.x+o.center[0]-off[0],v.y+o.center[1]-off[1],v.z+o.center[2]-off[2]);
       const n=smooth&&Math.abs(normal[i].z)<.92?sum[k].clone().normalize():normal[i];batch.normals.push(n.x,n.y,n.z);
       const [x,y,z]=batch.xyz.slice(-3),a=Math.abs(n.x),b=Math.abs(n.y),c=Math.abs(n.z);
-      batch.uv.push((c>=a&&c>=b?x:a>b?y:x)/2,(c>=a&&c>=b?y:z)/2);
+      if(iris){
+        const angle=azimuth[j]+(seam&&azimuth[j]<0?Math.PI*2:0);
+        const radius=Math.hypot(v.y+o.center[1]+325,v.z+o.center[2]-18);
+        // Tangential grain follows the bowl. Blade and trim UVs remain attached during rotation.
+        batch.uv.push(angle*6/Math.PI,(v.x+o.center[0]-1000+radius*.38)*.88);
+      }else batch.uv.push((c>=a&&c>=b?x:a>b?y:x)/2,(c>=a&&c>=b?y:z)/2);
     }});
     batch.spans.push({end:batch.xyz.length/9,id:o.id});
   }
@@ -146,7 +156,7 @@ export function district(group,w,uniforms,common,optics){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(b.xyz,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(b.uv,2));
     g.setAttribute('normal',new THREE.Float32BufferAttribute(b.normals,3));g.computeBoundingSphere();
-    const n=new THREE.Mesh(g,material(b.skin));n.name='Meridian '+b.skin;n.userData.surveySpans=b.spans;b.parent.add(n);
+    const n=new THREE.Mesh(g,material(b.skin,b.iris));n.name='Meridian '+b.skin;n.userData.surveySpans=b.spans;b.parent.add(n);
     if(b.skin==='blade'&&!optics){
       const rim=new THREE.LineSegments(new THREE.EdgesGeometry(g,12),new THREE.LineBasicMaterial({color:0xb3a489}));
       b.parent.add(rim);

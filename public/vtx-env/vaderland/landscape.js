@@ -23,8 +23,11 @@ import {buildAirTrialMarkers} from './air-trials.js';
 import {buildCityLife} from './city-life.js?v=20261124-city-r6';
 import {buildNeighbourhoods,neighbourhoodSolid} from './neighbourhood.js';
 import {buildLanternRace,lanternRaceSolid} from './lantern-race.js';
-import {buildAtmosphere,citySkyGlow} from './atmosphere.js?v=20261124-city-r6';
+import {buildAtmosphere,citySkyGlow,twilightAtmosphere} from './atmosphere.js?v=20261126-twilight-r1';
 import {buildAvenuePlanting} from './avenue-planting.js';
+import {buildNorthMewsGardens} from './north-mews-gardens.js';
+import {buildWoodland,valleyGroundMaterial} from './woodland-dressing.js';
+import {buildWaterChart,buildVaderlandWaterMaterial,waterChartShader,coastalWetRockShader} from './water-optics.js';
 import {buildWestFrontages} from './west-frontages.js?v=20261124-west-frontages';
 import {cityDensity,DENSITY_BOUNDS} from './city-density.js';
 import {buildAlpineResort} from './alpine-resort.js';
@@ -84,8 +87,13 @@ vec2 forecourtShadow(vec2 xy){
   float boundary=min(min(uv.x,uv.y),min(1.-uv.x,1.-uv.y));
   return mix(vec2(1.),texture2D(forecourtLight,uv).rg,smoothstep(0.,.025,boundary));
 }
+${twilightAtmosphere}
 vec3 haze(vec3 color){
   float d=length(cameraPosition-p);
+  if(photographic>.5&&blueHour>.0){
+    vec3 ray=(p-cameraPosition)/max(d,.001);
+    return mix(color,twilightHaze(color,ray,d,p.z),blueHour);
+  }
   float amount=(1.-exp(-d*.000026))*exp(-max(0.,p.z)*.00020);
   vec3 air=mix(mix(vec3(.18,.20,.28),vec3(.075,.11,.20),meridian),vec3(.043,.055,.10),night);
   if(arrivalsSurvey>.5){
@@ -115,13 +123,7 @@ vec3 skySample(sampler2D sky,vec3 direction){
     vec2 dx=dFdx(skyuv),dy=dFdy(skyuv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
     vec3 daylight=textureGrad(daySky,skyuv,dx,dy).rgb, moon=textureGrad(nightSky,skyuv,dx,dy).rgb;
     vec3 sky=mix(daylight,moon,night);
-    if(blueHour>.0){
-      float west=pow(max(dot(d,normalize(vec3(-.89,.46,.16))),0.),4.);
-      float horizon=exp(-max(0.,d.z)*3.75);
-      vec3 twilight=daylight*mix(vec3(.27,.36,.64),vec3(1.42,.64,.32),west*horizon);
-      twilight+=vec3(.17,.051,.016)*west*horizon*smoothstep(.12,.65,dot(daylight,vec3(.31,.51,.18)));
-      sky=mix(sky,twilight,blueHour);
-    }
+    if(blueHour>.0)sky=mix(sky,twilightSky(d,daylight),blueHour);
     return sky;
   }
   vec2 uv=skyUv(direction);
@@ -138,6 +140,9 @@ vec3 skySample(sampler2D sky,vec3 direction){
 }`;
 
 const terrainFragment = common + `
+#ifdef COASTAL_WET_ROCK
+${waterChartShader}
+#endif
 uniform sampler2D reliefLight;
 uniform sampler2D upland;
 uniform sampler2D civic;
@@ -156,6 +161,7 @@ uniform vec4 alpineBounds;
 #ifdef SURVEYED_RUNWAY
 uniform vec4 runwayBounds;
 #endif
+${valleyGroundMaterial}
 void main(){
   #ifdef SURVEYED_RUNWAY
   if(all(greaterThanEqual(p.xy,runwayBounds.xy)) && all(lessThan(p.xy,runwayBounds.zw))) discard;
@@ -195,6 +201,7 @@ void main(){
     slate*=clamp(detail*4.5,vec3(.33),vec3(2.05));
     vec3 uplandColor=mix(vec3(.018,.055,.032),vec3(.212,.215,.062),smoothstep(.27,.69,variation+macro*.13));
     uplandColor*=mix(vec3(1.),clamp(substrate*4.5,vec3(.42),vec3(1.6)),.68);
+    if(fullRoadPresentation>.5)uplandColor=valleyGround(uplandColor,substrate,slope,macro,grain,variation,max(urban.r,urban.g));
     uplandColor=mix(uplandColor,vec3(.085,.094,.105)*(.74+.4*grain),urban.g*.80);
     if(rooftopPass>.5){
       // Ward paving in soft, low-contrast patches rather than one pale slab or a lot grid.
@@ -269,6 +276,9 @@ void main(){
       floorLight+=resort.rgb*min(night*1.42,1.)*.41;
     }
   }
+  #ifdef COASTAL_WET_ROCK
+  ${coastalWetRockShader}
+  #endif
   if(marinaSurvey>.5 && p.x>840. && p.x<1210. && p.y>-1380. && p.y<-960.){
     float parcel=1.-smoothstep(.64,1.,length((p.xy-vec2(1023.,-1170.))/vec2(185.,205.)));
     float green=fbm(p.xy*.034+vec2(4.3,59.7));
@@ -349,7 +359,8 @@ function terrainTiles(group,w,uniforms,speedwayBounds) {
   const inSpeedway=(x,y)=>speedwayBounds && x>speedwayBounds[0] && x<speedwayBounds[2]
     && y>speedwayBounds[1] && y<speedwayBounds[3];
   // The surveyed pavement draws at the terrain height, so leave its footprint to that mesh.
-  const material=new THREE.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:terrainFragment});
+  const material=new THREE.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:terrainFragment,
+    defines:uniforms.waterChart?{COASTAL_WET_ROCK:1}:{}});
   let runwayBounds, runwayTerrain;
   if(w.vaderland.airfield){
     const runway=resolvePrimaryRunway(w);
@@ -1187,7 +1198,8 @@ function wetChannel(group,w,stream,ground,uniforms){
       gl_FragColor=vec4(haze(river*mix(1.,.36,night)),cover);
       #include <colorspace_fragment>
     }`});
-  const mesh=new THREE.Mesh(g,mat);mesh.name='Twin Falls wet bed';group.add(mesh);
+  const mesh=new THREE.Mesh(g,mat);mesh.name='Twin Falls wet bed';
+  mesh.userData.skipAmbientOcclusion=true;group.add(mesh);
 }
 
 // v33: mist rising from the foot of each steep chute, found from the stream geometry.
@@ -1201,7 +1213,7 @@ function fallsMist(group,w,stream,uniforms){
     if(above>.45&&below<.18&&!emitters.some(e=>Math.hypot(e[0]-here[0],e[1]-here[1])<60))emitters.push([here[0],here[1],zb,above]);
   }
   if(!emitters.length)return;
-  const count=1400*emitters.length,seeds=new Float32Array(count*4),origin=new Float32Array(count*4);
+  const count=880*emitters.length,seeds=new Float32Array(count*4),origin=new Float32Array(count*4);
   let state=6151;const next=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296);
   for(let i=0;i<count;i++){const e=emitters[i%emitters.length];
     origin.set([e[0],e[1],e[2],Math.min(1.5,e[3])],i*4);for(let k=0;k<4;k++)seeds[i*4+k]=next();}
@@ -1215,7 +1227,8 @@ function fallsMist(group,w,stream,uniforms){
         float a=seed.x*6.2831853,r=(4.+seed.y*28.)*(.35+.65*life)*origin.w;
         vec3 p=origin.xyz+vec3(cos(a)*r,sin(a)*r,2.+life*(14.+26.*seed.z)*origin.w);
         p.xy+=vec2(.9,.35)*life*18.;
-        alpha=sin(life*3.14159)*(.008+.014*seed.y)*smoothstep(.0,.25,life);
+        float range=length(cameraPosition-p);
+        alpha=sin(life*3.14159)*(.011+.019*seed.y)*smoothstep(.0,.25,life)*(1.-smoothstep(1150.,2900.,range));
         vec4 v=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*v;
         gl_PointSize=clamp((12.+30.*life)*500./max(1.,-v.z),2.,160.);spin=vec2(cos(seed.z*6.),sin(seed.z*6.));
       }`,
@@ -1268,19 +1281,21 @@ function fallsCurtain(group,w,stream,ground,uniforms){
     vertexShader:'attribute vec2 fall;attribute float aeration;varying vec2 q;varying float tt;'+vertex.replace('p = positionWorld.xyz;','q=fall;tt=aeration;p = positionWorld.xyz;'),
     fragmentShader:'uniform float clock;varying vec2 q;varying float tt;'+common+`
     void main(){
-      float fallen=max(q.y,0.),speed=3.+sqrt(fallen*19.6);
-      float streak=fbm(vec2(q.x*17.,fallen*.10-clock*speed*.10));
-      float fine=noise2(vec2(q.x*61.,fallen*.45-clock*speed*.45));
+      float fallen=max(q.y,0.),speed=sqrt(9.+fallen*19.62);
+      float advected=2.*fallen/(3.+speed)-clock;
+      float streak=fbm(vec2(q.x*17.+.24*sin(fallen*.12),advected*1.55));
+      float fine=noise2(vec2(q.x*61.,advected*5.7));
       float sheet=smoothstep(.34,.78,streak*.82+fine*.34);
       float edge=1.-smoothstep(.68+.2*fbm(vec2(fallen*.06,clock*.35)),1.,abs(q.x));
-      vec3 col=mix(vec3(.50,.64,.69),vec3(.93,.96,.97),clamp(tt*.75+sheet*.35,0.,1.));
+      vec3 col=mix(vec3(.28,.52,.58),vec3(.90,.96,.96),clamp(tt*.70+sheet*.48,0.,1.));
       col*=.70+.40*max(dot(normalize(n),sun),0.);
       col*=mix(1.,.11,night);
       float alpha=edge*(.30+.60*sheet)*(.72+.28*tt)*smoothstep(-1.,2.5,q.y);
       gl_FragColor=vec4(haze(col),alpha);
       #include <colorspace_fragment>
     }`}));
-  curtain.name='Falls curtains';curtain.renderOrder=4;group.add(curtain);
+  curtain.name='Falls curtains';curtain.renderOrder=4;
+  curtain.userData.skipAmbientOcclusion=true;group.add(curtain);
   // Plunge pools: foam churned outward from where each curtain lands, draped on the river.
   const tris=[];
   for(const [x,y,R] of foam){
@@ -1346,6 +1361,8 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
   let disposed=false;
   const loader=new THREE.TextureLoader();
   const resources=[];
+  const waterChart=equivalentLayout&&w.harbour?.layout?.outer?buildWaterChart(w):null;
+  if(waterChart){Object.assign(uniforms,waterChart.uniforms);resources.push(waterChart.texture);}
   const alpine=equivalentLayout?buildAlpineResort(group,w,uniforms.night):null;
   if(alpine)resources.push(alpine);
   Object.assign(uniforms,{alpineOn:{value:alpine?1:0},alpineLight:{value:alpine?.texture??null},
@@ -1440,6 +1457,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
   let cathedralEast=null;
   const airMarks=w.vaderland.air_trials?buildAirTrialMarkers(group,w.vaderland.air_trials):null;
   const ground=w.vaderland.routes.length?createGround(w,null):null;
+  const woodland=equivalentLayout&&ground?buildWoodland(group,w,ground,coniferCrown()):null;
   const gardens=w.vaderland.crest_gardens?buildCrestGardens(group,w,ground,uniforms,common):null;
   const market=w.vaderland.quarter?buildMarket(group,w,ground,uniforms,common):null;
   const cityLife=density&&!globalThis.__vtxNoCityLife?buildCityLife(group,w,uniforms,density):null;
@@ -1448,11 +1466,13 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
   const atmosphere=density&&!globalThis.__vtxNoAtmosphere?buildAtmosphere(group,w,density):null;
   const court=w.vaderland.parallax_court?buildParallaxCourt(group,w,ground,uniforms,common):null;
   const room=w.vaderland.instrument_room?buildInstrumentRoom(group,w,uniforms,common):null;
+  let northMewsGardens;
   if(ground){
     roadPaint(group,w,ground,uniforms,playgrounds);
     if(equivalentLayout){
       buildAvenuePlanting(group,w,ground);
       buildWestFrontages(group,w,ground,uniforms,common);
+      northMewsGardens=buildNorthMewsGardens(group,ground,uniforms,common,optics);
     }
     if(w.vaderland.speedway)buildNightVelocity(group,w,ground,uniforms);
     if(w.vaderland.cathedral)buildCathedral(group,w,ground,uniforms,common);
@@ -1490,7 +1510,8 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
     harbour.water.material.dispose();
     const depthShader=marina?'uniform sampler2D marinaDepthMap;uniform vec4 marinaDepthArea;':'';
     const raceWater=lanternRace?.water;
-    harbour.water.material=new THREE.ShaderMaterial({uniforms:{...uniforms,...glowUniforms,...depthMap,...raceWater?.uniforms},side:THREE.DoubleSide,vertexShader:waterVertex,
+    harbour.water.material=waterChart ? buildVaderlandWaterMaterial({uniforms,chart:waterChart,vertex,common,raceWater,
+      lanternCount:lanternLights.length,lanternUniforms:glowUniforms}) : new THREE.ShaderMaterial({uniforms:{...uniforms,...glowUniforms,...depthMap,...raceWater?.uniforms},side:THREE.DoubleSide,vertexShader:waterVertex,
       fragmentShader:'uniform sampler2D clouds;uniform sampler2D reliefLight;uniform float clock;uniform float waterClock;uniform float physicalTide;'+lanternDecl+depthShader+(raceWater?raceWater.declarations:'')+(showDisplacement?'varying float surfaceOffset;\n':'')+common+`
       void main(){vec3 v=normalize(cameraPosition-p);
         float ripple=fbm(p.xy*.038+vec2(mix(clock,waterClock,physicalTide)*.15,0.));
@@ -1503,9 +1524,10 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
         float fres=.055+.31*pow(1.-clamp(dot(norm,v),0.,1.),3.);
         if(meridian>.5){
           sea=mix(vec3(.011,.275,.26),vec3(.004,.036,.074),smoothstep(.04,.72,depth));
-          float glint=pow(max(0.,dot(refl,normalize(vec3(.87,.47,.11)))),128.);
+          vec3 glintDirection=normalize(blueHour>.5?vec3(twilightWest,.11):vec3(.87,.47,.11));
+          float glint=pow(max(0.,dot(refl,glintDirection)),128.);
           sea+=vec3(1.1,.49,.17)*glint*(.20+.9*ripple);
-          skyLight=mix(skyLight,skyLight*vec3(.33,.55,.76),.68);fres*=.49;
+          skyLight=mix(skyLight,skyLight*vec3(.33,.55,.76),mix(.68,.39,blueHour));fres*=.49;
         }
         vec3 reflections=vec3(0.);
         ${lanternLights.length?`
@@ -1554,6 +1576,7 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
         gl_FragColor=vec4(haze(surfaceColor),1.);
         #include <colorspace_fragment>
       }`});
+    if(waterChart){harbour.water.renderOrder=-4;harbour.water.userData.skipAmbientOcclusion=true;}
     if(w.vaderland.harbour_surface)harbour.setWaterSurface(followTide(harbour.water,w.vaderland.harbour_surface));
     group.add(harbour.root);
   }
@@ -1562,6 +1585,8 @@ export function buildVaderland(group,w,scene,camera,sky,harbour){
     dome.position.copy(cam.position);uniforms.clock.value=seconds;
     uniforms.blueHour.value=mode==='dusk'&&w.vaderland.city_lights?1:0;
     uniforms.night.value=mode==='night'?1:uniforms.blueHour.value*.65;
+    woodland?.update(cam);
+    northMewsGardens?.update(mode);
     alpine?.update();
     room?.update(physicsTime);
     gardens?.update(cam);
