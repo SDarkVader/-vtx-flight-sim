@@ -112,6 +112,8 @@ def build_xml(L: PhantomLedger, world):
         ET.SubElement(asset, 'mesh', name=f'hull_{i}', vertex=f3(pc['vertices']))
     wb = ET.SubElement(x, 'worldbody')
     ET.SubElement(wb, 'geom', name='terrain', type='hfield', hfield='terrain', contype='1', conaffinity='2', group='0')
+    if hasattr(world, 'add_contact_geometry'):
+        world.add_contact_geometry(asset, wb)
     revision = flight_revision(P.requested_variant)
     if revision is None:
         # The current aircraft retains the later world-edge floor.
@@ -260,7 +262,11 @@ class PhantomAircraft:
         self.xml = build_xml(self.L, world)
         self.suspension = suspension_design(self.P, self.L, self.L.body_inertials())
         self.model = mj.MjModel.from_xml_string(self.xml)
-        self.model.hfield_data[:] = (world.heights / self.model.hfield_size[0, 2]).ravel()
+        if hasattr(world, 'load_contact_geometry'):
+            world.load_contact_geometry(self.model)
+        else:
+            self.model.hfield_data[:] = (world.heights / self.model.hfield_size[0, 2]).ravel()
+        self.contact_step = getattr(world, 'contact_step', mj.mj_step)
         self.data = mj.MjData(self.model)
         from ..scenery_mesh import native_scenery
         self.scenery=native_scenery(self.model,self.data,world)
@@ -938,7 +944,7 @@ class PhantomAircraft:
             self.control_update(4 * DT)
         self.apply_forces()
         if self.scenery:self.scenery.apply(self.data)
-        mj.mj_step(self.model, self.data)
+        self.contact_step(self.model, self.data)
         # Sample every solver step. Support and collision decisions keep their existing control cadence.
         for name, _, force, _ in self._contact_forces():
             self._track_contact_load(force, name.startswith(('foot_', 'tyre_')))

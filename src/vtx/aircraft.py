@@ -170,6 +170,8 @@ def build_model(ledger,world,gear_variant='baseline',fuel_kg=60.,rpm=800.,tank_f
     ET.SubElement(asset,'hfield',name='terrain',nrow=str(world.n),ncol=str(world.n),size=f'{world.half} {world.half} {terrain_scale} 2')
     wb=ET.SubElement(xml,'worldbody')
     ET.SubElement(wb,'geom',name='terrain',type='hfield',hfield='terrain',contype='1',conaffinity='2')
+    if hasattr(world, 'add_contact_geometry'):
+        world.add_contact_geometry(asset, wb)
     # Current variants retain the later floor; the named historical candidate
     # deliberately reproduces the earlier no-floor collision geometry.
     if boundary_floor:
@@ -309,7 +311,10 @@ def build_model(ledger,world,gear_variant='baseline',fuel_kg=60.,rpm=800.,tank_f
         finish_scenery(xml,wb)
     text=ET.tostring(xml,encoding='unicode')
     model=mj.MjModel.from_xml_string(text)
-    model.hfield_data[:]=(world.heights/terrain_scale).ravel()
+    if hasattr(world, 'load_contact_geometry'):
+        world.load_contact_geometry(model)
+    else:
+        model.hfield_data[:]=(world.heights/terrain_scale).ravel()
     return model,text
 
 
@@ -343,6 +348,7 @@ class Aircraft:
         self.data=mj.MjData(self.model)
         from .scenery_mesh import native_scenery
         self.scenery=native_scenery(self.model,self.data,self.world)
+        self.contact_step = getattr(self.world, 'contact_step', mj.mj_step)
         self.bids={name:mj.mj_name2id(self.model,mj.mjtObj.mjOBJ_BODY,name) for name in self.ledger['bodies']}
         self.foot_geoms=[i for i in range(self.model.ngeom) if (mj.mj_id2name(self.model,mj.mjtObj.mjOBJ_BODY,int(self.model.geom_bodyid[i])) or '').startswith('gear')]
         self.jids={mj.mj_id2name(self.model,mj.mjtObj.mjOBJ_JOINT,i):i for i in range(self.model.njnt)}
@@ -603,7 +609,7 @@ class Aircraft:
                         gear_loss_w=torque*max(omega,0)*(1/.95-1),fuel_chemical_w=chemical)
         for k,vv in self.power.items():self.energy[k.replace('_w','_j')]+=vv*DT
         if self.scenery:self.scenery.apply(d)
-        mj.mj_step(m,d)
+        self.contact_step(m,d)
         if d.time-self.last_mass_update>=.1:
             for i,bid in enumerate(self.fuel_bids):
                 m.body_mass[bid]=max(float(self.fuel[i]),1e-9)

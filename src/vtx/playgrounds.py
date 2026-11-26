@@ -7,12 +7,14 @@ from .world import make_world, world_fingerprint
 
 ENVIRONMENT = "vaderland-33-playgrounds"
 VERSION = "33.1-playgrounds-r1"
+SPEEDWAY_WORLD = "vaderland-33-speedway"
+SPEEDWAY_FINGERPRINT = "28d9c2a5566487ebb072aa8b2620c81b8d335284831cfb1a90f42268d5ccb96f"
 
 
 def playgrounds_world(seed=41031):
-    world = make_world(BASE_WORLD, seed)
-    if world_fingerprint(world) != BASE_FINGERPRINT:
-        raise ValueError("Vaderland Playgrounds requires the reviewed Vaderland 33.1 survey.")
+    world = make_world(SPEEDWAY_WORLD, seed)
+    if world_fingerprint(world) != SPEEDWAY_FINGERPRINT:
+        raise ValueError("Vaderland Playgrounds requires the reviewed Cathedral Speedway base.")
 
     apply_proving_loop(world)
     apply_cirque(world)

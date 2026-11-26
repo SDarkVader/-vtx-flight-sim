@@ -368,6 +368,11 @@ def _playgrounds(seed=41031):
     return playgrounds_world(seed)
 
 
+def _cathedral_speedway(seed=41031):
+    from .cathedral_speedway import CathedralSpeedway
+    return CathedralSpeedway(seed)
+
+
 def _lantern_marina(seed=41031):
     from .lantern_marina import LanternMarinaDistrict
     return LanternMarinaDistrict(seed)
@@ -375,6 +380,7 @@ def _lantern_marina(seed=41031):
 
 ENVIRONMENTS = {
     'vaderland-33-playgrounds': _playgrounds,
+    'vaderland-33-speedway': _cathedral_speedway,
     'vaderland-33-nw-cirque-stage': _northwest_cirque,
     'vaderland-33-proving-loop': _proving_loop,
     'vaderland-33': _rooftop_quarter,
@@ -415,6 +421,7 @@ ENVIRONMENTS = {
 
 ENVIRONMENT_ALIASES = {
     'vaderland-33-playgrounds': 'vaderland-33-playgrounds',
+    'vaderland-33-speedway': 'vaderland-33-speedway',
     'vaderland-33-nw-cirque-stage': 'vaderland-33-nw-cirque-stage',
     'vaderland-33-proving-loop': 'vaderland-33-proving-loop',
     'vaderland-33': 'vaderland-33',
