@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "6798d7c64842fa29ddbc71667587c6fa2851f1217ab0d5dffa727b5b51717748",
+  "integrated_runtime_sha256": "23d5674f0cef27e4e16e97fee1e99100a2c3dd764ad93ee891cdc3f38d2400d0",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "6798d7c64842fa29ddbc71667587c6fa2851f1217ab0d5dffa727b5b51717748",
+      "commit": "8ae1eb2a1c763aca2e5f291e2a8b0749940ece56",
+      "superseded": "2026-11-29",
+      "reason": "The Road recovery fix restores published continuations, and offers an explicit new run that retains blocked records.",
+      "previous_model": "The 26 November Road build retains its checkpoint identity and still restores its matching records."
+    },
     {
       "sha256": "46ae810bbc6f187b957fd2b306b34f97da284569c6d6ae571cae011344499463",
       "commit": "796fd9b93c781a8a64508d81c536cd940ea0d822",

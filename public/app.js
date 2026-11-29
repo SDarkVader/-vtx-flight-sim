@@ -108,32 +108,129 @@ async function api(path,body){
 }
 function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('toast').hidden=true,6500);}
 function guard(fn){return async(...args)=>{try{await fn(...args);}catch(e){toast(e.message);}};}
-let checkpointRecovery=null,checkpointRecoveryReason=null;
-function updateCheckpointOffer(view){
- if(!view.error||view.active){checkpointRecovery=null;checkpointRecoveryReason=null;$('fork-checkpoint').hidden=true;return;}
- if(view.error===checkpointRecoveryReason)return;
- checkpointRecoveryReason=view.error;$('fork-checkpoint').hidden=true;
- api('/api/checkpoint-recovery').then(info=>{
-  if(last?.error!==view.error||last?.active)return;
-  checkpointRecovery=info.fork_available&&Number.isFinite(info.checkpoint_time_s)?info:null;
-  $('fork-checkpoint').hidden=!checkpointRecovery;
- }).catch(()=>{checkpointRecovery=null;$('fork-checkpoint').hidden=true;});
+const checkpointDialog=$('fork-checkpoint-dialog');
+const checkpointStatus=$('fork-checkpoint-status');
+const checkpointRetry=$('fork-checkpoint-retry');
+const checkpointContinue=$('fork-checkpoint-confirm');
+const checkpointFresh=$('checkpoint-start-fresh');
+const checkpointClose=$('fork-checkpoint-close');
+let checkpointRecovery=null,checkpointRecoveryReason=null,checkpointLookup=null;
+let checkpointRecoveryChecked=false,checkpointActionPending=false;
+
+function renderCheckpointOffer(){
+ const info=checkpointRecovery;
+ const canContinue=!!(info?.fork_available&&info.run_id&&info.checkpoint_sha256&&Number.isFinite(info.checkpoint_time_s));
+ const canStartFresh=!!(info?.fresh_start_available&&info.recovery_token);
+ $('fork-checkpoint').hidden=!info&&(checkpointRecoveryChecked||!checkpointRecoveryReason);
+ checkpointContinue.hidden=$('fork-checkpoint-help').hidden=!canContinue;
+ checkpointFresh.hidden=$('checkpoint-start-fresh-help').hidden=!canStartFresh;
+ for(const control of [checkpointContinue,checkpointFresh,checkpointClose,checkpointRetry])control.disabled=checkpointActionPending;
+ const description=[];
+ if(info?.run_id)description.push(`Flight ${info.run_id}${Number.isFinite(info.checkpoint_time_s)?` at ${info.checkpoint_time_s.toFixed(2)} s`:''}.`);
+ if(info?.reason||checkpointRecoveryReason)description.push(info?.reason||checkpointRecoveryReason);
+ $('fork-checkpoint-detail').textContent=description.join(' ');
 }
-$('fork-checkpoint').onclick=()=>{
- if(!checkpointRecovery)return;
- $('fork-checkpoint-detail').textContent=`Flight ${checkpointRecovery.run_id}, checkpoint at ${checkpointRecovery.checkpoint_time_s.toFixed(2)} s. This continues from that earlier state; the later recorded evidence belongs to the original flight.`;
- $('fork-checkpoint-dialog').showModal();
-};
-$('fork-checkpoint-confirm').onclick=guard(async()=>{
- if(!checkpointRecovery)return;
- const button=$('fork-checkpoint-confirm');button.disabled=true;
+
+function refreshCheckpointOffer(){
+ if(checkpointLookup)return checkpointLookup;
+ checkpointRetry.hidden=true;
+ if(checkpointDialog.open)checkpointStatus.textContent='Checking saved flight…';
+ const request=api('/api/checkpoint-recovery').then(info=>{
+  if(checkpointLookup!==request||checkpointActionPending)return;
+  checkpointRecovery=info.available?info:null;
+  checkpointRecoveryChecked=true;
+  renderCheckpointOffer();
+  checkpointStatus.textContent=checkpointRecovery
+   ? (checkpointContinue.hidden&&checkpointFresh.hidden?'No recovery action is available for this saved flight.':'')
+   : 'No saved flight needs recovery.';
+ }).catch(error=>{
+  if(checkpointLookup!==request||checkpointActionPending)return;
+  checkpointStatus.textContent=`Could not check the saved flight. ${error.message}`;
+  checkpointRetry.hidden=false;
+ }).finally(()=>{if(checkpointLookup===request)checkpointLookup=null;});
+ checkpointLookup=request;
+ return request;
+}
+
+function updateCheckpointOffer(view){
+ if(checkpointActionPending)return;
+ const reason=!view.active&&(view.recovery_blocked??Boolean(view.error))
+  ? view.error||'Recover the saved flight before starting another mission.' : null;
+ if(reason===checkpointRecoveryReason&&(reason||!checkpointRecovery))return;
+ checkpointRecoveryReason=reason;
+ checkpointRecovery=null;
+ checkpointLookup=null;
+ checkpointRecoveryChecked=false;
+ renderCheckpointOffer();
+ if(reason)void refreshCheckpointOffer();
+ else if(checkpointDialog.open)checkpointDialog.close();
+}
+
+function openCheckpointOffer(){
+ if(checkpointDialog.open)return;
+ checkpointDialog.showModal();
+ if(!checkpointRecovery||checkpointRetry.hidden===false)void refreshCheckpointOffer();
+}
+
+async function resolveCheckpoint(fresh){
+ const info=checkpointRecovery;
+ if(!info||checkpointActionPending||(fresh?checkpointFresh.hidden:checkpointContinue.hidden))return;
+ checkpointActionPending=true;
+ checkpointRetry.hidden=true;
+ checkpointStatus.textContent=fresh?'Preserving the previous flight…':'Creating continuation…';
+ renderCheckpointOffer();
  try{
-  const result=await api('/api/fork-checkpoint',{run_id:checkpointRecovery.run_id,checkpoint_sha256:checkpointRecovery.checkpoint_sha256});
-  manualOwned=false;dirty=false;keys.clear();phantomPanel?.disengage();stopReplay(false);
-  checkpointRecovery=null;$('fork-checkpoint').hidden=true;$('fork-checkpoint-dialog').close();
-  toast(`Continuation ${result.run_id} restored paused. Take control and resume when ready.`);
- }finally{button.disabled=false;}
-});
+  let result;
+  try{
+   result=await (fresh
+    ? api('/api/checkpoint-start-fresh',{recovery_token:info.recovery_token})
+    : api('/api/fork-checkpoint',{run_id:info.run_id,checkpoint_sha256:info.checkpoint_sha256}));
+  }catch(error){
+   checkpointStatus.textContent=`${fresh?'Could not start fresh.':'Could not continue the saved flight.'} ${error.message}`;
+   checkpointRetry.hidden=false;
+   return;
+  }
+  clearAircraftInput();manualRunId=null;stopReplay(false);
+  checkpointRecovery=null;checkpointRecoveryReason=null;checkpointLookup=null;checkpointRecoveryChecked=true;
+  checkpointDialog.close();
+  if(fresh){
+   const acceptedView=result.view??result;
+   missionTransition=null;departureExplicit=false;inspectionDepartureSynced=false;selectedPlaygroundStart=null;
+   $('sortie-loading').hidden=true;
+   $('view-sync').hidden=false;
+   const env=acceptedView.environment;
+   if(Array.isArray(env?.default_departure)){
+    departure=[...env.default_departure];$('dep').value=departure.join(', ');
+    selectDeparturePreset($('start-preset'),departure,selectedPlaygroundStart);
+   }
+   if(Array.isArray(env?.default_destination)){
+    destination=[...env.default_destination];$('dest').value=destination.join(', ');
+   }
+   updateMarkers();
+   updateView(acceptedView);
+   toast('Previous flight retained. Choose a vehicle for a fresh mission.');
+  }else{
+   // This endpoint in older builds returns a receipt. The stream or this readback supplies the full view.
+   const acceptedView=result.view??(result.observation?result:null);
+   if(acceptedView)updateView(acceptedView);
+   else void api('/api/view').then(updateView).catch(()=>{});
+   toast(`Continuation ${result.run_id??acceptedView?.run_id??''} restored paused. Take control and resume when ready.`);
+  }
+ }catch(error){
+  toast(`Saved flight action accepted. The cockpit could not show its updated state: ${error.message}`);
+ }finally{
+  checkpointActionPending=false;
+  renderCheckpointOffer();
+ }
+}
+
+$('fork-checkpoint').onclick=openCheckpointOffer;
+checkpointClose.onclick=()=>checkpointDialog.close();
+checkpointRetry.onclick=()=>void refreshCheckpointOffer();
+checkpointFresh.onclick=()=>resolveCheckpoint(true);
+checkpointContinue.onclick=()=>resolveCheckpoint(false);
+checkpointDialog.addEventListener('cancel',event=>{if(checkpointActionPending)event.preventDefault();});
+void refreshCheckpointOffer();
 function selectedFuel(){const value=Number($('initial-fuel').value);if(!Number.isFinite(value)||value<1||value>110)throw Error('Use total fuel loading between 1 and 110 kg.');return value;}
 function selectedWind(){return ['wind-east','wind-north','wind-up'].map(id=>{const value=Number($(id).value);if(!Number.isFinite(value))throw Error('Enter finite wind components.');return value;});}
 
@@ -1115,6 +1212,7 @@ function resetRotorInputs(){
  }
 }
 $('start').onclick=guard(async()=>{
+ if($('fork-checkpoint')?.hidden===false){$('fork-checkpoint').click();return;}
  if(missionTransition?.requestPending)return;
  if(worldUnavailable){toast('Matching terrain is unavailable; wait before starting.');return;}
  stopReplay(false);
@@ -1177,6 +1275,7 @@ $('restart-flight').onclick=guard(async()=>{
 });
 $('save-flight').onclick=guard(async()=>{const r=await api('/api/save-flight',{run_id:last?.run_id});manualOwned=false;dirty=false;keys.clear();phantomPanel?.disengage();toast(`Flight ${r.run_id} saved. Restore it from Flight records.`);});
 for(const authority of ['manual','colin'])$('retry-'+authority).onclick=guard(async()=>{
+ if($('fork-checkpoint')?.hidden===false){$('fork-checkpoint').click();return;}
  stopReplay(false);
  const r=await api('/api/retry',{expected_previous_run_id:last?.end_summary?.run_id,authority,time_scale:authority==='colin'?.02:.1,stability_assist:+$('assist').value/100});
  manualRunId=r.run_id;manualOwned=authority==='manual';if(manualOwned)manualChannel.postMessage('takeover');
@@ -1553,6 +1652,7 @@ function showAttitude(snapshot, mode){
  renderAttitudeIndicator({indicator:$('attitude'),horizon:$('horizon'),angles:$('angles'),status:$('attitude-status')},snapshot,mode);
 }
 function updateView(v){
+ updateCheckpointOffer(v);
  if(manualOwned && (!v.active||v.run_id!==manualRunId))clearAircraftInput();
  document.dispatchEvent(new CustomEvent('vtx-aircraft-state',{detail:v}));
  if(replayFrames&&v.active)stopReplay(false);
@@ -1602,7 +1702,6 @@ function updateView(v){
  }
  const truth=v.rendering_truth||{};
  if(truth.crashed||v.error||v.recovery_notice){$('consequence').hidden=false;$('consequence').textContent=v.error?'Runtime stopped: '+v.error:truth.crashed?'IMPACT RECORDED · '+(truth.events?.[0]?.body||'aircraft')+'. Physical consequences remain active; no automatic rescue.':v.recovery_notice;}else{$('consequence').hidden=true;}
- updateCheckpointOffer(v);
  if(v.active&&v.mission?.destination&&document.activeElement!==$('dest')){const target=v.mission.destination;if(destination[0]!==target[0]||destination[1]!==target[1]){destination=[...target];$('dest').value=destination.join(', ');updateMarkers();drawMaps(true);}}
  const objective=v.objective; $('objective-current').textContent=objective?`Current objective (${objective.status}): ${objective.text}`:'No objective set.';
  const owner=v.pilot_owner;const fallback=v.fallback?.state;

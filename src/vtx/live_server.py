@@ -593,6 +593,58 @@ class Laboratory:
         return dict(run_id=self.run_id,restored=True,paused=True,environment=(self.mission or {}).get('environment_key'),
                     **({'warning':self.recovery_notice} if warnings else {}))
 
+    def _recovery_records(self):
+        records = {}
+        for path in (self.checkpoint_path, self.inspection_path):
+            try:
+                records[path] = path.read_bytes()
+            except FileNotFoundError:
+                pass
+        return records
+
+    @staticmethod
+    def _recovery_token(records):
+        fingerprints = {path.name: hashlib.sha256(payload).hexdigest() for path,payload in records.items()}
+        return hashlib.sha256(json.dumps(fingerprints,sort_keys=True).encode('utf-8')).hexdigest()
+
+    def start_fresh_after_recovery(self,expected_token):
+        """Set the blocked records aside without changing a flight or its evidence."""
+        if self.active or not self.recovery_blocked:
+            raise HTTPException(409,'The recovery state changed. Check the current flight before starting fresh.')
+        try:
+            records = self._recovery_records()
+            token = self._recovery_token(records)
+            if not records or expected_token != token:
+                raise HTTPException(409,'Saved records changed. Refresh the recovery choices.')
+            archive = self.data_root/'pilot/checkpoint-history'/('start-fresh-'+token)
+            archive.mkdir(parents=True,exist_ok=True)
+            for source,payload in records.items():
+                target = archive/source.name
+                if target.exists():
+                    if target.read_bytes()!=payload:
+                        raise OSError('The recovery archive differs from the saved record')
+                    continue
+                temporary = archive/('.'+uuid.uuid4().hex+'.tmp')
+                try:
+                    with temporary.open('xb') as stream:
+                        stream.write(payload);stream.flush();os.fsync(stream.fileno())
+                    os.replace(temporary,target)
+                finally:
+                    temporary.unlink(missing_ok=True)
+            if self._recovery_records()!=records:
+                raise HTTPException(409,'Saved records changed during archiving. Refresh the recovery choices.')
+            for source in records:
+                source.unlink()
+        except OSError as exc:
+            raise HTTPException(409,'Could not set aside the saved flight. Recovery is still required: '+str(exc)) from exc
+        self.recovery_blocked=False
+        self.inspection_selection_known=False
+        self.error=None
+        self.recovery_notice='Previous records retained. Choose a vehicle to start a new run.'
+        self.retry_hint=None
+        self.end_summary=None
+        return self.view()
+
     def fork_checkpoint_continuation(self,expected_run_id,expected_sha256):
         """Explicitly branch a diverged checkpoint into a new evidence directory.
 
@@ -665,11 +717,16 @@ class Laboratory:
         staged_checkpoint=stage/'pilot/live-flight-checkpoint.json';staged_checkpoint.parent.mkdir(parents=True)
         durable_new(staged_checkpoint,json.dumps(state,separators=(',',':'),allow_nan=False).encode('utf-8'))
         candidate=Laboratory(data_root=stage)
-        if not candidate.active or not candidate.paused:
-            raise HTTPException(409,'Checkpoint continuation validation failed: '+str(candidate.error))
-        if getattr(candidate.aircraft,'is_phantom',False) and candidate.aircraft.step_log:
-            candidate.aircraft.step_log.close();candidate.aircraft.step_log=None
-        candidate.audit_file.close();candidate.audit_file=None
+        try:
+            if not candidate.active or not candidate.paused:
+                raise HTTPException(409,'Checkpoint continuation validation failed: '+str(candidate.error))
+        finally:
+            if getattr(candidate.aircraft,'is_phantom',False) and candidate.aircraft.step_log:
+                candidate.aircraft.step_log.close();candidate.aircraft.step_log=None
+            if candidate.audit_file:
+                candidate.audit_file.close();candidate.audit_file=None
+            for harbour in candidate._harbours.values():
+                harbour.close()
         for name in ('events.jsonl',*(['phantom_steps.csv.gz'] if schema=='phantom-2' else [])):
             with (staged_evidence/name).open('ab') as f:f.flush();os.fsync(f.fileno())
         # Ensure neither the checkpoint nor the evidence changed during staging.
@@ -697,16 +754,12 @@ class Laboratory:
         durable_new(transaction_update,json.dumps(dict(parent_run_id=parent,child_run_id=child,
             checkpoint_sha256=digest,staged_root=str(stage),state='committed')).encode('utf-8'))
         os.replace(transaction_update,transaction)
-        candidate.data_root=self.data_root;candidate.checkpoint_path=self.checkpoint_path
-        candidate.saved_flights_path=self.saved_flights_path;candidate.inspection_path=self.inspection_path
-        candidate.memory_path=self.memory_path;candidate.log_path=target
-        candidate.audit_file=(target/'events.jsonl').open('a',encoding='utf-8')
-        if schema=='phantom-2':candidate.aircraft.step_log=gzip.open(target/'phantom_steps.csv.gz','at',encoding='utf-8')
-        candidate.recovery_blocked=False;candidate.error=None;candidate.inspection_selection_known=True
-        self.harbour_for(candidate.world.environment_key).take_over(candidate.harbour_session)
+        # Restore from the final path so the fleet worker attaches to its own
+        # journal once. A validated staging worker already has a staging journal.
+        if not self.restore_checkpoint():
+            raise HTTPException(409,'Continuation was saved but could not open: '+str(self.error))
+        self.recovery_blocked=False;self.error=None;self.inspection_selection_known=True
         self.harbour_session.set_rate(0.)
-        candidate._harbours=self._harbours
-        self.__dict__.update(candidate.__dict__)
         self.log('checkpoint_continuation',lineage)
         return dict(run_id=child,parent_run_id=parent,checkpoint_time_s=checkpoint_time,paused=True,continuation=lineage)
 
@@ -1454,7 +1507,8 @@ class Laboratory:
                                      half_m=self.world.half,
                                      default_departure=list(getattr(self.world,'default_departure',[-700.,0.])),
                                      default_destination=list(getattr(self.world,'default_destination',[-50.,20.]))),
-                    active=self.active,paused=self.paused,time_scale=self.time_scale,error=self.error,recovery_notice=self.recovery_notice,landing_assessment=self.last_landing,inspection_selection_known=self.inspection_selection_known,
+                    active=self.active,paused=self.paused,time_scale=self.time_scale,error=self.error,recovery_notice=self.recovery_notice,
+                    recovery_blocked=self.recovery_blocked,landing_assessment=self.last_landing,inspection_selection_known=self.inspection_selection_known,
                     **self.scenery_snapshot(),
                     clock_lag_s=self.clock_lag_s,observation=self.sensor_observation(),
                     rendering_truth=self.aircraft.physical_snapshot(),mission=self.mission,objective=self.objective,
@@ -1471,7 +1525,7 @@ _UNIFIED_WORLD = 'vaderland-33-playgrounds'
 _HARPIE_STOCK_MUTATIONS = frozenset({
     '/api/action', '/api/model-preview', '/api/environment', '/api/mission', '/api/destination',
     '/api/stop', '/api/save-flight', '/api/restart-flight', '/api/restore-flight',
-    '/api/fork-checkpoint', '/api/retry', '/api/operator', '/api/pilot/command',
+    '/api/fork-checkpoint', '/api/checkpoint-start-fresh', '/api/retry', '/api/operator', '/api/pilot/command',
     '/api/pilot/handover', '/api/pilot/failure', '/api/pilot/openai-decision', '/api/harbour/action',
 })
 
@@ -2074,25 +2128,57 @@ async def saved_flights():return lab.saved_flights()
 async def restore_flight(request:dict):return lab.restore_saved_flight(request.get('run_id'))
 @app.get('/api/checkpoint-recovery')
 async def checkpoint_recovery():
-    path=lab.checkpoint_path
-    if not lab.recovery_blocked or not path.is_file():return dict(available=False)
+    if not lab.recovery_blocked or lab.active:return dict(available=False)
     try:
-        data=path.read_bytes();state=json.loads(data)
-        digest=hashlib.sha256(data).hexdigest();txn=lab.data_root/'pilot/fork-transactions'/(digest+'.json')
-        transaction=json.loads(txn.read_text(encoding='utf-8')) if txn.is_file() else None
-        physics=state.get('plant',{}) if state.get('schema')=='phantom-2' else state.get('physics',{})
-        reason=lab.error or ''
-        fork_available=transaction is None and any(s in reason for s in ('extends beyond the checkpoint','evidence is incomplete or unreadable'))
-        if not fork_available and transaction is None and state.get('schema') in (2,'phantom-2'):
-            def malformed_evidence():
-                try:lab._verify_evidence_tail(lab.data_root/'evidence/flights'/state['run_id'],physics['time'],state['schema']=='phantom-2')
-                except json.JSONDecodeError:return True
-                except (ValueError,KeyError,OSError,TypeError):return False
+        records=lab._recovery_records()
+    except OSError:
+        return dict(available=True,fresh_start_available=False,fork_available=False,
+                    reason='Saved records cannot be opened. They have been retained.')
+    result=dict(available=True,reason=lab.error,fresh_start_available=bool(records),
+                recovery_token=lab._recovery_token(records),fork_available=False)
+    data=records.get(lab.checkpoint_path)
+    if data is None:return result
+    try:
+        state=json.loads(data)
+        if not isinstance(state,dict):return result
+        run_id=state.get('run_id')
+        if not isinstance(run_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',run_id):return result
+        digest=hashlib.sha256(data).hexdigest()
+        txn=lab.data_root/'pilot/fork-transactions'/(digest+'.json')
+        phantom=state.get('schema')=='phantom-2'
+        physics=state.get('plant' if phantom else 'physics',{})
+        checkpoint_time=float(physics['time'])
+        if not math.isfinite(checkpoint_time):return result
+        result.update(run_id=run_id,checkpoint_sha256=digest,checkpoint_time_s=checkpoint_time,
+                      transaction=json.loads(txn.read_text(encoding='utf-8')) if txn.is_file() else None)
+        if txn.is_file() or state.get('schema') not in (2,'phantom-2') or state.get('runtime_source_sha256')!=RUNTIME_SOURCE_SHA256:
+            return result
+
+        def check_current_evidence():
+            evidence=lab.data_root/'evidence/flights'/run_id
+            if (evidence/'summary.json').exists():return False
+            try:
+                lab._verify_server_frontend(state)
+            except (OSError,ValueError):
                 return False
-            fork_available=await asyncio.to_thread(malformed_evidence)
-        return dict(available=True,run_id=state.get('run_id'),checkpoint_sha256=digest,
-                    checkpoint_time_s=physics.get('time'),reason=lab.error,transaction=transaction,fork_available=fork_available)
-    except (OSError,ValueError):return dict(available=False,reason='Checkpoint cannot be read; retained for inspection')
+            try:
+                lab._verify_evidence_tail(evidence,checkpoint_time,phantom)
+            except json.JSONDecodeError:
+                return True
+            except ValueError as exc:
+                return any(part in str(exc) for part in ('extends beyond the checkpoint','incomplete or unreadable'))
+            return False
+
+        result['fork_available']=await asyncio.to_thread(check_current_evidence)
+    except (OSError,ValueError,KeyError,TypeError):
+        pass
+    return result
+
+@app.post('/api/checkpoint-start-fresh')
+async def checkpoint_start_fresh(request:dict):
+    require_stock_controls()
+    return lab.start_fresh_after_recovery(request.get('recovery_token'))
+
 @app.post('/api/fork-checkpoint')
 async def fork_checkpoint(request:dict):return lab.fork_checkpoint_continuation(request.get('run_id'),request.get('checkpoint_sha256'))
 @app.post('/api/retry')

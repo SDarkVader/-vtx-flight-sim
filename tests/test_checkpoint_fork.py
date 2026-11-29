@@ -10,9 +10,13 @@ from vtx import live_server as server
 from vtx.phantom.controls import PhantomAction
 
 
-def diverged_flight(tmp_path, variant):
+def diverged_flight(tmp_path, variant, *, environment='airport', activate_harbour=False):
     lab=server.Laboratory(data_root=tmp_path)
-    lab.start(server.Mission(airframe_variant=variant,environment='airport'))
+    lab.start(server.Mission(airframe_variant=variant,environment=environment))
+    if activate_harbour:
+        fleet=lab.harbour_session.act(lab.world,'activate',{})
+        selected=next(boat['id'] for boat in fleet['boats'] if boat['id']!=fleet['selectedId'])
+        lab.harbour_session.act(lab.world,'select',{'boatId':selected})
     for _ in range(400):lab.integrate()
     if variant.startswith('phantom'):
         lab.accept_action(PhantomAction.model_validate({'schema':'phantom-fbw-1','authority':'manual','reason':'Pending at checkpoint','wing':'deploy'}))
@@ -72,6 +76,43 @@ def test_explicit_fork_preserves_parent_and_resumes_paused(tmp_path,variant,monk
         times=[float(line.split(',')[0]) for line in lines[1:]]
         assert times and min(times)>=result['checkpoint_time_s']-1e-6 and times==sorted(times)
     again.stop('End isolated fork test')
+
+
+def test_fork_restores_paused_child_and_live_harbour_in_original_root(tmp_path):
+    original=diverged_flight(tmp_path,'phantom-a10d',
+                            environment='vaderland-33-playgrounds',activate_harbour=True)
+    try:
+        current=original.harbour_session.current
+        fleet_before=original.harbour_session.status(original.world,resume=False)
+        parent_files={p.name:p.read_bytes() for p in original.log_path.iterdir() if p.is_file()}
+        checkpoint=original.checkpoint_path.read_bytes()
+        parent_state=json.loads(checkpoint)
+        assert fleet_before['initialized'] and parent_state['harbour_fleet']
+    finally:
+        original.harbour_session.close()
+    digest=hashlib.sha256(checkpoint).hexdigest()
+    restored=server.Laboratory(data_root=tmp_path)
+    try:
+        assert restored.recovery_blocked and not restored.active
+        result=restored.fork_checkpoint_continuation(original.run_id,digest)
+        assert restored.active and restored.paused and not restored.recovery_blocked
+        assert restored.run_id==result['run_id']!=original.run_id
+        assert restored.aircraft.data.time==pytest.approx(parent_state['plant']['time'],abs=1e-12)
+        assert restored.harbour_session.current==current and current.is_file()
+        fleet_after=restored.harbour_session.status(restored.world,resume=False)
+        assert fleet_after['initialized'] and restored.harbour_session.rate==0
+        assert fleet_after['selectedId']==fleet_before['selectedId']
+        assert fleet_after['boats']==fleet_before['boats']
+        journal=current.parent/'harbour-journal'
+        starts=[json.loads(path.read_bytes().splitlines()[0]) for path in journal.glob('*.jsonl')]
+        assert any(row['restored_from_sha256']==parent_state['harbour_fleet']['sha256'] for row in starts)
+        assert {p.name:p.read_bytes() for p in original.log_path.iterdir() if p.is_file()}==parent_files
+        checkpoint_after=json.loads(restored.checkpoint_path.read_bytes())
+        assert checkpoint_after['run_id']==restored.run_id
+        assert checkpoint_after['harbour_fleet']['sha256']==parent_state['harbour_fleet']['sha256']
+        restored.stop('End isolated harbour fork test')
+    finally:
+        restored.harbour_session.close()
 
 
 def test_fork_keeps_checkpoint_when_visual_is_incompatible(tmp_path):
