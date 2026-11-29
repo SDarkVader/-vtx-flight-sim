@@ -640,10 +640,10 @@ class Laboratory:
         self.recovery_blocked=False
         self.inspection_selection_known=False
         self.error=None
-        self.recovery_notice='Previous records retained. Choose a vehicle to start a new run.'
+        self.recovery_notice=None
         self.retry_hint=None
         self.end_summary=None
-        return self.view()
+        return dict(self.view(),recovery_notice='Previous records retained.')
 
     def fork_checkpoint_continuation(self,expected_run_id,expected_sha256):
         """Explicitly branch a diverged checkpoint into a new evidence directory.

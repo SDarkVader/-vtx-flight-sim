@@ -41,6 +41,7 @@ def test_fresh_start_preserves_checkpoint_evidence_and_selected_aircraft(tmp_pat
     token = current["recovery_token"]
     view = start_fresh(token)
     assert not view["active"] and not view["inspection_selection_known"]
+    assert view["recovery_notice"] and blocked.view()["recovery_notice"] is None
     assert not blocked.recovery_blocked
     assert offer() == {"available": False}
     archived = tmp_path/"pilot/checkpoint-history"/("start-fresh-"+token)
