@@ -1,0 +1,52 @@
+{
+  "mat_flight_suit": {
+    "rgb": "suit_basecolor.png",
+    "roughness": "suit_roughness.png",
+    "metallic": "suit_metallic.png",
+    "normal": "suit_normal.png"
+  },
+  "mat_carbon_armor": {
+    "rgb": "carbon_basecolor.png",
+    "roughness": "carbon_roughness.png",
+    "metallic": "carbon_metallic.png",
+    "normal": "carbon_normal.png"
+  },
+  "mat_wing_composite": {
+    "rgb": "wing_basecolor.png",
+    "roughness": "wing_roughness.png",
+    "metallic": "wing_metallic.png",
+    "normal": "wing_normal.png"
+  },
+  "mat_aerospace_amber": {
+    "rgb": "amber_basecolor.png",
+    "roughness": "amber_roughness.png",
+    "metallic": "amber_metallic.png",
+    "normal": "amber_normal.png"
+  },
+  "mat_titanium_metal": {
+    "rgb": "metal_basecolor.png",
+    "roughness": "metal_roughness.png",
+    "metallic": "metal_metallic.png",
+    "normal": "metal_normal.png"
+  },
+  "mat_csic_nozzle": {
+    "rgb": "nozzle_basecolor.png",
+    "roughness": "nozzle_roughness.png",
+    "metallic": "nozzle_metallic.png",
+    "normal": "nozzle_normal.png",
+    "emissive": "nozzle_emissive.png"
+  },
+  "mat_visor_telemetry": {
+    "rgb": "visor_basecolor.png",
+    "roughness": "visor_roughness.png",
+    "metallic": "visor_metallic.png",
+    "normal": "visor_normal.png"
+  },
+  "mat_vaderland_glow": {
+    "rgb": "glow_basecolor.png",
+    "roughness": "glow_roughness.png",
+    "metallic": "glow_metallic.png",
+    "normal": "glow_normal.png",
+    "emissive": "glow_emissive.png"
+  }
+}

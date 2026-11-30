@@ -1,0 +1,1130 @@
+{
+  "P": {
+    "suited_height_m": 1.85,
+    "wing_span_m": 3.6,
+    "wing_half_span_m": 1.8,
+    "wing_area_m2": 1.9,
+    "wing_root_chord_m": 0.92,
+    "wing_tip_chord_m": 0.13555555555555554,
+    "wing_le_sweep_deg": 37.0,
+    "wing_root_le_z_m": 1.6,
+    "wing_dorsal_x_m": -0.22,
+    "elevon_y_in_frac": 0.52,
+    "elevon_y_out_frac": 0.98,
+    "elevon_chord_frac": 0.22,
+    "elevon_max_deg": 25.0,
+    "winglet_height_m": 0.215,
+    "winglet_cant_deg": 18.0,
+    "pod_x_m": -0.21,
+    "pod_y_m": 0.24,
+    "pod_z_m": 0.8,
+    "pod_diam_m": 0.17,
+    "pod_len_m": 0.34,
+    "nozzle_len_m": 0.115,
+    "nozzle_neutral_pitch_deg": -26.5,
+    "tvc_pitch_limit_deg": 35.0,
+    "tvc_yaw_limit_deg": 15.0,
+    "fuel_x_m": -0.16,
+    "fuel_z_m": 1.04,
+    "hook_x_m": -0.19,
+    "hook_z0_m": 1.49,
+    "hook_z1_m": 1.615,
+    "skid_x_min_m": -0.215,
+    "skid_x_max_m": 0.205,
+    "skid_half_w_in_m": 0.068,
+    "skid_half_w_out_m": 0.098,
+    "skid_sole_h_m": 0.032
+  },
+  "body_frames": {
+    "harpie_vaderland": {
+      "pos": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "fuel_tank": {
+      "pos": [
+        -0.16,
+        0.0,
+        1.04
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "head_neck": {
+      "pos": [
+        0.007139999885112047,
+        -9.999999974752427e-07,
+        1.519152045249939
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "upper_arm_l": {
+      "pos": [
+        0.015684999525547028,
+        0.18129800260066986,
+        1.450042963027954
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "forearm_l": {
+      "pos": [
+        0.014201999641954899,
+        0.33841198682785034,
+        1.2600419521331787
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "hand_l": {
+      "pos": [
+        0.18971900641918182,
+        0.4661409854888916,
+        1.1476739645004272
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "upper_arm_r": {
+      "pos": [
+        0.015684999525547028,
+        -0.18129800260066986,
+        1.450042963027954
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "forearm_r": {
+      "pos": [
+        0.014201999641954899,
+        -0.33841198682785034,
+        1.2600419521331787
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "hand_r": {
+      "pos": [
+        0.18971900641918182,
+        -0.4661409854888916,
+        1.1476739645004272
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "thigh_l": {
+      "pos": [
+        0.013229000382125378,
+        0.12037699669599533,
+        0.9351170063018799
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "shank_l": {
+      "pos": [
+        0.03468199819326401,
+        0.17133399844169617,
+        0.4834440052509308
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "foot_l": {
+      "pos": [
+        -0.0009830000344663858,
+        0.23729999363422394,
+        0.07776899635791779
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "thigh_r": {
+      "pos": [
+        0.013229000382125378,
+        -0.12037699669599533,
+        0.9351170063018799
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "shank_r": {
+      "pos": [
+        0.03468199819326401,
+        -0.17133399844169617,
+        0.4834440052509308
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "foot_r": {
+      "pos": [
+        -0.0009830000344663858,
+        -0.23729999363422394,
+        0.07776899635791779
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "elevon_left": {
+      "pos": [
+        -0.22,
+        1.35,
+        0.32400203236122777
+      ],
+      "quat_wxyz": [
+        0.9808340034500209,
+        -0.19484521466077717,
+        0.0,
+        0.0
+      ]
+    },
+    "elevon_right": {
+      "pos": [
+        -0.22,
+        -1.35,
+        0.32400203236122777
+      ],
+      "quat_wxyz": [
+        0.9808340034500209,
+        0.19484521466077717,
+        0.0,
+        0.0
+      ]
+    },
+    "pod_dorsal_left": {
+      "pos": [
+        -0.21,
+        0.24,
+        0.8
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "pod_dorsal_right": {
+      "pos": [
+        -0.21,
+        -0.24,
+        0.8
+      ],
+      "quat_wxyz": [
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "nozzle_dorsal_left": {
+      "pos": [
+        -0.21,
+        0.24,
+        0.63
+      ],
+      "quat_wxyz": [
+        0.9733792584604485,
+        0.0,
+        0.22920039092241415,
+        0.0
+      ]
+    },
+    "nozzle_dorsal_right": {
+      "pos": [
+        -0.21,
+        -0.24,
+        0.63
+      ],
+      "quat_wxyz": [
+        0.9733792584604485,
+        0.0,
+        0.22920039092241415,
+        0.0
+      ]
+    }
+  },
+  "visual_meshes": {
+    "torso_suit_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_flight_suit",
+      "file": "torso_suit_vis.obj",
+      "stats": {
+        "verts": 310,
+        "quads": 280,
+        "tris": 56,
+        "earclipped_ngons": 0
+      }
+    },
+    "torso_carbon_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_carbon_armor",
+      "file": "torso_carbon_vis.obj",
+      "stats": {
+        "verts": 566,
+        "quads": 406,
+        "tris": 20,
+        "earclipped_ngons": 20
+      }
+    },
+    "torso_cowl_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_wing_composite",
+      "file": "torso_cowl_vis.obj",
+      "stats": {
+        "verts": 25,
+        "quads": 20,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "torso_amber_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_aerospace_amber",
+      "file": "torso_amber_vis.obj",
+      "stats": {
+        "verts": 208,
+        "quads": 160,
+        "tris": 0,
+        "earclipped_ngons": 8
+      }
+    },
+    "torso_metal_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_titanium_metal",
+      "file": "torso_metal_vis.obj",
+      "stats": {
+        "verts": 356,
+        "quads": 192,
+        "tris": 0,
+        "earclipped_ngons": 24
+      }
+    },
+    "torso_glow_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_vaderland_glow",
+      "file": "torso_glow_vis.obj",
+      "stats": {
+        "verts": 96,
+        "quads": 90,
+        "tris": 0,
+        "earclipped_ngons": 0
+      }
+    },
+    "fuel_tank_vis": {
+      "body": "fuel_tank",
+      "material": "mat_carbon_armor",
+      "file": "fuel_tank_vis.obj",
+      "stats": {
+        "verts": 37,
+        "quads": 28,
+        "tris": 14,
+        "earclipped_ngons": 0
+      }
+    },
+    "helmet_shell_vis": {
+      "body": "head_neck",
+      "material": "mat_aerospace_amber",
+      "file": "helmet_shell_vis.obj",
+      "stats": {
+        "verts": 198,
+        "quads": 168,
+        "tris": 56,
+        "earclipped_ngons": 0
+      }
+    },
+    "helmet_visor_vis": {
+      "body": "head_neck",
+      "material": "mat_visor_telemetry",
+      "file": "helmet_visor_vis.obj",
+      "stats": {
+        "verts": 150,
+        "quads": 120,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "helmet_carbon_vis": {
+      "body": "head_neck",
+      "material": "mat_carbon_armor",
+      "file": "helmet_carbon_vis.obj",
+      "stats": {
+        "verts": 118,
+        "quads": 90,
+        "tris": 0,
+        "earclipped_ngons": 4
+      }
+    },
+    "helmet_metal_vis": {
+      "body": "head_neck",
+      "material": "mat_titanium_metal",
+      "file": "helmet_metal_vis.obj",
+      "stats": {
+        "verts": 80,
+        "quads": 40,
+        "tris": 0,
+        "earclipped_ngons": 6
+      }
+    },
+    "upper_arm_l_suit_vis": {
+      "body": "upper_arm_l",
+      "material": "mat_flight_suit",
+      "file": "upper_arm_l_suit_vis.obj",
+      "stats": {
+        "verts": 102,
+        "quads": 80,
+        "tris": 40,
+        "earclipped_ngons": 0
+      }
+    },
+    "upper_arm_l_carbon_vis": {
+      "body": "upper_arm_l",
+      "material": "mat_carbon_armor",
+      "file": "upper_arm_l_carbon_vis.obj",
+      "stats": {
+        "verts": 48,
+        "quads": 42,
+        "tris": 8,
+        "earclipped_ngons": 0
+      }
+    },
+    "upper_arm_l_amber_vis": {
+      "body": "upper_arm_l",
+      "material": "mat_aerospace_amber",
+      "file": "upper_arm_l_amber_vis.obj",
+      "stats": {
+        "verts": 32,
+        "quads": 30,
+        "tris": 0,
+        "earclipped_ngons": 0
+      }
+    },
+    "forearm_l_suit_vis": {
+      "body": "forearm_l",
+      "material": "mat_flight_suit",
+      "file": "forearm_l_suit_vis.obj",
+      "stats": {
+        "verts": 74,
+        "quads": 54,
+        "tris": 36,
+        "earclipped_ngons": 0
+      }
+    },
+    "wrist_controller_glow_vis": {
+      "body": "forearm_l",
+      "material": "mat_vaderland_glow",
+      "file": "wrist_controller_glow_vis.obj",
+      "stats": {
+        "verts": 32,
+        "quads": 30,
+        "tris": 0,
+        "earclipped_ngons": 0
+      }
+    },
+    "wrist_controller_amber_vis": {
+      "body": "forearm_l",
+      "material": "mat_aerospace_amber",
+      "file": "wrist_controller_amber_vis.obj",
+      "stats": {
+        "verts": 32,
+        "quads": 30,
+        "tris": 0,
+        "earclipped_ngons": 0
+      }
+    },
+    "forearm_l_carbon_vis": {
+      "body": "forearm_l",
+      "material": "mat_carbon_armor",
+      "file": "forearm_l_carbon_vis.obj",
+      "stats": {
+        "verts": 96,
+        "quads": 76,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "hand_l_carbon_vis": {
+      "body": "hand_l",
+      "material": "mat_carbon_armor",
+      "file": "hand_l_carbon_vis.obj",
+      "stats": {
+        "verts": 84,
+        "quads": 70,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "thigh_l_suit_vis": {
+      "body": "thigh_l",
+      "material": "mat_flight_suit",
+      "file": "thigh_l_suit_vis.obj",
+      "stats": {
+        "verts": 112,
+        "quads": 88,
+        "tris": 44,
+        "earclipped_ngons": 0
+      }
+    },
+    "thigh_l_carbon_vis": {
+      "body": "thigh_l",
+      "material": "mat_carbon_armor",
+      "file": "thigh_l_carbon_vis.obj",
+      "stats": {
+        "verts": 104,
+        "quads": 80,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "thigh_l_metal_vis": {
+      "body": "thigh_l",
+      "material": "mat_titanium_metal",
+      "file": "thigh_l_metal_vis.obj",
+      "stats": {
+        "verts": 72,
+        "quads": 36,
+        "tris": 0,
+        "earclipped_ngons": 4
+      }
+    },
+    "shank_l_suit_vis": {
+      "body": "shank_l",
+      "material": "mat_flight_suit",
+      "file": "shank_l_suit_vis.obj",
+      "stats": {
+        "verts": 102,
+        "quads": 80,
+        "tris": 40,
+        "earclipped_ngons": 0
+      }
+    },
+    "shank_l_carbon_vis": {
+      "body": "shank_l",
+      "material": "mat_carbon_armor",
+      "file": "shank_l_carbon_vis.obj",
+      "stats": {
+        "verts": 180,
+        "quads": 150,
+        "tris": 8,
+        "earclipped_ngons": 2
+      }
+    },
+    "shank_l_metal_vis": {
+      "body": "shank_l",
+      "material": "mat_titanium_metal",
+      "file": "shank_l_metal_vis.obj",
+      "stats": {
+        "verts": 64,
+        "quads": 32,
+        "tris": 0,
+        "earclipped_ngons": 4
+      }
+    },
+    "foot_l_suit_vis": {
+      "body": "foot_l",
+      "material": "mat_flight_suit",
+      "file": "foot_l_suit_vis.obj",
+      "stats": {
+        "verts": 36,
+        "quads": 27,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "foot_l_carbon_vis": {
+      "body": "foot_l",
+      "material": "mat_carbon_armor",
+      "file": "foot_l_carbon_vis.obj",
+      "stats": {
+        "verts": 112,
+        "quads": 104,
+        "tris": 0,
+        "earclipped_ngons": 0
+      }
+    },
+    "upper_arm_r_suit_vis": {
+      "body": "upper_arm_r",
+      "material": "mat_flight_suit",
+      "file": "upper_arm_r_suit_vis.obj",
+      "stats": {
+        "verts": 102,
+        "quads": 80,
+        "tris": 40,
+        "earclipped_ngons": 0
+      }
+    },
+    "upper_arm_r_carbon_vis": {
+      "body": "upper_arm_r",
+      "material": "mat_carbon_armor",
+      "file": "upper_arm_r_carbon_vis.obj",
+      "stats": {
+        "verts": 48,
+        "quads": 42,
+        "tris": 8,
+        "earclipped_ngons": 0
+      }
+    },
+    "upper_arm_r_amber_vis": {
+      "body": "upper_arm_r",
+      "material": "mat_aerospace_amber",
+      "file": "upper_arm_r_amber_vis.obj",
+      "stats": {
+        "verts": 32,
+        "quads": 30,
+        "tris": 0,
+        "earclipped_ngons": 0
+      }
+    },
+    "forearm_r_suit_vis": {
+      "body": "forearm_r",
+      "material": "mat_flight_suit",
+      "file": "forearm_r_suit_vis.obj",
+      "stats": {
+        "verts": 74,
+        "quads": 54,
+        "tris": 36,
+        "earclipped_ngons": 0
+      }
+    },
+    "forearm_r_carbon_vis": {
+      "body": "forearm_r",
+      "material": "mat_carbon_armor",
+      "file": "forearm_r_carbon_vis.obj",
+      "stats": {
+        "verts": 64,
+        "quads": 46,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "hand_r_carbon_vis": {
+      "body": "hand_r",
+      "material": "mat_carbon_armor",
+      "file": "hand_r_carbon_vis.obj",
+      "stats": {
+        "verts": 84,
+        "quads": 70,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "thigh_r_suit_vis": {
+      "body": "thigh_r",
+      "material": "mat_flight_suit",
+      "file": "thigh_r_suit_vis.obj",
+      "stats": {
+        "verts": 112,
+        "quads": 88,
+        "tris": 44,
+        "earclipped_ngons": 0
+      }
+    },
+    "thigh_r_carbon_vis": {
+      "body": "thigh_r",
+      "material": "mat_carbon_armor",
+      "file": "thigh_r_carbon_vis.obj",
+      "stats": {
+        "verts": 104,
+        "quads": 80,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "thigh_r_metal_vis": {
+      "body": "thigh_r",
+      "material": "mat_titanium_metal",
+      "file": "thigh_r_metal_vis.obj",
+      "stats": {
+        "verts": 72,
+        "quads": 36,
+        "tris": 0,
+        "earclipped_ngons": 4
+      }
+    },
+    "shank_r_suit_vis": {
+      "body": "shank_r",
+      "material": "mat_flight_suit",
+      "file": "shank_r_suit_vis.obj",
+      "stats": {
+        "verts": 102,
+        "quads": 80,
+        "tris": 40,
+        "earclipped_ngons": 0
+      }
+    },
+    "shank_r_carbon_vis": {
+      "body": "shank_r",
+      "material": "mat_carbon_armor",
+      "file": "shank_r_carbon_vis.obj",
+      "stats": {
+        "verts": 180,
+        "quads": 150,
+        "tris": 8,
+        "earclipped_ngons": 2
+      }
+    },
+    "shank_r_metal_vis": {
+      "body": "shank_r",
+      "material": "mat_titanium_metal",
+      "file": "shank_r_metal_vis.obj",
+      "stats": {
+        "verts": 64,
+        "quads": 32,
+        "tris": 0,
+        "earclipped_ngons": 4
+      }
+    },
+    "foot_r_suit_vis": {
+      "body": "foot_r",
+      "material": "mat_flight_suit",
+      "file": "foot_r_suit_vis.obj",
+      "stats": {
+        "verts": 36,
+        "quads": 27,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "foot_r_carbon_vis": {
+      "body": "foot_r",
+      "material": "mat_carbon_armor",
+      "file": "foot_r_carbon_vis.obj",
+      "stats": {
+        "verts": 112,
+        "quads": 104,
+        "tris": 0,
+        "earclipped_ngons": 0
+      }
+    },
+    "wing_left_composite_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_wing_composite",
+      "file": "wing_left_composite_vis.obj",
+      "stats": {
+        "verts": 423,
+        "quads": 337,
+        "tris": 0,
+        "earclipped_ngons": 8
+      }
+    },
+    "wing_left_carbon_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_carbon_armor",
+      "file": "wing_left_carbon_vis.obj",
+      "stats": {
+        "verts": 133,
+        "quads": 114,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "wing_left_glow_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_vaderland_glow",
+      "file": "wing_left_glow_vis.obj",
+      "stats": {
+        "verts": 20,
+        "quads": 10,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "elevon_left_vis": {
+      "body": "elevon_left",
+      "material": "mat_aerospace_amber",
+      "file": "elevon_left_vis.obj",
+      "stats": {
+        "verts": 90,
+        "quads": 72,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "pod_dorsal_left_carbon_vis": {
+      "body": "pod_dorsal_left",
+      "material": "mat_carbon_armor",
+      "file": "pod_dorsal_left_carbon_vis.obj",
+      "stats": {
+        "verts": 152,
+        "quads": 126,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "pod_dorsal_left_metal_vis": {
+      "body": "pod_dorsal_left",
+      "material": "mat_titanium_metal",
+      "file": "pod_dorsal_left_metal_vis.obj",
+      "stats": {
+        "verts": 292,
+        "quads": 194,
+        "tris": 0,
+        "earclipped_ngons": 18
+      }
+    },
+    "nozzle_dorsal_left_vis": {
+      "body": "nozzle_dorsal_left",
+      "material": "mat_csic_nozzle",
+      "file": "nozzle_dorsal_left_vis.obj",
+      "stats": {
+        "verts": 208,
+        "quads": 152,
+        "tris": 0,
+        "earclipped_ngons": 10
+      }
+    },
+    "wing_right_composite_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_wing_composite",
+      "file": "wing_right_composite_vis.obj",
+      "stats": {
+        "verts": 423,
+        "quads": 337,
+        "tris": 0,
+        "earclipped_ngons": 8
+      }
+    },
+    "wing_right_carbon_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_carbon_armor",
+      "file": "wing_right_carbon_vis.obj",
+      "stats": {
+        "verts": 133,
+        "quads": 114,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "wing_right_glow_vis": {
+      "body": "harpie_vaderland",
+      "material": "mat_vaderland_glow",
+      "file": "wing_right_glow_vis.obj",
+      "stats": {
+        "verts": 20,
+        "quads": 10,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "elevon_right_vis": {
+      "body": "elevon_right",
+      "material": "mat_aerospace_amber",
+      "file": "elevon_right_vis.obj",
+      "stats": {
+        "verts": 90,
+        "quads": 72,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "pod_dorsal_right_carbon_vis": {
+      "body": "pod_dorsal_right",
+      "material": "mat_carbon_armor",
+      "file": "pod_dorsal_right_carbon_vis.obj",
+      "stats": {
+        "verts": 152,
+        "quads": 126,
+        "tris": 0,
+        "earclipped_ngons": 2
+      }
+    },
+    "pod_dorsal_right_metal_vis": {
+      "body": "pod_dorsal_right",
+      "material": "mat_titanium_metal",
+      "file": "pod_dorsal_right_metal_vis.obj",
+      "stats": {
+        "verts": 292,
+        "quads": 194,
+        "tris": 0,
+        "earclipped_ngons": 18
+      }
+    },
+    "nozzle_dorsal_right_vis": {
+      "body": "nozzle_dorsal_right",
+      "material": "mat_csic_nozzle",
+      "file": "nozzle_dorsal_right_vis.obj",
+      "stats": {
+        "verts": 208,
+        "quads": 152,
+        "tris": 0,
+        "earclipped_ngons": 10
+      }
+    }
+  },
+  "collision_meshes": {
+    "torso_chest_col": {
+      "body": "harpie_vaderland",
+      "file": "torso_chest_col.obj"
+    },
+    "dorsal_spine_col": {
+      "body": "harpie_vaderland",
+      "file": "dorsal_spine_col.obj"
+    },
+    "zipline_hook_col": {
+      "body": "harpie_vaderland",
+      "file": "zipline_hook_col.obj"
+    },
+    "wing_left_b0_col": {
+      "body": "harpie_vaderland",
+      "file": "wing_left_b0_col.obj"
+    },
+    "wing_left_b1_col": {
+      "body": "harpie_vaderland",
+      "file": "wing_left_b1_col.obj"
+    },
+    "wing_left_b2_col": {
+      "body": "harpie_vaderland",
+      "file": "wing_left_b2_col.obj"
+    },
+    "winglet_left_col": {
+      "body": "harpie_vaderland",
+      "file": "winglet_left_col.obj"
+    },
+    "wing_right_b0_col": {
+      "body": "harpie_vaderland",
+      "file": "wing_right_b0_col.obj"
+    },
+    "wing_right_b1_col": {
+      "body": "harpie_vaderland",
+      "file": "wing_right_b1_col.obj"
+    },
+    "wing_right_b2_col": {
+      "body": "harpie_vaderland",
+      "file": "wing_right_b2_col.obj"
+    },
+    "winglet_right_col": {
+      "body": "harpie_vaderland",
+      "file": "winglet_right_col.obj"
+    },
+    "fuel_tank_col": {
+      "body": "fuel_tank",
+      "file": "fuel_tank_col.obj"
+    },
+    "head_neck_col": {
+      "body": "head_neck",
+      "file": "head_neck_col.obj"
+    },
+    "upper_arm_l_col": {
+      "body": "upper_arm_l",
+      "file": "upper_arm_l_col.obj"
+    },
+    "forearm_l_col": {
+      "body": "forearm_l",
+      "file": "forearm_l_col.obj"
+    },
+    "hand_l_col": {
+      "body": "hand_l",
+      "file": "hand_l_col.obj"
+    },
+    "upper_arm_r_col": {
+      "body": "upper_arm_r",
+      "file": "upper_arm_r_col.obj"
+    },
+    "forearm_r_col": {
+      "body": "forearm_r",
+      "file": "forearm_r_col.obj"
+    },
+    "hand_r_col": {
+      "body": "hand_r",
+      "file": "hand_r_col.obj"
+    },
+    "thigh_l_col": {
+      "body": "thigh_l",
+      "file": "thigh_l_col.obj"
+    },
+    "shank_l_col": {
+      "body": "shank_l",
+      "file": "shank_l_col.obj"
+    },
+    "thigh_r_col": {
+      "body": "thigh_r",
+      "file": "thigh_r_col.obj"
+    },
+    "shank_r_col": {
+      "body": "shank_r",
+      "file": "shank_r_col.obj"
+    },
+    "foot_l_upper_col": {
+      "body": "foot_l",
+      "file": "foot_l_upper_col.obj"
+    },
+    "foot_r_upper_col": {
+      "body": "foot_r",
+      "file": "foot_r_upper_col.obj"
+    },
+    "elevon_left_col": {
+      "body": "elevon_left",
+      "file": "elevon_left_col.obj"
+    },
+    "elevon_right_col": {
+      "body": "elevon_right",
+      "file": "elevon_right_col.obj"
+    },
+    "pod_dorsal_left_col": {
+      "body": "pod_dorsal_left",
+      "file": "pod_dorsal_left_col.obj"
+    },
+    "pod_dorsal_right_col": {
+      "body": "pod_dorsal_right",
+      "file": "pod_dorsal_right_col.obj"
+    },
+    "nozzle_dorsal_left_col": {
+      "body": "nozzle_dorsal_left",
+      "file": "nozzle_dorsal_left_col.obj"
+    },
+    "nozzle_dorsal_right_col": {
+      "body": "nozzle_dorsal_right",
+      "file": "nozzle_dorsal_right_col.obj"
+    }
+  },
+  "material_groups": {
+    "mat_flight_suit": [
+      "torso_suit_vis",
+      "upper_arm_l_suit_vis",
+      "upper_arm_r_suit_vis",
+      "forearm_l_suit_vis",
+      "forearm_r_suit_vis",
+      "thigh_l_suit_vis",
+      "thigh_r_suit_vis",
+      "shank_l_suit_vis",
+      "shank_r_suit_vis",
+      "foot_l_suit_vis",
+      "foot_r_suit_vis"
+    ],
+    "mat_carbon_armor": [
+      "torso_carbon_vis",
+      "fuel_tank_vis",
+      "helmet_carbon_vis",
+      "upper_arm_l_carbon_vis",
+      "upper_arm_r_carbon_vis",
+      "forearm_l_carbon_vis",
+      "forearm_r_carbon_vis",
+      "hand_l_carbon_vis",
+      "hand_r_carbon_vis",
+      "thigh_l_carbon_vis",
+      "thigh_r_carbon_vis",
+      "shank_l_carbon_vis",
+      "shank_r_carbon_vis",
+      "foot_l_carbon_vis",
+      "foot_r_carbon_vis",
+      "wing_left_carbon_vis",
+      "wing_right_carbon_vis",
+      "pod_dorsal_left_carbon_vis",
+      "pod_dorsal_right_carbon_vis"
+    ],
+    "mat_wing_composite": [
+      "wing_left_composite_vis",
+      "wing_right_composite_vis",
+      "torso_cowl_vis"
+    ],
+    "mat_aerospace_amber": [
+      "helmet_shell_vis",
+      "torso_amber_vis",
+      "upper_arm_l_amber_vis",
+      "upper_arm_r_amber_vis",
+      "wrist_controller_amber_vis",
+      "elevon_left_vis",
+      "elevon_right_vis"
+    ],
+    "mat_titanium_metal": [
+      "torso_metal_vis",
+      "helmet_metal_vis",
+      "thigh_l_metal_vis",
+      "thigh_r_metal_vis",
+      "shank_l_metal_vis",
+      "shank_r_metal_vis",
+      "pod_dorsal_left_metal_vis",
+      "pod_dorsal_right_metal_vis"
+    ],
+    "mat_csic_nozzle": [
+      "nozzle_dorsal_left_vis",
+      "nozzle_dorsal_right_vis"
+    ],
+    "mat_visor_telemetry": [
+      "helmet_visor_vis"
+    ],
+    "mat_vaderland_glow": [
+      "torso_glow_vis",
+      "wrist_controller_glow_vis",
+      "wing_left_glow_vis",
+      "wing_right_glow_vis"
+    ]
+  },
+  "world_aabb_min_m": [
+    -0.42447715997695923,
+    -1.8644386529922485,
+    0.0
+  ],
+  "world_aabb_max_m": [
+    0.2784159183502197,
+    1.8644386529922485,
+    1.850000023841858
+  ],
+  "total_visual_tris_approx": 11562
+}

@@ -1,0 +1,338 @@
+{
+  "glb_path": "C:\\Users\\steve\\Documents\\Github\\vtx-harpie-cirque-results-20261126\\blendstra-physics\\harpie-zipline-physics.glb",
+  "scene_roots": [
+    "Attachment | harpie_free"
+  ],
+  "key_nodes": {
+    "Attachment | harpie_free": {
+      "node_index": 181,
+      "parent": null,
+      "local_translation_gltf": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_mujoco_zup_m": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Body | harpie_zipline_concept": {
+      "node_index": 180,
+      "parent": "Attachment | harpie_free",
+      "local_translation_gltf": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_mujoco_zup_m": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "Body | fuel_tank": {
+      "node_index": 81,
+      "parent": "Body | harpie_zipline_concept",
+      "local_translation_gltf": [
+        -0.16,
+        1.04,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        -0.16,
+        1.04,
+        0.0
+      ],
+      "world_pos_mujoco_zup_m": [
+        -0.16,
+        0.0,
+        1.04
+      ]
+    },
+    "Body | head_neck": {
+      "node_index": 4,
+      "parent": "Joint | neck_pitch",
+      "local_translation_gltf": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        0.00714,
+        1.519152,
+        0.0
+      ],
+      "world_pos_mujoco_zup_m": [
+        0.00714,
+        0.0,
+        1.519152
+      ]
+    },
+    "Body | thigh_l": {
+      "node_index": 22,
+      "parent": "Joint | hip_pitch_l",
+      "local_translation_gltf": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        0.013229,
+        0.935117,
+        -0.120377
+      ],
+      "world_pos_mujoco_zup_m": [
+        0.013229,
+        0.120377,
+        0.935117
+      ]
+    },
+    "Body | foot_l": {
+      "node_index": 12,
+      "parent": "Joint | ankle_pitch_l",
+      "local_translation_gltf": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        -0.000983,
+        0.077769,
+        -0.2373
+      ],
+      "world_pos_mujoco_zup_m": [
+        -0.000983,
+        0.2373,
+        0.077769
+      ]
+    },
+    "Body | foot_r": {
+      "node_index": 30,
+      "parent": "Joint | ankle_pitch_r",
+      "local_translation_gltf": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        -0.000983,
+        0.077769,
+        0.2373
+      ],
+      "world_pos_mujoco_zup_m": [
+        -0.000983,
+        -0.2373,
+        0.077769
+      ]
+    },
+    "Body | wing_left": {
+      "node_index": 126,
+      "parent": "Body | harpie_zipline_concept",
+      "local_translation_gltf": [
+        -0.22,
+        0.89357,
+        -0.677053
+      ],
+      "world_pos_gltf_yup_m": [
+        -0.22,
+        0.89357,
+        -0.677053
+      ],
+      "world_pos_mujoco_zup_m": [
+        -0.22,
+        0.677053,
+        0.89357
+      ]
+    },
+    "Body | wing_right": {
+      "node_index": 147,
+      "parent": "Body | harpie_zipline_concept",
+      "local_translation_gltf": [
+        -0.22,
+        0.89357,
+        0.677053
+      ],
+      "world_pos_gltf_yup_m": [
+        -0.22,
+        0.89357,
+        0.677053
+      ],
+      "world_pos_mujoco_zup_m": [
+        -0.22,
+        -0.677053,
+        0.89357
+      ]
+    },
+    "Geom | boot_l_vis": {
+      "node_index": 11,
+      "parent": "Body | foot_l",
+      "local_translation_gltf": [
+        0.0,
+        -0.038884,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        -0.000983,
+        0.038885,
+        -0.2373
+      ],
+      "world_pos_mujoco_zup_m": [
+        -0.000983,
+        0.2373,
+        0.038885
+      ]
+    },
+    "Geom | exo_skid_rail_left_vis": {
+      "node_index": 157,
+      "parent": "Body | harpie_zipline_concept",
+      "local_translation_gltf": [
+        -0.04,
+        0.024,
+        -0.345
+      ],
+      "world_pos_gltf_yup_m": [
+        -0.04,
+        0.024,
+        -0.345
+      ],
+      "world_pos_mujoco_zup_m": [
+        -0.04,
+        0.345,
+        0.024
+      ]
+    },
+    "Geom | torso_chest_vis": {
+      "node_index": 168,
+      "parent": "Body | harpie_zipline_concept",
+      "local_translation_gltf": [
+        0.015,
+        1.21,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        0.015,
+        1.21,
+        0.0
+      ],
+      "world_pos_mujoco_zup_m": [
+        0.015,
+        0.0,
+        1.21
+      ]
+    },
+    "Geom | helmet_shell_vis": {
+      "node_index": 2,
+      "parent": "Body | head_neck",
+      "local_translation_gltf": [
+        0.01,
+        0.15,
+        0.0
+      ],
+      "world_pos_gltf_yup_m": [
+        0.01714,
+        1.669152,
+        0.0
+      ],
+      "world_pos_mujoco_zup_m": [
+        0.01714,
+        0.0,
+        1.669152
+      ]
+    }
+  },
+  "glb_visual_aabb": {
+    "min_gltf_yup_m": [
+      -0.32,
+      0.0,
+      -1.844974
+    ],
+    "max_gltf_yup_m": [
+      0.287012,
+      1.85,
+      1.844974
+    ],
+    "center_gltf_yup_m": [
+      -0.016494,
+      0.925,
+      0.0
+    ],
+    "min_mujoco_zup_m": [
+      -0.32,
+      -1.844974,
+      0.0
+    ],
+    "max_mujoco_zup_m": [
+      0.287012,
+      1.844974,
+      1.85
+    ],
+    "center_mujoco_zup_m": [
+      -0.016494,
+      0.0,
+      0.925
+    ],
+    "boot_skid_min_y_gltf_m": 0.0,
+    "helmet_max_y_gltf_m": 1.85
+  },
+  "root_origin_vs_com": {
+    "glb_root_origin_mujoco_zup_m": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "neutral_subtree_com_mujoco_zup_m": [
+      -0.028263,
+      0.0,
+      0.994358
+    ],
+    "neutral_subtree_com_gltf_yup_m": [
+      -0.028263,
+      0.994358,
+      0.0
+    ],
+    "vertical_offset_com_above_root_origin_m": 0.994358,
+    "euclidean_offset_com_from_root_origin_m": 0.99476,
+    "pitch_90deg_com_swing_if_rotating_glb_root_in_place_m": 1.406803,
+    "position_bias_if_glb_root_placed_at_telemetry_com_m": 0.99476
+  },
+  "glb_animation_check": {
+    "animation_name": "Harpie | 19-hinge range inspection",
+    "channel_count": 19,
+    "root_node_animated": false
+  },
+  "godot_harpy01_transform_check": {
+    "WORLD_FROM_VTX_matrix": [
+      [
+        1.0,
+        0.0,
+        0.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ],
+      [
+        0.0,
+        -1.0,
+        0.0
+      ]
+    ],
+    "det": 1.0,
+    "identical_to_Z_TO_Y_UP": true,
+    "harpy01_plant_origin": "COM (inertial pos = [0, 0, 0]; skid bottoms at z = -0.66 m)",
+    "harpy01_rig_gd_origin": "COM/pelvis (skid bottoms at z = -0.66 m; matches harpy01 plant origin, NOT harpie_study foot-datum origin)"
+  }
+}
