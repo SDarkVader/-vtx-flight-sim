@@ -1,0 +1,3 @@
+d473d8798ab52fc5a066864d022bab11ec46a322c574feb7dccb3c92e9d1f69f *assets/derived/harpie_vaderland/model.xml
+f71a4628215c406dac65db817b321569087b330ca0758c6833f02ff62dbc2662 *assets/derived/harpie_vaderland.blend
+918dd1cd4749ad04f110c8f2a6bdc6b929a29ca4799881759eb28bf924166917 *assets/derived/harpie_vaderland.glb

@@ -1,5 +1,9 @@
 > Historical repository snapshot from 15 November 2026. The live continuity record is maintained in the owner's primary checkout.
 
+## 30 November 2026 · Harpie Vaderland pinned revision (`harpie-vaderland-r1-20261130`)
+
+Published on branch `Harpie` from `8d04aa1` (`codex/harpie-cirque-continuation-20261126`) with owner approval. Pins the sculpted Blender 5.2 + MuJoCo MJCF + Godot/Vaderland GLB `harpie_vaderland` asset (`113.000 kg`, `21` bodies, `19` internal DOFs, `19` actuators, `55` visual meshes, `33` colliders, `34` PBR textures) in `inputs/harpie_pinned_model.json` (`139` SHA-256 artifact pins) and `assets/derived/harpie-vaderland-SHA256.txt`, alongside showcase videos, inspection sheets, 10-scenario physics audit evidence, CPU MuJoCo foot-rotation SSOT, and the 400 Hz Takeoff → Transition → City Flight Studio simulator. Historical `assets/derived/harpie_mk2/model.xml`, passive `harpy-01-cirque-experimental`, and `RUNTIME_SOURCE_SHA256` (`9070d2459f0c8a77e32f7f4ebb98b5ec1c6d423e7946e6a1ead8b0bba910dea2`) remain unchanged.
+
 ## 26 November 2026 · Phase II integration receipt
 
 The isolated Phase II source descends from the V33 rollback pin `7606985` through G0 `274d125`. It merges the native Windows/Godot and browser radio sources, the connected R6 display and flight records, Phantom contact peaks, and Ricochet capsize and harbour journaling. The Linux source qualification at `4402241` passed 637 Python and 123 JavaScript checks. The Chromium fixture verifies the physical wheel axle convention. The retained runway and VTOL configurations matched V33 across 3,602 integration states, and the frozen and current R6 plants matched through 65,441 steps.

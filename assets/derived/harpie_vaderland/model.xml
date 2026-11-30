@@ -1,0 +1,428 @@
+<mujoco model="harpie_vaderland">
+  <compiler angle="radian" meshdir="meshes" texturedir="textures" autolimits="true" balanceinertia="true"/>
+
+  <default>
+    <default class="harpie_vaderland">
+      <joint damping="3.0" armature="0.03" frictionloss="2.0" solreflimit="0.005 1" solreffriction="0.004 1"/>
+      <default class="visual">
+        <geom group="2" type="mesh" contype="0" conaffinity="0" density="0" mass="0"/>
+      </default>
+      <default class="collision">
+        <geom group="3" type="mesh" contype="1" conaffinity="1" condim="4"
+              friction="0.85 0.02 0.005" solref="0.006 1" solimp="0.95 0.99 0.001"
+              margin="0" rgba="0.20 0.75 0.35 0.48"/>
+      </default>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="mat_flight_suit_rgb" type="2d" file="suit_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_flight_suit_roughness" type="2d" file="suit_roughness.png" colorspace="linear"/>
+    <texture name="mat_flight_suit_metallic" type="2d" file="suit_metallic.png" colorspace="linear"/>
+    <texture name="mat_flight_suit_normal" type="2d" file="suit_normal.png" colorspace="linear"/>
+    <material name="mat_flight_suit" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_flight_suit_rgb" role="rgb"/>
+      <layer texture="mat_flight_suit_roughness" role="roughness"/>
+      <layer texture="mat_flight_suit_metallic" role="metallic"/>
+      <layer texture="mat_flight_suit_normal" role="normal"/>
+    </material>
+    <texture name="mat_carbon_armor_rgb" type="2d" file="carbon_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_carbon_armor_roughness" type="2d" file="carbon_roughness.png" colorspace="linear"/>
+    <texture name="mat_carbon_armor_metallic" type="2d" file="carbon_metallic.png" colorspace="linear"/>
+    <texture name="mat_carbon_armor_normal" type="2d" file="carbon_normal.png" colorspace="linear"/>
+    <material name="mat_carbon_armor" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_carbon_armor_rgb" role="rgb"/>
+      <layer texture="mat_carbon_armor_roughness" role="roughness"/>
+      <layer texture="mat_carbon_armor_metallic" role="metallic"/>
+      <layer texture="mat_carbon_armor_normal" role="normal"/>
+    </material>
+    <texture name="mat_wing_composite_rgb" type="2d" file="wing_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_wing_composite_roughness" type="2d" file="wing_roughness.png" colorspace="linear"/>
+    <texture name="mat_wing_composite_metallic" type="2d" file="wing_metallic.png" colorspace="linear"/>
+    <texture name="mat_wing_composite_normal" type="2d" file="wing_normal.png" colorspace="linear"/>
+    <material name="mat_wing_composite" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_wing_composite_rgb" role="rgb"/>
+      <layer texture="mat_wing_composite_roughness" role="roughness"/>
+      <layer texture="mat_wing_composite_metallic" role="metallic"/>
+      <layer texture="mat_wing_composite_normal" role="normal"/>
+    </material>
+    <texture name="mat_aerospace_amber_rgb" type="2d" file="amber_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_aerospace_amber_roughness" type="2d" file="amber_roughness.png" colorspace="linear"/>
+    <texture name="mat_aerospace_amber_metallic" type="2d" file="amber_metallic.png" colorspace="linear"/>
+    <texture name="mat_aerospace_amber_normal" type="2d" file="amber_normal.png" colorspace="linear"/>
+    <material name="mat_aerospace_amber" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_aerospace_amber_rgb" role="rgb"/>
+      <layer texture="mat_aerospace_amber_roughness" role="roughness"/>
+      <layer texture="mat_aerospace_amber_metallic" role="metallic"/>
+      <layer texture="mat_aerospace_amber_normal" role="normal"/>
+    </material>
+    <texture name="mat_titanium_metal_rgb" type="2d" file="metal_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_titanium_metal_roughness" type="2d" file="metal_roughness.png" colorspace="linear"/>
+    <texture name="mat_titanium_metal_metallic" type="2d" file="metal_metallic.png" colorspace="linear"/>
+    <texture name="mat_titanium_metal_normal" type="2d" file="metal_normal.png" colorspace="linear"/>
+    <material name="mat_titanium_metal" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_titanium_metal_rgb" role="rgb"/>
+      <layer texture="mat_titanium_metal_roughness" role="roughness"/>
+      <layer texture="mat_titanium_metal_metallic" role="metallic"/>
+      <layer texture="mat_titanium_metal_normal" role="normal"/>
+    </material>
+    <texture name="mat_csic_nozzle_rgb" type="2d" file="nozzle_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_csic_nozzle_roughness" type="2d" file="nozzle_roughness.png" colorspace="linear"/>
+    <texture name="mat_csic_nozzle_metallic" type="2d" file="nozzle_metallic.png" colorspace="linear"/>
+    <texture name="mat_csic_nozzle_normal" type="2d" file="nozzle_normal.png" colorspace="linear"/>
+    <texture name="mat_csic_nozzle_emissive" type="2d" file="nozzle_emissive.png" colorspace="sRGB"/>
+    <material name="mat_csic_nozzle" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_csic_nozzle_rgb" role="rgb"/>
+      <layer texture="mat_csic_nozzle_roughness" role="roughness"/>
+      <layer texture="mat_csic_nozzle_metallic" role="metallic"/>
+      <layer texture="mat_csic_nozzle_normal" role="normal"/>
+      <layer texture="mat_csic_nozzle_emissive" role="emissive"/>
+    </material>
+    <texture name="mat_visor_telemetry_rgb" type="2d" file="visor_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_visor_telemetry_roughness" type="2d" file="visor_roughness.png" colorspace="linear"/>
+    <texture name="mat_visor_telemetry_metallic" type="2d" file="visor_metallic.png" colorspace="linear"/>
+    <texture name="mat_visor_telemetry_normal" type="2d" file="visor_normal.png" colorspace="linear"/>
+    <material name="mat_visor_telemetry" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_visor_telemetry_rgb" role="rgb"/>
+      <layer texture="mat_visor_telemetry_roughness" role="roughness"/>
+      <layer texture="mat_visor_telemetry_metallic" role="metallic"/>
+      <layer texture="mat_visor_telemetry_normal" role="normal"/>
+    </material>
+    <texture name="mat_vaderland_glow_rgb" type="2d" file="glow_basecolor.png" colorspace="sRGB"/>
+    <texture name="mat_vaderland_glow_roughness" type="2d" file="glow_roughness.png" colorspace="linear"/>
+    <texture name="mat_vaderland_glow_metallic" type="2d" file="glow_metallic.png" colorspace="linear"/>
+    <texture name="mat_vaderland_glow_normal" type="2d" file="glow_normal.png" colorspace="linear"/>
+    <texture name="mat_vaderland_glow_emissive" type="2d" file="glow_emissive.png" colorspace="sRGB"/>
+    <material name="mat_vaderland_glow" rgba="1 1 1 1" metallic="1.0" roughness="1.0">
+      <layer texture="mat_vaderland_glow_rgb" role="rgb"/>
+      <layer texture="mat_vaderland_glow_roughness" role="roughness"/>
+      <layer texture="mat_vaderland_glow_metallic" role="metallic"/>
+      <layer texture="mat_vaderland_glow_normal" role="normal"/>
+      <layer texture="mat_vaderland_glow_emissive" role="emissive"/>
+    </material>
+    <mesh name="torso_suit_vis" file="torso_suit_vis.obj" inertia="shell"/>
+    <mesh name="torso_carbon_vis" file="torso_carbon_vis.obj" inertia="shell"/>
+    <mesh name="torso_cowl_vis" file="torso_cowl_vis.obj" inertia="shell"/>
+    <mesh name="torso_amber_vis" file="torso_amber_vis.obj" inertia="shell"/>
+    <mesh name="torso_metal_vis" file="torso_metal_vis.obj" inertia="shell"/>
+    <mesh name="torso_glow_vis" file="torso_glow_vis.obj" inertia="shell"/>
+    <mesh name="fuel_tank_vis" file="fuel_tank_vis.obj" inertia="shell"/>
+    <mesh name="helmet_shell_vis" file="helmet_shell_vis.obj" inertia="shell"/>
+    <mesh name="helmet_visor_vis" file="helmet_visor_vis.obj" inertia="shell"/>
+    <mesh name="helmet_carbon_vis" file="helmet_carbon_vis.obj" inertia="shell"/>
+    <mesh name="helmet_metal_vis" file="helmet_metal_vis.obj" inertia="shell"/>
+    <mesh name="upper_arm_l_suit_vis" file="upper_arm_l_suit_vis.obj" inertia="shell"/>
+    <mesh name="upper_arm_l_carbon_vis" file="upper_arm_l_carbon_vis.obj" inertia="shell"/>
+    <mesh name="upper_arm_l_amber_vis" file="upper_arm_l_amber_vis.obj" inertia="shell"/>
+    <mesh name="forearm_l_suit_vis" file="forearm_l_suit_vis.obj" inertia="shell"/>
+    <mesh name="wrist_controller_glow_vis" file="wrist_controller_glow_vis.obj" inertia="shell"/>
+    <mesh name="wrist_controller_amber_vis" file="wrist_controller_amber_vis.obj" inertia="shell"/>
+    <mesh name="forearm_l_carbon_vis" file="forearm_l_carbon_vis.obj" inertia="shell"/>
+    <mesh name="hand_l_carbon_vis" file="hand_l_carbon_vis.obj" inertia="shell"/>
+    <mesh name="thigh_l_suit_vis" file="thigh_l_suit_vis.obj" inertia="shell"/>
+    <mesh name="thigh_l_carbon_vis" file="thigh_l_carbon_vis.obj" inertia="shell"/>
+    <mesh name="thigh_l_metal_vis" file="thigh_l_metal_vis.obj" inertia="shell"/>
+    <mesh name="shank_l_suit_vis" file="shank_l_suit_vis.obj" inertia="shell"/>
+    <mesh name="shank_l_carbon_vis" file="shank_l_carbon_vis.obj" inertia="shell"/>
+    <mesh name="shank_l_metal_vis" file="shank_l_metal_vis.obj" inertia="shell"/>
+    <mesh name="foot_l_suit_vis" file="foot_l_suit_vis.obj" inertia="shell"/>
+    <mesh name="foot_l_carbon_vis" file="foot_l_carbon_vis.obj" inertia="shell"/>
+    <mesh name="upper_arm_r_suit_vis" file="upper_arm_r_suit_vis.obj" inertia="shell"/>
+    <mesh name="upper_arm_r_carbon_vis" file="upper_arm_r_carbon_vis.obj" inertia="shell"/>
+    <mesh name="upper_arm_r_amber_vis" file="upper_arm_r_amber_vis.obj" inertia="shell"/>
+    <mesh name="forearm_r_suit_vis" file="forearm_r_suit_vis.obj" inertia="shell"/>
+    <mesh name="forearm_r_carbon_vis" file="forearm_r_carbon_vis.obj" inertia="shell"/>
+    <mesh name="hand_r_carbon_vis" file="hand_r_carbon_vis.obj" inertia="shell"/>
+    <mesh name="thigh_r_suit_vis" file="thigh_r_suit_vis.obj" inertia="shell"/>
+    <mesh name="thigh_r_carbon_vis" file="thigh_r_carbon_vis.obj" inertia="shell"/>
+    <mesh name="thigh_r_metal_vis" file="thigh_r_metal_vis.obj" inertia="shell"/>
+    <mesh name="shank_r_suit_vis" file="shank_r_suit_vis.obj" inertia="shell"/>
+    <mesh name="shank_r_carbon_vis" file="shank_r_carbon_vis.obj" inertia="shell"/>
+    <mesh name="shank_r_metal_vis" file="shank_r_metal_vis.obj" inertia="shell"/>
+    <mesh name="foot_r_suit_vis" file="foot_r_suit_vis.obj" inertia="shell"/>
+    <mesh name="foot_r_carbon_vis" file="foot_r_carbon_vis.obj" inertia="shell"/>
+    <mesh name="wing_left_composite_vis" file="wing_left_composite_vis.obj" inertia="shell"/>
+    <mesh name="wing_left_carbon_vis" file="wing_left_carbon_vis.obj" inertia="shell"/>
+    <mesh name="wing_left_glow_vis" file="wing_left_glow_vis.obj" inertia="shell"/>
+    <mesh name="elevon_left_vis" file="elevon_left_vis.obj" inertia="shell"/>
+    <mesh name="pod_dorsal_left_carbon_vis" file="pod_dorsal_left_carbon_vis.obj" inertia="shell"/>
+    <mesh name="pod_dorsal_left_metal_vis" file="pod_dorsal_left_metal_vis.obj" inertia="shell"/>
+    <mesh name="nozzle_dorsal_left_vis" file="nozzle_dorsal_left_vis.obj" inertia="shell"/>
+    <mesh name="wing_right_composite_vis" file="wing_right_composite_vis.obj" inertia="shell"/>
+    <mesh name="wing_right_carbon_vis" file="wing_right_carbon_vis.obj" inertia="shell"/>
+    <mesh name="wing_right_glow_vis" file="wing_right_glow_vis.obj" inertia="shell"/>
+    <mesh name="elevon_right_vis" file="elevon_right_vis.obj" inertia="shell"/>
+    <mesh name="pod_dorsal_right_carbon_vis" file="pod_dorsal_right_carbon_vis.obj" inertia="shell"/>
+    <mesh name="pod_dorsal_right_metal_vis" file="pod_dorsal_right_metal_vis.obj" inertia="shell"/>
+    <mesh name="nozzle_dorsal_right_vis" file="nozzle_dorsal_right_vis.obj" inertia="shell"/>
+    <mesh name="torso_chest_col" file="torso_chest_col.obj" maxhullvert="64"/>
+    <mesh name="dorsal_spine_col" file="dorsal_spine_col.obj" maxhullvert="64"/>
+    <mesh name="zipline_hook_col" file="zipline_hook_col.obj" maxhullvert="64"/>
+    <mesh name="wing_left_b0_col" file="wing_left_b0_col.obj" maxhullvert="64"/>
+    <mesh name="wing_left_b1_col" file="wing_left_b1_col.obj" maxhullvert="64"/>
+    <mesh name="wing_left_b2_col" file="wing_left_b2_col.obj" maxhullvert="64"/>
+    <mesh name="winglet_left_col" file="winglet_left_col.obj" maxhullvert="64"/>
+    <mesh name="wing_right_b0_col" file="wing_right_b0_col.obj" maxhullvert="64"/>
+    <mesh name="wing_right_b1_col" file="wing_right_b1_col.obj" maxhullvert="64"/>
+    <mesh name="wing_right_b2_col" file="wing_right_b2_col.obj" maxhullvert="64"/>
+    <mesh name="winglet_right_col" file="winglet_right_col.obj" maxhullvert="64"/>
+    <mesh name="fuel_tank_col" file="fuel_tank_col.obj" maxhullvert="64"/>
+    <mesh name="head_neck_col" file="head_neck_col.obj" maxhullvert="64"/>
+    <mesh name="upper_arm_l_col" file="upper_arm_l_col.obj" maxhullvert="64"/>
+    <mesh name="forearm_l_col" file="forearm_l_col.obj" maxhullvert="64"/>
+    <mesh name="hand_l_col" file="hand_l_col.obj" maxhullvert="64"/>
+    <mesh name="upper_arm_r_col" file="upper_arm_r_col.obj" maxhullvert="64"/>
+    <mesh name="forearm_r_col" file="forearm_r_col.obj" maxhullvert="64"/>
+    <mesh name="hand_r_col" file="hand_r_col.obj" maxhullvert="64"/>
+    <mesh name="thigh_l_col" file="thigh_l_col.obj" maxhullvert="64"/>
+    <mesh name="shank_l_col" file="shank_l_col.obj" maxhullvert="64"/>
+    <mesh name="thigh_r_col" file="thigh_r_col.obj" maxhullvert="64"/>
+    <mesh name="shank_r_col" file="shank_r_col.obj" maxhullvert="64"/>
+    <mesh name="foot_l_upper_col" file="foot_l_upper_col.obj" maxhullvert="64"/>
+    <mesh name="foot_r_upper_col" file="foot_r_upper_col.obj" maxhullvert="64"/>
+    <mesh name="elevon_left_col" file="elevon_left_col.obj" maxhullvert="64"/>
+    <mesh name="elevon_right_col" file="elevon_right_col.obj" maxhullvert="64"/>
+    <mesh name="pod_dorsal_left_col" file="pod_dorsal_left_col.obj" maxhullvert="64"/>
+    <mesh name="pod_dorsal_right_col" file="pod_dorsal_right_col.obj" maxhullvert="64"/>
+    <mesh name="nozzle_dorsal_left_col" file="nozzle_dorsal_left_col.obj" maxhullvert="64"/>
+    <mesh name="nozzle_dorsal_right_col" file="nozzle_dorsal_right_col.obj" maxhullvert="64"/>
+  </asset>
+
+  <worldbody>
+    <body name="harpie_vaderland" pos="0 0 0" quat="1 0 0 0" childclass="harpie_vaderland">
+      <geom name="torso_suit_vis" class="visual" mesh="torso_suit_vis" material="mat_flight_suit"/>
+      <geom name="torso_carbon_vis" class="visual" mesh="torso_carbon_vis" material="mat_carbon_armor"/>
+      <geom name="torso_cowl_vis" class="visual" mesh="torso_cowl_vis" material="mat_wing_composite"/>
+      <geom name="torso_amber_vis" class="visual" mesh="torso_amber_vis" material="mat_aerospace_amber"/>
+      <geom name="torso_metal_vis" class="visual" mesh="torso_metal_vis" material="mat_titanium_metal"/>
+      <geom name="torso_glow_vis" class="visual" mesh="torso_glow_vis" material="mat_vaderland_glow"/>
+      <geom name="wing_left_composite_vis" class="visual" mesh="wing_left_composite_vis" material="mat_wing_composite"/>
+      <geom name="wing_left_carbon_vis" class="visual" mesh="wing_left_carbon_vis" material="mat_carbon_armor"/>
+      <geom name="wing_left_glow_vis" class="visual" mesh="wing_left_glow_vis" material="mat_vaderland_glow"/>
+      <geom name="wing_right_composite_vis" class="visual" mesh="wing_right_composite_vis" material="mat_wing_composite"/>
+      <geom name="wing_right_carbon_vis" class="visual" mesh="wing_right_carbon_vis" material="mat_carbon_armor"/>
+      <geom name="wing_right_glow_vis" class="visual" mesh="wing_right_glow_vis" material="mat_vaderland_glow"/>
+      <geom name="torso_chest_col" class="collision" mesh="torso_chest_col" mass="37.741000" rgba="0.20 0.75 0.35 0.48"/>
+      <geom name="dorsal_spine_col" class="collision" mesh="dorsal_spine_col" mass="6.400000" rgba="0.25 0.55 0.90 0.46"/>
+      <geom name="zipline_hook_col" class="collision" mesh="zipline_hook_col" mass="0.200000" rgba="0.90 0.80 0.15 0.52"/>
+      <geom name="wing_left_b0_col" class="collision" mesh="wing_left_b0_col" mass="1.274276" rgba="0.25 0.55 0.90 0.44"/>
+      <geom name="wing_left_b1_col" class="collision" mesh="wing_left_b1_col" mass="0.668836" rgba="0.25 0.65 0.95 0.44"/>
+      <geom name="wing_left_b2_col" class="collision" mesh="wing_left_b2_col" mass="0.452705" rgba="0.30 0.72 0.92 0.44"/>
+      <geom name="winglet_left_col" class="collision" mesh="winglet_left_col" mass="0.022890" rgba="0.95 0.55 0.15 0.48"/>
+      <geom name="wing_right_b0_col" class="collision" mesh="wing_right_b0_col" mass="1.272861" rgba="0.25 0.55 0.90 0.44"/>
+      <geom name="wing_right_b1_col" class="collision" mesh="wing_right_b1_col" mass="0.668837" rgba="0.25 0.65 0.95 0.44"/>
+      <geom name="wing_right_b2_col" class="collision" mesh="wing_right_b2_col" mass="0.452705" rgba="0.30 0.72 0.92 0.44"/>
+      <geom name="winglet_right_col" class="collision" mesh="winglet_right_col" mass="0.022890" rgba="0.95 0.55 0.15 0.48"/>
+      <site name="imu" group="4" type="box" pos="-0.160 0.000 1.300" size="0.032 0.025 0.018" rgba="0.95 0.25 0.25 0.45"/>
+      <site name="wing_aero_ref" group="4" type="sphere" pos="-0.220 0.000 0.933570" size="0.042" rgba="0.15 0.80 0.85 0.42"/>
+      <site name="zipline_hook" group="4" type="sphere" pos="-0.190 0.000 1.615" size="0.026" rgba="0.95 0.55 0.15 0.45"/>
+      <body name="fuel_tank" pos="-0.160000 0.000000 1.040000">
+        <geom name="fuel_tank_vis" class="visual" mesh="fuel_tank_vis" material="mat_carbon_armor"/>
+        <geom name="fuel_tank_col" class="collision" mesh="fuel_tank_col" mass="4.000000" rgba="0.95 0.55 0.15 0.46"/>
+      </body>
+      <body name="head_neck" pos="0.007140 -0.000001 1.519152">
+        <joint name="neck_pitch" type="hinge" axis="0 -1 0" range="-0.523599 0.872665" damping="4.0" armature="0.04" frictionloss="15.0"/>
+        <geom name="helmet_shell_vis" class="visual" mesh="helmet_shell_vis" material="mat_aerospace_amber"/>
+        <geom name="helmet_visor_vis" class="visual" mesh="helmet_visor_vis" material="mat_visor_telemetry"/>
+        <geom name="helmet_carbon_vis" class="visual" mesh="helmet_carbon_vis" material="mat_carbon_armor"/>
+        <geom name="helmet_metal_vis" class="visual" mesh="helmet_metal_vis" material="mat_titanium_metal"/>
+        <geom name="head_neck_col" class="collision" mesh="head_neck_col" mass="5.899000" rgba="0.95 0.55 0.15 0.48"/>
+      </body>
+      <body name="upper_arm_l" pos="0.015685 0.181298 1.450043">
+        <joint name="shoulder_pitch_l" type="hinge" axis="0 1 0" range="-2.617994 0.785398" damping="5.0" armature="0.05" frictionloss="16.0"/>
+        <joint name="shoulder_abduct_l" type="hinge" axis="1.0 0 0" range="-0.349066 1.570796" damping="5.0" armature="0.05" frictionloss="16.0"/>
+        <geom name="upper_arm_l_suit_vis" class="visual" mesh="upper_arm_l_suit_vis" material="mat_flight_suit"/>
+        <geom name="upper_arm_l_carbon_vis" class="visual" mesh="upper_arm_l_carbon_vis" material="mat_carbon_armor"/>
+        <geom name="upper_arm_l_amber_vis" class="visual" mesh="upper_arm_l_amber_vis" material="mat_aerospace_amber"/>
+        <geom name="upper_arm_l_col" class="collision" mesh="upper_arm_l_col" mass="2.303500" rgba="0.25 0.55 0.90 0.46"/>
+        <body name="forearm_l" pos="-0.001483 0.157114 -0.190001">
+          <joint name="elbow_flex_l" type="hinge" axis="0 1 0" range="-2.356194 0.087266" damping="3.0" armature="0.03" frictionloss="6.0"/>
+          <geom name="forearm_l_suit_vis" class="visual" mesh="forearm_l_suit_vis" material="mat_flight_suit"/>
+          <geom name="wrist_controller_glow_vis" class="visual" mesh="wrist_controller_glow_vis" material="mat_vaderland_glow"/>
+          <geom name="wrist_controller_amber_vis" class="visual" mesh="wrist_controller_amber_vis" material="mat_aerospace_amber"/>
+          <geom name="forearm_l_carbon_vis" class="visual" mesh="forearm_l_carbon_vis" material="mat_carbon_armor"/>
+          <geom name="forearm_l_col" class="collision" mesh="forearm_l_col" mass="1.377000" rgba="0.30 0.65 0.92 0.46"/>
+          <body name="hand_l" pos="0.175517 0.127729 -0.112368">
+            <geom name="hand_l_carbon_vis" class="visual" mesh="hand_l_carbon_vis" material="mat_carbon_armor"/>
+            <geom name="hand_l_col" class="collision" mesh="hand_l_col" mass="0.518500" rgba="0.90 0.80 0.15 0.50"/>
+          </body>
+        </body>
+      </body>
+      <body name="upper_arm_r" pos="0.015685 -0.181298 1.450043">
+        <joint name="shoulder_pitch_r" type="hinge" axis="0 1 0" range="-2.617994 0.785398" damping="5.0" armature="0.05" frictionloss="16.0"/>
+        <joint name="shoulder_abduct_r" type="hinge" axis="-1.0 0 0" range="-0.349066 1.570796" damping="5.0" armature="0.05" frictionloss="16.0"/>
+        <geom name="upper_arm_r_suit_vis" class="visual" mesh="upper_arm_r_suit_vis" material="mat_flight_suit"/>
+        <geom name="upper_arm_r_carbon_vis" class="visual" mesh="upper_arm_r_carbon_vis" material="mat_carbon_armor"/>
+        <geom name="upper_arm_r_amber_vis" class="visual" mesh="upper_arm_r_amber_vis" material="mat_aerospace_amber"/>
+        <geom name="upper_arm_r_col" class="collision" mesh="upper_arm_r_col" mass="2.303500" rgba="0.25 0.55 0.90 0.46"/>
+        <body name="forearm_r" pos="-0.001483 -0.157114 -0.190001">
+          <joint name="elbow_flex_r" type="hinge" axis="0 1 0" range="-2.356194 0.087266" damping="3.0" armature="0.03" frictionloss="6.0"/>
+          <geom name="forearm_r_suit_vis" class="visual" mesh="forearm_r_suit_vis" material="mat_flight_suit"/>
+          <geom name="forearm_r_carbon_vis" class="visual" mesh="forearm_r_carbon_vis" material="mat_carbon_armor"/>
+          <geom name="forearm_r_col" class="collision" mesh="forearm_r_col" mass="1.377000" rgba="0.30 0.65 0.92 0.46"/>
+          <body name="hand_r" pos="0.175517 -0.127729 -0.112368">
+            <geom name="hand_r_carbon_vis" class="visual" mesh="hand_r_carbon_vis" material="mat_carbon_armor"/>
+            <geom name="hand_r_col" class="collision" mesh="hand_r_col" mass="0.518500" rgba="0.90 0.80 0.15 0.50"/>
+          </body>
+        </body>
+      </body>
+      <body name="thigh_l" pos="0.013229 0.120377 0.935117">
+        <joint name="hip_pitch_l" type="hinge" axis="0 1 0" range="-1.919862 0.436332" damping="22.0" armature="0.14" frictionloss="120.0"/>
+        <geom name="thigh_l_suit_vis" class="visual" mesh="thigh_l_suit_vis" material="mat_flight_suit"/>
+        <geom name="thigh_l_carbon_vis" class="visual" mesh="thigh_l_carbon_vis" material="mat_carbon_armor"/>
+        <geom name="thigh_l_metal_vis" class="visual" mesh="thigh_l_metal_vis" material="mat_titanium_metal"/>
+        <geom name="thigh_l_col" class="collision" mesh="thigh_l_col" mass="12.036000" rgba="0.20 0.75 0.35 0.46"/>
+        <body name="shank_l" pos="0.021453 0.050957 -0.451673">
+          <joint name="knee_pitch_l" type="hinge" axis="0 1 0" range="-0.087266 2.094395" damping="14.0" armature="0.10" frictionloss="45.0"/>
+          <geom name="shank_l_suit_vis" class="visual" mesh="shank_l_suit_vis" material="mat_flight_suit"/>
+          <geom name="shank_l_carbon_vis" class="visual" mesh="shank_l_carbon_vis" material="mat_carbon_armor"/>
+          <geom name="shank_l_metal_vis" class="visual" mesh="shank_l_metal_vis" material="mat_titanium_metal"/>
+          <geom name="shank_l_col" class="collision" mesh="shank_l_col" mass="3.680500" rgba="0.25 0.80 0.45 0.46"/>
+          <body name="foot_l" pos="-0.035665 0.065966 -0.405675">
+            <joint name="ankle_pitch_l" type="hinge" axis="0 1 0" range="-0.436332 0.698132" damping="10.0" armature="0.08" frictionloss="35.0"/>
+            <geom name="foot_l_suit_vis" class="visual" mesh="foot_l_suit_vis" material="mat_flight_suit"/>
+            <geom name="foot_l_carbon_vis" class="visual" mesh="foot_l_carbon_vis" material="mat_carbon_armor"/>
+            <geom name="foot_l_skid_col" class="collision" type="box" pos="-0.004017 0.015000 -0.061769" size="0.210000 0.083000 0.016000" mass="0.650000" rgba="0.90 0.80 0.15 0.55"/>
+            <geom name="foot_l_upper_col" class="collision" mesh="foot_l_upper_col" mass="0.514500" rgba="0.88 0.72 0.18 0.48"/>
+            <site name="foot_sole_left" group="4" type="box" pos="-0.004017 0.015000 -0.077769" size="0.210000 0.083000 0.004" rgba="0.15 0.80 0.85 0.38"/>
+          </body>
+        </body>
+      </body>
+      <body name="thigh_r" pos="0.013229 -0.120377 0.935117">
+        <joint name="hip_pitch_r" type="hinge" axis="0 1 0" range="-1.919862 0.436332" damping="22.0" armature="0.14" frictionloss="120.0"/>
+        <geom name="thigh_r_suit_vis" class="visual" mesh="thigh_r_suit_vis" material="mat_flight_suit"/>
+        <geom name="thigh_r_carbon_vis" class="visual" mesh="thigh_r_carbon_vis" material="mat_carbon_armor"/>
+        <geom name="thigh_r_metal_vis" class="visual" mesh="thigh_r_metal_vis" material="mat_titanium_metal"/>
+        <geom name="thigh_r_col" class="collision" mesh="thigh_r_col" mass="12.036000" rgba="0.20 0.75 0.35 0.46"/>
+        <body name="shank_r" pos="0.021453 -0.050957 -0.451673">
+          <joint name="knee_pitch_r" type="hinge" axis="0 1 0" range="-0.087266 2.094395" damping="14.0" armature="0.10" frictionloss="45.0"/>
+          <geom name="shank_r_suit_vis" class="visual" mesh="shank_r_suit_vis" material="mat_flight_suit"/>
+          <geom name="shank_r_carbon_vis" class="visual" mesh="shank_r_carbon_vis" material="mat_carbon_armor"/>
+          <geom name="shank_r_metal_vis" class="visual" mesh="shank_r_metal_vis" material="mat_titanium_metal"/>
+          <geom name="shank_r_col" class="collision" mesh="shank_r_col" mass="3.680500" rgba="0.25 0.80 0.45 0.46"/>
+          <body name="foot_r" pos="-0.035665 -0.065966 -0.405675">
+            <joint name="ankle_pitch_r" type="hinge" axis="0 1 0" range="-0.436332 0.698132" damping="10.0" armature="0.08" frictionloss="35.0"/>
+            <geom name="foot_r_suit_vis" class="visual" mesh="foot_r_suit_vis" material="mat_flight_suit"/>
+            <geom name="foot_r_carbon_vis" class="visual" mesh="foot_r_carbon_vis" material="mat_carbon_armor"/>
+            <geom name="foot_r_skid_col" class="collision" type="box" pos="-0.004017 -0.015000 -0.061769" size="0.210000 0.083000 0.016000" mass="0.650000" rgba="0.90 0.80 0.15 0.55"/>
+            <geom name="foot_r_upper_col" class="collision" mesh="foot_r_upper_col" mass="0.514500" rgba="0.88 0.72 0.18 0.48"/>
+            <site name="foot_sole_right" group="4" type="box" pos="-0.004017 -0.015000 -0.077769" size="0.210000 0.083000 0.004" rgba="0.15 0.80 0.85 0.38"/>
+          </body>
+        </body>
+      </body>
+      <body name="elevon_left" pos="-0.220000 1.350000 0.324002" quat="0.980834 -0.194845 0.000000 0.000000">
+        <joint name="elevon_left_hinge" type="hinge" axis="0 -1 0" range="-0.436332 0.436332" damping="0.4" armature="0.008" frictionloss="0.35"/>
+        <geom name="elevon_left_vis" class="visual" mesh="elevon_left_vis" material="mat_aerospace_amber"/>
+        <geom name="elevon_left_col" class="collision" mesh="elevon_left_col" mass="0.182000" rgba="0.95 0.55 0.15 0.50"/>
+      </body>
+      <body name="elevon_right" pos="-0.220000 -1.350000 0.324002" quat="0.980834 0.194845 0.000000 0.000000">
+        <joint name="elevon_right_hinge" type="hinge" axis="0 -1 0" range="-0.436332 0.436332" damping="0.4" armature="0.008" frictionloss="0.35"/>
+        <geom name="elevon_right_vis" class="visual" mesh="elevon_right_vis" material="mat_aerospace_amber"/>
+        <geom name="elevon_right_col" class="collision" mesh="elevon_right_col" mass="0.182000" rgba="0.95 0.55 0.15 0.50"/>
+      </body>
+      <body name="pod_dorsal_left" pos="-0.210000 0.240000 0.800000">
+        <geom name="pod_dorsal_left_carbon_vis" class="visual" mesh="pod_dorsal_left_carbon_vis" material="mat_carbon_armor"/>
+        <geom name="pod_dorsal_left_metal_vis" class="visual" mesh="pod_dorsal_left_metal_vis" material="mat_titanium_metal"/>
+        <geom name="pod_dorsal_left_col" class="collision" mesh="pod_dorsal_left_col" mass="5.385000" rgba="0.90 0.48 0.18 0.48"/>
+        <body name="nozzle_dorsal_left" pos="0.000000 0.000000 -0.170000" quat="0.973379 0.000000 0.229200 0.000000">
+          <joint name="tvc_pitch_dorsal_left" type="hinge" axis="0 -1 0" range="-0.610865 0.610865" damping="0.35" armature="0.010" frictionloss="0.50"/>
+          <joint name="tvc_yaw_dorsal_left" type="hinge" axis="-1 0 0" range="-0.261799 0.261799" damping="0.35" armature="0.010" frictionloss="0.50"/>
+          <geom name="nozzle_dorsal_left_vis" class="visual" mesh="nozzle_dorsal_left_vis" material="mat_csic_nozzle"/>
+          <geom name="nozzle_dorsal_left_col" class="collision" mesh="nozzle_dorsal_left_col" mass="0.315000" rgba="0.85 0.35 0.25 0.52"/>
+          <site name="nozzle_left" group="4" type="cylinder" pos="0 0 -0.105" size="0.045 0.015" rgba="0.95 0.25 0.25 0.45"/>
+        </body>
+      </body>
+      <body name="pod_dorsal_right" pos="-0.210000 -0.240000 0.800000">
+        <geom name="pod_dorsal_right_carbon_vis" class="visual" mesh="pod_dorsal_right_carbon_vis" material="mat_carbon_armor"/>
+        <geom name="pod_dorsal_right_metal_vis" class="visual" mesh="pod_dorsal_right_metal_vis" material="mat_titanium_metal"/>
+        <geom name="pod_dorsal_right_col" class="collision" mesh="pod_dorsal_right_col" mass="5.385000" rgba="0.90 0.48 0.18 0.48"/>
+        <body name="nozzle_dorsal_right" pos="0.000000 0.000000 -0.170000" quat="0.973379 0.000000 0.229200 0.000000">
+          <joint name="tvc_pitch_dorsal_right" type="hinge" axis="0 -1 0" range="-0.610865 0.610865" damping="0.35" armature="0.010" frictionloss="0.50"/>
+          <joint name="tvc_yaw_dorsal_right" type="hinge" axis="-1 0 0" range="-0.261799 0.261799" damping="0.35" armature="0.010" frictionloss="0.50"/>
+          <geom name="nozzle_dorsal_right_vis" class="visual" mesh="nozzle_dorsal_right_vis" material="mat_csic_nozzle"/>
+          <geom name="nozzle_dorsal_right_col" class="collision" mesh="nozzle_dorsal_right_col" mass="0.315000" rgba="0.85 0.35 0.25 0.52"/>
+          <site name="nozzle_right" group="4" type="cylinder" pos="0 0 -0.105" size="0.045 0.015" rgba="0.95 0.25 0.25 0.45"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude name="ex_harpie_vaderland_fuel_tank" body1="harpie_vaderland" body2="fuel_tank"/>
+    <exclude name="ex_harpie_vaderland_head_neck" body1="harpie_vaderland" body2="head_neck"/>
+    <exclude name="ex_harpie_vaderland_upper_arm_l" body1="harpie_vaderland" body2="upper_arm_l"/>
+    <exclude name="ex_harpie_vaderland_upper_arm_r" body1="harpie_vaderland" body2="upper_arm_r"/>
+    <exclude name="ex_harpie_vaderland_forearm_l" body1="harpie_vaderland" body2="forearm_l"/>
+    <exclude name="ex_harpie_vaderland_forearm_r" body1="harpie_vaderland" body2="forearm_r"/>
+    <exclude name="ex_harpie_vaderland_thigh_l" body1="harpie_vaderland" body2="thigh_l"/>
+    <exclude name="ex_harpie_vaderland_thigh_r" body1="harpie_vaderland" body2="thigh_r"/>
+    <exclude name="ex_harpie_vaderland_elevon_left" body1="harpie_vaderland" body2="elevon_left"/>
+    <exclude name="ex_harpie_vaderland_elevon_right" body1="harpie_vaderland" body2="elevon_right"/>
+    <exclude name="ex_harpie_vaderland_pod_dorsal_left" body1="harpie_vaderland" body2="pod_dorsal_left"/>
+    <exclude name="ex_harpie_vaderland_pod_dorsal_right" body1="harpie_vaderland" body2="pod_dorsal_right"/>
+    <exclude name="ex_harpie_vaderland_nozzle_dorsal_left" body1="harpie_vaderland" body2="nozzle_dorsal_left"/>
+    <exclude name="ex_harpie_vaderland_nozzle_dorsal_right" body1="harpie_vaderland" body2="nozzle_dorsal_right"/>
+    <exclude name="ex_fuel_tank_pod_dorsal_left" body1="fuel_tank" body2="pod_dorsal_left"/>
+    <exclude name="ex_fuel_tank_pod_dorsal_right" body1="fuel_tank" body2="pod_dorsal_right"/>
+    <exclude name="ex_fuel_tank_thigh_l" body1="fuel_tank" body2="thigh_l"/>
+    <exclude name="ex_fuel_tank_thigh_r" body1="fuel_tank" body2="thigh_r"/>
+    <exclude name="ex_upper_arm_l_forearm_l" body1="upper_arm_l" body2="forearm_l"/>
+    <exclude name="ex_forearm_l_hand_l" body1="forearm_l" body2="hand_l"/>
+    <exclude name="ex_upper_arm_r_forearm_r" body1="upper_arm_r" body2="forearm_r"/>
+    <exclude name="ex_forearm_r_hand_r" body1="forearm_r" body2="hand_r"/>
+    <exclude name="ex_thigh_l_shank_l" body1="thigh_l" body2="shank_l"/>
+    <exclude name="ex_shank_l_foot_l" body1="shank_l" body2="foot_l"/>
+    <exclude name="ex_thigh_r_shank_r" body1="thigh_r" body2="shank_r"/>
+    <exclude name="ex_shank_r_foot_r" body1="shank_r" body2="foot_r"/>
+    <exclude name="ex_thigh_l_thigh_r" body1="thigh_l" body2="thigh_r"/>
+    <exclude name="ex_thigh_l_pod_dorsal_left" body1="thigh_l" body2="pod_dorsal_left"/>
+    <exclude name="ex_thigh_r_pod_dorsal_right" body1="thigh_r" body2="pod_dorsal_right"/>
+    <exclude name="ex_thigh_l_nozzle_dorsal_left" body1="thigh_l" body2="nozzle_dorsal_left"/>
+    <exclude name="ex_thigh_r_nozzle_dorsal_right" body1="thigh_r" body2="nozzle_dorsal_right"/>
+    <exclude name="ex_shank_l_harpie_vaderland" body1="shank_l" body2="harpie_vaderland"/>
+    <exclude name="ex_shank_r_harpie_vaderland" body1="shank_r" body2="harpie_vaderland"/>
+    <exclude name="ex_shank_l_pod_dorsal_left" body1="shank_l" body2="pod_dorsal_left"/>
+    <exclude name="ex_shank_r_pod_dorsal_right" body1="shank_r" body2="pod_dorsal_right"/>
+    <exclude name="ex_shank_l_nozzle_dorsal_left" body1="shank_l" body2="nozzle_dorsal_left"/>
+    <exclude name="ex_shank_r_nozzle_dorsal_right" body1="shank_r" body2="nozzle_dorsal_right"/>
+    <exclude name="ex_foot_l_harpie_vaderland" body1="foot_l" body2="harpie_vaderland"/>
+    <exclude name="ex_foot_r_harpie_vaderland" body1="foot_r" body2="harpie_vaderland"/>
+    <exclude name="ex_foot_l_thigh_l" body1="foot_l" body2="thigh_l"/>
+    <exclude name="ex_foot_r_thigh_r" body1="foot_r" body2="thigh_r"/>
+    <exclude name="ex_foot_l_pod_dorsal_left" body1="foot_l" body2="pod_dorsal_left"/>
+    <exclude name="ex_foot_r_pod_dorsal_right" body1="foot_r" body2="pod_dorsal_right"/>
+    <exclude name="ex_foot_l_nozzle_dorsal_left" body1="foot_l" body2="nozzle_dorsal_left"/>
+    <exclude name="ex_foot_r_nozzle_dorsal_right" body1="foot_r" body2="nozzle_dorsal_right"/>
+    <exclude name="ex_pod_dorsal_left_nozzle_dorsal_left" body1="pod_dorsal_left" body2="nozzle_dorsal_left"/>
+    <exclude name="ex_pod_dorsal_right_nozzle_dorsal_right" body1="pod_dorsal_right" body2="nozzle_dorsal_right"/>
+  </contact>
+
+  <actuator>
+    <motor name="act_neck_pitch" joint="neck_pitch" gear="1.0" ctrllimited="true" ctrlrange="-45.0 45.0"/>
+    <motor name="act_shoulder_pitch_l" joint="shoulder_pitch_l" gear="1.0" ctrllimited="true" ctrlrange="-75.0 75.0"/>
+    <motor name="act_shoulder_abduct_l" joint="shoulder_abduct_l" gear="1.0" ctrllimited="true" ctrlrange="-65.0 65.0"/>
+    <motor name="act_elbow_flex_l" joint="elbow_flex_l" gear="1.0" ctrllimited="true" ctrlrange="-50.0 50.0"/>
+    <motor name="act_shoulder_pitch_r" joint="shoulder_pitch_r" gear="1.0" ctrllimited="true" ctrlrange="-75.0 75.0"/>
+    <motor name="act_shoulder_abduct_r" joint="shoulder_abduct_r" gear="1.0" ctrllimited="true" ctrlrange="-65.0 65.0"/>
+    <motor name="act_elbow_flex_r" joint="elbow_flex_r" gear="1.0" ctrllimited="true" ctrlrange="-50.0 50.0"/>
+    <motor name="act_hip_pitch_l" joint="hip_pitch_l" gear="1.0" ctrllimited="true" ctrlrange="-320.0 320.0"/>
+    <motor name="act_knee_pitch_l" joint="knee_pitch_l" gear="1.0" ctrllimited="true" ctrlrange="-320.0 320.0"/>
+    <motor name="act_ankle_pitch_l" joint="ankle_pitch_l" gear="1.0" ctrllimited="true" ctrlrange="-260.0 260.0"/>
+    <motor name="act_hip_pitch_r" joint="hip_pitch_r" gear="1.0" ctrllimited="true" ctrlrange="-320.0 320.0"/>
+    <motor name="act_knee_pitch_r" joint="knee_pitch_r" gear="1.0" ctrllimited="true" ctrlrange="-320.0 320.0"/>
+    <motor name="act_ankle_pitch_r" joint="ankle_pitch_r" gear="1.0" ctrllimited="true" ctrlrange="-260.0 260.0"/>
+    <motor name="act_elevon_left" joint="elevon_left_hinge" gear="1.0" ctrllimited="true" ctrlrange="-12.0 12.0"/>
+    <motor name="act_elevon_right" joint="elevon_right_hinge" gear="1.0" ctrllimited="true" ctrlrange="-12.0 12.0"/>
+    <motor name="act_tvc_pitch_dorsal_left" joint="tvc_pitch_dorsal_left" gear="1.0" ctrllimited="true" ctrlrange="-12.0 12.0"/>
+    <motor name="act_tvc_yaw_dorsal_left" joint="tvc_yaw_dorsal_left" gear="1.0" ctrllimited="true" ctrlrange="-12.0 12.0"/>
+    <motor name="act_tvc_pitch_dorsal_right" joint="tvc_pitch_dorsal_right" gear="1.0" ctrllimited="true" ctrlrange="-12.0 12.0"/>
+    <motor name="act_tvc_yaw_dorsal_right" joint="tvc_yaw_dorsal_right" gear="1.0" ctrllimited="true" ctrlrange="-12.0 12.0"/>
+  </actuator>
+
+  <sensor>
+    <accelerometer name="imu_accel" site="imu"/>
+    <gyro name="imu_gyro" site="imu"/>
+    <framequat name="imu_quat" objtype="site" objname="imu"/>
+    <subtreecom name="harpie_vaderland_com" body="harpie_vaderland"/>
+  </sensor>
+</mujoco>

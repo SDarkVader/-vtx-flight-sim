@@ -1,0 +1,1436 @@
+{
+  "agent_guidance_disclaimer": "DIAGNOSTIC SUITE ONLY \u2014 USE ENGINEERING JUDGMENT: All 10 scenarios always run to provide complete physical telemetry, but not every test applies to every object shape. For example: spheres/cylinders SHOULD roll at <5 deg on the tilt table and should NOT self-stack; solid blocks have no cavity to probe; rigid objects have 0 joints; tall goblets should tip before sliding. Treat 'CHECK' badges as diagnostic clues to evaluate in context, not blind pass/fail rules.",
+  "selected_scenarios": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "active_thresholds": {
+    "hover_tol_mm": 2.0,
+    "min_flat_slip_deg": 8.0,
+    "hull_density_cv_tol": 0.15,
+    "max_residual_ang_speed_rad_s": 0.25,
+    "plugged_cavity_rays_tol": 12.0,
+    "plugged_cavity_deficit_mm_tol": 8.0,
+    "plugged_through_holes_tol": 3.0,
+    "grasp_lift_slip_mm_tol": 25.0,
+    "grasp_shake_slip_mm_tol": 20.0,
+    "ledge_overhang_diff_pct_tol": 25.0,
+    "high_speed_drop_scale": 6.0,
+    "thin_slab_min_dim_ratio": 0.2,
+    "bounce_ratio_tol": 0.35
+  },
+  "asset_info": {
+    "asset_label": "harpie_vaderland",
+    "xml_path": "C:\\Users\\steve\\.gemini\\antigravity\\worktrees\\-vtx-flight-sim\\mujoco_foot_rotation_diagnostic\\scratch\\harpie_vaderland\\model.xml",
+    "total_mass_g": 113000.0,
+    "total_hull_vol_cm3": 347202.51,
+    "eff_hull_density_g_cm3": 0.3255,
+    "hull_density_cv": 0.8521,
+    "com_local_m": [
+      -0.0257,
+      0.0001,
+      0.982
+    ],
+    "com_z_above_floor_m": 0.982,
+    "com_height_pct_of_z_span": 53.1,
+    "z_band_mass_density": {
+      "lower_third": {
+        "n_hulls": 14,
+        "vol_cm3": 54108.17,
+        "mass_g": 11635.19,
+        "mass_pct": 10.3,
+        "density_g_cm3": 0.215
+      },
+      "mid_third": {
+        "n_hulls": 15,
+        "vol_cm3": 272741.81,
+        "mass_g": 90658.81,
+        "mass_pct": 80.2,
+        "density_g_cm3": 0.3324
+      },
+      "upper_third": {
+        "n_hulls": 4,
+        "vol_cm3": 20352.53,
+        "mass_g": 10706.0,
+        "mass_pct": 9.5,
+        "density_g_cm3": 0.526
+      }
+    },
+    "vis_min": [
+      -0.42447701817291505,
+      -1.864439046084474,
+      3.1596674998635166e-09
+    ],
+    "vis_max": [
+      0.27841600203904643,
+      1.8644390460844749,
+      1.8500000088704875
+    ],
+    "vis_span_cm": [
+      70.29,
+      372.89,
+      185.0
+    ],
+    "col_span_cm": [
+      70.29,
+      372.89,
+      185.0
+    ],
+    "n_vis_geoms": 55,
+    "n_col_geoms": 33,
+    "n_col_geoms_by_body": {
+      "harpie_vaderland": 11,
+      "fuel_tank": 1,
+      "head_neck": 1,
+      "upper_arm_l": 1,
+      "forearm_l": 1,
+      "hand_l": 1,
+      "upper_arm_r": 1,
+      "forearm_r": 1,
+      "hand_r": 1,
+      "thigh_l": 1,
+      "shank_l": 1,
+      "foot_l": 2,
+      "thigh_r": 1,
+      "shank_r": 1,
+      "foot_r": 2,
+      "elevon_left": 1,
+      "elevon_right": 1,
+      "pod_dorsal_left": 1,
+      "nozzle_dorsal_left": 1,
+      "pod_dorsal_right": 1,
+      "nozzle_dorsal_right": 1
+    },
+    "over_decomposed_bodies": [],
+    "maxhullvert_truncated_geoms": [],
+    "collision_alignment": {
+      "status": "PASS",
+      "issues": [],
+      "fit_gate_mm": 24.6,
+      "c2v_mean_mm": 5.74,
+      "c2v_p95_mm": 23.18,
+      "c2v_p98_mm": 30.75,
+      "c2v_max_mm": 52.53,
+      "bridged_col_area_pct": 4.2,
+      "v2c_mean_mm": 0.3,
+      "v2c_p95_mm": 1.94,
+      "v2c_p99_mm": 8.09,
+      "v2c_max_mm": 22.42,
+      "uncollided_vis_area_pct": 0.0,
+      "n_visual_components": 43,
+      "n_collider_islands": 1,
+      "missing_visual_components": [],
+      "needle_gap_rays": 0,
+      "needle_gap_rays_by_axis": {
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      }
+    },
+    "static_and_mesh_hygiene": {
+      "passed": true,
+      "errors": [],
+      "warnings": [],
+      "mesh_topology": [
+        {
+          "mesh": "torso_suit_vis",
+          "file": "torso_suit_vis.obj",
+          "verts": 310,
+          "quads": 0,
+          "tris": 616,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "torso_carbon_vis",
+          "file": "torso_carbon_vis.obj",
+          "verts": 566,
+          "quads": 0,
+          "tris": 1076,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "torso_cowl_vis",
+          "file": "torso_cowl_vis.obj",
+          "verts": 25,
+          "quads": 0,
+          "tris": 46,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.484
+        },
+        {
+          "mesh": "torso_amber_vis",
+          "file": "torso_amber_vis.obj",
+          "verts": 208,
+          "quads": 0,
+          "tris": 384,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "torso_metal_vis",
+          "file": "torso_metal_vis.obj",
+          "verts": 356,
+          "quads": 0,
+          "tris": 660,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "torso_glow_vis",
+          "file": "torso_glow_vis.obj",
+          "verts": 96,
+          "quads": 0,
+          "tris": 180,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.484
+        },
+        {
+          "mesh": "fuel_tank_vis",
+          "file": "fuel_tank_vis.obj",
+          "verts": 37,
+          "quads": 0,
+          "tris": 70,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "helmet_shell_vis",
+          "file": "helmet_shell_vis.obj",
+          "verts": 198,
+          "quads": 0,
+          "tris": 392,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "helmet_visor_vis",
+          "file": "helmet_visor_vis.obj",
+          "verts": 150,
+          "quads": 0,
+          "tris": 296,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.9929
+        },
+        {
+          "mesh": "helmet_carbon_vis",
+          "file": "helmet_carbon_vis.obj",
+          "verts": 118,
+          "quads": 0,
+          "tris": 220,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "helmet_metal_vis",
+          "file": "helmet_metal_vis.obj",
+          "verts": 80,
+          "quads": 0,
+          "tris": 148,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "upper_arm_l_suit_vis",
+          "file": "upper_arm_l_suit_vis.obj",
+          "verts": 102,
+          "quads": 0,
+          "tris": 200,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "upper_arm_l_carbon_vis",
+          "file": "upper_arm_l_carbon_vis.obj",
+          "verts": 48,
+          "quads": 0,
+          "tris": 92,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "upper_arm_l_amber_vis",
+          "file": "upper_arm_l_amber_vis.obj",
+          "verts": 32,
+          "quads": 0,
+          "tris": 60,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "forearm_l_suit_vis",
+          "file": "forearm_l_suit_vis.obj",
+          "verts": 74,
+          "quads": 0,
+          "tris": 144,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "wrist_controller_glow_vis",
+          "file": "wrist_controller_glow_vis.obj",
+          "verts": 32,
+          "quads": 0,
+          "tris": 60,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.484
+        },
+        {
+          "mesh": "wrist_controller_amber_vis",
+          "file": "wrist_controller_amber_vis.obj",
+          "verts": 32,
+          "quads": 0,
+          "tris": 60,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "forearm_l_carbon_vis",
+          "file": "forearm_l_carbon_vis.obj",
+          "verts": 96,
+          "quads": 0,
+          "tris": 180,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "hand_l_carbon_vis",
+          "file": "hand_l_carbon_vis.obj",
+          "verts": 84,
+          "quads": 0,
+          "tris": 156,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "thigh_l_suit_vis",
+          "file": "thigh_l_suit_vis.obj",
+          "verts": 112,
+          "quads": 0,
+          "tris": 220,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "thigh_l_carbon_vis",
+          "file": "thigh_l_carbon_vis.obj",
+          "verts": 104,
+          "quads": 0,
+          "tris": 196,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "thigh_l_metal_vis",
+          "file": "thigh_l_metal_vis.obj",
+          "verts": 72,
+          "quads": 0,
+          "tris": 136,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "shank_l_suit_vis",
+          "file": "shank_l_suit_vis.obj",
+          "verts": 102,
+          "quads": 0,
+          "tris": 200,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "shank_l_carbon_vis",
+          "file": "shank_l_carbon_vis.obj",
+          "verts": 180,
+          "quads": 0,
+          "tris": 340,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "shank_l_metal_vis",
+          "file": "shank_l_metal_vis.obj",
+          "verts": 64,
+          "quads": 0,
+          "tris": 120,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "foot_l_suit_vis",
+          "file": "foot_l_suit_vis.obj",
+          "verts": 36,
+          "quads": 0,
+          "tris": 68,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "foot_l_carbon_vis",
+          "file": "foot_l_carbon_vis.obj",
+          "verts": 112,
+          "quads": 0,
+          "tris": 208,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "upper_arm_r_suit_vis",
+          "file": "upper_arm_r_suit_vis.obj",
+          "verts": 102,
+          "quads": 0,
+          "tris": 200,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "upper_arm_r_carbon_vis",
+          "file": "upper_arm_r_carbon_vis.obj",
+          "verts": 48,
+          "quads": 0,
+          "tris": 92,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "upper_arm_r_amber_vis",
+          "file": "upper_arm_r_amber_vis.obj",
+          "verts": 32,
+          "quads": 0,
+          "tris": 60,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "forearm_r_suit_vis",
+          "file": "forearm_r_suit_vis.obj",
+          "verts": 74,
+          "quads": 0,
+          "tris": 144,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "forearm_r_carbon_vis",
+          "file": "forearm_r_carbon_vis.obj",
+          "verts": 64,
+          "quads": 0,
+          "tris": 120,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "hand_r_carbon_vis",
+          "file": "hand_r_carbon_vis.obj",
+          "verts": 84,
+          "quads": 0,
+          "tris": 156,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "thigh_r_suit_vis",
+          "file": "thigh_r_suit_vis.obj",
+          "verts": 112,
+          "quads": 0,
+          "tris": 220,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "thigh_r_carbon_vis",
+          "file": "thigh_r_carbon_vis.obj",
+          "verts": 104,
+          "quads": 0,
+          "tris": 196,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "thigh_r_metal_vis",
+          "file": "thigh_r_metal_vis.obj",
+          "verts": 72,
+          "quads": 0,
+          "tris": 136,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "shank_r_suit_vis",
+          "file": "shank_r_suit_vis.obj",
+          "verts": 102,
+          "quads": 0,
+          "tris": 200,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "shank_r_carbon_vis",
+          "file": "shank_r_carbon_vis.obj",
+          "verts": 180,
+          "quads": 0,
+          "tris": 340,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "shank_r_metal_vis",
+          "file": "shank_r_metal_vis.obj",
+          "verts": 64,
+          "quads": 0,
+          "tris": 120,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "foot_r_suit_vis",
+          "file": "foot_r_suit_vis.obj",
+          "verts": 36,
+          "quads": 0,
+          "tris": 68,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "foot_r_carbon_vis",
+          "file": "foot_r_carbon_vis.obj",
+          "verts": 112,
+          "quads": 0,
+          "tris": 208,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "wing_left_composite_vis",
+          "file": "wing_left_composite_vis.obj",
+          "verts": 423,
+          "quads": 0,
+          "tris": 830,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.484
+        },
+        {
+          "mesh": "wing_left_carbon_vis",
+          "file": "wing_left_carbon_vis.obj",
+          "verts": 133,
+          "quads": 0,
+          "tris": 262,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "wing_left_glow_vis",
+          "file": "wing_left_glow_vis.obj",
+          "verts": 20,
+          "quads": 0,
+          "tris": 36,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.484
+        },
+        {
+          "mesh": "elevon_left_vis",
+          "file": "elevon_left_vis.obj",
+          "verts": 90,
+          "quads": 0,
+          "tris": 176,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "pod_dorsal_left_carbon_vis",
+          "file": "pod_dorsal_left_carbon_vis.obj",
+          "verts": 152,
+          "quads": 0,
+          "tris": 296,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "pod_dorsal_left_metal_vis",
+          "file": "pod_dorsal_left_metal_vis.obj",
+          "verts": 292,
+          "quads": 0,
+          "tris": 548,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "nozzle_dorsal_left_vis",
+          "file": "nozzle_dorsal_left_vis.obj",
+          "verts": 208,
+          "quads": 0,
+          "tris": 396,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.984
+        },
+        {
+          "mesh": "wing_right_composite_vis",
+          "file": "wing_right_composite_vis.obj",
+          "verts": 423,
+          "quads": 0,
+          "tris": 830,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.484
+        },
+        {
+          "mesh": "wing_right_carbon_vis",
+          "file": "wing_right_carbon_vis.obj",
+          "verts": 133,
+          "quads": 0,
+          "tris": 262,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "wing_right_glow_vis",
+          "file": "wing_right_glow_vis.obj",
+          "verts": 20,
+          "quads": 0,
+          "tris": 36,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.484
+        },
+        {
+          "mesh": "elevon_right_vis",
+          "file": "elevon_right_vis.obj",
+          "verts": 90,
+          "quads": 0,
+          "tris": 176,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "pod_dorsal_right_carbon_vis",
+          "file": "pod_dorsal_right_carbon_vis.obj",
+          "verts": 152,
+          "quads": 0,
+          "tris": 296,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.234
+        },
+        {
+          "mesh": "pod_dorsal_right_metal_vis",
+          "file": "pod_dorsal_right_metal_vis.obj",
+          "verts": 292,
+          "quads": 0,
+          "tris": 548,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.3173
+        },
+        {
+          "mesh": "nozzle_dorsal_right_vis",
+          "file": "nozzle_dorsal_right_vis.obj",
+          "verts": 208,
+          "quads": 0,
+          "tris": 396,
+          "ngons": 0,
+          "quad_ratio": 0.0,
+          "uv_span": 0.984
+        }
+      ]
+    },
+    "thresholds": {
+      "hover_tol_mm": 2.0,
+      "min_flat_slip_deg": 8.0,
+      "hull_density_cv_tol": 0.15,
+      "max_residual_ang_speed_rad_s": 0.25,
+      "plugged_cavity_rays_tol": 12.0,
+      "plugged_cavity_deficit_mm_tol": 8.0,
+      "plugged_through_holes_tol": 3.0,
+      "grasp_lift_slip_mm_tol": 25.0,
+      "grasp_shake_slip_mm_tol": 20.0,
+      "ledge_overhang_diff_pct_tol": 25.0,
+      "high_speed_drop_scale": 6.0,
+      "thin_slab_min_dim_ratio": 0.2,
+      "bounce_ratio_tol": 0.35
+    }
+  },
+  "scenarios": {
+    "1_six_pose_drop_and_hover": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "Positive upright_vis_hover_mm > 2mm means collision hulls protrude below the visual mesh (tabletop hover); negative < -2mm means visual mesh sinks into the floor.",
+      "upright_vis_hover_mm": -0.114,
+      "upright_col_min_mm": -0.115,
+      "upright_normal_force_N": 1103.7987,
+      "expected_weight_N": 1108.53,
+      "any_nan": false,
+      "max_final_speed_m_s": 0.01731,
+      "poses": {
+        "+Z_up": {
+          "vis_min_z_mm": -0.085,
+          "final_lin_speed_m_s": 0.00013,
+          "final_ang_speed_rad_s": 0.00018
+        },
+        "-Z_up": {
+          "vis_min_z_mm": -0.887,
+          "final_lin_speed_m_s": 5e-05,
+          "final_ang_speed_rad_s": 2e-05
+        },
+        "+X_up": {
+          "vis_min_z_mm": -0.887,
+          "final_lin_speed_m_s": 4e-05,
+          "final_ang_speed_rad_s": 0.0
+        },
+        "-X_up": {
+          "vis_min_z_mm": -9.154,
+          "final_lin_speed_m_s": 0.00278,
+          "final_ang_speed_rad_s": 0.00235
+        },
+        "+Y_up": {
+          "vis_min_z_mm": -9.554,
+          "final_lin_speed_m_s": 0.00743,
+          "final_ang_speed_rad_s": 0.0084
+        },
+        "-Y_up": {
+          "vis_min_z_mm": -7.737,
+          "final_lin_speed_m_s": 0.01731,
+          "final_ang_speed_rad_s": 0.03799
+        }
+      }
+    },
+    "2_tilt_table_sweep": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Flat-bottomed objects typically slip at arctan(mu) ~ 25-42 deg; tall objects tip at arctan(base_half_width / com_height); spheres/cylinders roll immediately (<5 deg). Compare tip angle against com_height_pct_of_z_span (53.1%) and z_band_mass_density to verify CoM height is physically realistic (e.g. weighted pot base vs airy upper foliage).",
+      "com_height_pct_of_z_span": 53.1,
+      "axes": {
+        "X_axis": {
+          "slip_angle_deg": 48.0,
+          "tip_angle_deg": 10.9,
+          "implied_mu": 1.111
+        },
+        "Y_axis": {
+          "slip_angle_deg": 54.8,
+          "tip_angle_deg": 18.9,
+          "implied_mu": 1.418
+        }
+      }
+    },
+    "3_roll_and_isotropy": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Inspect z_band_mass_density, com_height_pct_of_z_span, and hull_density_cv together. Homogeneous single-material objects should have uniform density across hulls (hull_density_cv ~ 0), whereas composite / multi-material objects (e.g., solid pot base + airy foliage canopy, or metal tool head + handle) SHOULD have different densities per material region (hull_density_cv > 0.15 is physically expected and does NOT trigger any warning).",
+      "roll_distance_cm": 260.21,
+      "settle_time_s": 1.672,
+      "settled_within_2p5s": true,
+      "final_lin_speed_m_s": 0.0,
+      "final_ang_speed_rad_s": 0.0,
+      "hull_density_cv": 0.8521,
+      "eff_hull_density_g_cm3": 0.3255,
+      "com_height_pct_of_z_span": 53.1,
+      "z_band_mass_density": {
+        "lower_third": {
+          "n_hulls": 14,
+          "vol_cm3": 54108.17,
+          "mass_g": 11635.19,
+          "mass_pct": 10.3,
+          "density_g_cm3": 0.215
+        },
+        "mid_third": {
+          "n_hulls": 15,
+          "vol_cm3": 272741.81,
+          "mass_g": 90658.81,
+          "mass_pct": 80.2,
+          "density_g_cm3": 0.3324
+        },
+        "upper_third": {
+          "n_hulls": 4,
+          "vol_cm3": 20352.53,
+          "mass_g": 10706.0,
+          "mass_pct": 9.5,
+          "density_g_cm3": 0.526
+        }
+      }
+    },
+    "4_three_axis_ray_and_cavity_probe": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Inspect the ray-hit visualization, dropped marble resting positions, plugged_ray_count_of_400, and plugged_through_holes_by_axis in context. Open containers (bowls, mugs), neck undercuts, and functional handle/clip loops should be unobstructed so marbles enter the cavity and loop rays pass through; foliage canopies, bristles, and fine decorative crevices SHOULD be wrapped in smooth envelope hulls.",
+      "has_visual_cavity": true,
+      "opened_joints_for_probe": {
+        "neck_pitch": 0.8727,
+        "shoulder_pitch_l": -2.618,
+        "shoulder_abduct_l": 1.5708,
+        "elbow_flex_l": -2.3562,
+        "shoulder_pitch_r": -2.618,
+        "shoulder_abduct_r": 1.5708,
+        "elbow_flex_r": -2.3562,
+        "hip_pitch_l": -1.9199,
+        "knee_pitch_l": 2.0944,
+        "ankle_pitch_l": 0.6981,
+        "hip_pitch_r": -1.9199,
+        "knee_pitch_r": 2.0944,
+        "ankle_pitch_r": 0.6981,
+        "elevon_left_hinge": 0.4363,
+        "elevon_right_hinge": 0.4363,
+        "tvc_pitch_dorsal_left": 0.6109,
+        "tvc_yaw_dorsal_left": 0.2618,
+        "tvc_pitch_dorsal_right": 0.6109,
+        "tvc_yaw_dorsal_right": 0.2618
+      },
+      "plugged_ray_count_of_400": 41,
+      "max_ray_plug_deficit_mm": 105.2,
+      "plugged_through_holes_by_axis": {
+        "X": 0,
+        "Y": 2,
+        "Z": 0
+      },
+      "clear_through_holes_by_axis": {
+        "X": 0,
+        "Y": 3,
+        "Z": 0
+      },
+      "probe_sphere_radius_mm": 45.0
+    },
+    "5_com_aligned_grasp_lift_shake": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Gripper pads auto-scale to object size & CoM height. Inspect grasp_retained, lift_slip_mm, and shake_slip_mm in context.",
+      "grasp_axis": "X",
+      "grasp_span_cm": 70.29,
+      "exceeds_standard_16cm_gripper": true,
+      "hoist_height_cm": 125.11,
+      "lift_slip_mm": 74.06,
+      "shake_slip_mm": -0.58,
+      "grasp_retained": true
+    },
+    "6_articulation_sweep_and_polarity": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "If articulated joints exist, check closes_at_limit vs opens_at_limit polarity, verify minimal degrees of freedom (no uncoupled floppy pivot links), verify internal_contacts_at_limits do not block motion, and verify position-holding joints (height slides, friction hinges) satisfy frictionloss > gravity_load_at_mid so they do not sag under gravity.",
+      "num_articulated_joints": 19,
+      "joints": [
+        {
+          "joint_id": 0,
+          "joint_name": "neck_pitch",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 3,
+          "range": [
+            -0.5236,
+            0.8727
+          ],
+          "closes_at_limit": "rmax (+0.873)",
+          "opens_at_limit": "rmin (-0.524)",
+          "link_sep_at_rmin_cm": 84.62,
+          "link_sep_at_rmax_cm": 83.28,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 1.098,
+          "frictionloss": 15.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.03,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 1,
+          "joint_name": "shoulder_pitch_l",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 4,
+          "range": [
+            -2.618,
+            0.7854
+          ],
+          "closes_at_limit": "rmax (+0.785)",
+          "opens_at_limit": "rmin (-2.618)",
+          "link_sep_at_rmin_cm": 68.12,
+          "link_sep_at_rmax_cm": 58.78,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 6.387,
+          "frictionloss": 16.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.11,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 2,
+          "joint_name": "shoulder_abduct_l",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 4,
+          "range": [
+            -0.3491,
+            1.5708
+          ],
+          "closes_at_limit": "rmin (-0.349)",
+          "opens_at_limit": "rmax (+1.571)",
+          "link_sep_at_rmin_cm": 54.73,
+          "link_sep_at_rmax_cm": 68.55,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 8.818,
+          "frictionloss": 16.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.16,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 3,
+          "joint_name": "elbow_flex_l",
+          "type": "hinge",
+          "parent_body_id": 4,
+          "child_body_id": 5,
+          "range": [
+            -2.3562,
+            0.0873
+          ],
+          "closes_at_limit": "rmax (+0.087)",
+          "opens_at_limit": "rmin (-2.356)",
+          "link_sep_at_rmin_cm": 64.39,
+          "link_sep_at_rmax_cm": 56.91,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 2.076,
+          "frictionloss": 6.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.17,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 4,
+          "joint_name": "shoulder_pitch_r",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 7,
+          "range": [
+            -2.618,
+            0.7854
+          ],
+          "closes_at_limit": "rmax (+0.785)",
+          "opens_at_limit": "rmin (-2.618)",
+          "link_sep_at_rmin_cm": 69.14,
+          "link_sep_at_rmax_cm": 59.34,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 6.363,
+          "frictionloss": 16.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.11,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 5,
+          "joint_name": "shoulder_abduct_r",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 7,
+          "range": [
+            -0.3491,
+            1.5708
+          ],
+          "closes_at_limit": "rmin (-0.349)",
+          "opens_at_limit": "rmax (+1.571)",
+          "link_sep_at_rmin_cm": 55.18,
+          "link_sep_at_rmax_cm": 69.59,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 8.754,
+          "frictionloss": 16.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.16,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 6,
+          "joint_name": "elbow_flex_r",
+          "type": "hinge",
+          "parent_body_id": 7,
+          "child_body_id": 8,
+          "range": [
+            -2.3562,
+            0.0873
+          ],
+          "closes_at_limit": "rmax (+0.087)",
+          "opens_at_limit": "rmin (-2.356)",
+          "link_sep_at_rmin_cm": 62.09,
+          "link_sep_at_rmax_cm": 54.92,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 2.058,
+          "frictionloss": 6.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.17,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 7,
+          "joint_name": "hip_pitch_l",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 10,
+          "range": [
+            -1.9199,
+            0.4363
+          ],
+          "closes_at_limit": "rmax (+0.436)",
+          "opens_at_limit": "rmin (-1.920)",
+          "link_sep_at_rmin_cm": 31.48,
+          "link_sep_at_rmax_cm": 24.52,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 39.375,
+          "frictionloss": 120.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.11,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 8,
+          "joint_name": "knee_pitch_l",
+          "type": "hinge",
+          "parent_body_id": 10,
+          "child_body_id": 11,
+          "range": [
+            -0.0873,
+            2.0944
+          ],
+          "closes_at_limit": "rmax (+2.094)",
+          "opens_at_limit": "rmin (-0.087)",
+          "link_sep_at_rmin_cm": 66.9,
+          "link_sep_at_rmax_cm": 42.18,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 9.788,
+          "frictionloss": 45.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.19,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 9,
+          "joint_name": "ankle_pitch_l",
+          "type": "hinge",
+          "parent_body_id": 11,
+          "child_body_id": 12,
+          "range": [
+            -0.4363,
+            0.6981
+          ],
+          "closes_at_limit": "rmax (+0.698)",
+          "opens_at_limit": "rmin (-0.436)",
+          "link_sep_at_rmin_cm": 89.61,
+          "link_sep_at_rmax_cm": 89.42,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.094,
+          "frictionloss": 35.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.01,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 10,
+          "joint_name": "hip_pitch_r",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 13,
+          "range": [
+            -1.9199,
+            0.4363
+          ],
+          "closes_at_limit": "rmax (+0.436)",
+          "opens_at_limit": "rmin (-1.920)",
+          "link_sep_at_rmin_cm": 32.26,
+          "link_sep_at_rmax_cm": 25.52,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 39.379,
+          "frictionloss": 120.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.11,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 11,
+          "joint_name": "knee_pitch_r",
+          "type": "hinge",
+          "parent_body_id": 13,
+          "child_body_id": 14,
+          "range": [
+            -0.0873,
+            2.0944
+          ],
+          "closes_at_limit": "rmax (+2.094)",
+          "opens_at_limit": "rmin (-0.087)",
+          "link_sep_at_rmin_cm": 67.38,
+          "link_sep_at_rmax_cm": 42.95,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 9.788,
+          "frictionloss": 45.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.19,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 12,
+          "joint_name": "ankle_pitch_r",
+          "type": "hinge",
+          "parent_body_id": 14,
+          "child_body_id": 15,
+          "range": [
+            -0.4363,
+            0.6981
+          ],
+          "closes_at_limit": "rmax (+0.698)",
+          "opens_at_limit": "rmin (-0.436)",
+          "link_sep_at_rmin_cm": 90.0,
+          "link_sep_at_rmax_cm": 89.81,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.094,
+          "frictionloss": 35.0,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.01,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 13,
+          "joint_name": "elevon_left_hinge",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 16,
+          "range": [
+            -0.4363,
+            0.4363
+          ],
+          "closes_at_limit": "rmax (+0.436)",
+          "opens_at_limit": "rmin (-0.436)",
+          "link_sep_at_rmin_cm": 148.82,
+          "link_sep_at_rmax_cm": 148.57,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.001,
+          "frictionloss": 0.35,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 14,
+          "joint_name": "elevon_right_hinge",
+          "type": "hinge",
+          "parent_body_id": 1,
+          "child_body_id": 17,
+          "range": [
+            -0.4363,
+            0.4363
+          ],
+          "closes_at_limit": "rmax (+0.436)",
+          "opens_at_limit": "rmin (-0.436)",
+          "link_sep_at_rmin_cm": 150.02,
+          "link_sep_at_rmax_cm": 149.76,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.001,
+          "frictionloss": 0.35,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 15,
+          "joint_name": "tvc_pitch_dorsal_left",
+          "type": "hinge",
+          "parent_body_id": 18,
+          "child_body_id": 19,
+          "range": [
+            -0.6109,
+            0.6109
+          ],
+          "closes_at_limit": "rmin (-0.611)",
+          "opens_at_limit": "rmax (+0.611)",
+          "link_sep_at_rmin_cm": 40.88,
+          "link_sep_at_rmax_cm": 40.91,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.062,
+          "frictionloss": 0.5,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.05,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 16,
+          "joint_name": "tvc_yaw_dorsal_left",
+          "type": "hinge",
+          "parent_body_id": 18,
+          "child_body_id": 19,
+          "range": [
+            -0.2618,
+            0.2618
+          ],
+          "closes_at_limit": "rmax (+0.262)",
+          "opens_at_limit": "rmin (-0.262)",
+          "link_sep_at_rmin_cm": 41.91,
+          "link_sep_at_rmax_cm": 40.72,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.0,
+          "frictionloss": 0.5,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 17,
+          "joint_name": "tvc_pitch_dorsal_right",
+          "type": "hinge",
+          "parent_body_id": 20,
+          "child_body_id": 21,
+          "range": [
+            -0.6109,
+            0.6109
+          ],
+          "closes_at_limit": "rmin (-0.611)",
+          "opens_at_limit": "rmax (+0.611)",
+          "link_sep_at_rmin_cm": 41.69,
+          "link_sep_at_rmax_cm": 41.71,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.062,
+          "frictionloss": 0.5,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.05,
+          "holds_against_gravity": true
+        },
+        {
+          "joint_id": 18,
+          "joint_name": "tvc_yaw_dorsal_right",
+          "type": "hinge",
+          "parent_body_id": 20,
+          "child_body_id": 21,
+          "range": [
+            -0.2618,
+            0.2618
+          ],
+          "closes_at_limit": "rmin (-0.262)",
+          "opens_at_limit": "rmax (+0.262)",
+          "link_sep_at_rmin_cm": 41.49,
+          "link_sep_at_rmax_cm": 42.72,
+          "internal_contacts_at_limits": [
+            0,
+            0
+          ],
+          "gravity_load_at_mid": 0.0,
+          "frictionloss": 0.5,
+          "stiffness": 0.0,
+          "mid_pose_gravity_drift_pct": 0.0,
+          "holds_against_gravity": true
+        }
+      ]
+    },
+    "7_cliff_ledge_overhang_slide": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Diagnostic telemetry: Flat-bottomed box-like objects tip near ~50% overhang; chamfered-base bottles may hook the pusher rim, and spheres/cylinders roll off early (~10%). Check com_local_m directly for horizontal CoM symmetry.",
+      "tip_overhang_pct": 13.0,
+      "expected_com_overhang_pct": 43.3
+    },
+    "8_twin_self_stack_and_nudge": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "Flat-topped objects (boxes, closed lunchboxes, coasters, books) should stack stably; curved/spherical/open-topped objects naturally roll or nest off each other.",
+      "stacked_stably_static": true,
+      "retained_after_table_nudge": false,
+      "vertical_separation_ratio_z_over_sz": 0.734
+    },
+    "9_pendulum_impact_and_sites": {
+      "status": "INFO",
+      "issues": [],
+      "agent_note": "Striker mass scales with object hull volume (0.5 g/cm3 * V_hull) and strike speed scales with sqrt(g * L), exposing 10x mass/density outliers. Also verifies <site> groups (group=4) and Z-heights.",
+      "striker_mass_g": 173601.3,
+      "striker_speed_m_s": 2.5,
+      "peak_object_vx_m_s": 3.104,
+      "inelastic_ref_vx_m_s": 1.514,
+      "post_impact_slide_cm": 29.53,
+      "num_sites": 7,
+      "sites": [
+        {
+          "site_name": "imu",
+          "group": 4,
+          "pos_m": [
+            -0.16,
+            0.0,
+            1.3
+          ],
+          "height_above_col_surface_mm": 198.75
+        },
+        {
+          "site_name": "wing_aero_ref",
+          "group": 4,
+          "pos_m": [
+            -0.22,
+            0.0,
+            0.9336
+          ],
+          "height_above_col_surface_mm": 105.13
+        },
+        {
+          "site_name": "zipline_hook",
+          "group": 4,
+          "pos_m": [
+            -0.19,
+            0.0,
+            1.615
+          ],
+          "height_above_col_surface_mm": -24.93
+        },
+        {
+          "site_name": "foot_sole_left",
+          "group": 4,
+          "pos_m": [
+            -0.005,
+            0.2523,
+            -0.0
+          ],
+          "height_above_col_surface_mm": -32.0
+        },
+        {
+          "site_name": "foot_sole_right",
+          "group": 4,
+          "pos_m": [
+            -0.005,
+            -0.2523,
+            -0.0
+          ],
+          "height_above_col_surface_mm": -32.0
+        },
+        {
+          "site_name": "nozzle_left",
+          "group": 4,
+          "pos_m": [
+            -0.2569,
+            0.24,
+            0.536
+          ],
+          "height_above_col_surface_mm": -0.0
+        },
+        {
+          "site_name": "nozzle_right",
+          "group": 4,
+          "pos_m": [
+            -0.2569,
+            -0.24,
+            0.536
+          ],
+          "height_above_col_surface_mm": -0.0
+        }
+      ]
+    },
+    "10_high_speed_thin_slab_drop": {
+      "status": "PASS",
+      "issues": [],
+      "agent_note": "Drops from 6x object max_dim onto a thin slab (20% of object min_dim) to test scale-invariant tunneling, contact penetration, and bounce ratio.",
+      "drop_height_cm": 250.0,
+      "slab_thickness_mm": 35.0,
+      "tunneled_through_thin_slab": false,
+      "max_penetration_mm": 9.38,
+      "resting_penetration_mm": 0.0,
+      "rebound_height_cm": 0.36,
+      "bounce_ratio": 0.001
+    }
+  }
+}

@@ -195,3 +195,19 @@ public/vendor/fonts/*.css text eol=lf
 public/vendor/fonts/*.ttf binary
 public/vendor/fonts/*-OFL.txt text eol=crlf
 native/flight/harpy_rig.gd text eol=lf
+# Pinned Harpie Vaderland assets, media and evidence
+assets/derived/harpie_vaderland/** -text
+assets/derived/harpie_vaderland.blend binary
+assets/derived/harpie_vaderland.glb binary
+assets/derived/harpie-vaderland-SHA256.txt text eol=lf
+inputs/harpie_pinned_model.json text eol=lf
+docs/harpie/*.md text eol=lf
+docs/harpie/media/*.mp4 binary
+docs/harpie/media/*.png binary
+docs/harpie/media/*.jpg binary
+evidence/harpie/*.json -text
+src/harpie_study/pinned_model.py text eol=lf
+tools/harpie/blender_vaderland/*.py text eol=lf
+tools/harpie/city_flight_studio/*.py text eol=lf
+tools/harpie/foot_rotation_diagnostic/**/*.py text eol=lf
+tests/test_harpie_vaderland_pinned.py text eol=lf

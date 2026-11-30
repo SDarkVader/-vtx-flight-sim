@@ -1,0 +1,592 @@
+{
+  "schema": 1,
+  "revision_id": "harpie-vaderland-r1-20261130",
+  "pinned_variant": "harpie_vaderland",
+  "branch": "Harpie",
+  "parent_commit": "8d04aa11346af4c8400b67574584490e479e4146",
+  "retained_historical_models": [
+    "assets/derived/harpie_mk2/model.xml",
+    "harpy-01-cirque-experimental"
+  ],
+  "model_xml_path": "assets/derived/harpie_vaderland/model.xml",
+  "model_xml_sha256": "d473d8798ab52fc5a066864d022bab11ec46a322c574feb7dccb3c92e9d1f69f",
+  "blend_path": "assets/derived/harpie_vaderland.blend",
+  "blend_sha256": "f71a4628215c406dac65db817b321569087b330ca0758c6833f02ff62dbc2662",
+  "glb_path": "assets/derived/harpie_vaderland.glb",
+  "glb_sha256": "918dd1cd4749ad04f110c8f2a6bdc6b929a29ca4799881759eb28bf924166917",
+  "physics_invariants": {
+    "total_mass_kg": 113.0,
+    "bodies": 21,
+    "internal_joints": 19,
+    "actuators": 19,
+    "visual_geoms": 55,
+    "collision_geoms": 33,
+    "semantic_sites": 7,
+    "wingspan_m": 3.6,
+    "stature_m": 1.85
+  },
+  "glb_invariants": {
+    "nodes": 76,
+    "primitives": 55,
+    "materials": 8,
+    "textures": 26
+  },
+  "artifacts": [
+    {
+      "path": "assets/derived/harpie_vaderland/model.xml",
+      "sha256": "d473d8798ab52fc5a066864d022bab11ec46a322c574feb7dccb3c92e9d1f69f"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland.blend",
+      "sha256": "f71a4628215c406dac65db817b321569087b330ca0758c6833f02ff62dbc2662"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland.glb",
+      "sha256": "918dd1cd4749ad04f110c8f2a6bdc6b929a29ca4799881759eb28bf924166917"
+    },
+    {
+      "path": "docs/harpie/media/harpie_vaderland_turntable.mp4",
+      "sha256": "da952724e6532caddbd8b2facd9f9fcb3241c4ccb951a5bb06888dcb5e3cc25b"
+    },
+    {
+      "path": "docs/harpie/media/harpie_vaderland_turntable_keyframes.png",
+      "sha256": "9832631281f450bff7c47e30324973c0fdf484c7f1a8581045026b7040c82bcc"
+    },
+    {
+      "path": "docs/harpie/media/harpie_city_flight_showcase.mp4",
+      "sha256": "ed0cec6c415b724d6ac8970b79fda481a4ab5cf167d2d584bae471a0cf45ded8"
+    },
+    {
+      "path": "docs/harpie/media/harpie_city_flight_keyframes.png",
+      "sha256": "a64a5a94e6ed4b17137cf298476e7dddbddb9a68f2cd133e67c7be0da147e895"
+    },
+    {
+      "path": "docs/harpie/media/six_view_inspection_sheet.jpg",
+      "sha256": "c8e29ae150cf2db8231661dbbef292751dc7a18c8764d6aa2d3a9737023363de"
+    },
+    {
+      "path": "docs/harpie/media/render_details_grid.jpg",
+      "sha256": "870efb77cb2dd05200af78fb99a1bc8e4b56015aabacfc6425665fd20297cf55"
+    },
+    {
+      "path": "docs/harpie/media/ref_vs_filament_comparison.jpg",
+      "sha256": "1850258939f503531a0b3ef2c21c8071cd1544b3ab933bc70680148eb1d67fca"
+    },
+    {
+      "path": "docs/harpie/media/wireframe_and_uv_sheet.jpg",
+      "sha256": "e1f7602f61c17dedc50e70a199eedde48b05b4d309356b8ec326f3c75f296cd4"
+    },
+    {
+      "path": "docs/harpie/media/blender_diag_sheet.jpg",
+      "sha256": "fef542df209e38403212fc90a5bd93c5db696874213969d6fdfe913f2de10804"
+    },
+    {
+      "path": "docs/harpie/media/harpie_vaderland_scenarios.png",
+      "sha256": "9360dbbb70618cdabeccefadabdca689f8424f9656753c2384256b92d63bc3e4"
+    },
+    {
+      "path": "evidence/harpie/harpie_vaderland_scenarios.json",
+      "sha256": "9878edbbc203edc3bdff1c2bceec4feca676ae731ac49b27c85e4de807cbdf5d"
+    },
+    {
+      "path": "evidence/harpie/harpie_vaderland_verify_summary.json",
+      "sha256": "4312d1c1afaa878cbca5aa950bf5d55ff459005a909e57f9ec18fd877eb75808"
+    },
+    {
+      "path": "evidence/harpie/harpie_vaderland_build_manifest.json",
+      "sha256": "de3ce43d4d4f8abdd6a3e05cdf6c9b581c8ae87843f02656e46e6e068005be7b"
+    },
+    {
+      "path": "evidence/harpie/harpie_vaderland_tex_manifest.json",
+      "sha256": "4c930521b5182bb8cde7b8dd6005296d0a4a55212502ead52f3fd28e39b79ba9"
+    },
+    {
+      "path": "evidence/harpie/foot_rotation_mujoco_physics_report.json",
+      "sha256": "bfc407235fd9eb1ef34de53690bbc4f84f4bc6d429c9e972c6e034de72641882"
+    },
+    {
+      "path": "evidence/harpie/foot_rotation_glb_and_clients_trace.json",
+      "sha256": "424f5c014958e0de3a11079054471074568d28f34bcbb6908cebd186fc1dba04"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/dorsal_spine_col.obj",
+      "sha256": "7caea8c6f3fbb274b662de508ee5118cc82db28d5de44ec1797f04c0628d27a3"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/elevon_left_col.obj",
+      "sha256": "defed1bef836cae0fbd9582fe1117f98daebbfde0a4f54c6b013fdc131112df3"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/elevon_left_vis.obj",
+      "sha256": "2f245f853d9e2563783c25f12292a9c2faa6f3e15852c34e1279d036b8f7f45e"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/elevon_right_col.obj",
+      "sha256": "8c779eb97ccee4f044862b40ab306af79c71dad5a379b3bd8089de027ada8254"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/elevon_right_vis.obj",
+      "sha256": "4f4e56e88e5c94bb6ae5a42ac8fac91fe739e32d92f5533d630fa7e76d70bf98"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/foot_l_carbon_vis.obj",
+      "sha256": "b10b2643c24d12151aea2e3e2f585ee8d379233572dd806db3dab33bbf9d5b65"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/foot_l_suit_vis.obj",
+      "sha256": "22770c3ba8816bd8c6b687c1d5e7010bbaea222dfad85f8bbd794c4c857a236f"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/foot_l_upper_col.obj",
+      "sha256": "02dadfa8e5ab07b6c6e1dc2f00fad37c7c5fb8d31ce21fca5548fcb7e08418f1"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/foot_r_carbon_vis.obj",
+      "sha256": "919f30a9da79b99a1c6ee8aa264d14bcf0fcc844df43d39779ee511a9ad14677"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/foot_r_suit_vis.obj",
+      "sha256": "5db1282a3286d46a84c7a5b247d170cd3b2d0c95803c145e344df9af032ab61c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/foot_r_upper_col.obj",
+      "sha256": "d941378e7cb7948f8772427798244b0a444f9e77d84d23d4d57dc10f1991b12f"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/forearm_l_carbon_vis.obj",
+      "sha256": "ccb0bbd2a6ddd059faec4b195519ea2e0f55b677cf11f7ae8df5c337614c9214"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/forearm_l_col.obj",
+      "sha256": "2bc26517dfa647f086321b765668202c93a884b0ac906369dd3200a7f8dd6879"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/forearm_l_suit_vis.obj",
+      "sha256": "41b7ee1ea3e76debe00eeb39a8ae9448a1c3c0e84d646dd1599388370a283cea"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/forearm_r_carbon_vis.obj",
+      "sha256": "280b305f3bc1c5f604f5fa2a33bab978b928c1b96663012015a811ade028f3e5"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/forearm_r_col.obj",
+      "sha256": "ad675778c326062351d9ad5290b77591106ef7162a796ab7d40256ea1fdcee4b"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/forearm_r_suit_vis.obj",
+      "sha256": "49813f17e5e611dc111582497b248870c3ae5df26451c662d1039e0dfa20864c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/fuel_tank_col.obj",
+      "sha256": "a6d628b64b43a5cd14543e08626caf3b6dadddedebedee8727c6543dad015cd0"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/fuel_tank_vis.obj",
+      "sha256": "7f090b74d8a9094207bd4e9d5924de084c621fdc5340addb643a00378118e3be"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/hand_l_carbon_vis.obj",
+      "sha256": "e48ac6c8262fe649c66a76ad8ef75261b2636e274f92ac28706de42baf802778"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/hand_l_col.obj",
+      "sha256": "ddc5de23d2e67b528f9e29e4bdefa2d66f08dd5a5a88d42b37ec20ac02b701f1"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/hand_r_carbon_vis.obj",
+      "sha256": "1f0f6c9353c5969487f1c22fdffadaefe3951554cac8110a3a6ea8a8084b9a9b"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/hand_r_col.obj",
+      "sha256": "11abed79536b99b00ff1f69ade19d7b881785a0d1ab5c1d6ea4a55d9235a6c75"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/head_neck_col.obj",
+      "sha256": "befb3526d251ef79930e929eef57442eedc8cd82383d70c362d78bbec6c7cbd7"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/helmet_carbon_vis.obj",
+      "sha256": "d6fded704d2c84e446b2bf8eed9741e9238182b445ee44d05284263028c7a287"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/helmet_metal_vis.obj",
+      "sha256": "c31603f9aaed81e1e73b9a3cfbda7d95d620576b32ae04bca568fef7fc40f120"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/helmet_shell_vis.obj",
+      "sha256": "2e59bdb958e9f38406e78d6df868d9ddd113bbf15e6ae5ce155db192323ecdac"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/helmet_visor_vis.obj",
+      "sha256": "e55da632c6b1bc10765bcef075d63ea44dbc53f6e1fedfed3c99156951ffdf72"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/nozzle_dorsal_left_col.obj",
+      "sha256": "0b5f30578540a8fe505217911f49fb71783f6e0650eaec7675c1604f0ff1a02e"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/nozzle_dorsal_left_vis.obj",
+      "sha256": "68216628f21c2580e375cc795fcd8450680da22d60e77e0b5cd232a0390189d8"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/nozzle_dorsal_right_col.obj",
+      "sha256": "ccc77ef10d307aa74ebeee7909823e2bcff32c07861797ec7a1fb5728079896c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/nozzle_dorsal_right_vis.obj",
+      "sha256": "9ae11c2adb040e05c0415b3750f19ec8708770628184e7498e7197d71560ebc9"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/pod_dorsal_left_carbon_vis.obj",
+      "sha256": "024a7d572bce98fba3865abf667830de0fb0fdeac3fb6b681d16307296aadaf2"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/pod_dorsal_left_col.obj",
+      "sha256": "7d5af3502204ef689d640707fe27eb429b192038d486195ebcb9347bf7bc085f"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/pod_dorsal_left_metal_vis.obj",
+      "sha256": "2f2ea6269fb08a1347590e5abd0c4caf51cf0cace045e568fe4abab2e2975879"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/pod_dorsal_right_carbon_vis.obj",
+      "sha256": "1a7156cf468446a796632b059a48d3b97b62b83f5f8a1632e5c38e81d285f927"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/pod_dorsal_right_col.obj",
+      "sha256": "9d0b6478a1b883c4d330d9d42e01c7948230f229e79c481e4083401ad37ecc9a"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/pod_dorsal_right_metal_vis.obj",
+      "sha256": "805a2e2e5a2902d6bff730baa8357b4a8a83524559cf00462dff7621c11d16c1"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_l_carbon_vis.obj",
+      "sha256": "fa8ae424ba3cf3c3d8ebd641a215aab4af17786df4efdc18ec2b6bc9c9b32888"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_l_col.obj",
+      "sha256": "aafd4d46257842799dd15399d2137265b7d30703a5fdd12c714df33da5cfd6ed"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_l_metal_vis.obj",
+      "sha256": "bb3e9ac26990a57c5faa4c2d3f1fe37face94f150c8e1e5ca60111efeffdb48c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_l_suit_vis.obj",
+      "sha256": "8d5a08192f4cff3392daac1e2b125c34d68afa5060c230a58261c19dc5981687"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_r_carbon_vis.obj",
+      "sha256": "836fffd635e6b184781481987de7913d526b574dd5ee0c1276aebc8dfc6dcd45"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_r_col.obj",
+      "sha256": "36d7be63ef832003613854cb6312266f0972ba93ab0cfc3f05291ece1f8c01ab"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_r_metal_vis.obj",
+      "sha256": "ad5c19adc47c38fdd62e87ee423bf1041f091f4bbbfa1cdd915e7b837bbc4005"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/shank_r_suit_vis.obj",
+      "sha256": "6d5cd01a8879cfb469772d09b07fe05eee01df19e2719211cf0c72f500eb2b2b"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_l_carbon_vis.obj",
+      "sha256": "d01959a8e3f75183c7052a949a440ad242f4da4992fb5c91e0e2237838363b57"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_l_col.obj",
+      "sha256": "5cbecd5c9b3cabe3a47ed5d7e1498fffa4b88bfd035febf23ea6e93c8a263dbd"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_l_metal_vis.obj",
+      "sha256": "22c4a8c2f23a780bfe4e35cc0382700978c75ca88d770cc1f8ef9f8fa1a447ef"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_l_suit_vis.obj",
+      "sha256": "7b1406a1e2b65b14204bd5ccc446f4a991dbc541dbe0936f2af5d42b6f20216a"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_r_carbon_vis.obj",
+      "sha256": "b6e8f21b51b75595e1c5e5266b2ae08cd665cac3543c977ab3f385ff4e24847b"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_r_col.obj",
+      "sha256": "0c5f1c3e5afb964ffd183377bccedb1620867916dc76dc4e16b35f22864857f9"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_r_metal_vis.obj",
+      "sha256": "7adc796ce50ae0a98a0e91eab30b145788de450d73f917bb8a336fe4a250865a"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/thigh_r_suit_vis.obj",
+      "sha256": "67154773e4b6d66b0597af597b7f4df5b99e3216976bb067159c42af278165c3"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/torso_amber_vis.obj",
+      "sha256": "c2c4e1bfdff04d3be591a6fc17edaacc40a79de902efd4bb44c56f0233173945"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/torso_carbon_vis.obj",
+      "sha256": "f865ec1955aa7cab174911c242236ad57a711f63635f26a47119b770f6c590b7"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/torso_chest_col.obj",
+      "sha256": "24029734276b7e3be43dedd746973d3ea935c0570a9cfc4ca942cd28dc9e106d"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/torso_cowl_vis.obj",
+      "sha256": "60b48048259ca636c846795c16b48b86cb688b4d252d77bc82dff2af80505566"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/torso_glow_vis.obj",
+      "sha256": "6cdc7258b8ccd49bf9a559570ae566d239b9da122d3033bfce4c27dfd220144f"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/torso_metal_vis.obj",
+      "sha256": "275c8708f159cbe40e5e083d7c347b79522865e2da457fad2f434bf99c45ab5f"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/torso_suit_vis.obj",
+      "sha256": "d857e06aadbe2237622d97310e1d53e0dbb49d2d0eead5877bb6c9ba4c37d5de"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_l_amber_vis.obj",
+      "sha256": "251d64b032cd7b32c687f38d29ec674d39ba8783412c8ef26731775b654669f9"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_l_carbon_vis.obj",
+      "sha256": "f8696a5c5c6dc83499ee1b900c0d390e9798cfba7c6840adc0e926657765dc75"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_l_col.obj",
+      "sha256": "96535005c9634486fb2a322246d8afd6b3f84dad0f5ce96676f2d61703df1b43"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_l_suit_vis.obj",
+      "sha256": "feee844d706c8cfb51aebead050947160fde0f118c09add82d6a920a83b24dc0"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_r_amber_vis.obj",
+      "sha256": "730b2c50ccfd75a0ffd0aafcc6422d3e92a00203a52ba438ba5114aa9e153edd"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_r_carbon_vis.obj",
+      "sha256": "45910f4c8d3a7ab5afddcaee6ec71fff83fb126b839cb2f28bf3908b9c56d17c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_r_col.obj",
+      "sha256": "76d1ac0b60171600431138312286bb8de984c51430aa1a64bd7e8669000b4ab8"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/upper_arm_r_suit_vis.obj",
+      "sha256": "01c5d51f924c4bc93c97807ed393c2f85eea98fc8e1a42fdc28c853e7a2a6767"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_left_b0_col.obj",
+      "sha256": "a9175fa05ffa5bfc31a81c76f6a6d165ff96347a68b60cd6c7447e1095d80f15"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_left_b1_col.obj",
+      "sha256": "c8e71bbc74b27ece0fdaf4fb5ecfcc739e22e707368eae9348bbb5cccd2208c9"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_left_b2_col.obj",
+      "sha256": "09af8e7dd351f21d87b7a67d615b3753571a39042c222967405ce06dd62ae2a1"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_left_carbon_vis.obj",
+      "sha256": "49e6b441bcdfbcd611125863cd44f11c25a4093298b5af3e312f620af886cfa8"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_left_composite_vis.obj",
+      "sha256": "ab5079294a6b1dde69ea4085645da8c012f9eef1bdce5745e819f61fb09da5b3"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_left_glow_vis.obj",
+      "sha256": "15619de611143eb39b815a9ddf37404dc59204435d5c842fa0f5d9e9401f34a4"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_right_b0_col.obj",
+      "sha256": "7053b07450f34393421f3dacea362e251fa5aa35422e518d944a98d9f2f68b56"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_right_b1_col.obj",
+      "sha256": "6eeffcd125eaca1be2d45fe01b4c2107cc6341f61ddbd1dd9dfb4ce758d9970a"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_right_b2_col.obj",
+      "sha256": "2bf52f52bb2c33584f4a95a33060ea964fafe86efe4219aa2c2291113abf997c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_right_carbon_vis.obj",
+      "sha256": "0f1aac450ac2ce646a6b2d77979a50b5cb861f2a022c920ca32889a5fe4bd3f2"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_right_composite_vis.obj",
+      "sha256": "45af9d470c5bc1e6b9682533abeefb6a04bfedaa98c2a11dbe7abef773401960"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wing_right_glow_vis.obj",
+      "sha256": "84c6874d5137eceaf3c7df8c8f44138a6ac8ecac705650c5a0e4013b65bc502d"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/winglet_left_col.obj",
+      "sha256": "ea9d4f06241eb3806a3e136ee8367c66fb63a1d00b7d5280dab50b94ad63602d"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/winglet_right_col.obj",
+      "sha256": "d18149459d3bd497a699ae8a795d0b0184e1a899688d537a4fc07673d9779275"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wrist_controller_amber_vis.obj",
+      "sha256": "97c6a432464455d52f477b6997a206a5bab52aaaeb43aa2a42668c0ac51c631a"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/wrist_controller_glow_vis.obj",
+      "sha256": "a0f3cd446af3941ae71c898f9d9ed172447fa3279d039b63e8a67809783773a5"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/meshes/zipline_hook_col.obj",
+      "sha256": "c0d0316625c2e8cadff6df8218961594736af91cd7110a0e9e0ba095829bb62c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/amber_basecolor.png",
+      "sha256": "39a9aab6b7543702fc904624d0b252532fd72cb2980e2674cee236b5cd8c0101"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/amber_metallic.png",
+      "sha256": "7ec62832894e89d206c50f6f36b62f45f0003220a245c00c72971a1394c628d3"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/amber_normal.png",
+      "sha256": "42b386656ab6bc9b02ce05724a546c15761802e48cd3a717a9fff4ff4e9116be"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/amber_roughness.png",
+      "sha256": "9d5dd68dd332eb7f3bdae2363da34d4faf933743a453ae515b3c91c7f604af9e"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/carbon_basecolor.png",
+      "sha256": "ab9fada066293d8f8d28a73a80ba9ea55d4bb79f8c0bf4febb9fe2a3f9b6e615"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/carbon_metallic.png",
+      "sha256": "1a8ff2e950608b6c7efe17215bfc7081b7c3d9fb0ea5059a041644b627c63cff"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/carbon_normal.png",
+      "sha256": "c08773bbeb4890915095fa4dca0e06a8167ae55e93e68442b909f729c37710f1"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/carbon_roughness.png",
+      "sha256": "beeaaf2cf64ec450cb0e2e512e86cdb7c899f44c8f3d5b447e136d63b71ec9f8"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/glow_basecolor.png",
+      "sha256": "797007832eeadebe3d7b003ce800afd683eb0c0b28291c3407892f4d3fc669c7"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/glow_emissive.png",
+      "sha256": "797007832eeadebe3d7b003ce800afd683eb0c0b28291c3407892f4d3fc669c7"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/glow_metallic.png",
+      "sha256": "ceedca30088c0bc53f135c878d2b7b2f864e104ce93d8714ce254bda33e2e41b"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/glow_normal.png",
+      "sha256": "71d432413a10aab25e5dee0aa377a1ca29dddef8eb2e30584135268d218c9d96"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/glow_roughness.png",
+      "sha256": "50c445e830583173380ce6b1e489c0ea0de19ce083ccee0c6d963c1b7591a136"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/metal_basecolor.png",
+      "sha256": "33616b5c9f829d995de82f0d433e389f62e9036493aa293a2cebc08e56f1ab88"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/metal_metallic.png",
+      "sha256": "b9acb79f629f219068f486703355345ea2425beff49a173354929adeedf32566"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/metal_normal.png",
+      "sha256": "0bb49a749455be32f13fe626b810ff0c6876447c74ae8eddaca54a5b0434b7ef"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/metal_roughness.png",
+      "sha256": "b3a780d1393d178ed44a691a2da0a6612c36a07a4cecd55d4b11c145d7361c07"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/nozzle_basecolor.png",
+      "sha256": "6d307c0dc14168e1b6f7eedfdf181ca90bdbebfb7247b0b9bf44ec5ee6de7ef4"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/nozzle_emissive.png",
+      "sha256": "d355346c80f271127ee6fd7a2e42fb39489d41e722865e0d83daed8241885144"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/nozzle_metallic.png",
+      "sha256": "c53db347fcba9e50ccc55d7264089a6ebbdbf072289f6adb44b7867b80fa5d17"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/nozzle_normal.png",
+      "sha256": "f86c8bc65369d8aa0c3b5fcb37f3aa60215b2a5f0970c1d697c280f101f72003"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/nozzle_roughness.png",
+      "sha256": "9217f0b093ccf0300fe212e9969f4658e40b56c3a46e9e5926916c88e437896c"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/suit_basecolor.png",
+      "sha256": "8d71dee0b773df109dcd2f6d268df8f062960337928d241264df5e45502bea57"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/suit_metallic.png",
+      "sha256": "7b9b554822048e020171de605ba5ee9bd6f17b7d027f63daff2cdca5683ddee5"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/suit_normal.png",
+      "sha256": "803c243e79869885c1ff2ad01d8b5f5194dce8c9fdb0e4c8867cccd9668c556f"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/suit_roughness.png",
+      "sha256": "b6496b7253462eed6071afaaee333ebbde06414d552b8e11a7e8659984a665ce"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/visor_basecolor.png",
+      "sha256": "a490592a68e5882dc648e47159a693f2d6fc3f6336559d6e8d03c075a12881f7"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/visor_metallic.png",
+      "sha256": "3a1521428dab09c1515ab15eaee8b1677a23e5dca037a682de9b2db97614c3fc"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/visor_normal.png",
+      "sha256": "71d432413a10aab25e5dee0aa377a1ca29dddef8eb2e30584135268d218c9d96"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/visor_roughness.png",
+      "sha256": "984d41dedcdea4f757c7bdb6928357ac462c601dc970578fdbd909ca706f39b9"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/wing_basecolor.png",
+      "sha256": "2ec147e28fcdf6088422030129e2453ebb6ea160462e526739b83dd2d9ba2878"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/wing_metallic.png",
+      "sha256": "4c942a3fdb78a85c038958c4f56d401b900453f2f2bdd40abb5461b6a647dfce"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/wing_normal.png",
+      "sha256": "44a8bf29c16a32acc65e3f2237eeaf6922d16263bde839d8e160fb120bda1b52"
+    },
+    {
+      "path": "assets/derived/harpie_vaderland/textures/wing_roughness.png",
+      "sha256": "ef5fc68b6252c76317a62bf3ec947195f44435632ae4c34b1691ec0a9538a521"
+    }
+  ]
+}

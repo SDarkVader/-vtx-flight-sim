@@ -29,6 +29,16 @@ from .environment import (
     verify_mujoco_environment,
 )
 from .flight_controller import HarpieFlightController
+from .pinned_model import (
+    PINNED_HARPIE_REVISION,
+    PINNED_HARPIE_VARIANT,
+    load_pinned_harpie_spec,
+    pinned_harpie_blend_path,
+    pinned_harpie_glb_path,
+    pinned_harpie_manifest,
+    pinned_harpie_xml_path,
+    verify_pinned_harpie_identity,
+)
 from .simulator import HarpieMuJoCoSimulator, SensorConfig, SimulationResult, hg4930_realistic_sensor_config
 from .spec_builder import build_harpie_asset_spec, build_harpie_scene_spec, harpie_root_body_name
 
@@ -38,6 +48,8 @@ __all__ = [
     "HUMAN_SEGMENTS_85KG",
     "IMU_CATALOG",
     "MATERIALS",
+    "PINNED_HARPIE_REVISION",
+    "PINNED_HARPIE_VARIANT",
     "PROPULSION_CATALOG",
     "HarpieFlightController",
     "HarpieMuJoCoSimulator",
@@ -57,9 +69,15 @@ __all__ = [
     "hg4930_realistic_sensor_config",
     "isa_atmosphere",
     "lamb_apparent_mass_factors",
+    "load_pinned_harpie_spec",
     "munk_pitching_moment_nm",
     "northwest_cirque_environment",
+    "pinned_harpie_blend_path",
+    "pinned_harpie_glb_path",
+    "pinned_harpie_manifest",
+    "pinned_harpie_xml_path",
     "synthetic_cirque_environment",
     "operator_standing_cg_cb_inertia",
     "verify_mujoco_environment",
+    "verify_pinned_harpie_identity",
 ]
