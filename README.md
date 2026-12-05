@@ -1,62 +1,39 @@
-# Vaderland
+# VTX · Vaderland
 
-**Build the machine. Train the pilot. Challenge the physics.**
+**Flying cars. Big loops. Questionable landing decisions.**
 
-Vaderland is the evolving world of **VTX · Vader’s Taxis** — a physics-driven playground for experimental aircraft, cars and watercraft. Fly from the airfield to the city, drive from the hills to the marina, or put a machine through a timed trial. Take the controls yourself, or hand them to an AI pilot.
+Take a Phantom off the runway, skim the towers of Meridian, or see if you can make it round the Cathedral without the replay becoming an incident report. Swap the flying car for a Ricochet and take the rapids instead. **Vaderland is a playground.** The machines, the terrain and the physics get a vote in what happens next.
 
-It began with a conversation about a flying car. Selected 2D concept art became the Argon R6 through engineering calculations and simulation. The Phantom and Ricochet followed the same path from concept to physics-driven vehicles.
+[![Phantom A10-D flying over Meridian at dusk, captured in Vaderland 32](docs/readme-images/vaderland/meridian-v32.jpg)](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight)
 
-**AI piloting is part of the experiment, not a scripted demonstration.** AI models have already flown VTX vehicles using limited pilot-facing observations, conversational instructions and live control decisions. Dedicated AI-only time trials are planned.
+[Open the browser cockpit](https://vtx-flight-sim.vercel.app/) · [Watch the Phantom flight](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight) · [See the world showcase](docs/VADERLAND_MEDIA.md#world-showcase)
 
-[![The Phantom A10-D above the lit towers of Meridian at dusk](docs/readme-images/vaderland/meridian-v32.jpg)](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight)
+## Pick your trouble
 
-*Phantom A10-D on the northwest approach to Meridian. Captured in Vaderland 32 using a retained manual flight.*
-
-[Watch the A10-D flight](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight) · [World showcase](docs/VADERLAND_MEDIA.md#world-showcase) · [Vaderland 32 field report](docs/VADERLAND_32_VERIFICATION.md) · [Open the browser cockpit](https://vtx-flight-sim.vercel.app/)
-
-The latest flight reel follows a manual A10-D sortie from vertical departure to a failed hover and terrain impact. The world showcase also features the R6 Argon and Ricochet. Both use recorded simulation movement and outcomes, with edited camera angles and cuts.
-
-## Build, pilot, experiment
-
-Vehicle creation is being developed in difficulty tiers: start with known components, customise chassis and controls, or go full engineer with a design of your own. The same physics applies at every tier. If a machine can't generate the lift, thrust or traction it needs, the simulator won't pretend otherwise.
-
-Talk to your AI pilot, learn from its decisions and fly alongside it. The tiered vehicle creator and AI-only competitions are development goals; the vehicles, routes and tests available today are described below.
-
-## Explore the world
-
-| Area | What to try |
+| | |
 | --- | --- |
-| **Meridian Airfield and Arrivals** | Depart from Runway 08/26 or practise vertical approaches. The Arrivals apron hosts the Argon transport footage in the showcase. |
-| **Meridian City** | Fly the High Line or try the tighter Parallax Thread. Crest Gardens and the illuminated skyline give pilots landmarks to navigate by. |
-| **Cathedral of Velocity** | Drive the tunnel and quarry routes or attempt a vertical loop. Two stock Phantom A10-C Grand Loop attempts ended in DNFs. |
-| **Lantern Sound** | Follow the Shore Link from Arrivals to Lantern Marina. Take a Ricochet out through the marked channels, race the eight-gate Islet Trial, or return to berth. |
+| **Fly a car.** Take the Phantom through Meridian’s High Line or squeeze through Parallax Thread. Bring the Argon in for a rooftop approach. | **Find a loop.** Head for the Cathedral of Velocity and try the quarry, tunnel and Grand Loop. Two recorded stock Phantom A10-C attempts ended in DNFs. |
+| **Take the water route.** Leave Lantern Marina, run the marked channels or race the Islet Trial. The Vaderland 33 test world adds white water, eddies and floating ramps. | **Hand over the controls.** Fly manually or test an AI pilot working from live observations and control inputs. The flights are not scripted. AI-only competitions are still a development goal. |
 
-Ray’s design rule is that the world rewards skill, exploration and experimentation. Each vehicle brings its own capabilities to a route. A sharp transition can defeat a fast car, a narrow pass can demand a smaller aircraft, and the replay keeps the result.
+## Out in Vaderland
 
-| **Lantern Marina and Shore Link** | **R6 Argon at Main Airport** |
-| --- | --- |
-| ![The winding Shore Link descends from the airfield to Lantern Marina and its docks](docs/readme-images/vaderland/lantern-marina-v32.jpg) | ![The Argon R6 on pad A, with four white rotor ducts around its dark canopy](docs/readme-images/r6-argon-pad-a.jpg) |
-
-## Builds and verification
-
-- **Main Airport and harbour** are the earlier prototype in the main checkout. Local builds offer the Phantom A10-C, Argon R6 and Ricochet through **Choose vehicle**. The selector also lists the experimental A10-D and historical variants.
-- **Vaderland 32** is the separate [environment source snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/codex/vaderland-v32) used for the published field check. The A10-D took off vertically, approached Meridian and eventually struck terrain. The Shore Link drive and Islet Trial also have recorded checks.
-- **Vaderland 33** is in [draft PR #70](https://github.com/SDarkVader/-vtx-flight-sim/pull/70) for testing. It is not on `main`.
-- **Frame pacing** is in [open PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67). Three short High-quality replay views went from roughly 18 FPS to 60 FPS on the test PC. The native simulation clock fell behind during the manual flight, and sustained real-time simulation remains to be verified.
-
-MuJoCo supplies the aircraft and contact dynamics. The browser draws the simulated state and provides cockpit, chase and map views. For the Phantom, the 400 Hz physics clock runs independently of video frame rate and telemetry delivery. Flight Records retains outcomes, including missed approaches, collisions and successful landings. The field report publishes selected findings. The primary flight telemetry, pilot inputs and crash recording stay on the test PC.
-
-## In development: Windows build, cockpit radio and vehicle sound
-
-None of this is part of the game yet. Each piece lives on its own branch.
-
-| Work | For | Where |
+| Meridian after dark | The Lantern Race | Falls Gorge |
 | --- | --- | --- |
-| **Native Windows prototype** of the Phantom A10-D, with a cockpit radio and song knob | PC game | [Branch](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125) · [adding the radio to a build](https://github.com/SDarkVader/-vtx-flight-sim/blob/claude/native-cockpit-radio-20261125/native/radio/README.md) |
-| **Browser cockpit radio** | Local development | [Branch](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125) |
-| **Sound Studio:** vehicle sound designs replayed against a recorded flight | Local development | [Tools and guide](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio) |
+| ![Vaderland 33: approach over the lit Meridian skyline](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/meridian-night-v33.jpg) | ![Vaderland 33: white water, rocks and ramps between two islands](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/lantern-race-v33.jpg) | ![Vaderland 33: waterfall descending into the gorge at dusk](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/falls-gorge-v33.jpg) |
 
-The radios play your own music; none is included. Details are in the [development log](docs/VADERLAND_DEVELOPMENT_LOG.md).
+*The hero is a retained Vaderland 32 manual flight. The gallery shows the Vaderland 33 test snapshot, not the default `main` checkout. Showcase cuts are edited; the vehicle motion and outcomes come from recorded runs.*
+
+## Where things stand
+
+| Build or workstream | What’s in it |
+| --- | --- |
+| **GitHub `main`** | The earlier Main Airport and harbour baseline. The local selector offers Phantom A10-C, Argon R6, Ricochet and experimental variants including A10-D. |
+| **Vaderland 32** | [Reviewed environment snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/codex/vaderland-v32) and [field report](docs/VADERLAND_32_VERIFICATION.md). Includes a manual A10-D sortie, Shore Link drive and Islet Trial evidence. |
+| **Vaderland 33** | [Pinned test snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/3603f1927568ebcbc236c328a292f8fb3ce150e9): Meridian rooftops, the Brake Line air course, Lantern Race, Falls Gorge and alpine routes. [PR #70](https://github.com/SDarkVader/-vtx-flight-sim/pull/70) closed without merging to `main`. |
+| **Harpie** | [Separate experimental model](https://github.com/SDarkVader/-vtx-flight-sim/blob/Harpie/inputs/harpie_pinned_model.json), pinned independently of the main vehicle selector. |
+| **Windows, cockpit audio and creator tools** | Separate development work. See the [native cockpit branch](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125), [browser radio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125) and [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio). A model running in MuJoCo and a native Windows renderer are not the same milestone. The tiered vehicle creator is still a development goal. |
+
+MuJoCo runs the vehicle and contact physics. The browser draws the state and provides cockpit, chase and map views. Flight Records keeps the good landings and the bad ones. [Frame-pacing PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67) reports roughly 60 FPS in three short offline replay views; that is not a sustained real-time flight result. The project started with flying-car concept art and grew into the Argon, Phantom and Ricochet. The [development log](docs/VADERLAND_DEVELOPMENT_LOG.md) has the longer story.
 
 ## Run VTX locally
 
