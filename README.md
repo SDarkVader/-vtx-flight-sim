@@ -8,6 +8,15 @@ Take a Phantom off the runway, skim the towers of Meridian, or see if you can ma
 
 [Open the browser cockpit](https://vtx-flight-sim.vercel.app/) · [Watch the Phantom flight](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight) · [See the world showcase](docs/VADERLAND_MEDIA.md#world-showcase)
 
+## Watch it move
+
+| Phantom A10-D · 49 seconds | Vaderland showcase · 96 seconds |
+| --- | --- |
+| [![Play the recorded Phantom flight](docs/readme-images/vaderland/a10d-manual-flight-poster.jpg)](docs/readme-images/vaderland/a10d-manual-flight-v32.mp4?raw=true) | [![Play the Vaderland showcase](docs/readme-images/vaderland/showcase-poster.jpg)](docs/readme-images/vaderland/vaderland-showcase.mp4?raw=true) |
+| A manual departure, approach and failed hover in Vaderland 32. | Argons on the apron, Phantoms over Meridian, Ricochets in the harbour, and the Grand Loop attempts that didn’t make it. |
+
+The posters open the existing 720p videos without another encode. [Playback and replay provenance](docs/VADERLAND_MEDIA.md).
+
 ## Pick your trouble
 
 | | |
@@ -34,6 +43,17 @@ Take a Phantom off the runway, skim the towers of Meridian, or see if you can ma
 | **Windows, cockpit audio and creator tools** | Separate development work. See the [native cockpit branch](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125), [browser radio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125) and [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio). A model running in MuJoCo and a native Windows renderer are not the same milestone. The tiered vehicle creator is still a development goal. |
 
 MuJoCo runs the vehicle and contact physics. The browser draws the state and provides cockpit, chase and map views. Flight Records keeps the good landings and the bad ones. [Frame-pacing PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67) reports roughly 60 FPS in three short offline replay views; that is not a sustained real-time flight result. The project started with flying-car concept art and grew into the Argon, Phantom and Ricochet. The [development log](docs/VADERLAND_DEVELOPMENT_LOG.md) has the longer story.
+
+## How the pieces fit
+
+**Choose a vehicle → take the controls → run the simulation → review what happened.**
+
+1. The launcher selects the vehicle and matching cockpit. Keep the exact model revision with the run so a Phantom result can’t be mistaken for an Argon or a different Phantom.
+2. A person drives or flies through the controls. In agent trials the pilot gets permitted observations and sends control inputs, not a prerecorded path.
+3. The simulation produces the movement and contact outcomes. The cockpit, chase camera and maps show that state; rendering speed isn’t the physics rate.
+4. Flight Records keeps the attempt. The finished films can change cameras and cut between moments, but the recorded outcomes stay recorded outcomes.
+
+The [vehicle test checklist](docs/MAIN_VEHICLE_TESTING.md) covers the Phantom, Argon and both Ricochet berths. The [pilot contract](docs/LIVE_FLY_BY_WIRE_PILOT_CONTRACT.md) sets out what counts as a live pilot run.
 
 ## Run VTX locally
 
