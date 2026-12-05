@@ -6,7 +6,7 @@ Take a Phantom off the runway, skim the towers of Meridian, or see if you can ma
 
 [![Phantom A10-D flying over Meridian at dusk, captured in Vaderland 32](docs/readme-images/vaderland/meridian-v32.jpg)](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight)
 
-[Open the browser cockpit](https://vtx-flight-sim.vercel.app/) · [Watch the Phantom flight](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight) · [See the world showcase](docs/VADERLAND_MEDIA.md#world-showcase)
+[Open the browser cockpit](https://vtx-flight-sim.vercel.app/) · [Watch the Phantom flight](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight) · [See the world showcase](docs/VADERLAND_MEDIA.md#world-showcase) · [Follow the development timeline](docs/VADERLAND_DEVELOPMENT_LOG.md)
 
 ## Watch it move
 
@@ -37,12 +37,13 @@ The posters open the existing 720p videos without another encode. [Playback and 
 | Build or workstream | What’s in it |
 | --- | --- |
 | **GitHub `main`** | The earlier Main Airport and harbour baseline. The local selector offers Phantom A10-C, Argon R6, Ricochet and experimental variants including A10-D. |
+| **Browser cockpit** | The production alias is deployed from a [separate V33 production commit](https://github.com/SDarkVader/-vtx-flight-sim/commit/760698508c7f00865553ac4d81eb1da6900d39c5), not from `main` or the V33 review snapshot below. A ready deployment is not live flight acceptance. |
 | **Vaderland 32** | [Reviewed environment snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/codex/vaderland-v32) and [field report](docs/VADERLAND_32_VERIFICATION.md). Includes a manual A10-D sortie, Shore Link drive and Islet Trial evidence. |
 | **Vaderland 33** | [Pinned test snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/3603f1927568ebcbc236c328a292f8fb3ce150e9): Meridian rooftops, the Brake Line air course, Lantern Race, Falls Gorge and alpine routes. [PR #70](https://github.com/SDarkVader/-vtx-flight-sim/pull/70) closed without merging to `main`. |
 | **Harpie** | [Separate experimental model](https://github.com/SDarkVader/-vtx-flight-sim/blob/Harpie/inputs/harpie_pinned_model.json), pinned independently of the main vehicle selector. |
 | **Windows, cockpit audio and creator tools** | Separate development work. See the [native cockpit branch](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125), [browser radio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125) and [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio). A model running in MuJoCo and a native Windows renderer are not the same milestone. The tiered vehicle creator is still a development goal. |
 
-MuJoCo runs the vehicle and contact physics. The browser draws the state and provides cockpit, chase and map views. Flight Records keeps the good landings and the bad ones. [Frame-pacing PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67) reports roughly 60 FPS in three short offline replay views; that is not a sustained real-time flight result. The project started with flying-car concept art and grew into the Argon, Phantom and Ricochet. The [development log](docs/VADERLAND_DEVELOPMENT_LOG.md) has the longer story.
+MuJoCo runs the vehicle and contact physics. The browser draws the state and provides cockpit, chase and map views. Flight Records keeps the good landings and the bad ones. [Frame-pacing PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67) reports roughly 60 FPS in three short offline replay views; that is not a sustained real-time flight result. The project started with flying-car concept art and grew into the Argon, Phantom and Ricochet. The [development timeline](docs/VADERLAND_DEVELOPMENT_LOG.md) ties together vehicle revisions, world builds, live control, Windows clients, sound and the evidence behind them.
 
 ## How the pieces fit
 
