@@ -1,16 +1,16 @@
-# VTX Native Flight
+# Vaderland Road Recovery for Windows
 
-Local Windows x64 G1 development prototype. Right-click the Windows ZIP, select **Extract All**, then open **VTX Native Flight.exe** in the extracted **VTX** folder. Use a short destination such as **Downloads**. The game starts its own bundled Python/MuJoCo simulator on a private loopback port. It saves into a fresh session under the VTX Native Prototype app data folder. Keep the packaged runtime and game folders beside the executable. The desktop renderer defaults to Forward+ with Vulkan. If Forward+ cannot start on your adapter, open **Run VTX Mobile.cmd** from the same folder.
+Run the Windows x64 installer, then open **Vaderland Road Recovery** from **Start → VTX**. For a portable build, extract the full ZIP and open **VTX Native Flight.exe** from the extracted **VTX** folder. The game starts its bundled Python/MuJoCo simulator on a private loopback port and stores flight sessions in its separate app data profile. The desktop renderer defaults to Forward+ with Vulkan. If Forward+ cannot start on your adapter, open **Run VTX Mobile.cmd** beside the executable.
 
 ## Drive the Proving Apron Grand Loop
 
-Run **Run Proving Apron.cmd** and select **Start drive**. The stock Phantom A10-D starts parked in road configuration at the east end of the apron, facing west. Use the marked approach and aim for about **80 m/s (288 km/h)** at the entry gate. The deck is one-way. The exit opens onto a straight braking lane, with signs leading along the ground return to Gallery East. The separately selectable course uses its own world identity and flight files. Open **VTX Native Flight.exe** directly for the standard Vaderland 33.1 start.
+Run **Run Proving Apron.cmd** and select **Start drive**. The stock Phantom A10-D starts parked in road configuration at the east end of the apron, facing west. Use the marked approach and aim for about **80 m/s (288 km/h)** at the entry gate. The deck is one-way. The exit opens onto a straight braking lane, with signs leading along the ground return to Gallery East. The separately selectable course uses its own flight files.
 
 The verification used stock steering, wheel, booster and brake commands in the offline simulator. Its supported runs covered the complete inversion and standstill on the runout. The measured passes are near the target speed. Treat the first manual drive as a handling test.
 
 ## Open Vaderland Playgrounds
 
-**Run Vaderland Playgrounds.cmd** starts at the main airfield in the shared Playgrounds world. It includes Proving Apron, Cathedral Speedway and Northwest Cirque at their surveyed locations. The named course launchers start on the same map. Opening the executable directly still selects the standard Vaderland 33.1 world.
+The Start menu shortcut and **VTX Native Flight.exe** open at the main airfield in Vaderland Playgrounds. It includes Proving Apron, Cathedral Speedway and Northwest Cirque at their surveyed locations. **Run Vaderland Playgrounds.cmd** and the named course launchers start in the same world. To open the standard Vaderland 33.1 scenario, run `"VTX Native Flight.exe" -- --scenario=standard`.
 
 **Run Cathedral Speedway.cmd** parks the Phantom A10-D at the banked oval. Choose a course on the **Speedway map**, then select **Start route**. Use **End run** to save a run and return to the route picker. The oval, dirt circuits, tabletop and recovery or bypass routes use the surveyed local surfaces. The high over-oval jump is experimental and exceeded the stock Phantom's landing contact limit at all five tested speeds. Use the bypass or tabletop for the qualified routes. For a dawn view run `VTX Native Flight.exe -- --scenario=cathedral-speedway --speedway-dawn`.
 
@@ -98,7 +98,19 @@ The close orbit starts 20 m from the Phantom and also works while paused. Use th
 
 Use Godot 4.7.2 with its matching verified Windows x64 export template and the verified CPython 3.14.3/MuJoCo 3.17.0 runtime from the VTX preview staging directory. Run build_windows.py with those paths and a new output directory. It exports and bundles an offline executable with the reviewed simulator files. For editor runs, set VTX_NATIVE_BUNDLE_ROOT to an unpacked bundle.
 
-Use `--source-ref` with the exact checked-out commit to build a Phase II candidate. The exporter checks the committed runtime fingerprint, requires clean native source, and records the commit and tree identities in `BUILD_MANIFEST.json`. Omitting `--source-ref` retains the original G0 runtime pin.
+Use `--source-ref` with the exact checked-out commit. The exporter checks the committed runtime fingerprint, requires clean native source, and records the commit and tree identities in `BUILD_MANIFEST.json`. The command without `--source-ref` selects the archival G0 runtime.
+
+### Road Recovery installer
+
+Build from a clean, reviewed Road Recovery revision. Prepare the embeddable Windows x64 CPython 3.14.3 runtime using the archive SHA-256 and Windows lock in [the runtime recipe](../scripts/build_windows_installer.py). The runtime includes MuJoCo 3.17.0, and `python314._pth` has the three entries `python314.zip`, `.` and `Lib/site-packages`.
+
+```powershell
+python native/build_windows.py --source-ref HEAD --godot C:\tools\godot.exe --template C:\tools\windows_release_x86_64.exe --runtime-from C:\tools\vtx-runtime --installer-compiler C:\tools\NSIS\makensis.exe --output C:\builds\vaderland-road
+```
+
+Linux build hosts can use Godot 4.7.2, NSIS 3.13 and a Wine 11 launcher. Set up the Windows wheels with `uv pip install --require-hashes --only-binary :all: --python-platform x86_64-pc-windows-msvc --python-version 3.14.3 --target <runtime>/Lib/site-packages -r packaging/windows/runtime-win-x64.txt`. Add `--wine /path/to/wine` to the build command and pass host paths for the compiler and Godot editor. The world and runtime checks execute using the bundled Windows Python in both build environments. The build manifest records the host and Wine version when applicable.
+
+The per-user installer creates a versioned Start menu shortcut that opens Vaderland Playgrounds directly in Godot. Each version installs into its own folder. Uninstall removes the recorded application payload and leaves flight data in its separate profile. The output includes the native executable and its manifest, the installer, and `installer.sha256`.
 
 Use --benchmark-data with the verified directory containing world.json, route.json and provenance.json to include the Meridian workload and launcher. The executable also accepts --meridian-benchmark=/absolute/data/path and --graphics-receipt=/absolute/result.json as user arguments after --. Use --benchmark-fps=60 and --benchmark-disable-vsync after -- to select a benchmark-only cap and turn off VSync. Use --benchmark-use-profile to include your saved scaling, antialiasing and other graphics settings in the replay.
 

@@ -10,8 +10,10 @@ const SpeedwayRouteMap = preload("res://world/speedway_route_map.gd")
 const AdvancedGraphics = preload("res://graphics/advanced_graphics.gd")
 const GraphicsSettings = preload("res://graphics/graphics_settings.gd")
 const CockpitRadio = preload("res://radio/cockpit_radio.gd")
+const DeveloperStudio = preload("res://tools/studio_window.gd")
 const MeridianBenchmark = preload("res://benchmark/meridian_benchmark.gd")
-const CAMERA_NAMES := ["Chase", "Forward", "Meridian", "Close orbit"]
+const CAMERA_NAMES := ["Chase", "Cockpit", "Meridian", "Close orbit"]
+const COCKPIT_CAMERA := 1
 const ORBIT_CAMERA := 3
 const ORBIT_START_DISTANCE := 20.0
 const ORBIT_MIN_DISTANCE := 12.0
@@ -53,7 +55,7 @@ const GUIDE_SECTIONS := [
 		["Direct collective", ["manual_collective"], "Press right stick", "Restore direct lift after airbraking"],
 	]],
 	["View and session", [
-		["Cycle camera", ["camera"], "View", "Chase, forward, Meridian and orbit"],
+		["Cycle camera", ["camera"], "View", "Chase, cockpit, Meridian and orbit"],
 		["Close orbit", ["orbit_camera"], "Cycle with View", "Right-drag to orbit, wheel to zoom"],
 		["Start flight", ["start"], "Menu", "Start the Phantom in VTOL configuration"],
 		["Pause / resume", ["pause"], "Menu", "Pause or resume the current flight"],
@@ -78,9 +80,13 @@ var latest: Dictionary = {}
 var world_data: Dictionary = {}
 var world_ready := false
 var flight_ready := false
-var starting := false
+var flight_command := ""
+var flight_command_error := ""
 var closing := false
 var camera_mode := 0
+var camera_override := -1
+var camera_picker: OptionButton
+var cockpit_look := Vector2.ZERO
 var chase_initialised := false
 var chase_run_id: Variant = null
 var chase_anchor := Vector3.ZERO
@@ -112,6 +118,8 @@ var status: Label
 var instruments: Label
 var start_button: Button
 var pause_button: Button
+var end_button: Button
+var departure_picker: OptionButton
 var pad_status: Label
 var configuration: Label
 var footer_panel: PanelContainer
@@ -127,6 +135,7 @@ var graphics_button: Button
 var graphics_panel: AdvancedGraphics
 var radio_button: Button
 var radio: CockpitRadio
+var developer_studio: DeveloperStudio
 var help_header: HBoxContainer
 var help_scroll: ScrollContainer
 var help_body: VBoxContainer
@@ -146,19 +155,17 @@ var help_device := GUIDE_KEYBOARD
 var expanded_cockpit := false
 var scene_quality := "high"
 var speedway_button: Button
-var speedway_end_button: Button
 var speedway_panel: PanelContainer
 var speedway_picker: OptionButton
 var speedway_map: SpeedwayRouteMap
 var speedway_route: Dictionary = {}
-var speedway_ending := false
 var speedway_dawn := false
 
 
 func _ready() -> void:
 	launched_usec = Time.get_ticks_usec()
 	get_tree().auto_accept_quit = false
-	var scenario := "standard"
+	var scenario := ""
 	for arg in OS.get_cmdline_user_args():
 		if arg == "--readiness-only":
 			verify_only = true
@@ -169,6 +176,11 @@ func _ready() -> void:
 			receipt_path = arg.trim_prefix("--receipt=")
 		elif arg.begins_with("--screenshot="):
 			screenshot_path = arg.trim_prefix("--screenshot=")
+		elif arg.begins_with("--camera-view="):
+			var choice := arg.trim_prefix("--camera-view=").replace("-", " ")
+			for index in CAMERA_NAMES.size():
+				if CAMERA_NAMES[index].nocasecmp_to(choice) == 0:
+					camera_override = index
 		elif arg.begins_with("--scenario="):
 			scenario = arg.trim_prefix("--scenario=")
 		elif arg == "--speedway-dawn":
@@ -188,6 +200,8 @@ func _ready() -> void:
 			benchmark_vsync = false
 		elif arg.begins_with("--graphics-receipt="):
 			benchmark_receipt_path = arg.trim_prefix("--graphics-receipt=")
+	if scenario.is_empty():
+		scenario = "standard" if verify_only else "playgrounds"
 	bridge.select_scenario("standard" if benchmark_requested else scenario)
 	if bridge.inspection_only():
 		aircraft.free()
@@ -212,6 +226,8 @@ func _ready() -> void:
 	camera.position = Vector3(-3830.0, 24.0, 66.0)
 	camera.look_at(Vector3(-3885.0, 3.0, 0.0), Vector3.UP)
 	create_hud()
+	if camera_override >= 0 and not benchmark_requested:
+		set_camera_mode(camera_override)
 	if bridge.inspection_only():
 		pause_button.hide()
 		pitch_row.hide()
@@ -230,6 +246,7 @@ func _ready() -> void:
 	add_child(bridge)
 	bridge.ready_to_fly.connect(on_world)
 	bridge.view_received.connect(on_view)
+	bridge.session_command_finished.connect(on_session_command_finished)
 	bridge.fault.connect(on_fault)
 	bridge.start()
 	if verify_only:
@@ -271,7 +288,19 @@ func create_hud() -> void:
 	header_row.add_child(make_label(str(scenario.get("aircraft_name", "Phantom A10-D")).to_upper(), 17, INK))
 	status = make_label("Starting the local physics runtime", 17, SUBDUED)
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header_row.add_child(status)
+	departure_picker = OptionButton.new()
+	departure_picker.focus_mode = Control.FOCUS_NONE
+	departure_picker.tooltip_text = "Phantom configuration for the next flight"
+	departure_picker.add_item("VTOL start")
+	departure_picker.set_item_metadata(0, "vtol")
+	departure_picker.add_item("Road start")
+	departure_picker.set_item_metadata(1, "road")
+	departure_picker.select(1 if scenario.get("start_configuration") == "road" else 0)
+	departure_picker.disabled = true
+	departure_picker.visible = not scenario.get("inspection_only", false) and not benchmark_requested and not verify_only
+	header_row.add_child(departure_picker)
 	start_button = Button.new()
 	start_button.focus_mode = Control.FOCUS_NONE
 	start_button.text = str(scenario.get("action", "Start flight"))
@@ -284,6 +313,14 @@ func create_hud() -> void:
 	pause_button.disabled = true
 	pause_button.pressed.connect(toggle_pause)
 	header_row.add_child(pause_button)
+	end_button = Button.new()
+	end_button.focus_mode = Control.FOCUS_NONE
+	end_button.text = "End run"
+	end_button.tooltip_text = "End the current flight and retain its record"
+	end_button.disabled = true
+	end_button.hide()
+	end_button.pressed.connect(end_flight)
+	header_row.add_child(end_button)
 	if bridge.scenario.get("speedway_routes", false) and not verify_only:
 		create_speedway_picker(hud, header_row)
 
@@ -313,6 +350,15 @@ func create_hud() -> void:
 	make_shortcut_row(controls)
 	make_controls_panel(hud)
 	if not benchmark_requested and not verify_only:
+		camera_picker = OptionButton.new()
+		camera_picker.name = "CameraView"
+		camera_picker.focus_mode = Control.FOCUS_NONE
+		camera_picker.tooltip_text = "Choose a camera. In the cockpit, drag to look and double-click to center."
+		for title: String in CAMERA_NAMES:
+			camera_picker.add_item(title)
+		camera_picker.select(camera_mode)
+		camera_picker.item_selected.connect(set_camera_mode)
+		shortcut_row.add_child(camera_picker)
 		graphics_panel = AdvancedGraphics.new()
 		hud.add_child(graphics_panel)
 		graphics_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
@@ -329,6 +375,7 @@ func create_hud() -> void:
 		radio.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		radio.grow_vertical = Control.GROW_DIRECTION_BEGIN
 		radio.hide()
+		create_developer_studio(hud)
 	if benchmark_requested or verify_only:
 		start_button.hide()
 		pause_button.hide()
@@ -343,13 +390,6 @@ func create_hud() -> void:
 
 
 func create_speedway_picker(hud: CanvasLayer, header: HBoxContainer) -> void:
-	speedway_end_button = Button.new()
-	speedway_end_button.focus_mode = Control.FOCUS_NONE
-	speedway_end_button.text = "End run"
-	speedway_end_button.tooltip_text = "Finish recording this run and return to route selection."
-	speedway_end_button.hide()
-	speedway_end_button.pressed.connect(end_speedway_run)
-	header.add_child(speedway_end_button)
 	speedway_button = Button.new()
 	speedway_button.focus_mode = Control.FOCUS_NONE
 	speedway_button.text = "Speedway map"
@@ -410,13 +450,6 @@ func select_speedway_route(index: int) -> void:
 	speedway_map.select(str(speedway_route.get("id", "")))
 
 
-func end_speedway_run() -> void:
-	if bridge.end_speedway_run():
-		speedway_ending = true
-		speedway_end_button.disabled = true
-		pause_button.disabled = true
-
-
 func make_pitch_slider(controls: VBoxContainer) -> void:
 	pitch_row = HBoxContainer.new()
 	pitch_row.add_theme_constant_override("separation", 9)
@@ -457,7 +490,7 @@ func make_pitch_slider(controls: VBoxContainer) -> void:
 
 
 func can_edit_pitch() -> bool:
-	return flight_ready and not closing and not verify_only and not benchmark_requested and bridge.accepts_controls()
+	return not verify_only and not benchmark_requested and can_send_controls()
 
 
 func update_pitch_slider() -> void:
@@ -814,8 +847,32 @@ func toggle_radio() -> void:
 	fit_controls_panel()
 
 
+func create_developer_studio(hud: CanvasLayer) -> void:
+	developer_studio = DeveloperStudio.new()
+	developer_studio.setup(func() -> Dictionary: return latest.duplicate(true), radio.add_producer_audio, tray_style())
+	developer_studio.visibility_changed.connect(on_graphics_visibility_changed)
+	hud.add_child(developer_studio)
+	var button := Button.new()
+	button.name = "OpenDeveloperTools"
+	button.text = "Developer Tools"
+	button.flat = true
+	button.focus_mode = Control.FOCUS_NONE
+	button.add_theme_color_override("font_color", ACCENT)
+	button.pressed.connect(func() -> void:
+		help_panel.hide()
+		radio.hide()
+		graphics_panel.hide()
+		end_key_capture()
+		developer_studio.popup_centered_clamped(Vector2i(690, 530), 0.88))
+	shortcut_row.add_child(button)
+
+
+func developer_studio_open() -> bool:
+	return is_instance_valid(developer_studio) and developer_studio.visible
+
+
 func on_graphics_visibility_changed() -> void:
-	pilot.set_keyboard_capture(graphics_panel.visible or not capture_action.is_empty())
+	pilot.set_keyboard_capture(graphics_panel.visible or developer_studio_open() or not capture_action.is_empty())
 
 
 func apply_scene_quality(quality: String) -> void:
@@ -864,7 +921,7 @@ func on_world(payload: Dictionary) -> void:
 		on_fault("The world differs from the reviewed scenario")
 		return
 	status.text = "Building Meridian from surveyed terrain and scenery"
-	build_world.call_deferred()
+	build_world()
 
 
 func build_world() -> void:
@@ -894,31 +951,17 @@ func on_view(view: Dictionary) -> void:
 	if changed_run or changed_authority:
 		pilot.reset_demands()
 		rebase_after_airbrake = false
-		if not (starting and start_pad_id == pilot.pad_id and start_pad_id >= 0 \
-				and get_window().has_focus() and FlightActions.manual_flight(view) and pilot.arm_pad()):
+		if not (flight_command == "/api/mission" and start_pad_id >= 0 and start_pad_id == pilot.pad_id):
 			pilot.disarm_pad()
-		start_pad_id = -1
 	pilot.set_pitch_feedback(view)
 	pilot.set_yaw_feedback(view)
 	if FlightActions.manual_flight(view):
 		sync_power(command, changed_run or changed_authority)
-	elif pilot.pad_armed and (is_active or not starting):
+	elif pilot.pad_armed and (is_active or flight_command != "/api/mission"):
 		pilot.disarm_pad()
 	if view.get("paused", false):
 		pilot.resample_owned_axes()
-	if is_active:
-		starting = false
-	if flight_ready and not verify_only:
-		start_button.disabled = bridge.inspection_only() or is_active or starting
-		pause_button.disabled = not is_active
-		pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
-		if is_instance_valid(speedway_picker):
-			speedway_picker.disabled = is_active or starting
-			if not is_active:
-				speedway_ending = false
-			speedway_end_button.visible = is_active
-			speedway_end_button.disabled = speedway_ending
-			pause_button.disabled = not is_active or speedway_ending
+	refresh_flight_controls()
 
 
 func sync_power(command: Dictionary, changed_run: bool) -> void:
@@ -940,7 +983,7 @@ func _process(delta: float) -> void:
 	if benchmark_requested:
 		return
 	if not verify_only:
-		pilot.poll(get_window().has_focus())
+		pilot.poll(get_window().has_focus() and not developer_studio_open())
 	if latest.is_empty() or closing:
 		return
 	aircraft.update_from_view(latest, delta)
@@ -957,17 +1000,17 @@ func _process(delta: float) -> void:
 			on_fault("The first native pose differs from the reviewed aircraft")
 			return
 		flight_ready = true
-		start_button.disabled = verify_only or bridge.inspection_only()
+	refresh_flight_controls()
 	if flight_ready and verify_only and not receipt_armed:
 		ready_frame_count += 1
-		if ready_frame_count == 8 and not control_smoke and bridge.scenario_key == "standard":
-			camera_mode = 2
+		if ready_frame_count == 8 and camera_override < 0 and not control_smoke and bridge.scenario_key == "standard":
+			set_camera_mode(2)
 		if ready_frame_count >= 22:
 			readiness_test()
 	if flight_ready and not verify_only:
-		if bridge.accepts_controls():
+		if can_send_controls():
 			update_controls(delta)
-		elif latest.get("active", false) and latest.get("authority") == "manual":
+		elif flight_command.is_empty() and latest.get("active", false) and latest.get("authority") == "manual":
 			if pilot.pad_armed:
 				pilot.disarm_pad()
 			pilot.resample_owned_axes()
@@ -991,8 +1034,10 @@ func update_camera(delta: float) -> void:
 		orbit_initialised = true
 		update_orbit_camera(target)
 		return
-	if camera_mode == 1:
+	if camera_mode == COCKPIT_CAMERA:
 		chase_initialised = false
+		if not bridge.inspection_only() and aircraft.aim_cockpit(camera, cockpit_look.x, cockpit_look.y):
+			return
 		camera.position = target + forward * (0.28 if bridge.inspection_only() else 2.4) + Vector3.UP * (0.62 if bridge.inspection_only() else 2.1)
 		camera.look_at(camera.position + forward * 60.0, Vector3.UP)
 		return
@@ -1002,6 +1047,8 @@ func update_camera(delta: float) -> void:
 		camera.look_at(Vector3(-120.0, 155.0, -2850.0), Vector3.UP)
 		return
 
+	if not bridge.inspection_only():
+		target = aircraft.camera_tracking_point()
 	var run_id: Variant = latest.get("run_id")
 	var heading := atan2(forward.z, forward.x)
 	if chase_initialised and run_id == chase_run_id:
@@ -1041,11 +1088,17 @@ func update_orbit_camera(target: Vector3) -> void:
 
 
 func set_camera_mode(mode: int) -> void:
-	if camera_mode == mode:
+	if mode < 0 or mode >= CAMERA_NAMES.size() or camera_mode == mode:
 		return
 	camera_mode = mode
+	if is_instance_valid(camera_picker):
+		camera_picker.select(mode)
 	if is_instance_valid(radio):
 		radio.set_camera_mode(mode)
+	if not bridge.inspection_only():
+		aircraft.set_cockpit_cutaway(mode == COCKPIT_CAMERA)
+		camera.near = 0.1 if mode == COCKPIT_CAMERA else 0.15
+		camera.far = 6000.0 if mode == COCKPIT_CAMERA else 32000.0
 	chase_initialised = false
 	orbit_initialised = false
 
@@ -1121,6 +1174,16 @@ func update_hud() -> void:
 		pad_status.text = "%s   ·   Centre sticks and press Menu to start" % pilot.pad_name
 	if not flight_ready:
 		return
+	status.tooltip_text = flight_command_error
+	if not flight_command_error.is_empty():
+		status.text = flight_command_error
+		status.modulate = WARNING
+		return
+	if not flight_command.is_empty():
+		status.text = {"/api/mission": "Starting flight…", "/api/operator": "Changing pause state…",
+			"/api/stop": "Ending flight…"}.get(flight_command, "Waiting for the simulator…")
+		status.modulate = SUBDUED
+		return
 	var age_ms := (Time.get_ticks_usec() - snapshot_usec) / 1000.0
 	if age_ms > 2000.0:
 		status.text = "Snapshot delayed  ·  %.0f ms" % age_ms
@@ -1138,35 +1201,95 @@ func update_hud() -> void:
 		status.modulate = ACCENT
 
 
-func start_flight(from_pad := false) -> void:
-	if not flight_ready or starting or bridge.inspection_only() or latest.get("active", false):
-		return
-	starting = true
-	start_pad_id = pilot.pad_id if from_pad and pilot.arm_pad() else -1
-	start_button.disabled = true
+func can_start_flight() -> bool:
+	return flight_ready and not closing and flight_command.is_empty() and not bridge.inspection_only() \
+		and not latest.get("active", false) and snapshot_usec > 0 \
+		and Time.get_ticks_usec() - snapshot_usec <= BackendBridge.CONTROL_FRESHNESS_MSEC * 1000
+
+
+func can_manage_flight() -> bool:
+	return flight_ready and not closing and flight_command.is_empty() and bridge.can_manage_run()
+
+
+func can_send_controls() -> bool:
+	return flight_ready and not closing and flight_command.is_empty() and bridge.accepts_controls()
+
+
+func refresh_flight_controls() -> void:
+	var active: bool = latest.get("active", false)
+	var can_start := can_start_flight()
+	var can_manage := can_manage_flight()
+	start_button.disabled = not can_start or verify_only
+	departure_picker.disabled = not can_start or verify_only
+	departure_picker.visible = not active and not bridge.inspection_only() and not benchmark_requested and not verify_only
+	pause_button.disabled = not can_manage or verify_only
+	pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
+	end_button.visible = active and not verify_only
+	end_button.disabled = not can_manage or verify_only
 	if is_instance_valid(speedway_picker):
-		speedway_picker.disabled = true
-	bridge.start_flight(speedway_route)
+		speedway_picker.disabled = not can_start
+
+
+func begin_flight_command(path: String) -> void:
+	flight_command = path
+	flight_command_error = ""
+	refresh_flight_controls()
+
+
+func on_session_command_finished(path: String, error: String) -> void:
+	if path != flight_command:
+		return
+	flight_command = ""
+	flight_command_error = error
+	if path == "/api/mission":
+		if not (error.is_empty() and start_pad_id >= 0 and start_pad_id == pilot.pad_id \
+				and get_window().has_focus() and FlightActions.manual_flight(latest) and pilot.arm_pad()):
+			pilot.disarm_pad()
+		start_pad_id = -1
+	if not error.is_empty():
+		on_fault(error)
+	refresh_flight_controls()
+
+
+func start_flight(from_pad := false) -> void:
+	if not can_start_flight():
+		return
+	var departure_configuration: String = departure_picker.get_selected_metadata()
+	if not bridge.start_flight(speedway_route, departure_configuration):
+		return
+	start_pad_id = pilot.pad_id if from_pad and pilot.arm_pad() else -1
+	begin_flight_command("/api/mission")
 
 
 func toggle_pause() -> void:
-	if flight_ready and latest.get("active", false):
-		bridge.pause(not latest.get("paused", false))
+	if can_manage_flight() and bridge.pause(not latest.get("paused", false)):
+		begin_flight_command("/api/operator")
+
+
+func end_flight() -> void:
+	if can_manage_flight() and bridge.end_flight():
+		begin_flight_command("/api/stop")
 
 
 func update_controls(delta: float) -> void:
+	if not can_send_controls():
+		return
 	var patch := pilot.get_axis_patch(delta, FlightActions.wheel_drive_allowed(latest), FlightActions.runway_pitch_allowed(latest))
 	if rebase_after_airbrake:
 		patch.erase("collective")
 		patch.erase("booster_throttle")
-	if not patch.is_empty():
-		bridge.send_controls(patch)
+	submit_flight_controls(patch)
 	if pilot.drain_hold_action(delta) == "airbrake":
 		handle_action("airbrake")
 
 
+func submit_flight_controls(patch: Dictionary) -> void:
+	if not patch.is_empty() and can_send_controls():
+		bridge.send_controls(patch)
+
+
 func _input(event: InputEvent) -> void:
-	if closing or benchmark_requested or verify_only or not get_window().has_focus():
+	if closing or benchmark_requested or verify_only or developer_studio_open() or not get_window().has_focus():
 		return
 	if event is InputEventKey and is_instance_valid(graphics_panel) and graphics_panel.visible:
 		if event.pressed and event.physical_keycode == KEY_ESCAPE:
@@ -1201,7 +1324,18 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if closing or benchmark_requested or verify_only or camera_mode != ORBIT_CAMERA or not orbit_initialised:
+	if closing or benchmark_requested or verify_only or developer_studio_open():
+		return
+	if camera_mode == COCKPIT_CAMERA and not bridge.inspection_only():
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.double_click:
+			cockpit_look = Vector2.ZERO
+			get_viewport().set_input_as_handled()
+		elif event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			cockpit_look -= event.screen_relative * 0.006
+			cockpit_look = cockpit_look.clamp(Vector2(-PI / 2.0, -PI / 3.0), Vector2(PI / 2.0, PI / 3.0))
+			get_viewport().set_input_as_handled()
+		return
+	if camera_mode != ORBIT_CAMERA or not orbit_initialised:
 		return
 	if event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT:
 		orbit_azimuth = wrapf(orbit_azimuth - event.screen_relative.x * 0.006, -PI, PI)
@@ -1230,7 +1364,7 @@ func handle_action(action: String) -> void:
 		"pause":
 			toggle_pause()
 		"arm_pad":
-			if flight_ready and bridge.accepts_controls():
+			if can_send_controls():
 				pilot.arm_pad()
 		"camera":
 			set_camera_mode((camera_mode + 1) % CAMERA_NAMES.size())
@@ -1241,7 +1375,7 @@ func handle_action(action: String) -> void:
 		"close":
 			request_close()
 		_:
-			if not flight_ready or not bridge.accepts_controls():
+			if not can_send_controls():
 				return
 			var patch := FlightActions.configuration_patch(action, latest)
 			if patch.is_empty():
@@ -1253,7 +1387,7 @@ func handle_action(action: String) -> void:
 			if patch.get("airbrake") == "on":
 				pilot.clear_manual_pitch()
 				rebase_after_airbrake = true
-			bridge.send_controls(patch)
+			submit_flight_controls(patch)
 
 
 func on_pad_connection(device: int, connected: bool) -> void:
@@ -1266,7 +1400,7 @@ func on_focus_lost() -> void:
 	start_pad_id = -1
 	end_key_capture()
 	pilot.poll(false)
-	if not verify_only and flight_ready and bridge.accepts_controls():
+	if not verify_only and can_send_controls():
 		update_controls(0.0)
 
 
@@ -1300,6 +1434,8 @@ func write_receipt(passed: bool, detail: String) -> void:
 	var truth: Dictionary = latest.get("rendering_truth", {})
 	var driver := RenderingServer.get_video_adapter_name()
 	var viewport_size := get_viewport().get_visible_rect().size
+	var eye := camera.global_position
+	var orientation := camera.global_basis.get_rotation_quaternion()
 	var output := {
 		"passed": passed,
 		"detail": detail,
@@ -1308,6 +1444,8 @@ func write_receipt(passed: bool, detail: String) -> void:
 		"driver": driver,
 		"display": DisplayServer.get_name(),
 		"viewport": [int(viewport_size.x), int(viewport_size.y)],
+		"camera": {"view": CAMERA_NAMES[camera_mode], "coordinates": "godot-y-up", "eye_m": [eye.x, eye.y, eye.z],
+			"rotation_wxyz": [orientation.w, orientation.x, orientation.y, orientation.z], "vertical_fov_deg": camera.fov},
 		"graphics": {"preset": "Prototype High", "scale": 1.0, "frame_cap": Engine.max_fps},
 		"scenario": bridge.scenario_key,
 		"world_id": world_data.get("id"),

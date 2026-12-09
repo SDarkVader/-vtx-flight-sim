@@ -2,6 +2,7 @@ extends PanelContainer
 ## Cockpit radio. Plays the player's own music from a folder on this PC; no audio ships with the game.
 ## It reads no flight data and sends no commands.
 
+const Exchange = preload("res://tools/exchange_file.gd")
 const FORWARD_CAMERA := 1
 const OUTSIDE_LEVEL := 0.5
 const DEGREES_PER_SONG := 30.0
@@ -15,6 +16,7 @@ const AMBER := Color("#ffbf80")
 var settings_path := "user://cockpit_radio.cfg"
 var folder := ""
 var tracks: PackedStringArray = []
+var producer_tracks: PackedStringArray = []
 var index := -1
 var powered := false
 var volume := 1.0
@@ -138,6 +140,11 @@ func _ready() -> void:
 	if saved.load(settings_path) == OK:
 		chosen = saved.get_value("radio", "folder", "")
 		last = saved.get_value("radio", "track", "")
+		var imports: Variant = saved.get_value("radio", "producer_tracks", PackedStringArray())
+		if imports is PackedStringArray:
+			for imported: String in imports:
+				if FileAccess.file_exists(imported):
+					producer_tracks.append(imported)
 		volume = clampf(saved.get_value("radio", "volume", 1.0), 0.0, 3.0)
 		muted = saved.get_value("radio", "muted", false)
 	volume_control.set_value_no_signal(volume)
@@ -281,11 +288,44 @@ func use_folder(path: String, last: String) -> void:
 	_track_failed = false
 	folder = path
 	tracks = scan(path) if not path.is_empty() else PackedStringArray()
+	for imported: String in producer_tracks:
+		if not tracks.has(imported):
+			tracks.append(imported)
 	index = tracks.find(last)
 	if index < 0 and not tracks.is_empty():
 		index = 0
 	player.stream = null
 	_show()
+
+
+func add_producer_audio(entry: Dictionary) -> String:
+	var file_name: String = entry.name
+	var extension := file_name.get_extension().to_lower()
+	var hash: String = entry.sha256
+	if extension not in EXTENSIONS or hash.length() != 64 or not hash.is_valid_hex_number():
+		return "Choose a supported audio render."
+	var imports := settings_path.get_base_dir().path_join("producer-radio").path_join(hash)
+	for imported: String in producer_tracks:
+		if imported.get_base_dir() == imports:
+			return "This render is already in the cockpit radio."
+	var error := DirAccess.make_dir_recursive_absolute(imports)
+	if error != OK:
+		return "Could not create the radio import folder."
+	var title := file_name.get_basename().validate_filename().strip_edges().left(75)
+	var target := imports.path_join("Producer " + title + "." + extension)
+	error = Exchange.save_copy(target, entry.data)
+	if error != OK:
+		return "Could not save the rendered audio."
+	if load_stream(target) == null:
+		DirAccess.remove_absolute(target)
+		return "The cockpit radio could not decode this audio."
+	producer_tracks.append(target)
+	tracks.append(target)
+	if index < 0:
+		index = 0
+	_show()
+	save()
+	return "Added %s to the cockpit radio." % title
 
 
 func set_power(on: bool) -> void:
@@ -361,6 +401,7 @@ func _apply_level() -> void:
 func save() -> void:
 	var config := ConfigFile.new()
 	config.set_value("radio", "folder", folder)
+	config.set_value("radio", "producer_tracks", producer_tracks)
 	config.set_value("radio", "track", tracks[index] if index >= 0 else "")
 	config.set_value("radio", "volume", volume)
 	config.set_value("radio", "muted", muted)

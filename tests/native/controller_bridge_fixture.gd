@@ -35,9 +35,9 @@ class BenchBridge extends "res://runtime/bridge.gd":
 		if supply_snapshots:
 			_last_snapshot_msec = now
 
-	func _send(path: String, value: Dictionary) -> void:
+	func _send(path: String, value: Dictionary) -> bool:
 		sample_to_post_ms.append((Time.get_ticks_usec() - sampled_usec) / 1000.0)
-		super._send(path, value)
+		return super._send(path, value)
 
 	func receive_truth(_result: int, code: int, _headers_in: PackedStringArray, body: PackedByteArray) -> void:
 		if code == 200:

@@ -2,10 +2,19 @@ extends SceneTree
 ## Run against an imported, isolated native project with --headless --script.
 
 class MockBridge extends RefCounted:
+	var scenario := {"start_configuration": "vtol"}
 	var patches: Array[Dictionary] = []
 	var pending := {}
-	var starts := 0
+	var starts: Array[String] = []
+	var pauses: Array[bool] = []
+	var ends := 0
 	var allowed := false
+
+	func inspection_only() -> bool:
+		return false
+
+	func can_manage_run() -> bool:
+		return allowed
 
 	func accepts_controls() -> bool:
 		return allowed
@@ -16,8 +25,17 @@ class MockBridge extends RefCounted:
 	func field_in_transit(field: String) -> bool:
 		return pending.has(field)
 
-	func start_flight() -> void:
-		starts += 1
+	func start_flight(_route: Dictionary = {}, configuration := "") -> bool:
+		starts.append(configuration)
+		return true
+
+	func pause(paused: bool) -> bool:
+		pauses.append(paused)
+		return true
+
+	func end_flight() -> bool:
+		ends += 1
+		return true
 
 
 class TestCockpit extends "res://main.gd":
@@ -26,7 +44,7 @@ class TestCockpit extends "res://main.gd":
 		bridge.free()
 		bridge = MockBridge.new()
 		world.free()
-		aircraft.free()
+		add_child(aircraft)
 		add_child(camera)
 		create_hud()
 		set_process(false)
@@ -65,13 +83,32 @@ func run() -> void:
 		"rendering_truth": {"command": command, "phantom": {"transition_ecu": ecu}}}
 	app.on_view({"active": false, "mode": "inspection", "run_id": null})
 	app.pilot.sample_state(true, 5, {}, {}, {})
+	app.departure_picker.select(1)
 	app.handle_action("start_or_pause")
-	check(app.bridge.starts == 1 and app.start_pad_id == 5, "Menu starts with the centred controller")
+	check(app.bridge.starts == ["road"] and app.start_pad_id == 5, "Menu uses the Road setup with the centred controller")
+	app.start_button.pressed.emit()
+	check(app.bridge.starts.size() == 1, "A repeated start from another input waits for the same command")
+	app.on_session_command_finished("/api/mission", "Start rejected")
+	check(not app.start_button.disabled and app.flight_command_error == "Start rejected", "A rejected start releases the setup")
+	app.departure_picker.select(0)
+	app.pilot.sample_state(true, 5, {}, {}, {})
 	app.handle_action("start_or_pause")
-	check(app.bridge.starts == 1, "Repeated start is ignored while starting")
+	check(app.bridge.starts == ["road", "vtol"], "The next attempt sends the changed VTOL setup")
 	app.bridge.allowed = true
 	app.on_view(live)
+	check(app.pause_button.disabled and app.end_button.disabled, "A new pose alone does not unlock the pending start")
+	app.on_session_command_finished("/api/mission", "")
 	check(app.pilot.pad_armed == root.has_focus(), "The starting pad only arms if the native window has focus")
+	app.pause_button.pressed.emit()
+	app.handle_action("start_or_pause")
+	app.end_button.pressed.emit()
+	check(app.bridge.pauses == [true] and app.bridge.ends == 0, "Pause shares one pending command across the button and Xbox Menu")
+	app.on_session_command_finished("/api/operator", "Pause rejected")
+	check(not app.pause_button.disabled and app.latest.run_id == "test-1", "A rejected pause preserves the active run")
+	app.end_button.pressed.emit()
+	check(app.bridge.ends == 1 and app.end_button.disabled, "End is available in the normal cockpit")
+	app.on_session_command_finished("/api/stop", "End rejected")
+	check(not app.end_button.disabled and app.latest.run_id == "test-1", "A rejected End restores the controls")
 	app.pilot.sample_state(true, 5, {}, {}, {})
 	app.handle_action("arm_pad")
 	app.update_hud()
@@ -119,7 +156,7 @@ func run() -> void:
 	check(float(resumed.collective) < 0.24 and float(resumed.booster_throttle[0]) <= 0.021, "Subsequent held power adjustment starts from ECU demand")
 	app.handle_action("camera")
 	app.update_hud()
-	check(app.camera_mode == 1 and "Camera Forward" in app.configuration.text, "Camera change is visible in the HUD")
+	check(app.camera_mode == 1 and "Camera " + app.CAMERA_NAMES[1] in app.configuration.text, "Camera change is visible in the HUD")
 	app.handle_action("help")
 	await process_frame
 	await process_frame

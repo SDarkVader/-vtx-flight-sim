@@ -10,6 +10,15 @@ const CONFIG_SHA256 := "58d12857e3d38b50deeefa982974f4e54bd37f72823218a3e5c31b90
 # Godot's world uses East, Up, -North. This is a proper rotation.
 const WORLD_FROM_VTX := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)
 const WHEEL_PARTS := ["AMBER_RING", "CLOSED_TYRE", "STRUCTURAL_DISK"]
+# The same near-eye surfaces excluded by public/cockpit-visibility.js.
+const CABIN_OBSTRUCTIONS := [
+	"TUB_L_A_PILLAR_CLOSED_SHEAR_MEMBER", "TUB_R_A_PILLAR_CLOSED_SHEAR_MEMBER",
+	"TUB_L_FRONT_CONTINUOUS_SHEAR_WALL", "TUB_R_FRONT_CONTINUOUS_SHEAR_WALL",
+]
+const HULL_OBSTRUCTION_MATERIALS := [
+	"A6 VTX Phantom satin gunmetal armour", "A6 sharp black polygon windscreen",
+	"A6 dark carbon structural CFRP", "A8 ventilated intake duct internal carbon liner",
+]
 
 class Joint:
 	var node: Node3D
@@ -45,12 +54,18 @@ var _from := Transform3D.IDENTITY
 var _target := Transform3D.IDENTITY
 var _elapsed := 0.0
 var _duration := 0.0
+var _cabin_from_airframe: Variant = null
+var _center_of_mass_from_airframe: Variant = null
+var _cockpit_surfaces: Dictionary[MeshInstance3D, Dictionary] = {}
+var _cockpit_mask := ShaderMaterial.new()
+var _in_cockpit := false
 
 
 func _ready() -> void:
 	visible = false
 	var model := VISUAL.instantiate() as Node3D
 	add_child(model)
+	_bind_cockpit_surfaces(model)
 	for child in model.find_children("*", "Node3D", true, false):
 		var node := child as Node3D
 		var extras: Dictionary = node.get_meta("extras", {})
@@ -87,20 +102,10 @@ func update_from_view(view: Dictionary, delta: float) -> void:
 		pose_ready = false
 		return
 	var bodies: Dictionary = truth.get("body_poses", {})
-	var origin: Dictionary = bodies.get("airframe", {})
-	var coordinates: Array = origin.get("position", [])
-	var orientation: Array = origin.get("quaternion_wxyz", [])
-	if coordinates.size() != 3 or orientation.size() != 4:
+	var airframe_world: Variant = _body_pose(bodies.get("airframe", {}))
+	if airframe_world == null:
 		return
-
-	var position_vtx := _vector(coordinates)
-	var rotation_vtx := _quaternion(orientation)
-	if not position_vtx.is_finite() or not rotation_vtx.is_finite() \
-			or rotation_vtx.length_squared() <= 0.000001:
-		return
-	var target := Transform3D(
-		WORLD_FROM_VTX * Basis(rotation_vtx.normalized()), WORLD_FROM_VTX * position_vtx
-	)
+	var target: Transform3D = Transform3D(WORLD_FROM_VTX, Vector3.ZERO) * airframe_world
 	var simulated_time: float = truth.get("t_s", 0.0)
 	var run_id := str(view.get("run_id", ""))
 	var snap: bool = not pose_ready or run_id != _run_id or simulated_time < _snapshot_time \
@@ -113,6 +118,13 @@ func update_from_view(view: Dictionary, delta: float) -> void:
 		_duration = 0.0 if snap else clampf((simulated_time - _snapshot_time) / motion_scale, 0.025, 0.14)
 		_run_id = run_id
 		_snapshot_time = simulated_time
+		var airframe: Transform3D = airframe_world
+		var world_to_airframe := airframe.affine_inverse()
+		var cabin: Variant = _body_pose(bodies.get("cabin", {}))
+		_cabin_from_airframe = world_to_airframe * cabin if cabin != null else null
+		var mass: Array = truth.get("mass", {}).get("cg_world_m", [])
+		var center := _vector(mass) if mass.size() == 3 else Vector3.INF
+		_center_of_mass_from_airframe = world_to_airframe * center if center.is_finite() else null
 		_apply_joints(truth, bodies)
 		_update_booster_exhausts(truth)
 	if snap:
@@ -124,6 +136,70 @@ func update_from_view(view: Dictionary, delta: float) -> void:
 		global_transform = _from.interpolate_with(_target, clampf(_elapsed / _duration, 0.0, 1.0))
 	pose_ready = true
 	visible = true
+
+
+func aim_cockpit(camera: Camera3D, yaw: float, pitch: float) -> bool:
+	if _cabin_from_airframe == null:
+		return false
+	# Match the Road view's seat and lean while following the rendered airframe.
+	var cabin: Transform3D = global_transform * _cabin_from_airframe
+	var side := sin(yaw)
+	var pitch_cos := cos(pitch)
+	var eye := Vector3(0.30, 0.15 + 0.24 * side, 0.62 + 0.26 * side * side)
+	var sight := Vector3(cos(yaw) * pitch_cos, side * pitch_cos, sin(pitch))
+	camera.position = cabin * eye
+	camera.look_at(camera.position + cabin.basis * sight, cabin.basis.z)
+	return true
+
+
+func camera_tracking_point() -> Vector3:
+	if _center_of_mass_from_airframe != null:
+		return global_transform * _center_of_mass_from_airframe + Vector3.UP * 0.94
+	return global_position + Vector3.UP * 1.5
+
+
+func set_cockpit_cutaway(enabled: bool) -> void:
+	if _in_cockpit == enabled:
+		return
+	_in_cockpit = enabled
+	for part in _cockpit_surfaces:
+		var surface_overrides: Dictionary = _cockpit_surfaces[part]
+		for index in surface_overrides:
+			part.set_surface_override_material(index, _cockpit_mask if enabled else surface_overrides[index])
+
+
+func _bind_cockpit_surfaces(model: Node3D) -> void:
+	var shader := Shader.new()
+	shader.code = "shader_type spatial; render_mode unshaded, shadows_disabled; void fragment() { discard; }"
+	_cockpit_mask.shader = shader
+	for part: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null:
+			continue
+		var hull := part.name.begins_with("PHANTOM_A8_")
+		var cabin := part.name in CABIN_OBSTRUCTIONS
+		var side_glass := part.name.begins_with("PHANTOM_") and "SIDEGLASS" in part.name
+		if not (hull or cabin or side_glass):
+			continue
+		var surfaces := {}
+		for index in part.mesh.get_surface_count():
+			var material := part.get_active_material(index)
+			var surface: String = material.resource_name if material else ""
+			if cabin or (hull and surface in HULL_OBSTRUCTION_MATERIALS) or (side_glass and surface == "A6 sharp black polygon windscreen"):
+				surfaces[index] = part.get_surface_override_material(index)
+		if not surfaces.is_empty():
+			_cockpit_surfaces[part] = surfaces
+
+
+static func _body_pose(body: Dictionary) -> Variant:
+	var coordinates: Array = body.get("position", [])
+	var orientation: Array = body.get("quaternion_wxyz", [])
+	if coordinates.size() != 3 or orientation.size() != 4:
+		return null
+	var position_vtx := _vector(coordinates)
+	var rotation_vtx := _quaternion(orientation)
+	if not position_vtx.is_finite() or not rotation_vtx.is_finite() or rotation_vtx.length_squared() <= 0.000001:
+		return null
+	return Transform3D(Basis(rotation_vtx.normalized()), position_vtx)
 
 
 func _bind_booster_exhaust(model: Node3D, side: String, cad_tag: String) -> void:

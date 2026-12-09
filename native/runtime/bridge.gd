@@ -4,6 +4,7 @@ extends Node
 signal ready_to_fly(world: Dictionary)
 signal view_received(view: Dictionary)
 signal fault(message: String)
+signal session_command_finished(path: String, error: String)
 
 const SCENARIOS_PATH := "res://runtime/scenarios.json"
 const START_TIMEOUT_MSEC := 60_000
@@ -22,6 +23,7 @@ var _pid := -1
 var _port := 0
 var _token := ""
 var _started_msec := 0
+var _snapshot_wait_started_msec := 0
 var _last_snapshot_msec := 0
 var _next_connect_msec := 0
 var _next_input_msec := 0
@@ -30,15 +32,14 @@ var _closing := false
 var _failed := false
 var _world: Dictionary = {}
 var _socket: WebSocketPeer
+var _snapshot_reconnected := false
 var _command_request: HTTPRequest
 var _command_path := ""
 var _pending_controls: Dictionary = {}
 var _submitted_controls: Dictionary = {}
 var _submitted_run: Variant = null
 var _field_apply_times: Dictionary = {}
-var _pending_pause: Variant = null
-var _ending_run: Variant = null
-var _pending_end := false
+var _session_command: Dictionary = {}
 
 
 func start() -> void:
@@ -97,15 +98,19 @@ func inspection_only() -> bool:
 	return bool(scenario.get("inspection_only", false))
 
 
-func start_flight(route: Dictionary = {}) -> void:
-	if not _ready or _closing or _failed or inspection_only() or bool(last_view.get("active", false)):
-		return
+func start_flight(route: Dictionary = {}, configuration := "") -> bool:
+	if not _session_available() or last_view.get("active", false):
+		return false
 	var departure: Array = route.get("start", scenario.get("departure", _world.get("default_departure", [])))
 	var destination: Array = route.get("destination", scenario.get("destination", _world.get("default_destination", [])))
 	if departure.size() != 2 or destination.size() != 2:
-		_fail("The selected world did not provide a usable departure.")
-		return
-	_send("/api/mission", {
+		fault.emit("The selected world did not provide a usable departure and destination.")
+		return false
+	if configuration.is_empty():
+		configuration = scenario.start_configuration
+	if configuration not in ["vtol", "road"]:
+		return false
+	_queue_session_command("/api/mission", {
 		"airframe_variant": scenario.aircraft,
 		"environment": scenario.environment,
 		"departure": departure,
@@ -113,8 +118,9 @@ func start_flight(route: Dictionary = {}) -> void:
 		"departure_heading_deg": float(route.get("heading_deg", scenario.start_heading_deg)),
 		"authority": "manual",
 		"label": route.get("name", "Native Phantom A10-D flight" if scenario_key == "standard" else scenario.title),
-		"phantom": {"start_configuration": scenario.start_configuration},
+		"phantom": {"start_configuration": configuration},
 	})
+	return true
 
 
 func send_controls(patch: Dictionary) -> void:
@@ -124,9 +130,7 @@ func send_controls(patch: Dictionary) -> void:
 
 
 func accepts_controls() -> bool:
-	return _ready and not _closing and not _failed and not inspection_only() and _ending_run == null \
-		and FlightActions.manual_flight(last_view) \
-		and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
+	return _session_available() and FlightActions.manual_flight(last_view)
 
 
 func field_in_transit(field: String) -> bool:
@@ -137,22 +141,75 @@ func field_in_transit(field: String) -> bool:
 	return _field_apply_times.has(field) and sim_time <= float(_field_apply_times[field])
 
 
-func pause(paused: bool) -> void:
-	if _ready and not _closing and not _failed and _ending_run == null and bool(last_view.get("active", false)) \
-			and last_view.get("authority") == "manual" and last_view.get("mode") == "live" \
-			and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC:
-		_pending_pause = paused
-
-
-func end_speedway_run() -> bool:
-	if not scenario.get("speedway_routes", false) or not _ready or _closing or _failed or _ending_run != null \
-			or not last_view.get("active", false) or last_view.get("authority") != "manual":
+func pause(paused: bool) -> bool:
+	if not can_manage_run() or paused == last_view.get("paused", false):
 		return false
-	_ending_run = last_view.get("run_id")
-	_pending_end = _ending_run != null
+	_queue_session_command("/api/operator", {"paused": paused})
+	return true
+
+
+func end_flight() -> bool:
+	if not can_manage_run():
+		return false
+	var reason := "Operator ended Cathedral Speedway run" if scenario.get("speedway_routes", false) else "Operator ended the live attempt"
+	_queue_session_command("/api/stop", {"reason": reason})
+	return true
+
+
+func can_manage_run() -> bool:
+	return _session_available() and last_view.get("active", false) and last_view.get("run_id") is String \
+		and last_view.get("authority") == "manual" and last_view.get("mode") == "live"
+
+
+func _session_available() -> bool:
+	return _ready and not _closing and not _failed and not inspection_only() and _session_command.is_empty() \
+		and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
+
+
+func _queue_session_command(path: String, body: Dictionary) -> void:
+	_session_command = {"path": path, "body": body, "fence": _session_fence(last_view),
+		"queued_msec": Time.get_ticks_msec()}
 	_pending_controls.clear()
-	_pending_pause = null
-	return _pending_end
+
+
+func _session_fence(view: Dictionary) -> Array:
+	return [view.get("run_id"), view.get("authority"), view.get("pilot_epoch"), view.get("mode"),
+		view.get("active", false), view.get("paused", false)]
+
+
+func _finish_session_command(error := "") -> void:
+	var path: String = _session_command.path
+	_session_command.clear()
+	session_command_finished.emit(path, error)
+
+
+func _process_session_command(now: int) -> void:
+	if _session_command.is_empty() or not _command_path.is_empty():
+		return
+	if _session_command.has("acknowledged_msec"):
+		var run_id: Variant = last_view.get("run_id")
+		var active: bool = last_view.get("active", false)
+		match _session_command.path:
+			"/api/mission":
+				if active and run_id == _session_command.new_run_id:
+					_finish_session_command()
+					return
+			"/api/operator":
+				if active and run_id == _session_command.fence[0] and last_view.get("paused") == _session_command.body.paused:
+					_finish_session_command()
+					return
+			"/api/stop":
+				if not active and run_id == _session_command.fence[0]:
+					_finish_session_command()
+					return
+		if now - _session_command.acknowledged_msec >= SNAPSHOT_TIMEOUT_MSEC:
+			_finish_session_command("The simulator did not confirm the command. Check the current flight state before retrying.")
+		return
+	if now - _session_command.queued_msec > CONTROL_FRESHNESS_MSEC \
+			or now - _last_snapshot_msec > CONTROL_FRESHNESS_MSEC or _session_fence(last_view) != _session_command.fence:
+		_finish_session_command("The flight state changed before the command was sent. Try again with the current flight state.")
+	elif not _send(_session_command.path, _session_command.body):
+		_finish_session_command("The cockpit could not send the flight command.")
 
 
 func quit() -> void:
@@ -174,7 +231,7 @@ func _process(_delta: float) -> void:
 	if _closing or _failed or _pid == -1:
 		return
 	var now := Time.get_ticks_msec()
-	if not _ready and now - _started_msec >= START_TIMEOUT_MSEC:
+	if _world.is_empty() and now - _started_msec >= START_TIMEOUT_MSEC:
 		_fail("The VTX simulator did not finish starting.")
 		return
 	if not OS.is_process_running(_pid):
@@ -188,23 +245,26 @@ func _process(_delta: float) -> void:
 	# A view queued during a render stall must not revive pre-stall pilot inputs.
 	if now - _last_snapshot_msec > CONTROL_FRESHNESS_MSEC:
 		_pending_controls.clear()
-		_pending_pause = null
 	_poll_views(now)
+	if _failed:
+		return
 	if not accepts_controls():
 		_pending_controls.clear()
-	if _ready and now - _last_snapshot_msec >= SNAPSHOT_TIMEOUT_MSEC:
+	var snapshot_anchor := _last_snapshot_msec if _ready else _snapshot_wait_started_msec
+	var snapshot_age := now - snapshot_anchor
+	if snapshot_age >= SNAPSHOT_TIMEOUT_MSEC:
 		_fail("The VTX simulator stopped sending cockpit snapshots.")
 		return
+	if snapshot_age * 2 >= SNAPSHOT_TIMEOUT_MSEC and not _snapshot_reconnected:
+		_snapshot_reconnected = true
+		if _socket != null:
+			_socket.close()
+			_socket = null
+		_next_connect_msec = now
 	if not _ready or not _command_path.is_empty():
 		return
-	if _pending_end:
-		_pending_end = false
-		_send("/api/stop", {"reason": "Operator ended Cathedral Speedway run"})
-		return
-	if _pending_pause != null:
-		var request := {"paused": _pending_pause}
-		_pending_pause = null
-		_send("/api/operator", request)
+	if not _session_command.is_empty():
+		_process_session_command(now)
 		return
 	if now >= _next_input_msec and not _pending_controls.is_empty():
 		if accepts_controls():
@@ -216,7 +276,8 @@ func _process(_delta: float) -> void:
 			patch["expected_run_id"] = last_view["run_id"]
 			patch["reason"] = "Native Phantom manual controls"
 			_next_input_msec = now + INPUT_INTERVAL_MSEC
-			_send("/api/action", patch)
+			if not _send("/api/action", patch):
+				_fail("The cockpit could not send a simulator command.")
 		_pending_controls.clear()
 
 
@@ -240,14 +301,16 @@ func _readiness_check() -> void:
 	):
 		_fail("The supported Harpy inspection identity was not provided.")
 		return
-	# The local launcher writes the existing API world payload before publishing readiness.
-	# This transfers the 27 MB world once without delaying the live snapshot connection.
+	# Build the shipped world before the snapshot stream starts sending frames.
+	# The main thread cannot poll the WebSocket while it builds the surveyed scene.
 	var world := _read_json(session_path.path_join("initial-world.json"))
 	if not accepts_world(world):
 		_fail("The cockpit received an unexpected scenario world.")
 		return
 	runtime_identity = identity
 	_world = world
+	ready_to_fly.emit(_world)
+	_snapshot_wait_started_msec = Time.get_ticks_msec()
 
 
 func _poll_views(now: int) -> void:
@@ -286,31 +349,25 @@ func _poll_views(now: int) -> void:
 		_fail("The Harpy inspection received an unexpected aircraft state.")
 		return
 	_last_snapshot_msec = now
-	if value.get("run_id") != last_view.get("run_id"):
+	_snapshot_reconnected = false
+	if value.get("run_id") != last_view.get("run_id") or value.get("authority") != last_view.get("authority"):
 		_pending_controls.clear()
-		_pending_pause = null
 		_submitted_controls.clear()
 		_submitted_run = null
 		_field_apply_times.clear()
-	if not value.get("active", false) or value.get("run_id") != _ending_run:
-		_ending_run = null
-		_pending_end = false
-	if value.get("authority") != "manual" or value.get("mode") != "live":
-		_pending_pause = null
 	last_view = value
-	if not _ready:
-		_ready = true
-		ready_to_fly.emit(_world)
+	_ready = true
 	view_received.emit(last_view)
 
 
-func _send(path: String, value: Dictionary) -> void:
+func _send(path: String, value: Dictionary) -> bool:
 	if not _command_path.is_empty():
-		return
+		return false
 	_command_path = path
 	if _command_request.request(_url(path), _headers(), HTTPClient.METHOD_POST, JSON.stringify(value)) != OK:
 		_command_path = ""
-		_fail("The cockpit could not send a simulator command.")
+		return false
+	return true
 
 
 func _on_command(result: int, code: int, _headers_received: PackedStringArray, body: PackedByteArray) -> void:
@@ -319,13 +376,26 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 	if _closing or _failed:
 		return
 	var value: Variant = JSON.parse_string(body.get_string_from_utf8())
+	var succeeded := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
+	if path == _session_command.get("path"):
+		if not succeeded:
+			var detail := str(value.get("detail", "")) if value is Dictionary else ""
+			_finish_session_command("Flight command failed (HTTP %d). %s" % [code, detail])
+			return
+		if path == "/api/mission":
+			if not value is Dictionary or not value.get("run_id") is String:
+				_finish_session_command("The simulator returned no run ID for the new flight.")
+				return
+			_session_command["new_run_id"] = value.run_id
+		_session_command["acknowledged_msec"] = Time.get_ticks_msec()
+		return
 	if path == "/api/action":
 		if result == HTTPRequest.RESULT_SUCCESS and code == 200 and value is Dictionary \
 				and value.get("accepted") and value.has("apply_t_s") and _submitted_run == last_view.get("run_id"):
 			for field in _submitted_controls:
 				_field_apply_times[field] = value["apply_t_s"]
 		_submitted_controls.clear()
-	if result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300:
+	if succeeded:
 		return
 	# A sortie or authority change can reject an action already in flight.
 	if path == "/api/action" and code == 409:
