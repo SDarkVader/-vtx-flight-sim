@@ -48,7 +48,7 @@ The bottom strip shows the selected input device, active keyboard preset and pri
 
 In the **Keyboard** legend, select **Default**, **Arrow keys**, or **Custom**. The arrow preset uses the arrow keys for pitch and roll. Click any listed key and press its replacement. **Escape** cancels a change and each key can be assigned to one action. Rebinding saves your Custom layout locally, so you can switch presets and return to it later.
 
-Connect the controller to Windows and bring the game window into focus. At **Ready**, select the **Xbox** guide and look for the pad name in the footer. Centre both sticks, release the triggers and press **Menu**. This starts the Phantom A10-D in VTOL configuration and arms that pad. If you start with Enter or the mouse, click the left stick to arm. The guide stays available in flight.
+Connect the controller to Windows and bring the game window into focus. At **Ready**, select the **Xbox** guide and look for the pad name in the footer. Centre both sticks, release the triggers and press **Menu**. This starts the Phantom A10-D in the selected **VTOL** or **Road** configuration and arms that pad. If you start with Enter or the mouse, click the left stick to arm. The guide stays available in flight. Select **End run** to finish the sortie and retain its recording.
 
 For vertical takeoff, start with the legs down and pods vertical. Use **1** or **D-pad up** to return the pods to vertical. Hold **R** or the armed pad's **right trigger** to raise lift collective, and ease it back as the vertical speed rises. **T** or **right bumper** adds forward booster thrust. The HUD shows both settings separately, and the rear exhaust follows the measured booster thrust.
 
