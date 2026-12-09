@@ -95,15 +95,13 @@ func _ready() -> void:
 func update_from_view(view: Dictionary, delta: float) -> void:
 	var truth: Dictionary = view.get("rendering_truth", {})
 	var provenance: Dictionary = truth.get("provenance", {})
+	var bodies: Dictionary = truth.get("body_poses", {})
+	var airframe_world: Variant = _body_pose(bodies.get("airframe"))
 	if not articulation_ready or truth.get("variant") != VARIANT \
 			or truth.get("config_sha256") != CONFIG_SHA256 \
-			or provenance.get("render_asset") != VISUAL_URI:
+			or provenance.get("render_asset") != VISUAL_URI or airframe_world == null:
 		visible = false
 		pose_ready = false
-		return
-	var bodies: Dictionary = truth.get("body_poses", {})
-	var airframe_world: Variant = _body_pose(bodies.get("airframe", {}))
-	if airframe_world == null:
 		return
 	var target: Transform3D = Transform3D(WORLD_FROM_VTX, Vector3.ZERO) * airframe_world
 	var simulated_time: float = truth.get("t_s", 0.0)
@@ -190,10 +188,12 @@ func _bind_cockpit_surfaces(model: Node3D) -> void:
 			_cockpit_surfaces[part] = surfaces
 
 
-static func _body_pose(body: Dictionary) -> Variant:
-	var coordinates: Array = body.get("position", [])
-	var orientation: Array = body.get("quaternion_wxyz", [])
-	if coordinates.size() != 3 or orientation.size() != 4:
+static func _body_pose(body: Variant) -> Variant:
+	if not body is Dictionary:
+		return null
+	var coordinates: Variant = body.get("position")
+	var orientation: Variant = body.get("quaternion_wxyz")
+	if not coordinates is Array or coordinates.size() != 3 or not orientation is Array or orientation.size() != 4:
 		return null
 	var position_vtx := _vector(coordinates)
 	var rotation_vtx := _quaternion(orientation)

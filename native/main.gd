@@ -245,12 +245,13 @@ func _ready() -> void:
 	get_window().focus_exited.connect(on_focus_lost)
 	add_child(bridge)
 	bridge.ready_to_fly.connect(on_world)
-	bridge.view_received.connect(on_view)
+	bridge.view_received.connect(on_measured_view)
 	bridge.session_command_finished.connect(on_session_command_finished)
 	bridge.fault.connect(on_fault)
 	bridge.start()
 	if verify_only:
-		get_tree().create_timer(100.0).timeout.connect(on_readiness_timeout)
+		var startup_allowance := BackendBridge.START_TIMEOUT_MSEC / 1000.0
+		get_tree().create_timer(startup_allowance + 60.0).timeout.connect(on_readiness_timeout)
 
 
 func start_meridian_benchmark() -> void:
@@ -937,6 +938,18 @@ func build_world() -> void:
 	status.text = "Waiting for the first aircraft pose"
 
 
+func on_measured_view(view: Dictionary) -> void:
+	aircraft.update_from_view(view, 0.0)
+	flight_ready = world_ready and aircraft.pose_ready and aircraft.articulation_ready
+	if flight_ready:
+		var truth: Dictionary = view.get("rendering_truth", {})
+		var config: Variant = bridge.runtime_identity.get("config_sha256") if bridge.inspection_only() else AIRCRAFT_CONFIG
+		if truth.get("variant") != bridge.scenario.aircraft or truth.get("config_sha256") != config:
+			flight_ready = false
+			on_fault("The current native pose differs from the reviewed aircraft")
+	on_view(view)
+
+
 func on_view(view: Dictionary) -> void:
 	var changed_run: bool = latest.get("run_id") != view.get("run_id")
 	var changed_authority: bool = latest.get("authority") != view.get("authority")
@@ -993,13 +1006,6 @@ func _process(delta: float) -> void:
 		world.set_simulation_time(float(latest.get("scenery_time_s", 0.0)), latest.get("iris", {}))
 	update_camera(delta)
 	update_hud()
-	if world_ready and aircraft.pose_ready and aircraft.articulation_ready and not flight_ready:
-		var truth: Dictionary = latest.get("rendering_truth", {})
-		var config: Variant = bridge.runtime_identity.get("config_sha256") if bridge.inspection_only() else AIRCRAFT_CONFIG
-		if truth.get("variant") != bridge.scenario.aircraft or truth.get("config_sha256") != config:
-			on_fault("The first native pose differs from the reviewed aircraft")
-			return
-		flight_ready = true
 	refresh_flight_controls()
 	if flight_ready and verify_only and not receipt_armed:
 		ready_frame_count += 1
@@ -1064,13 +1070,17 @@ func update_camera(delta: float) -> void:
 	# Anchor the eye and aim together so vertical motion cannot pitch the horizon.
 	var chase_forward := Vector3(cos(chase_heading), 0.0, sin(chase_heading))
 	var chase_right := chase_forward.cross(Vector3.UP)
-	if bridge.scenario.get("start_configuration") == "road" and latest.get("active", false):
+	if active_road_run():
 		camera.position = chase_anchor - chase_forward * 13.0 + chase_right * 1.5 + Vector3.UP * 2.75
 		camera.position.y = maxf(camera.position.y, world.terrain_height_at(camera.position) + 0.55)
 		camera.look_at(chase_anchor + chase_forward * 11.0 + Vector3.UP * 0.8, Vector3.UP)
 	else:
 		camera.position = chase_anchor - chase_forward * 45.0 + chase_right * 10.0 + Vector3.UP * 17.0
 		camera.look_at(chase_anchor + chase_forward * 13.0 + Vector3.UP * 1.1, Vector3.UP)
+
+
+func active_road_run() -> bool:
+	return latest.get("active", false) and latest.get("start_configuration", bridge.scenario.get("start_configuration")) == "road"
 
 
 func update_orbit_camera(target: Vector3) -> void:
@@ -1130,7 +1140,7 @@ func update_hud() -> void:
 	instruments.text = "ALT  %.1f m     AIRSPEED  %.1f m/s     V/S  %+.1f m/s     LIFT COLLECTIVE  %.0f%%     FORWARD BOOST  %.0f%%     WHEEL DRIVE  %s" % [
 		alt, speed, vertical, lift * 100.0, (float(pair[0]) + float(pair[1])) * 50.0, "ON" if driving else "OFF"
 	]
-	if bridge.scenario.get("start_configuration") == "road" and latest.get("active", false) and velocity.size() >= 2:
+	if active_road_run() and velocity.size() >= 2:
 		var ground_speed := Vector2(float(velocity[0]), float(velocity[1])).length() * 3.6
 		var route_name := str(speedway_route.get("name", bridge.scenario.title))
 		instruments.text = "%s     GROUND SPEED  %.0f km/h     WHEEL DRIVE  %s     BOOST  %.0f%%" % [
@@ -1415,6 +1425,8 @@ func readiness_test() -> void:
 		var obs: Dictionary = latest.get("observation", {})
 		var t_s: float = obs.get("t_s", 0.0)
 		if not smoke_command_sent:
+			if not can_send_controls():
+				return
 			smoke_start_s = t_s
 			smoke_command_sent = true
 			bridge.send_controls({"collective": 0.12})

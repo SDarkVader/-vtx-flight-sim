@@ -56,23 +56,35 @@ Section "Vaderland"
   copy_files:
     ClearErrors
     SetOutPath "$INSTDIR"
+    SetOverwrite try
     File /r "${STAGE_DIR}\*"
     IfErrors install_failed
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     IfErrors install_failed
     CreateDirectory "$SMPROGRAMS\VTX"
-    CreateShortcut "$SMPROGRAMS\VTX\${SHORTCUT}" "$INSTDIR\${APP}"
     IfErrors install_failed
+    CreateShortcut "$SMPROGRAMS\VTX\${SHORTCUT}" "$INSTDIR\${APP}"
+    IfErrors shortcut_failed
+    WriteRegStr HKCU "${PRODUCT_KEY}" "InstallLocation" "$INSTDIR"
+    IfErrors shortcut_failed
     WriteRegStr HKCU "${PRODUCT_KEY}" "DisplayName" "${PRODUCT} (${BUILD_ID})"
     WriteRegStr HKCU "${PRODUCT_KEY}" "DisplayVersion" "${BUILD_ID}"
-    WriteRegStr HKCU "${PRODUCT_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${PRODUCT_KEY}" "DisplayIcon" "$INSTDIR\${APP}"
     WriteRegStr HKCU "${PRODUCT_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
     WriteRegDWORD HKCU "${PRODUCT_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${PRODUCT_KEY}" "NoRepair" 1
-    IfErrors install_failed
+    IfErrors registration_failed
     Goto install_done
+  registration_failed:
+    DeleteRegKey HKCU "${PRODUCT_KEY}"
+  shortcut_failed:
+    Delete "$SMPROGRAMS\VTX\${SHORTCUT}"
   install_failed:
+    ; The destination was empty when installation began. Remove only the
+    ; recorded payload and leave the destination directory available for retry.
+    SetOutPath "$TEMP"
+    !include "${UNINSTALL_FILES}"
+    Delete "$INSTDIR\Uninstall.exe"
     MessageBox MB_ICONSTOP "Vaderland could not finish installing. Check the destination and available disk space." /SD IDOK
     SetErrorLevel 2
     Quit

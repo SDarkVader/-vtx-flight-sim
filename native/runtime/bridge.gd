@@ -7,7 +7,7 @@ signal fault(message: String)
 signal session_command_finished(path: String, error: String)
 
 const SCENARIOS_PATH := "res://runtime/scenarios.json"
-const START_TIMEOUT_MSEC := 60_000
+const START_TIMEOUT_MSEC := 120_000
 const SNAPSHOT_TIMEOUT_MSEC := 12_000
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
