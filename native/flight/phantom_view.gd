@@ -94,12 +94,12 @@ func _ready() -> void:
 
 func update_from_view(view: Dictionary, delta: float) -> void:
 	var truth: Dictionary = view.get("rendering_truth", {})
-	var provenance: Dictionary = truth.get("provenance", {})
-	var bodies: Dictionary = truth.get("body_poses", {})
-	var airframe_world: Variant = _body_pose(bodies.get("airframe"))
+	var provenance: Variant = truth.get("provenance")
+	var bodies: Variant = truth.get("body_poses")
+	var airframe_world: Variant = _body_pose(bodies.get("airframe")) if bodies is Dictionary else null
 	if not articulation_ready or truth.get("variant") != VARIANT \
 			or truth.get("config_sha256") != CONFIG_SHA256 \
-			or provenance.get("render_asset") != VISUAL_URI or airframe_world == null:
+			or not provenance is Dictionary or provenance.get("render_asset") != VISUAL_URI or airframe_world == null:
 		visible = false
 		pose_ready = false
 		return
@@ -195,6 +195,9 @@ static func _body_pose(body: Variant) -> Variant:
 	var orientation: Variant = body.get("quaternion_wxyz")
 	if not coordinates is Array or coordinates.size() != 3 or not orientation is Array or orientation.size() != 4:
 		return null
+	for component: Variant in coordinates + orientation:
+		if not (component is float or component is int):
+			return null
 	var position_vtx := _vector(coordinates)
 	var rotation_vtx := _quaternion(orientation)
 	if not position_vtx.is_finite() or not rotation_vtx.is_finite() or rotation_vtx.length_squared() <= 0.000001:
