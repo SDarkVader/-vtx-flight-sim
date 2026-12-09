@@ -9,6 +9,7 @@ signal session_command_finished(path: String, error: String)
 const SCENARIOS_PATH := "res://runtime/scenarios.json"
 const START_TIMEOUT_MSEC := 120_000
 const SNAPSHOT_TIMEOUT_MSEC := 12_000
+const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
 const FlightActions = preload("res://flight/flight_actions.gd")
@@ -183,6 +184,29 @@ func _finish_session_command(error := "") -> void:
 	session_command_finished.emit(path, error)
 
 
+func _session_request_in_flight() -> bool:
+	return not _command_path.is_empty() and _command_path == _session_command.get("path")
+
+
+func _check_snapshot_watchdog(now: int) -> bool:
+	# Finishing a flight can write evidence, and starting one builds its
+	# aircraft on the server's event loop. HTTP bounds the wait during those
+	# operations. The snapshot clock still ages, keeping pilot input fenced.
+	if _session_request_in_flight():
+		return true
+	var snapshot_age := now - maxi(_last_snapshot_msec, _snapshot_wait_started_msec)
+	if snapshot_age >= SNAPSHOT_TIMEOUT_MSEC:
+		_fail("The VTX simulator stopped sending cockpit snapshots.")
+		return false
+	if snapshot_age * 2 >= SNAPSHOT_TIMEOUT_MSEC and not _snapshot_reconnected:
+		_snapshot_reconnected = true
+		if _socket != null:
+			_socket.close()
+			_socket = null
+		_next_connect_msec = now
+	return true
+
+
 func _process_session_command(now: int) -> void:
 	if _session_command.is_empty() or not _command_path.is_empty():
 		return
@@ -250,17 +274,8 @@ func _process(_delta: float) -> void:
 		return
 	if not accepts_controls():
 		_pending_controls.clear()
-	var snapshot_anchor := _last_snapshot_msec if _ready else _snapshot_wait_started_msec
-	var snapshot_age := now - snapshot_anchor
-	if snapshot_age >= SNAPSHOT_TIMEOUT_MSEC:
-		_fail("The VTX simulator stopped sending cockpit snapshots.")
+	if not _check_snapshot_watchdog(now):
 		return
-	if snapshot_age * 2 >= SNAPSHOT_TIMEOUT_MSEC and not _snapshot_reconnected:
-		_snapshot_reconnected = true
-		if _socket != null:
-			_socket.close()
-			_socket = null
-		_next_connect_msec = now
 	if not _ready or not _command_path.is_empty():
 		return
 	if not _session_command.is_empty():
@@ -315,7 +330,7 @@ func _readiness_check() -> void:
 
 func _poll_views(now: int) -> void:
 	if _socket == null or _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
-		if now < _next_connect_msec:
+		if _session_request_in_flight() or now < _next_connect_msec:
 			return
 		_next_connect_msec = now + 300
 		_socket = WebSocketPeer.new()
@@ -364,6 +379,7 @@ func _send(path: String, value: Dictionary) -> bool:
 	if not _command_path.is_empty():
 		return false
 	_command_path = path
+	_command_request.timeout = float(START_TIMEOUT_MSEC) / 1000.0 if path == "/api/mission" else COMMAND_TIMEOUT_SEC
 	if _command_request.request(_url(path), _headers(), HTTPClient.METHOD_POST, JSON.stringify(value)) != OK:
 		_command_path = ""
 		return false
@@ -378,7 +394,12 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 	var value: Variant = JSON.parse_string(body.get_string_from_utf8())
 	var succeeded := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 	if path == _session_command.get("path"):
+		_snapshot_wait_started_msec = Time.get_ticks_msec()
+		_snapshot_reconnected = false
 		if not succeeded:
+			if result == HTTPRequest.RESULT_TIMEOUT:
+				_finish_session_command("Flight command timed out. Check the current flight state before retrying.")
+				return
 			var detail := str(value.get("detail", "")) if value is Dictionary else ""
 			_finish_session_command("Flight command failed (HTTP %d). %s" % [code, detail])
 			return
@@ -387,7 +408,7 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 				_finish_session_command("The simulator returned no run ID for the new flight.")
 				return
 			_session_command["new_run_id"] = value.run_id
-		_session_command["acknowledged_msec"] = Time.get_ticks_msec()
+		_session_command["acknowledged_msec"] = _snapshot_wait_started_msec
 		return
 	if path == "/api/action":
 		if result == HTTPRequest.RESULT_SUCCESS and code == 200 and value is Dictionary \
@@ -409,7 +430,7 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 
 func _new_request() -> HTTPRequest:
 	var request := HTTPRequest.new()
-	request.timeout = 20.0
+	request.timeout = COMMAND_TIMEOUT_SEC
 	request.use_threads = true
 	request.max_redirects = 0
 	request.body_size_limit = 2 * 1024 * 1024
