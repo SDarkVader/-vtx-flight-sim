@@ -1,0 +1,337 @@
+extends VBoxContainer
+## Phantom FBW targets and readbacks from Road's public/phantom-controls.js.
+
+signal command_changed(patch: Dictionary)
+
+const FlightActions = preload("res://flight/flight_actions.gd")
+const BANKS := ["Flight", "Surfaces", "Wheels and brakes", "Pods and legs", "Boosters"]
+const MODES := ["attitude", "rate_damping", "attitude_vs", "off"]
+const MODE_NAMES := ["Manual collective", "Rate damping", "FCC V/S", "Stability off"]
+const VS_COLLECTIVE_GATE := 0.05
+const CORNERS := ["Front left", "Front right", "Rear left", "Rear right"]
+const FLIGHT_AXES := [
+	["Pitch", "pitch", -1, 1, 0.02], ["Roll", "roll", -1, 1, 0.02],
+	["Yaw / steer", "yaw", -1, 1, 0.01], ["Engine", "engine", 0, 1, 0.05],
+]
+const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg",
+	"canard_pitch_deg": "canard_pitch_deg", "pod_tilt_deg": "pod_tilt_deg", "leg_extension_m": "leg_extension_m"}
+
+var _chooser: OptionButton
+var _mode: OptionButton
+var _collective_name: Label
+var _collective: HSlider
+var _vertical_speed: HSlider
+var _collective_feedback: Label
+var _vs_feedback: Label
+var _ecu_state: Label
+var _banks: Array[VBoxContainer] = []
+var _rows: Array[Dictionary] = []
+var _feedback: Array[Label] = []
+var _view: Dictionary = {}
+var _held: Dictionary = {}
+var _enabled := false
+
+
+func update_view(view: Dictionary, held: Dictionary, enabled: bool) -> void:
+	var active := enabled and FlightActions.manual_flight(view)
+	if _chooser == null:
+		_build()
+	elif is_same(view, _view) and _enabled == active and held == _held:
+		return
+	_view = view
+	# The sliders show pending operator targets; feedback uses the raw snapshot.
+	var applied: Dictionary = view.get("rendering_truth", {}).get("command", {})
+	_held = applied.duplicate()
+	_held.merge(held, true)
+	_enabled = active
+	_refresh_bank()
+
+
+func _build() -> void:
+	add_theme_constant_override("separation", 5)
+	_build_ecu()
+	_chooser = OptionButton.new()
+	_chooser.focus_mode = Control.FOCUS_NONE
+	_chooser.tooltip_text = "Phantom flight controls"
+	add_child(_chooser)
+	for title: String in BANKS:
+		_chooser.add_item(title)
+		var bank := VBoxContainer.new()
+		bank.add_theme_constant_override("separation", 3)
+		add_child(bank)
+		_banks.append(bank)
+	_chooser.item_selected.connect(func(_index: int) -> void: _refresh_bank())
+	for spec: Array in FLIGHT_AXES:
+		_add_row(0, spec[0], spec[1], spec[2], spec[3], spec[4])
+	for side in range(2):
+		var name_side := "Left" if side == 0 else "Right"
+		_add_row(1, name_side + " aileron trim", "aileron_trim_deg", -20, 20, 1, side, 2)
+		_add_row(1, name_side + " flap", "flap_deg", -5, 35, 1, side, 2)
+		_add_row(1, name_side + " canard", "canard_pitch_deg", -20, 25, 1, side, 2)
+		_add_row(4, name_side + " booster", "booster_throttle", 0, 1, 0.01, side, 2)
+	for i in range(4):
+		_add_row(2, CORNERS[i] + " wheel drive", "wheel_drive", -1, 1, 0.01, i, 4)
+		_add_row(2, CORNERS[i] + " brake", "brake", 0, 1, 0.01, i, 4)
+		_add_row(3, CORNERS[i] + " pod tilt", "pod_tilt_deg", 0, 90, 1, i, 4)
+		_add_row(3, CORNERS[i] + " leg extension", "leg_extension_m", 0, 0.52, 0.01, i, 4)
+	for bank: VBoxContainer in _banks:
+		var feedback := _label("")
+		feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		feedback.add_theme_color_override("font_color", Color("#a2aea9"))
+		bank.add_child(feedback)
+		_feedback.append(feedback)
+
+
+func _build_ecu() -> void:
+	var ecu := VBoxContainer.new()
+	ecu.name = "FlightECU"
+	ecu.add_theme_constant_override("separation", 2)
+	add_child(ecu)
+	var title := _label("ECU flight controls")
+	title.add_theme_color_override("font_color", Color("#d4f66a"))
+	ecu.add_child(title)
+	_mode = OptionButton.new()
+	_mode.focus_mode = Control.FOCUS_NONE
+	_mode.tooltip_text = "Select the Phantom flight-control mode"
+	for caption: String in MODE_NAMES:
+		_mode.add_item(caption)
+	_mode.item_selected.connect(_select_mode)
+	ecu.add_child(_mode)
+	_collective_name = _label("Manual collective")
+	ecu.add_child(_collective_name)
+	_collective = _slider(0, 1, 0.01)
+	_collective.value_changed.connect(func(value: float) -> void:
+		if _enabled:
+			_send({"collective": value}))
+	ecu.add_child(_collective)
+	_collective_feedback = _readout(ecu)
+	ecu.add_child(_label("FCC V/S target"))
+	_vertical_speed = _slider(-3, 3, 0.1)
+	_vertical_speed.tooltip_text = "Command climb (+) or descent (−) in metres per second"
+	_vertical_speed.value_changed.connect(_set_vertical_speed)
+	ecu.add_child(_vertical_speed)
+	_vs_feedback = _readout(ecu)
+	_ecu_state = _readout(ecu)
+
+
+func _select_mode(index: int) -> void:
+	if not _enabled or index < 0 or index >= MODES.size():
+		return
+	var mode: String = MODES[index]
+	var patch := {"stability_mode": mode}
+	if mode == "attitude_vs" and _number(_held.get("vertical_speed_m_s")):
+		patch["vertical_speed_m_s"] = _held.vertical_speed_m_s
+	elif mode == "attitude":
+		var ecu: Dictionary = _view.get("rendering_truth", {}).get("phantom", {}).get("transition_ecu", {})
+		if ecu.get("fitted") and _held.get("airbrake", ecu.get("airbrake")) == "on":
+			patch["airbrake"] = "off"
+	_send(patch)
+
+
+func _set_vertical_speed(value: float) -> void:
+	if not _enabled:
+		return
+	var patch := {"vertical_speed_m_s": value}
+	if _held.get("stability_mode") != "attitude_vs":
+		patch["stability_mode"] = "attitude_vs"
+	_send(patch)
+
+
+func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
+	var selected := MODES.find(_held.get("stability_mode"))
+	var vs: bool = _held.get("stability_mode") == "attitude_vs"
+	_mode.select(selected)
+	_mode.disabled = not _enabled or selected < 0
+	_collective_name.text = "Collective enable" if vs else "Manual collective"
+	_collective.tooltip_text = "Above 5% enables FCC lift; 5% or below inhibits it" if vs else "Direct collective demand"
+	var collective: Variant = _held.get("collective")
+	var target: Variant = _held.get("vertical_speed_m_s")
+	_collective.editable = _enabled and _number(collective)
+	_vertical_speed.editable = _enabled and _number(target)
+	if _number(collective):
+		_collective.set_value_no_signal(float(collective))
+	if _number(target):
+		_vertical_speed.set_value_no_signal(float(target))
+	var fcc: Dictionary = truth.fcc if truth.get("fcc") is Dictionary else {}
+	var ecu: Dictionary = truth.get("phantom", {}).get("transition_ecu", {})
+	var applied: Variant = fcc.get("collective_applied", ecu.get("collective_applied"))
+	_collective_feedback.text = "Command %s   ·   FCC output %s" % [_percent(collective), _percent(applied)]
+	_vs_feedback.text = "Target %s   ·   Measured %s" % [_fmt(target, " m/s", 1),
+		_fmt(_at(observation.get("velocity_world_m_s"), 2), " m/s")]
+	var actual_mode := MODES.find(fcc.get("mode", observation.get("stability_mode")))
+	var state := PackedStringArray()
+	if actual_mode != selected:
+		state.append("Applied mode  " + (MODE_NAMES[actual_mode] if actual_mode >= 0 else "—"))
+	if vs and _number(collective) and float(collective) <= VS_COLLECTIVE_GATE:
+		state.append("V/S inhibited · collective ≤ 5%")
+	_ecu_state.text = "\n".join(state)
+	_ecu_state.visible = not state.is_empty()
+
+
+static func _percent(value: Variant) -> String:
+	return _fmt(float(value) * 100.0, "%", 1) if _number(value) else "—"
+
+
+func _label(caption: String) -> Label:
+	var label := Label.new()
+	label.text = caption
+	label.add_theme_font_size_override("font_size", 12)
+	return label
+
+
+func _add_row(bank: int, caption: String, field: String, low: float, high: float, step_size: float,
+		index: int = -1, count: int = 0) -> void:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	_banks[bank].add_child(row)
+	row.add_child(_label(caption))
+	var slider := _slider(low, high, step_size)
+	slider.tooltip_text = caption + " command"
+	slider.value_changed.connect(_edit.bind(field, index, count))
+	row.add_child(slider)
+	var output := _readout(row)
+	_rows.append({"bank": bank, "field": field, "index": index, "count": count, "slider": slider, "output": output})
+
+
+func _slider(low: float, high: float, step_size: float) -> HSlider:
+	var slider := HSlider.new()
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.scrollable = false
+	slider.min_value = low
+	slider.max_value = high
+	slider.step = step_size
+	return slider
+
+
+func _readout(parent: Control) -> Label:
+	var output := _label("")
+	output.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	output.add_theme_color_override("font_color", Color("#a2aea9"))
+	parent.add_child(output)
+	return output
+
+
+func _edit(value: float, field: String, index: int, count: int) -> void:
+	if not _enabled or not is_finite(value):
+		return
+	if index < 0:
+		_send({field: value})
+		return
+	var base: Variant = _held.get(field)
+	if not _valid_array(base, count):
+		return
+	var target: Array = base.duplicate()
+	target[index] = value
+	_send({field: target})
+
+
+func _send(patch: Dictionary) -> void:
+	_held.merge(patch, true)
+	_refresh_bank()
+	command_changed.emit(patch)
+
+
+func _refresh_bank() -> void:
+	var bank := _chooser.selected
+	for i in range(_banks.size()):
+		_banks[i].visible = bank == i
+	var truth: Dictionary = _view.get("rendering_truth", {})
+	var observation: Dictionary = _view.get("observation", {})
+	var applied: Dictionary = truth.get("command", {})
+	var boosters: Array = truth.get("boosters", [])
+	for row: Dictionary in _rows:
+		if row.bank != bank:
+			continue
+		var field: String = row.field
+		var index: int = row.index
+		var raw: Variant = _held.get(field)
+		var target: Variant = _at(raw, index) if index >= 0 else raw
+		var slider: HSlider = row.slider
+		slider.editable = _enabled and (_valid_array(raw, row.count) if index >= 0 else _number(target))
+		if _number(target):
+			slider.set_value_no_signal(float(target))
+		var unit := "°" if field.ends_with("_deg") else ""
+		if field == "leg_extension_m":
+			unit = " m"
+		var readback: Variant = applied.get(field)
+		var label := "In effect"
+		if field in ARM_POSITIONS:
+			readback = _at(observation.get(ARM_POSITIONS[field]), index)
+			label = "Actual"
+		elif field == "booster_throttle":
+			readback = _booster(boosters, index, "spool")
+			label = "Spool"
+		elif index >= 0:
+			readback = _at(readback, index)
+		var output: Label = row.output
+		output.text = "Target %s   ·   %s %s" % [_fmt(target, unit), label, _fmt(readback, unit)]
+	_refresh_ecu(truth, observation)
+	_feedback[bank].text = _telemetry(bank, truth, observation, boosters)
+
+
+func _telemetry(bank: int, truth: Dictionary, observation: Dictionary, boosters: Array) -> String:
+	var ph: Dictionary = truth.get("phantom", {})
+	var joints: Dictionary = ph.get("joints", {})
+	match bank:
+		0:
+			var ecu: Dictionary = ph.get("transition_ecu", {})
+			if ecu.is_empty():
+				return ""
+			return "ECU air-brake %s\nWing-borne weight %s  ·  Wing lift %s\nAttitude command %s" % [
+				str(ecu.get("airbrake", "—")), _fmt(ecu.get("wing_borne_weight")),
+				_fmt(ecu.get("wing_lift_estimate_n"), " N", 0), _pair(ecu.get("attitude_cmd_deg"), "°")]
+		1:
+			var text := "Rudder %s   ·   DRS %s\nWing deployment L/R %s / %s\nCanards unfolded L/R %s / %s\nCanard fold L/R %s" % [
+				_fmt(ph.get("rudder_deg"), "°", 1), _fmt(ph.get("drs_deg"), "°", 1),
+				_travel(joints.get("wing_left"), 1.205), _travel(joints.get("wing_right"), 1.205),
+				_travel(joints.get("canard_left_fold"), PI / 2), _travel(joints.get("canard_right_fold"), PI / 2),
+				_pair(observation.get("canard_fold_deg"), "°")]
+			var interlock: Dictionary = ph.get("flap_interlock", {})
+			var reasons: Array = interlock.get("reasons", [])
+			if "airspeed_limit" in reasons:
+				var limit := _fmt(interlock.get("max_speed_m_s"), " m/s", 0)
+				text += "\nFlaps limited to zero by airspeed" + (" (" + limit + ")" if limit != "—" else "")
+			elif "wing_unlocked" in reasons:
+				text += "\nFlaps held at zero until the wing locks"
+			return text
+		2:
+			var speeds: Variant = ph.get("wheel_rad_s")
+			return "Front steering L/R %s\nWheel speed (rad/s)\nFront L/R %s   ·   Rear L/R %s" % [
+				_pair(ph.get("steer_deg"), "°"), _pair(speeds), _pair(speeds, "", 2)]
+		3:
+			return "Spring-seat setting %s\nFront suspension position L/R %s / %s" % [
+				_fmt(ph.get("nose_lift_m"), " m"), _fmt(joints.get("pod_FL_susp"), " m"), _fmt(joints.get("pod_FR_susp"), " m")]
+		4:
+			return "Vector pitch %s   ·   Yaw %s\nThrust L/R %s / %s" % [_fmt(ph.get("booster_vector_deg"), "°", 1),
+				_fmt(ph.get("booster_vector_yaw_deg"), "°", 1), _fmt(_booster(boosters, 0, "thrust_n"), " N", 0),
+				_fmt(_booster(boosters, 1, "thrust_n"), " N", 0)]
+	return ""
+
+
+static func _booster(boosters: Array, index: int, field: String) -> Variant:
+	var booster: Variant = _at(boosters, index)
+	return booster.get(field) if booster is Dictionary else null
+
+
+static func _at(values: Variant, index: int) -> Variant:
+	return values[index] if values is Array and index >= 0 and index < values.size() else null
+
+
+static func _number(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(float(value))
+
+
+static func _valid_array(values: Variant, count: int) -> bool:
+	return values is Array and values.size() == count and values.all(_number)
+
+
+static func _fmt(value: Variant, unit: String = "", digits: int = 2) -> String:
+	return ("%.*f" % [digits, float(value)]) + unit if _number(value) else "—"
+
+
+static func _pair(values: Variant, unit: String = "", offset: int = 0) -> String:
+	return _fmt(_at(values, offset), unit) + " / " + _fmt(_at(values, offset + 1), unit)
+
+
+static func _travel(angle: Variant, folded: float) -> String:
+	return _fmt(100.0 * (1.0 - minf(1.0, absf(float(angle)) / folded)), "%", 0) if _number(angle) else "—"

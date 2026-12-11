@@ -1,8 +1,7 @@
 extends SceneTree
 ## Run against an imported, isolated native project with --headless --script.
 
-class MockBridge extends RefCounted:
-	var scenario := {"start_configuration": "vtol"}
+class MockBridge extends "res://runtime/bridge.gd":
 	var patches: Array[Dictionary] = []
 	var pending := {}
 	var starts: Array[String] = []
@@ -10,6 +9,9 @@ class MockBridge extends RefCounted:
 	var ends := 0
 	var allowed := false
 	var fresh := true
+
+	func _init() -> void:
+		scenario = {"start_configuration": "vtol"}
 
 	func inspection_only() -> bool:
 		return false
@@ -47,6 +49,7 @@ class TestCockpit extends "res://main.gd":
 		# Only the native HUD and input code run; do not start scene rendering or a backend.
 		bridge.free()
 		bridge = MockBridge.new()
+		add_child(bridge)
 		world.free()
 		add_child(aircraft)
 		add_child(camera)
@@ -163,6 +166,19 @@ func run() -> void:
 	app.update_controls(0.05)
 	var resumed: Dictionary = app.bridge.patches.back()
 	check(float(resumed.collective) < 0.24 and float(resumed.booster_throttle[0]) <= 0.021, "Subsequent held power adjustment starts from ECU demand")
+	command.stability_mode = "attitude_vs"
+	app.on_view(live)
+	app.pilot.sample_state(true, 5, {JOY_AXIS_TRIGGER_LEFT: 0.4, JOY_AXIS_LEFT_Y: -0.5}, {}, {})
+	app.update_controls(0.05)
+	var descent: Dictionary = app.bridge.patches.back()
+	check(descent.get("vertical_speed_m_s", 0.0) < 0.0 and not descent.has("collective"),
+			"In V/S mode, the same lever requests descent without changing collective enable")
+	app.pilot.sample_state(true, 5, {JOY_AXIS_LEFT_Y: -0.5}, {}, {})
+	app.update_controls(0.05)
+	check(app.bridge.patches.back() == {"vertical_speed_m_s": 0.0}, "Releasing the V/S lever requests zero vertical speed")
+	count = app.bridge.patches.size()
+	app.update_controls(0.05)
+	check(app.bridge.patches.size() == count, "An untouched V/S lever does not overwrite the cockpit's setpoint")
 	app.handle_action("camera")
 	app.update_hud()
 	check(app.camera_mode == 1 and "Camera " + app.CAMERA_NAMES[1] in app.configuration.text, "Camera change is visible in the HUD")

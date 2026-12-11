@@ -1,5 +1,5 @@
 extends RefCounted
-## Maps keyboard and Xbox input to the pinned Phantom's manual pilot commands.
+## Samples keyboard and Xbox input, including the pinned Phantom's pilot commands.
 
 const YawTrim = preload("res://flight/yaw_trim.gd")
 const PitchHold = preload("res://flight/pitch_hold.gd")
@@ -46,6 +46,8 @@ const PAD_AXES := [
 	JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X,
 	JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT,
 ]
+const R6_TRANSLATION_KEYS := [KEY_UP, KEY_DOWN, KEY_RIGHT, KEY_LEFT]
+const PHANTOM_MAX_VERTICAL_SPEED_M_S := 3.0
 
 var pad_id := -1
 var pad_name := ""
@@ -88,6 +90,7 @@ var _rotation_key_eligible := false
 var _space_release_armed := false
 var _pitch_attitude_hold := PitchHold.new()
 var _yaw_trim := YawTrim.new()
+var _vehicle_family := "phantom"
 
 
 func bound_key(action: String) -> int:
@@ -215,6 +218,18 @@ func set_keyboard_capture(active: bool) -> void:
 	_keyboard_capture = active
 
 
+func set_vehicle_family(family: String) -> void:
+	if family == _vehicle_family:
+		return
+	_suppress_held_keys()
+	disarm_pad()
+	_vehicle_family = family
+	if _focused and family == "r6":
+		for key: int in R6_TRANSLATION_KEYS:
+			if Input.is_physical_key_pressed(key):
+				suppress_key(key)
+
+
 func suppress_key(key: int) -> void:
 	if key > KEY_NONE:
 		_suppressed_keys[key] = true
@@ -261,6 +276,8 @@ func poll(focused: bool) -> void:
 	if selected >= 0 and focused:
 		for axis in PAD_AXES:
 			axes[axis] = Input.get_joy_axis(selected, axis)
+		if _vehicle_family == "r6":
+			axes[JOY_AXIS_RIGHT_Y] = Input.get_joy_axis(selected, JOY_AXIS_RIGHT_Y)
 		for button in BUTTON_ACTIONS:
 			if Input.is_joy_button_pressed(selected, button):
 				buttons[button] = true
@@ -275,6 +292,10 @@ func poll(focused: bool) -> void:
 			var key := bound_key(action)
 			if key != KEY_NONE and Input.is_physical_key_pressed(key):
 				keys[key] = true
+		if _vehicle_family == "r6":
+			for key: int in R6_TRANSLATION_KEYS:
+				if Input.is_physical_key_pressed(key):
+					keys[key] = true
 	sample_state(focused, selected, axes, buttons, keys)
 	pad_name = Input.get_joy_name(selected) if selected >= 0 else ""
 
@@ -290,6 +311,10 @@ func sample_state(focused: bool, device_id: int, axes: Dictionary, buttons: Dict
 		_capture_released_rotation_pitch()
 	if focused != _focused:
 		_suppress_held_controls(keys)
+		if _vehicle_family != "phantom":
+			for key: int in keys:
+				if keys[key]:
+					suppress_key(key)
 	if device_id != pad_id or focused != _focused:
 		disarm_pad()
 		_button_down.clear()
@@ -335,7 +360,7 @@ func _axes_centered() -> bool:
 				return false
 		elif _stick(axis) != 0.0:
 			return false
-	return true
+	return _vehicle_family != "r6" or is_zero_approx(_stick(JOY_AXIS_RIGHT_Y))
 
 
 func _stick(axis: int) -> float:
@@ -364,10 +389,7 @@ func _collective_rate() -> float:
 
 
 func _booster_rate() -> float:
-	var pad := 0.0
-	if pad_armed:
-		pad = float(_buttons.get(JOY_BUTTON_RIGHT_SHOULDER, false)) - float(_buttons.get(JOY_BUTTON_LEFT_SHOULDER, false))
-	return clampf(pad + _key_axis("boost_up", "boost_down"), -1.0, 1.0)
+	return clampf(_shoulder_axis() + _key_axis("boost_up", "boost_down"), -1.0, 1.0)
 
 
 func reset_demands(collective_value := 0.0, booster_value := 0.0) -> void:
@@ -445,7 +467,8 @@ func sync_demands(command: Dictionary) -> void:
 		booster = clampf((float(pair[0]) + float(pair[1])) * 0.5, 0.0, 1.0)
 
 
-func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_allowed := false) -> Dictionary:
+func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_allowed := false,
+		vertical_speed_mode := false, lift_locked := false) -> Dictionary:
 	var patch := {}
 	_update_pitch(runway_pitch_allowed)
 	if _axis_changed("pitch", pitch_target):
@@ -463,16 +486,63 @@ func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_all
 		patch.wheel_drive = [wheel_drive, wheel_drive, wheel_drive, wheel_drive]
 	# A delayed frame must not turn a short press into seconds of extra thrust.
 	var step := clampf(delta, 0.0, RATE_STEP_LIMIT_S)
-	var previous_collective := snappedf(collective, 0.001)
 	var previous_booster := snappedf(booster, 0.001)
-	collective = clampf(collective + _collective_rate() * COLLECTIVE_RATE * step, 0.0, 1.0)
+	var lift := _collective_rate()
+	if vertical_speed_mode:
+		if not lift_locked and (not is_zero_approx(lift) or _last_axes.has("vertical_speed_m_s")):
+			var target := snappedf(lift * PHANTOM_MAX_VERTICAL_SPEED_M_S, 0.001)
+			if _axis_changed("vertical_speed_m_s", target):
+				patch.vertical_speed_m_s = target
+			if is_zero_approx(target):
+				_last_axes.erase("vertical_speed_m_s")
+	else:
+		_last_axes.erase("vertical_speed_m_s")
+		if not lift_locked:
+			var previous_collective := snappedf(collective, 0.001)
+			collective = clampf(collective + lift * COLLECTIVE_RATE * step, 0.0, 1.0)
+			if not is_equal_approx(previous_collective, snappedf(collective, 0.001)):
+				patch.collective = snappedf(collective, 0.001)
 	booster = clampf(booster + _booster_rate() * BOOSTER_RATE * step, 0.0, 1.0)
-	if not is_equal_approx(previous_collective, snappedf(collective, 0.001)):
-		patch.collective = snappedf(collective, 0.001)
 	if not is_equal_approx(previous_booster, snappedf(booster, 0.001)):
 		var target := snappedf(booster, 0.001)
 		patch.booster_throttle = [target, target]
 	return patch
+
+
+func road_axes() -> Dictionary:
+	var roll_stick := _stick(JOY_AXIS_LEFT_X) if pad_armed else 0.0
+	var yaw_stick := _stick(JOY_AXIS_RIGHT_X) if pad_armed else 0.0
+	var yaw_keys := _key_axis("yaw_right", "yaw_left")
+	var axes := {
+		"pitch": clampf(_key_axis("pitch_up", "pitch_down") + _pad_pitch(), -1.0, 1.0),
+		"roll": clampf(_key_axis("roll_right", "roll_left") + roll_stick, -1.0, 1.0),
+		"yaw": clampf(yaw_keys + yaw_stick, -1.0, 1.0),
+		"lift": _collective_rate(),
+	}
+	if _vehicle_family == "r6":
+		# Road's arrow keys drive common tilt. The Xbox right stick mirrors that
+		# input, leaving the bumpers to command differential yaw.
+		var translation_stick := _stick(JOY_AXIS_RIGHT_Y) if pad_armed else 0.0
+		axes["translate_x"] = clampf(_unbound_axis(KEY_UP, KEY_DOWN) - translation_stick, -1.0, 1.0)
+		axes["translate_y"] = clampf(_unbound_axis(KEY_RIGHT, KEY_LEFT) + yaw_stick, -1.0, 1.0)
+		axes["yaw"] = clampf(yaw_keys + _shoulder_axis(), -1.0, 1.0)
+	elif _vehicle_family == "ricochet":
+		axes["differential"] = _booster_rate()
+	return axes
+
+
+func _unbound_axis(positive: int, negative: int) -> float:
+	if not _focused or _keyboard_capture:
+		return 0.0
+	var up: bool = action_bound_to(positive).is_empty() and _keys.get(positive, false) == true and not _suppressed_keys.has(positive)
+	var down: bool = action_bound_to(negative).is_empty() and _keys.get(negative, false) == true and not _suppressed_keys.has(negative)
+	return float(up) - float(down)
+
+
+func _shoulder_axis() -> float:
+	if not pad_armed:
+		return 0.0
+	return float(_buttons.get(JOY_BUTTON_RIGHT_SHOULDER, false)) - float(_buttons.get(JOY_BUTTON_LEFT_SHOULDER, false))
 
 
 func _pressed_pitch_keys() -> int:
@@ -561,9 +631,14 @@ func action_for_event(event: InputEvent) -> String:
 			suppress_key(key)
 		elif _focused and not event.echo and not _key_down.has(key) and not _suppressed_keys.has(key):
 			var action := action_bound_to(key)
+			if _vehicle_family == "r6":
+				if key == KEY_X and action.is_empty():
+					action = "toggle_engine"
+				elif key == KEY_SPACE and action in ["", "runway_rotate"]:
+					action = "feather"
 			if not action.is_empty() and not action in AXIS_ACTIONS:
 				_key_down[key] = true
-				return action
+				return _vehicle_action(action)
 		return ""
 	if not _focused:
 		return ""
@@ -577,7 +652,7 @@ func action_for_event(event: InputEvent) -> String:
 			_button_down[button] = true
 			var action: String = BUTTON_ACTIONS[button]
 			if pad_armed or action in ["help", "camera", "arm_pad", "start_or_pause"]:
-				return action
+				return _vehicle_action(action)
 	return ""
 
 
@@ -586,8 +661,26 @@ func drain_hold_action(delta: float) -> String:
 		_hold_time += clampf(delta, 0.0, RATE_STEP_LIMIT_S)
 		if _hold_time >= AIRBRAKE_HOLD_S - 0.000001:
 			_hold_fired = true
-			return "airbrake"
+			return _vehicle_action("airbrake")
 	return ""
+
+
+func _vehicle_action(action: String) -> String:
+	match _vehicle_family:
+		"r6":
+			match action:
+				"deploy_wings": return "toggle_engine"
+				"legs": return "toggle_cabin_level"
+				"airbrake": return "feather"
+		"harpie":
+			match action:
+				"legs": return "cycle_posture"
+				"manual_collective", "airbrake": return "center_axes"
+		"ricochet":
+			match action:
+				"legs": return "toggle_reverse"
+				"brakes", "airbrake": return "cut_throttle"
+	return action
 
 
 func _reset_hold() -> void:

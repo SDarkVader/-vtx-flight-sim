@@ -44,7 +44,56 @@ def write_json(path, value):
     temporary.replace(path)
 
 
-def serve(root, session, parent_pid, scenario_key, scenario):
+def install_dashboard_data(app, session):
+    """Use the Road dashboard's versioned contract with a private offline store."""
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+    from fastapi.routing import APIRoute
+    import msvcrt
+
+    path = session.parent / "dashboard-store.json"
+    lock_path = session.parent / ".dashboard-store.lock"
+    limit = 1_600_000
+
+    def read_store():
+        if not path.exists():
+            return {"data": "{}", "version": 1}
+        if path.resolve(strict=True) != path or path.stat().st_size > 4 * limit:
+            raise ValueError("Invalid local dashboard store.")
+        record = json.loads(path.read_bytes())
+        if not isinstance(record.get("data"), str) or type(record.get("version")) is not int:
+            raise ValueError("Invalid local dashboard record.")
+        return record
+
+    async def dashboard_data(request: Request):
+        try:
+            if request.method == "GET":
+                record = read_store()
+            else:
+                body = await request.body()
+                if len(body) > limit:
+                    return JSONResponse({"error": "Record too large"}, status_code=413)
+                incoming = json.loads(body)
+                if not isinstance(incoming, dict) or not isinstance(incoming.get("data"), dict):
+                    return JSONResponse({"error": "Invalid dashboard record"}, status_code=400)
+                if lock_path.exists() and lock_path.resolve(strict=True) != lock_path:
+                    raise ValueError("Invalid local dashboard lock.")
+                with lock_path.open("a+b") as lock:
+                    lock.seek(0)
+                    msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                    current = read_store()
+                    if incoming.get("version") != current["version"]:
+                        return JSONResponse({"error": "Dashboard changed. Reload the current version."}, status_code=409)
+                    record = {"data": json.dumps(incoming["data"], allow_nan=False), "version": current["version"] + 1}
+                    write_json(path, record)
+            return JSONResponse(record, headers={"Cache-Control": "no-store"})
+        except (OSError, ValueError, AttributeError, TypeError):
+            return JSONResponse({"error": "Local dashboard storage is unavailable."}, status_code=409)
+
+    app.router.routes.insert(0, APIRoute("/api/data", dashboard_data, methods=["GET", "PUT"]))
+
+
+def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=False):
     os.chdir(root)
     # Windows embedded Python uses an isolated ._pth and does not add the launcher directory.
     sys.path.insert(0, str(root))
@@ -53,9 +102,23 @@ def serve(root, session, parent_pid, scenario_key, scenario):
     os.environ["VTX_DATA_ROOT"] = str(session)
     os.environ["VTX_DEFAULT_ENVIRONMENT"] = scenario["environment"]
     os.environ["VTX_ENFORCE_RELEASE"] = "0"
+    os.environ.pop("VTX_UNIFIED_VADERLAND", None)
+    if scenario.get("multi_vehicle") and scenario["environment"] == "vaderland-33-playgrounds":
+        os.environ["VTX_UNIFIED_VADERLAND"] = "1"
     os.environ.pop("VERCEL", None)
     access_token = secrets.token_urlsafe(32)
     os.environ["VTX_CLOUD_ACCESS_TOKEN"] = access_token
+
+    manifest = {
+        "schema": 1,
+        "scenario": scenario_key,
+        "diagnostic": diagnostic_preview,
+        "established": False,
+        "environment": scenario["environment"],
+        "version": scenario["version"],
+        "world_hash": scenario["world_hash"],
+    }
+    write_json(session / "native-scenario.json", manifest)
 
     import uvicorn
     parent = WindowsParent(parent_pid)
@@ -70,8 +133,13 @@ def serve(root, session, parent_pid, scenario_key, scenario):
                 server.should_exit = True
 
             @asynccontextmanager
-            async def publish_readiness(identity, world):
-                if identity.get("variant") != scenario["aircraft"] or identity.get("verified") is not True:
+            async def publish_readiness(identity, world, unselected=False, startup_status="empty"):
+                if unselected or (scenario.get("multi_vehicle") and identity.get("variant") == "r6"):
+                    if (identity.get("variant") != "r6" or identity.get("pinned") is not False
+                            or identity.get("verified") is not None or identity.get("active") is not False
+                            or identity.get("run_id") is not None or identity.get("mismatches") != []):
+                        raise ValueError("The idle Road simulator reported an unexpected identity.")
+                elif identity.get("variant") != scenario["aircraft"] or identity.get("verified") is not True:
                     raise ValueError("The selected aircraft failed the candidate identity checks.")
                 if (
                     world.get("id") != scenario["environment"]
@@ -84,6 +152,9 @@ def serve(root, session, parent_pid, scenario_key, scenario):
                 watcher = asyncio.create_task(watch_parent())
                 try:
                     write_json(session / "initial-world.json", world)
+                    if startup_status not in {"recovery", "busy"}:
+                        manifest["established"] = True
+                        write_json(session / "native-scenario.json", manifest)
                     write_json(session / "ready.json", {
                         "pid": os.getpid(),
                         "port": port,
@@ -91,6 +162,8 @@ def serve(root, session, parent_pid, scenario_key, scenario):
                         "identity": identity,
                         "scenario": scenario_key,
                         "world_hash": scenario["world_hash"],
+                        "unselected": unselected,
+                        "startup_status": startup_status,
                     })
                     yield
                 finally:
@@ -112,25 +185,42 @@ def serve(root, session, parent_pid, scenario_key, scenario):
             else:
                 from vtx import live_server as simulator
 
+                from flight_archive import install_flight_archive, stage_previous_inspection
+
                 app = simulator.app
+                install_flight_archive(simulator, session)
+                install_dashboard_data(app, session)
                 candidate_lifespan = app.router.lifespan_context
 
                 @asynccontextmanager
                 async def native_lifespan(app):
-                    simulator.get_lab()
-                    request = {
-                        "airframe_variant": scenario["aircraft"],
-                        "environment": scenario["environment"],
-                        "start_configuration": scenario["start_configuration"],
-                    }
-                    if scenario_key != "standard":
-                        request["departure_heading_deg"] = scenario["start_heading_deg"]
-                    if "departure" in scenario:
-                        request["departure"] = scenario["departure"]
-                    await simulator.model_preview(request)
+                    road_workspace = scenario.get("multi_vehicle", False) and not diagnostic_preview
+                    previous = stage_previous_inspection(simulator, session, scenario) if road_workspace else {}
+                    lab = simulator.get_lab()
+                    unselected = road_workspace and not lab.inspection_selection_known
+                    if not road_workspace:
+                        request = {
+                            "airframe_variant": scenario["aircraft"],
+                            "environment": scenario["environment"],
+                            "start_configuration": scenario["start_configuration"],
+                        }
+                        if scenario_key != "standard":
+                            request["departure_heading_deg"] = scenario["start_heading_deg"]
+                        if "departure" in scenario:
+                            request["departure"] = scenario["departure"]
+                        await simulator.model_preview(request)
                     identity = await simulator.identity()
+                    if previous.get("status") == "inspection":
+                        if lab.recovery_blocked:
+                            previous["status"] = "recovery"
+                            unselected = True
+                        elif unselected or lab.active or identity.get("variant") != previous.get("variant"):
+                            raise ValueError("The prior inspection did not restore its verified vehicle.")
+                    if previous.get("status") == "recovery":
+                        lab.recovery_blocked = True
                     world = await simulator.world()
-                    async with candidate_lifespan(app), publish_readiness(identity, world):
+                    async with candidate_lifespan(app), publish_readiness(
+                            identity, world, unselected, previous.get("status", "empty")):
                         yield
 
                 app.router.lifespan_context = native_lifespan
@@ -157,6 +247,7 @@ def main():
     parser.add_argument("--session", type=Path, required=True)
     parser.add_argument("--parent-pid", type=int, required=True)
     parser.add_argument("--scenario", default="standard")
+    parser.add_argument("--diagnostic-preview", action="store_true")
     args = parser.parse_args()
     session = args.session.resolve(strict=True)
     root = Path(__file__).resolve().parent
@@ -170,7 +261,7 @@ def main():
             scenarios = json.loads((root / "scenarios.json").read_text(encoding="utf-8"))
             if args.scenario not in scenarios:
                 raise ValueError(f"Unknown native scenario {args.scenario!r}.")
-            serve(root, session, args.parent_pid, args.scenario, scenarios[args.scenario])
+            serve(root, session, args.parent_pid, args.scenario, scenarios[args.scenario], args.diagnostic_preview)
         except Exception as error:
             traceback.print_exc(file=log)
             write_json(session / "error.json", {"message": str(error)})

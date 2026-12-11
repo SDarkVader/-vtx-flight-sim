@@ -22,6 +22,7 @@ var powered := false
 var volume := 1.0
 var muted := false
 var in_cockpit := false
+var use_compact_console := false
 
 var player := AudioStreamPlayer.new()
 var station: Label
@@ -194,8 +195,8 @@ func _button(text: String, action: Callable) -> Button:
 	button.text = text
 	button.focus_mode = Control.FOCUS_NONE
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	button.custom_minimum_size.y = 29
-	button.add_theme_font_size_override("font_size", 14)
+	button.custom_minimum_size.y = 23 if use_compact_console else 29
+	button.add_theme_font_size_override("font_size", 12 if use_compact_console else 14)
 	button.add_theme_color_override("font_color", INK)
 	button.add_theme_stylebox_override("normal", _plate(Color("#142832"), Color("#3c555d"), 4, 5))
 	button.add_theme_stylebox_override("hover", _plate(Color("#223c46"), Color("#597b7c"), 4, 5))
@@ -205,14 +206,14 @@ func _button(text: String, action: Callable) -> Button:
 
 
 func _make_panel() -> void:
-	custom_minimum_size = Vector2(338, 0)
-	add_theme_stylebox_override("panel", _plate(Color("#101e27"), Color("#425e65"), 8, 10))
+	custom_minimum_size = Vector2(228 if use_compact_console else 338, 0)
+	add_theme_stylebox_override("panel", _plate(Color("#101e27"), Color("#425e65"), 5 if use_compact_console else 8, 6 if use_compact_console else 10))
 	body = VBoxContainer.new()
-	body.add_theme_constant_override("separation", 6)
+	body.add_theme_constant_override("separation", 4 if use_compact_console else 6)
 	add_child(body)
 	var heading := HBoxContainer.new()
 	body.add_child(heading)
-	var title := _label("Cockpit radio", 16, INK)
+	var title := _label("Cockpit radio", 12 if use_compact_console else 16, INK)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
 	status = _label("", 13, SUBDUED)
@@ -224,7 +225,7 @@ func _make_panel() -> void:
 	var tuning_display := HBoxContainer.new()
 	tuning_display.add_theme_constant_override("separation", 10)
 	display.add_child(tuning_display)
-	station = _label("", 17, AMBER)
+	station = _label("", 13 if use_compact_console else 17, AMBER)
 	station.name = "Station"
 	station.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	station.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -234,13 +235,15 @@ func _make_panel() -> void:
 
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 7)
+	row.add_theme_constant_override("separation", 4 if use_compact_console else 7)
 	body.add_child(row)
 	power_button = _button("Power", func() -> void: set_power(not powered))
 	power_button.toggle_mode = true
 	row.add_child(power_button)
 	row.add_child(_button("Prev", func() -> void: change(-1)))
 	knob = Knob.new()
+	if use_compact_console:
+		knob.custom_minimum_size = Vector2(37, 37)
 	knob.turned.connect(change)
 	row.add_child(knob)
 	row.add_child(_button("Next", func() -> void: change(1)))

@@ -32,7 +32,8 @@ func fixture() -> RecordingBridge:
 	var bridge := RecordingBridge.new()
 	bridge.select_scenario("playgrounds")
 	bridge.runtime_identity = {"runtime_source_sha256": "test-only-runtime"}
-	bridge._world = {"id": bridge.scenario.environment, "version": bridge.scenario.version,
+	bridge._world = {"id": bridge.scenario.environment, "key": bridge.scenario.environment,
+		"version": bridge.scenario.version, "seed": 41031,
 		"displayed_world_sha256": bridge.scenario.world_hash}
 	return bridge
 
@@ -40,6 +41,7 @@ func fixture() -> RecordingBridge:
 func snapshot(bridge: RecordingBridge, run_id: Variant, paused := false) -> Dictionary:
 	return {"environment": bridge._world.duplicate(true), "rendering_truth": {"variant": bridge.scenario.aircraft},
 		"runtime_source_sha256": bridge.runtime_identity.runtime_source_sha256, "run_id": run_id,
+		"runtime_hash_scheme": "vtx-python-tree-at-import-v1", "inspection_selection_known": true,
 		"active": run_id != null, "paused": paused, "mode": "live" if run_id != null else "inspection",
 		"authority": "manual", "pilot_epoch": 0}
 
@@ -112,6 +114,27 @@ func run() -> void:
 	stream(wrong_runtime, wrong_runtime_view)
 	check(wrong_runtime._failed and not wrong_runtime._ready, "WebSocket enforces the same reviewed runtime check")
 	wrong_runtime.free()
+
+	var fresh_profile := fixture()
+	fresh_profile._stock_unselected = true
+	fresh_profile._stock_variant = "r6"
+	var no_selection := snapshot(fresh_profile, null)
+	no_selection.inspection_selection_known = false
+	no_selection.recovery_blocked = false
+	no_selection.observation = {"configuration": {"airframe_variant": "r6"}}
+	no_selection.rendering_truth = {"body_poses": {"airframe": {}}, "provenance": {
+		"airframe_variant": "r6", "render_asset": "/assets/airframe-r6.glb",
+		"ledger_sha256": "787b032b82c724984a88df596e81708687a5ae5f4d23396113e88fc1a162ab3e"}}
+	stream(fresh_profile, no_selection)
+	check(fresh_profile._ready and fresh_profile.last_view.vehicle_family == "unselected"
+		and not fresh_profile.start_flight(), "Fresh Road startup confirms the world without arming its internal R6")
+	fresh_profile._on_stock_selected("phantom", snapshot(fresh_profile, null))
+	check(fresh_profile.last_view.vehicle_family == "phantom", "Explicit preview admits the chosen Phantom")
+	var missing_flag := snapshot(fresh_profile, null)
+	missing_flag.erase("inspection_selection_known")
+	stream(fresh_profile, missing_flag)
+	check(fresh_profile._failed, "Selected aircraft requires a positive Road selection discriminator")
+	fresh_profile.free()
 	if failures == 0:
 		print("PASS Road snapshot transport: bootstrap, fallback, freshness, ordering and bounded recovery")
 	quit(0 if failures == 0 else 1)

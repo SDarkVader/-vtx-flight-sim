@@ -444,6 +444,11 @@ func _attach_facade_mesh(mesh: ArrayMesh, layer: Node3D) -> void:
 	layer.add_child(instance)
 
 
+func set_replay_mode(enabled: bool) -> void:
+	if is_instance_valid(_vehicles):
+		_vehicles.visible_instance_count = 0 if enabled else -1
+
+
 func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
 	if _iris_exterior != null and iris is Dictionary and not iris.is_empty():
 		_iris_exterior.set_door_state(iris)
@@ -500,6 +505,34 @@ func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
 		var pose := Transform3D(Basis.looking_at(forward, up),
 			Vector3(xy.x, elevation, -xy.y) + up * TrafficVehicle.VEHICLE_ORIGIN_ABOVE_PAVEMENT)
 		_vehicles.set_instance_transform(index, pose)
+
+
+func set_lighting_mode(mode: StringName) -> void:
+	if _visual_environment == null:
+		return
+	_visual_environment.set_lighting_mode(mode)
+	var night := _visual_environment.get_night_amount()
+	var sunlight := _visual_environment.get_sun_direction()
+	var materials := {}
+	for geometry: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if geometry.material_override is ShaderMaterial:
+			materials[geometry.material_override] = true
+		if geometry is MeshInstance3D and geometry.mesh != null:
+			for index in geometry.mesh.get_surface_count():
+				var shader := geometry.get_active_material(index) as ShaderMaterial
+				if shader != null:
+					materials[shader] = true
+		elif geometry is MultiMeshInstance3D and geometry.multimesh != null and geometry.multimesh.mesh != null:
+			var mesh: Mesh = geometry.multimesh.mesh
+			for index in mesh.get_surface_count():
+				var shader := mesh.surface_get_material(index) as ShaderMaterial
+				if shader != null:
+					materials[shader] = true
+	for material: ShaderMaterial in materials:
+		if material.get_shader_parameter("night_amount") != null:
+			material.set_shader_parameter("night_amount", night)
+		if material.get_shader_parameter("sun_direction") != null:
+			material.set_shader_parameter("sun_direction", sunlight)
 
 
 func _add_environment(lighting_mode: StringName) -> void:

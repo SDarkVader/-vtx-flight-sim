@@ -20,7 +20,8 @@
     "action": "Start flight",
     "start_configuration": "vtol",
     "start_heading_deg": 90.0,
-    "launcher": "Run Vaderland Playgrounds.cmd"
+    "launcher": "Run Vaderland Playgrounds.cmd",
+    "multi_vehicle": true
   },
   "proving-apron": {
     "environment": "vaderland-33-playgrounds",

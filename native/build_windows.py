@@ -99,6 +99,8 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     copy_tracked_files(game, revision, game_paths)
     (game / "BUILD_COMMIT").write_text(revision + "\n", encoding="ascii")
     shutil.copy2(native_source / "runtime" / "launch_backend.py", game / "launch_backend.py")
+    shutil.copy2(native_source / "runtime" / "flight_archive.py", game / "flight_archive.py")
+    shutil.copy2(native_source / "runtime" / "checkpoint_recovery.py", game / "checkpoint_recovery.py")
     shutil.copy2(native_source / "runtime" / "scenarios.json", game / "scenarios.json")
     shutil.copy2(native_source / "runtime" / "cirque_session.py", game / "cirque_session.py")
     if source_hash(game / "src" / "vtx") != runtime_sha256:

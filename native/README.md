@@ -12,6 +12,12 @@ The verification used stock steering, wheel, booster and brake commands in the o
 
 The Start menu shortcut and **VTX Native Flight.exe** open at the main airfield in Vaderland Playgrounds. It includes Proving Apron, Cathedral Speedway and Northwest Cirque at their surveyed locations. **Run Vaderland Playgrounds.cmd** and the named course launchers start in the same world. To open the standard Vaderland 33.1 scenario, run `"VTX Native Flight.exe" -- --scenario=standard`.
 
+A fresh Playgrounds profile opens the surveyed world. Select **Vehicle** in **Mission** to choose Phantom A10-D, Argon R6, Harpie or Ricochet RC-01. Ricochet requires a berth and a nine-surface profile. The native cockpit displays measured vehicle state, with different controls for each vehicle.
+
+In the Phantom **ECU**, **Manual collective** commands lift directly. In **V/S**, collective above 5% enables the controller and the signed V/S target commands climb or descent. R/F and the Xbox triggers command vertical speed while in V/S. Release them to request zero vertical speed. Select **Down view** in an active Phantom cockpit for the terrain beneath the aircraft, live radar height and vertical speed.
+
+**Flight records** opens recorded runs from the native profile. Restore a compatible saved flight paused, then resume explicitly. If a previous session retained an interrupted checkpoint, open **Saved flight recovery** to see the available actions. Road preserves the prior records when starting fresh or continuing from a fork.
+
 **Run Cathedral Speedway.cmd** parks the Phantom A10-D at the banked oval. Choose a course on the **Speedway map**, then select **Start route**. Use **End run** to save a run and return to the route picker. The oval, dirt circuits, tabletop and recovery or bypass routes use the surveyed local surfaces. The high over-oval jump is experimental and exceeded the stock Phantom's landing contact limit at all five tested speeds. Use the bypass or tabletop for the qualified routes. For a dawn view run `VTX Native Flight.exe -- --scenario=cathedral-speedway --speedway-dawn`.
 
 **Run Cirque Phantom.cmd** parks the stock Phantom A10-D on the 2,177 m ledge, facing the southeast departure. **Run Cirque Harpy Inspection.cmd** opens the experimental Harpy 01 on its own four skids. Harpy inspection has no flight controls. A flight-capable model requires measured wing aerodynamics, installed booster response and axes, and fitted mass properties. The sources and outstanding measurements are in the packaged Harpy reference register.
