@@ -353,7 +353,7 @@ def check_import_destination(simulator, lab, session: Path, run_id: str, state: 
             or mission["environment_key"] != world.environment_key
             or mission["environment"] != world.id or mission["environment_version"] != world.version
             or fingerprint["seed"] != world.seed
-            or fingerprint["displayed_world_sha256"] != simulator.world_fingerprint(world)
+            or fingerprint["displayed_world_sha256"] != lab._displayed_world_sha256
             or (not recovery and metadata["airframe"]["airframe_variant"] != lab.aircraft.provenance.get("airframe_variant"))):
         raise HTTPException(409, "Select the matching aircraft, terrain and runtime before restoring this flight.")
 

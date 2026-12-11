@@ -403,7 +403,7 @@ func _queue_vehicle(operation: Callable, path: String) -> void:
 
 
 func has_fresh_snapshot() -> bool:
-	return _ready and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
+	return _ready and not _failed and not _closing and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
 
 
 func _queue_session_command(path: String, body: Dictionary) -> void:

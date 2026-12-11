@@ -57,6 +57,7 @@ void fragment() {
 """
 
 var _rotor: Node3D
+var view_camera: Camera3D
 var _room: Node3D
 var _arthur: Node3D
 var _rig: Skeleton3D
@@ -142,7 +143,7 @@ func build(world: Dictionary) -> bool:
 func _process(_delta: float) -> void:
 	if _rotor == null:
 		return
-	var camera := get_viewport().get_camera_3d()
+	var camera := view_camera if is_instance_valid(view_camera) else get_viewport().get_camera_3d()
 	if camera != null:
 		update_view(camera.global_position)
 

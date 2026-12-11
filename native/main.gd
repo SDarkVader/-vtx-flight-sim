@@ -1645,6 +1645,7 @@ func on_world(payload: Dictionary) -> void:
 func build_world() -> void:
 	var light := &"dawn" if bridge.scenario.get("speedway_routes", false) and speedway_dawn else &"dusk"
 	road_lighting = light
+	world.view_camera = camera
 	world_ready = world.build(world_data, not verify_only, light)
 	if not world_ready:
 		on_fault("The native terrain and city could not be built")
@@ -1742,6 +1743,7 @@ func on_view(view: Dictionary) -> void:
 	var changed_authority: bool = latest.get("authority") != view.get("authority")
 	var changed_activity: bool = latest.get("active") != view.get("active")
 	var changed_family: bool = latest.get("vehicle_family") != view.get("vehicle_family")
+	var changed_pilot: bool = latest.get("pilot_epoch") != view.get("pilot_epoch") or latest.get("mode") != view.get("mode")
 	if snapshot_usec and Time.get_ticks_usec() - snapshot_usec > BackendBridge.CONTROL_FRESHNESS_MSEC * 1000:
 		start_pad_id = -1
 		pilot.disarm_pad()
@@ -1761,6 +1763,10 @@ func on_view(view: Dictionary) -> void:
 		rebase_after_airbrake = false
 		if not (flight_command == "/api/mission" and start_pad_id >= 0 and start_pad_id == pilot.pad_id):
 			pilot.disarm_pad()
+	if changed_pilot:
+		pilot.release_vertical_speed_lever()
+	if live_vehicle_family == "phantom" and is_active and view.get("authority") == "manual" and view.get("mode") == "live":
+		pilot.observe_vertical_speed(command, view.get("paused", false) or bridge.field_in_transit("vertical_speed_m_s"))
 	pilot.set_pitch_feedback(view)
 	pilot.set_yaw_feedback(view)
 	if live_vehicle_family == "phantom" and FlightActions.manual_flight(view):
@@ -2226,6 +2232,8 @@ func edit_road_vehicle_target(field: String, value: Variant, index: Array) -> vo
 func edit_phantom_target(patch: Dictionary) -> void:
 	if live_vehicle_family != "phantom" or not can_send_controls():
 		return
+	if patch.has("vertical_speed_m_s") or patch.has("stability_mode"):
+		pilot.release_vertical_speed_lever(true)
 	if patch.has("pitch"):
 		pilot.set_manual_pitch(float(patch.pitch))
 	if patch.has("yaw"):
@@ -2351,7 +2359,7 @@ func handle_action(action: String) -> void:
 			if patch.get("airbrake") == "on":
 				pilot.clear_manual_pitch()
 				rebase_after_airbrake = true
-			submit_flight_controls(patch)
+			edit_phantom_target(patch)
 
 
 func on_pad_connection(device: int, connected: bool) -> void:

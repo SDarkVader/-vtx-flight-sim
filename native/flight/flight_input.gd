@@ -76,6 +76,7 @@ var _keys: Dictionary = {}
 var _button_down: Dictionary = {}
 var _key_down: Dictionary = {}
 var _last_axes: Dictionary = {}
+var _vs_wait_for_center := false
 var _hold_time := 0.0
 var _hold_fired := false
 var _key_bindings := DEFAULT_KEY_BINDINGS.duplicate()
@@ -401,6 +402,7 @@ func reset_demands(collective_value := 0.0, booster_value := 0.0) -> void:
 	var owned_pitch := _last_axes.has("pitch")
 	var owned_yaw := _last_axes.has("yaw")
 	var owned_wheel_drive := _last_axes.has("wheel_drive")
+	release_vertical_speed_lever()
 	_last_axes.clear()
 	if owned_pitch:
 		_last_axes["pitch"] = null
@@ -415,6 +417,31 @@ func resample_owned_axes() -> void:
 	for field in _last_axes:
 		_last_axes[field] = null
 	_suppress_held_controls()
+
+
+func release_vertical_speed_lever(panel_override := false) -> void:
+	if not panel_override and not _last_axes.has("vertical_speed_m_s") and not _vs_wait_for_center:
+		return
+	_last_axes.erase("vertical_speed_m_s")
+	_vs_wait_for_center = not is_zero_approx(_collective_rate())
+
+
+func observe_vertical_speed(command: Dictionary, waiting: bool) -> void:
+	if not command.has("stability_mode"):
+		return
+	if command.stability_mode != "attitude_vs":
+		release_vertical_speed_lever()
+		return
+	# Keep ownership of a released lever until the solver reports the zero target.
+	# A pause can discard the queued release before the bridge sends it.
+	if waiting or _last_axes.get("vertical_speed_m_s") != 0.0:
+		return
+	var measured: Variant = command.get("vertical_speed_m_s")
+	if (measured is float or measured is int) and is_finite(float(measured)):
+		if float(measured) == 0.0:
+			_last_axes.erase("vertical_speed_m_s")
+		else:
+			_last_axes["vertical_speed_m_s"] = null
 
 
 func set_power_targets(collective_value: float, booster_value: float) -> void:
@@ -488,13 +515,15 @@ func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_all
 	var step := clampf(delta, 0.0, RATE_STEP_LIMIT_S)
 	var previous_booster := snappedf(booster, 0.001)
 	var lift := _collective_rate()
+	if _vs_wait_for_center:
+		_vs_wait_for_center = not is_zero_approx(lift)
+		if vertical_speed_mode:
+			lift = 0.0
 	if vertical_speed_mode:
 		if not lift_locked and (not is_zero_approx(lift) or _last_axes.has("vertical_speed_m_s")):
 			var target := snappedf(lift * PHANTOM_MAX_VERTICAL_SPEED_M_S, 0.001)
 			if _axis_changed("vertical_speed_m_s", target):
 				patch.vertical_speed_m_s = target
-			if is_zero_approx(target):
-				_last_axes.erase("vertical_speed_m_s")
 	else:
 		_last_axes.erase("vertical_speed_m_s")
 		if not lift_locked:

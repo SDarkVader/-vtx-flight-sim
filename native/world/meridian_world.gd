@@ -245,6 +245,7 @@ var _traffic_lights: ShaderMaterial
 var _facade_material: ShaderMaterial
 var _roof_lighting: RoofLighting
 var _market_life: MarketLife
+var view_camera: Camera3D
 var _scenery_tick := -1
 var _heights: Array = []
 var _grid := 0
@@ -586,6 +587,7 @@ func _build_iris(world: Dictionary) -> void:
 	else:
 		exterior.free()
 	var office := IrisOffice.new()
+	office.view_camera = view_camera
 	add_child(office)
 	if office.build(world):
 		_iris_office = office
@@ -634,6 +636,7 @@ func _build_surveyed_planting(world: Dictionary) -> void:
 
 func _build_market_life(world: Dictionary) -> void:
 	var market := MarketLife.new()
+	market.view_camera = view_camera
 	if not market.build(world, _height_at):
 		market.free()
 		return

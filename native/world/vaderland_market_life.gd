@@ -63,6 +63,7 @@ var _limbs: Batch
 var _last_tick := -1
 var _last_eye := Vector2(INF, INF)
 var _scenery_time := 0.0
+var view_camera: Camera3D
 var _bounds := Rect2()
 var _shoe := Color("#323339").srgb_to_linear()
 
@@ -91,7 +92,7 @@ func set_simulation_time(seconds: float) -> void:
 func _process(_delta: float) -> void:
 	if _people.is_empty():
 		return
-	var camera := get_viewport().get_camera_3d()
+	var camera := view_camera if is_instance_valid(view_camera) else get_viewport().get_camera_3d()
 	if camera == null:
 		return
 	var eye := Vector2(camera.global_position.x, -camera.global_position.z)

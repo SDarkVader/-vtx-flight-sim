@@ -8,6 +8,15 @@ const INDEX := &"index"
 const REPLAY := &"replay"
 const MAX_RESPONSE_BYTES := 48 * 1024 * 1024
 
+class DecodedReply extends RefCounted:
+	var document: Variant
+
+	func decode(bytes: PackedByteArray) -> void:
+		var parser := JSON.new()
+		if parser.parse(bytes.get_string_from_utf8()) == OK:
+			document = parser.data
+
+
 var context: Dictionary = {}
 var recording: Dictionary = {}
 var frames: Array = []
@@ -31,6 +40,8 @@ var _time: Label
 var _slider: HSlider
 var _selected_record: Dictionary = {}
 var _requested_record: Dictionary = {}
+var _decoders: Array[Dictionary] = []
+var _request_generation := 0
 var _audit_notice := ""
 
 
@@ -40,6 +51,7 @@ func setup(fetch: Callable, can_replay: Callable, restore: Callable, can_restore
 	_restore = restore
 	_can_restore = can_restore
 	name = "FlightRecords"
+	set_process(false)
 	hide()
 	add_theme_stylebox_override("panel", style)
 
@@ -104,6 +116,7 @@ func _button(parent: Control, caption: String, action: Callable) -> Button:
 func load_index() -> void:
 	if _mode != NONE:
 		return
+	_request_generation += 1
 	_mode = INDEX
 	_status.text = "Loading flight records…"
 	_open.disabled = true
@@ -138,6 +151,7 @@ func open_record() -> void:
 	if not bool(_can_replay.call()):
 		_status.text = "End the active flight before opening recorded states."
 		return
+	_request_generation += 1
 	_mode = REPLAY
 	_requested_record = _selected_record.duplicate(true)
 	_open.disabled = true
@@ -152,22 +166,46 @@ func open_record() -> void:
 
 
 func _received(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var mode := _mode
-	var requested := _requested_record
-	_requested_record = {}
-	_mode = NONE
-	if mode == NONE:
+	if _mode == NONE:
 		return
-	var parser := JSON.new()
-	var parsed := parser.parse(body.get_string_from_utf8()) == OK
-	if result != HTTPRequest.RESULT_SUCCESS or code != 200 or not parsed or not parser.data is Dictionary:
-		var detail := str(parser.data.get("detail", "")) if parsed and parser.data is Dictionary else ""
+	var decoded := DecodedReply.new()
+	var task := WorkerThreadPool.add_task(decoded.decode.bind(body), false, "Decode recorded flight")
+	_decoders.append({"task": task, "reply": decoded, "mode": _mode, "requested": _requested_record,
+		"generation": _request_generation, "result": result, "code": code})
+	set_process(true)
+
+
+func _process(_delta: float) -> void:
+	for index in range(_decoders.size() - 1, -1, -1):
+		var pending := _decoders[index]
+		if not WorkerThreadPool.is_task_completed(pending.task):
+			continue
+		WorkerThreadPool.wait_for_task_completion(pending.task)
+		_decoders.remove_at(index)
+		if pending.generation == _request_generation:
+			_complete_response(pending)
+	set_process(not _decoders.is_empty())
+
+
+func _exit_tree() -> void:
+	for pending: Dictionary in _decoders:
+		WorkerThreadPool.wait_for_task_completion(pending.task)
+	_decoders.clear()
+
+
+func _complete_response(pending: Dictionary) -> void:
+	var mode: StringName = pending.mode
+	var document: Variant = pending.reply.document
+	_mode = NONE
+	_requested_record = {}
+	if pending.result != HTTPRequest.RESULT_SUCCESS or pending.code != 200 or not document is Dictionary:
+		var detail := str(document.get("detail", "")) if document is Dictionary else ""
 		_failed(detail if not detail.is_empty() else "Could not read the selected flight evidence.")
 		return
 	if mode == INDEX:
-		_show_index(parser.data)
+		_show_index(document)
 	else:
-		_show_record(parser.data, requested)
+		_show_record(document, pending.requested)
 
 
 func _show_index(document: Dictionary) -> void:
@@ -197,7 +235,7 @@ func _show_index(document: Dictionary) -> void:
 
 func _show_record(document: Dictionary, requested: Dictionary) -> void:
 	if not bool(_can_replay.call()):
-		_failed("A live flight has started. Recorded states were not opened.")
+		_failed("The live flight view must be current and idle before replay can open.")
 		return
 	if not requested.get("run_id") is String or document.get("run_id") != requested.run_id \
 			or document.get("source") != requested.get("source"):
@@ -309,6 +347,7 @@ func _set_playing(value: bool) -> void:
 
 func close() -> void:
 	var was_active := active()
+	_request_generation += 1
 	_mode = NONE
 	_requested_record = {}
 	_request.cancel_request()
