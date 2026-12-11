@@ -355,8 +355,13 @@ func _telemetry(bank: int, truth: Dictionary, observation: Dictionary, boosters:
 				_travel(joints.get("wing_left"), 1.205), _travel(joints.get("wing_right"), 1.205),
 				_travel(joints.get("canard_left_fold"), PI / 2), _travel(joints.get("canard_right_fold"), PI / 2),
 				_pair(observation.get("canard_fold_deg"), "°")]
-			var interlock: Dictionary = ph.get("flap_interlock", {})
-			var reasons: Array = interlock.get("reasons", [])
+			# Inspection snapshots have no scheduled flap interlock yet.
+			var interlock: Variant = ph.get("flap_interlock")
+			if not interlock is Dictionary:
+				return text
+			var reasons: Variant = interlock.get("reasons")
+			if not reasons is Array:
+				return text
 			if "airspeed_limit" in reasons:
 				var limit := _fmt(interlock.get("max_speed_m_s"), " m/s", 0)
 				text += "\nFlaps limited to zero by airspeed" + (" (" + limit + ")" if limit != "—" else "")

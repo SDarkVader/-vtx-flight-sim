@@ -60,7 +60,7 @@ func run() -> void:
 		"pod_tilt_deg":[0,0,0,0], "leg_extension_m":[0.30,0.30,0.30,0.30], "wing":"hold", "canard_fold":"folded", "airbrake":"off", "engine":1.0}
 	var obs := {"attitude_deg":{"pitch":3.0,"roll":-2.0}, "aileron_deg":[5.0,-4.0], "wing_state":{"left":"locked","right":"locked"},
 		"canard_fold_deg":[90,90],"pod_tilt_deg":[0,0,0,0],"leg_extension_m":[0.12,0.12,0.12,0.12],"velocity_world_m_s":[1.,2.,-0.62]}
-	var truth := {"command":cmd, "phantom":{"transition_ecu":{"fitted":true,"airbrake":"off"}, "rudder_deg":-9.0, "wheel_rad_s":[TAU,-TAU,2*TAU,0]},
+	var truth := {"command":cmd, "phantom":{"transition_ecu":{"fitted":true,"airbrake":"off"}, "rudder_deg":-9.0, "wheel_rad_s":[TAU,-TAU,2*TAU,0], "flap_interlock":null},
 		"boosters":[{"side":"right","spool":0.27},{"side":"left","spool":0.39}], "fcc":{"mode":"attitude","collective_applied":0.18,
 			"attitude_cmd_deg":[-2.3, 2.1], "yaw_rate_cmd_deg_s":7.5}}
 	var view := {"active":true,"paused":false,"mode":"live","authority":"manual","run_id":"pilot-test","vehicle_family":"phantom","observation":obs,"rendering_truth":truth}
@@ -74,6 +74,15 @@ func run() -> void:
 	check(dock._ecu.get_parent() == dock and dock._banks.size() == 5 and dock._rows.size() == 28
 		and dock._banks.all(func(bank: GridContainer) -> bool: return bank.is_visible_in_tree()),
 		"The right dock exposes the original ECU and all mechanical control groups in cockpit")
+	check(dock._feedback[1].text.contains("Rudder -9.0°") and not dock._feedback[1].text.contains("Flaps limited"),
+		"An uninitialized flap interlock keeps the surface readout available")
+	var restricted_truth := truth.duplicate(true)
+	restricted_truth.phantom.flap_interlock = {"reasons":["airspeed_limit"], "max_speed_m_s":80.0}
+	var restricted_view := view.duplicate(true)
+	restricted_view.rendering_truth = restricted_truth
+	dock.update_view(restricted_view, cmd, true)
+	check(dock._feedback[1].text.ends_with("Flaps limited to zero by airspeed (80 m/s)"),
+		"Live flap limiting appears after the interlock reports a reason")
 	check(deck._switch_grid.columns == 6 and deck._system_grid.columns == 6, "Six mechanical switches and six measured columns share their source rows")
 	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective_input.get_parent() == deck.ecu_host.collective_card, "Eight axes include the original ECU collective and its precision entry")
 	check(is_equal_approx(side._collective_input.exact.value, 0.24) and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
