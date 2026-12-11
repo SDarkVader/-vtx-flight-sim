@@ -17,6 +17,10 @@ const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg
 	"canard_pitch_deg": "canard_pitch_deg", "pod_tilt_deg": "pod_tilt_deg", "leg_extension_m": "leg_extension_m"}
 
 var _chooser: OptionButton
+var _ecu := VBoxContainer.new()
+var _ecu_axes := GridContainer.new()
+var _ecu_header := BoxContainer.new()
+var _ecu_editable := true
 var _mode: OptionButton
 var _collective_name: Label
 var _collective: HSlider
@@ -83,39 +87,68 @@ func _build() -> void:
 
 
 func _build_ecu() -> void:
-	var ecu := VBoxContainer.new()
-	ecu.name = "FlightECU"
-	ecu.add_theme_constant_override("separation", 2)
-	add_child(ecu)
+	_ecu.name = "FlightECU"
+	_ecu.add_theme_constant_override("separation", 2)
+	add_child(_ecu)
+	_ecu_header.vertical = true
+	_ecu.add_child(_ecu_header)
 	var title := _label("ECU flight controls")
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_color_override("font_color", Color("#d4f66a"))
-	ecu.add_child(title)
+	_ecu_header.add_child(title)
 	_mode = OptionButton.new()
 	_mode.focus_mode = Control.FOCUS_NONE
+	_mode.add_theme_font_size_override("font_size", 12)
 	_mode.tooltip_text = "Select the Phantom flight-control mode"
 	for caption: String in MODE_NAMES:
 		_mode.add_item(caption)
 	_mode.item_selected.connect(_select_mode)
-	ecu.add_child(_mode)
+	_ecu_header.add_child(_mode)
+	_ecu.add_child(_ecu_axes)
+	var manual := VBoxContainer.new()
+	var speed := VBoxContainer.new()
+	for column: VBoxContainer in [manual, speed]:
+		column.add_theme_constant_override("separation", 0)
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_ecu_axes.add_child(column)
 	_collective_name = _label("Manual collective")
-	ecu.add_child(_collective_name)
+	manual.add_child(_collective_name)
 	_collective = _slider(0, 1, 0.01)
 	_collective.value_changed.connect(func(value: float) -> void:
-		if _enabled:
+		if _enabled and _ecu_editable:
 			_send({"collective": value}))
-	ecu.add_child(_collective)
-	_collective_feedback = _readout(ecu)
-	ecu.add_child(_label("FCC V/S target"))
+	manual.add_child(_collective)
+	_collective_feedback = _readout(manual)
+	speed.add_child(_label("FCC V/S target"))
 	_vertical_speed = _slider(-3, 3, 0.1)
 	_vertical_speed.tooltip_text = "Command climb (+) or descent (−) in metres per second"
 	_vertical_speed.value_changed.connect(_set_vertical_speed)
-	ecu.add_child(_vertical_speed)
-	_vs_feedback = _readout(ecu)
-	_ecu_state = _readout(ecu)
+	speed.add_child(_vertical_speed)
+	_vs_feedback = _readout(speed)
+	_ecu_state = _readout(_ecu)
+
+
+func mount_ecu(host: Container, editable: bool) -> void:
+	if _chooser == null:
+		_build()
+	var destination: Container = self if host == null else host
+	if _ecu.get_parent() == destination and editable == _ecu_editable:
+		return
+	if _ecu.get_parent() != destination:
+		for row: Dictionary in _rows:
+			if row.field in ["pitch", "roll", "yaw"]:
+				row.slider.get_parent().visible = host == null
+		_ecu.reparent(destination, false)
+		_ecu_axes.columns = 1 if host == null else 2
+		_ecu_header.vertical = host == null
+		if host == null:
+			move_child(_ecu, 0)
+	_ecu_editable = editable
+	_refresh_ecu(_view.get("rendering_truth", {}), _view.get("observation", {}))
 
 
 func _select_mode(index: int) -> void:
-	if not _enabled or index < 0 or index >= MODES.size():
+	if not _enabled or not _ecu_editable or index < 0 or index >= MODES.size():
 		return
 	var mode: String = MODES[index]
 	var patch := {"stability_mode": mode}
@@ -129,7 +162,7 @@ func _select_mode(index: int) -> void:
 
 
 func _set_vertical_speed(value: float) -> void:
-	if not _enabled:
+	if not _enabled or not _ecu_editable:
 		return
 	var patch := {"vertical_speed_m_s": value}
 	if _held.get("stability_mode") != "attitude_vs":
@@ -141,13 +174,13 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	var selected := MODES.find(_held.get("stability_mode"))
 	var vs: bool = _held.get("stability_mode") == "attitude_vs"
 	_mode.select(selected)
-	_mode.disabled = not _enabled or selected < 0
+	_mode.disabled = not _enabled or not _ecu_editable or selected < 0
 	_collective_name.text = "Collective enable" if vs else "Manual collective"
 	_collective.tooltip_text = "Above 5% enables FCC lift; 5% or below inhibits it" if vs else "Direct collective demand"
 	var collective: Variant = _held.get("collective")
 	var target: Variant = _held.get("vertical_speed_m_s")
-	_collective.editable = _enabled and _number(collective)
-	_vertical_speed.editable = _enabled and _number(target)
+	_collective.editable = _enabled and _ecu_editable and _number(collective)
+	_vertical_speed.editable = _enabled and _ecu_editable and _number(target)
 	if _number(collective):
 		_collective.set_value_no_signal(float(collective))
 	if _number(target):

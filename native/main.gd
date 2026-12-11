@@ -21,6 +21,7 @@ const RoadRicochetView = preload("res://flight/road_ricochet_view.gd")
 const RoadVehicleControls = preload("res://flight/road_vehicle_controls.gd")
 const RoadVehicleSelector = preload("res://ui/road_vehicle_selector.gd")
 const RoadVehicleControlsPanel = preload("res://ui/road_vehicle_controls_panel.gd")
+const PhantomCockpitDeck = preload("res://ui/phantom_cockpit_deck.gd")
 const RoadPhantomControlsPanel = preload("res://ui/road_phantom_controls_panel.gd")
 const RoadPhantomDownView = preload("res://ui/road_phantom_down_view.gd")
 const RoadCheckpointRecovery = preload("res://ui/road_checkpoint_recovery.gd")
@@ -125,7 +126,8 @@ var road_view := RoadFreeCamera.new()
 var road_camera_button: Button
 var road_free_button: Button
 var road_page_buttons: Dictionary[String, Button] = {}
-var road_quick: Dictionary[String, Button] = {}
+var road_cockpit_deck: PhantomCockpitDeck
+var cockpit_hud_opacity := 0.76
 var road_lighting := &"dusk"
 var road_light_button: Button
 var road_place_picker: OptionButton
@@ -133,7 +135,7 @@ var road_iris_picker: OptionButton
 var road_iris_status: Label
 var road_portal_box: VBoxContainer
 var road_quick_button: Button
-var road_quick_enabled := false
+var road_quick_enabled := true
 var chase_initialised := false
 var chase_run_id: Variant = null
 var chase_anchor := Vector3.ZERO
@@ -508,7 +510,10 @@ func create_hud() -> void:
 func setup_road_vehicles() -> void:
 	if not bridge.inspection_only():
 		road_phantom_panel = RoadPhantomControlsPanel.new()
-		road_phantom_panel.command_changed.connect(edit_phantom_target)
+		road_phantom_panel.command_changed.connect(func(patch: Dictionary) -> void:
+			if is_instance_valid(road_cockpit_deck):
+				road_cockpit_deck.engage_from_operator()
+			edit_phantom_target(patch))
 		cockpit_workspace.systems_content.add_child(road_phantom_panel)
 		cockpit_workspace.systems_content.move_child(road_phantom_panel, 0)
 		pitch_row.hide()
@@ -732,34 +737,21 @@ func sync_road_pages() -> void:
 
 
 func build_road_quick_controls() -> void:
-	var card := PanelContainer.new()
-	var look := road_bar_style()
-	look.bg_color = Color(0.06, 0.13, 0.17, 0.92)
-	look.border_color = Color("#557681")
-	card.add_theme_stylebox_override("panel", look)
-	cockpit_workspace.quick_controls.add_child(card)
-	var box := VBoxContainer.new()
-	card.add_child(box)
-	box.add_child(make_label("Aircraft controls", 12, RoadCockpitWorkspace.HEADING))
-	var switches := GridContainer.new()
-	switches.columns = 3
-	box.add_child(switches)
-	for caption: String in ["Brakes", "Pods", "Legs", "Wings", "Canards", "Air brake"]:
-		road_quick[caption] = make_road_button(switches, caption, road_quick_command.bind(caption))
-		road_quick[caption].disabled = true
-	var opacity := HSlider.new()
-	opacity.min_value = 35
-	opacity.max_value = 100
-	opacity.value = 100
-	opacity.focus_mode = Control.FOCUS_NONE
-	opacity.tooltip_text = "Quick controls opacity"
-	opacity.value_changed.connect(func(amount: float) -> void: switches.modulate.a = amount / 100.0)
-	box.add_child(opacity)
+	road_quick_button.toggle_mode = true
+	road_quick_button.set_pressed_no_signal(road_quick_enabled)
+	road_cockpit_deck = PhantomCockpitDeck.new()
+	road_cockpit_deck.command_changed.connect(edit_phantom_target)
+	road_cockpit_deck.engagement_changed.connect(sync_phantom_deck)
+	road_cockpit_deck.opacity_changed.connect(func(amount: float) -> void:
+		cockpit_hud_opacity = amount
+		cockpit_workspace.set_instrument_opacity(amount))
+	cockpit_workspace.quick_controls.add_child(road_cockpit_deck)
 	cockpit_workspace.quick_controls.hide()
 
 
 func toggle_road_quick_controls() -> void:
 	road_quick_enabled = not road_quick_enabled
+	road_quick_button.set_pressed_no_signal(road_quick_enabled)
 	update_road_camera_ui()
 
 
@@ -778,30 +770,6 @@ func build_road_down_view() -> void:
 		road_down_view.set_enabled(road_down_button.button_pressed))
 	road_down_button.toggle_mode = true
 	road_down_button.hide()
-
-
-func road_quick_command(caption: String) -> void:
-	if not can_send_controls():
-		return
-	var truth: Dictionary = latest.get("rendering_truth", {})
-	var command: Dictionary = truth.get("command", {})
-	match caption:
-		"Brakes": handle_action("brakes")
-		"Legs": handle_action("legs")
-		"Pods":
-			var pods: Array = command.get("pod_tilt_deg", [])
-			handle_action("pods_forward" if not pods.is_empty() and float(pods.min()) > 45.0 else "pods_vertical")
-		"Wings":
-			var wing: Variant = command.get("wing")
-			var wings: Dictionary = latest.get("observation", {}).get("wing_state", {})
-			var open_states := ["hatch_opening", "sliding_out", "pinning", "locked"]
-			var open: bool = wing == "deploy" or (wing == "hold" and wings.get("left") in open_states and wings.get("right") in open_states)
-			if not bridge.field_in_transit("wing"):
-				submit_flight_controls({"wing": "stow" if open else "deploy"})
-		"Canards":
-			if not bridge.field_in_transit("canard_fold"):
-				submit_flight_controls({"canard_fold": "folded" if command.get("canard_fold") == "deployed" else "deployed"})
-		"Air brake": handle_action("airbrake")
 
 
 func open_road_engineering() -> void:
@@ -905,12 +873,43 @@ func update_road_camera_ui() -> void:
 	road_free_button.text = "Exit free roam" if camera_mode == FREE_CAMERA else "Free roam camera"
 	cockpit_workspace.show_flight_instrument(in_cockpit)
 	var phantom := live_vehicle_family == "phantom"
-	road_quick_button.visible = phantom
-	cockpit_workspace.quick_controls.visible = phantom and road_quick_enabled and in_cockpit
+	sync_phantom_deck()
 	if is_instance_valid(road_down_view):
 		var eligible: bool = world_ready and flight_ready and phantom and in_cockpit and latest.get("active", false) and not replay_active()
 		road_down_button.visible = eligible
 		road_down_view.present(aircraft, latest, eligible, bridge.has_fresh_snapshot())
+
+
+func sync_phantom_deck() -> void:
+	if not is_instance_valid(road_cockpit_deck) or not is_instance_valid(road_phantom_panel):
+		return
+	var replay := replay_active()
+	var view := latest
+	var phantom := live_vehicle_family == "phantom"
+	var fresh: bool = bridge.has_fresh_snapshot()
+	var allowed := not replay and not verify_only and can_send_controls()
+	var held: Dictionary = {}
+	var pending := {}
+	if replay:
+		var frame := flight_records.frame()
+		phantom = ReplayIdentity.phantom_matches(frame, flight_records.context)
+		view = {"rendering_truth":frame, "observation":frame.get("observation", {}), "run_id":flight_records.recording.run_id}
+		fresh = true
+		held = frame.get("command", {})
+	elif phantom and fresh:
+		held = bridge.held_controls()
+		for field: String in PhantomCockpitDeck.SWITCHES.values():
+			if bridge.field_in_transit(field):
+				pending[field] = true
+	var shown := phantom and camera_mode == COCKPIT_CAMERA and road_quick_enabled
+	road_quick_button.visible = phantom and camera_mode == COCKPIT_CAMERA
+	cockpit_workspace.quick_controls.visible = shown
+	cockpit_workspace.set_instrument_opacity(cockpit_hud_opacity if phantom else 1.0)
+	road_phantom_panel.visible = phantom
+	road_cockpit_deck.present(view, held, fresh, allowed and phantom, replay, pending)
+	road_phantom_panel.mount_ecu(road_cockpit_deck.ecu_host if shown else null, not shown or road_cockpit_deck.engaged)
+	if phantom:
+		road_phantom_panel.update_view(view if fresh else {}, held, allowed)
 
 
 func update_road_hud() -> void:
@@ -928,8 +927,6 @@ func update_road_hud() -> void:
 		if angle is float or angle is int:
 			road_iris_status.text = "%s iris  ·  %.0f%%" % [side.capitalize(), float(angle) * 100.0]
 	update_road_camera_ui()
-	for button in road_quick.values():
-		button.disabled = not can_send_controls() or verify_only
 
 
 func create_speedway_picker(hud: CanvasLayer, header: HBoxContainer) -> void:
@@ -1558,6 +1555,7 @@ func _update_replay(delta: float) -> void:
 		flight_records.compatibility_notice(notice)
 		if is_instance_valid(cockpit_workspace):
 			cockpit_workspace.update_recorded_view(ReplayIdentity.telemetry_frame(frame), compatible_world)
+	sync_phantom_deck()
 	status.text = "RECORDED STATE  ·  %.2f s" % float(frame.t_s)
 	status.modulate = ACCENT
 	instruments.text = "ALT —    AIRSPEED —    V/S —    RECORDED FUEL " + ReplayIdentity.fuel_text(frame)
@@ -2110,10 +2108,7 @@ func refresh_flight_controls() -> void:
 	if is_instance_valid(flight_records):
 		flight_records.refresh_actions()
 	var phantom := live_vehicle_family == "phantom"
-	if is_instance_valid(road_phantom_panel):
-		road_phantom_panel.visible = phantom
-		if phantom:
-			road_phantom_panel.update_view(latest, bridge.held_controls(), can_send_controls() and not verify_only)
+	sync_phantom_deck()
 	if is_instance_valid(road_vehicle_selector):
 		var enabled: bool = not verify_only and not replay_active() and not closing and flight_command.is_empty() \
 			and not bridge.requires_recovery and bridge.startup_status != "busy" and bridge.has_fresh_snapshot()
@@ -2234,6 +2229,9 @@ func edit_phantom_target(patch: Dictionary) -> void:
 		return
 	if patch.has("vertical_speed_m_s") or patch.has("stability_mode"):
 		pilot.release_vertical_speed_lever(true)
+	if patch.get("airbrake") == "on":
+		pilot.clear_manual_pitch()
+		rebase_after_airbrake = true
 	if patch.has("pitch"):
 		pilot.set_manual_pitch(float(patch.pitch))
 	if patch.has("yaw"):
@@ -2356,9 +2354,6 @@ func handle_action(action: String) -> void:
 			for field in ["leg_extension_m", "brake", "airbrake"]:
 				if patch.has(field) and bridge.field_in_transit(field):
 					return
-			if patch.get("airbrake") == "on":
-				pilot.clear_manual_pitch()
-				rebase_after_airbrake = true
 			edit_phantom_target(patch)
 
 

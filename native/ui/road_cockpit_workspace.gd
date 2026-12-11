@@ -159,6 +159,10 @@ func close_side_docks() -> void:
 	_reflow()
 
 
+func set_instrument_opacity(amount: float) -> void:
+	_instrument.modulate.a = amount
+
+
 func show_flight_instrument(show_readings: bool) -> void:
 	_instrument.visible = show_readings
 	look_controls.visible = show_readings
