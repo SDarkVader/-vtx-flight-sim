@@ -19,7 +19,7 @@ static func begin(settings: Dictionary) -> Dictionary:
 	if input.save(folder.path_join("request.cfg")) != OK:
 		cleanup(folder)
 		return {}
-	var args := PackedStringArray(["--scene", "res://graphics/gpu_trial.tscn", "--rendering-driver", "vulkan", "--rendering-method",
+	var args := PackedStringArray(["--rendering-driver", "vulkan", "--rendering-method",
 		RenderingServer.get_current_rendering_method(), "--windowed", "--resolution", "128x128",
 		"--position", "-10000,-10000",
 		"--log-file", ProjectSettings.globalize_path(folder.path_join("device.log"))])

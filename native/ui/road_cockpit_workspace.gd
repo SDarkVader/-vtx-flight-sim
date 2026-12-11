@@ -436,9 +436,19 @@ func _create_center_hud() -> void:
 	mount_cockpit_panel(&"pfd", _instrument)
 	mount_cockpit_panel(&"quick", quick_controls)
 	viewport_tools.resized.connect(_reserve_cockpit_tools)
+	_center.resized.connect(_place_viewport_tools)
 	look_controls.resized.connect(_reserve_cockpit_tools)
 	look_controls.visibility_changed.connect(_reserve_cockpit_tools)
-	_reserve_cockpit_tools.call_deferred()
+	_place_viewport_tools.call_deferred()
+
+
+func _place_viewport_tools() -> void:
+	var shared_row := _center.size.x >= 960.0
+	_live_state.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_live_state.size.x = 238.0 if shared_row else maxf(0.0, _center.size.x - 24.0)
+	viewport_tools.offset_left = 258.0 if shared_row else 12.0
+	viewport_tools.offset_top = 8.0 if shared_row else 32.0
+	_reserve_cockpit_tools()
 
 
 func _reserve_cockpit_tools() -> void:

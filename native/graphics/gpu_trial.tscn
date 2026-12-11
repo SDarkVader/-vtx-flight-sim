@@ -1,6 +1,0 @@
-[gd_scene load_steps=2 format=3]
-
-[ext_resource type="Script" path="res://graphics/gpu_trial.gd" id="1"]
-
-[node name="VulkanTrial" type="Node"]
-script = ExtResource("1")
