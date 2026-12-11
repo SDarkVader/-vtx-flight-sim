@@ -29,7 +29,7 @@ static func open(path: String, tool: String) -> Dictionary:
 				if source.get_slice("\n", 0).trim_suffix("\r") == CUE_HEADER:
 					return record(path.get_file(), "cue sheet", data, source.left(4000))
 		"glb":
-			if tool == "Blendstra":
+			if tool in ["Blendstra", "Engineering Inspection"]:
 				return glb(path.get_file(), data)
 		"wav", "mp3", "ogg":
 			if tool == "Producer":
@@ -148,8 +148,10 @@ static func glb(file_name: String, data: PackedByteArray) -> Dictionary:
 			return {"error": "The GLB binary geometry chunk is incomplete."}
 	var meshes: Variant = metadata.get("meshes")
 	var nodes: Variant = metadata.get("nodes")
+	if not meshes is Array or meshes.is_empty():
+		return {"error": "The GLB contains no model meshes."}
 	return record(file_name, "GLB asset", data, {
-		"meshes": meshes.size() if meshes is Array else 0,
+		"meshes": meshes.size(),
 		"nodes": nodes.size() if nodes is Array else 0,
 	})
 

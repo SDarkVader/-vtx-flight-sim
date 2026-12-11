@@ -78,11 +78,12 @@ const GUIDE_SECTIONS := [
 	["View and session", [
 		["Cycle camera", ["camera"], "View", "Chase, cockpit, Meridian and orbit"],
 		["Close orbit", ["orbit_camera"], "Cycle with View", "Drag to orbit, wheel to zoom"],
-		["Start flight", ["start"], "Menu", "Start the Phantom in VTOL configuration"],
+		["Start flight", ["start"], "Menu", "Start the selected mission"],
 		["Pause / resume", ["pause"], "Menu", "Pause or resume the current flight"],
 		["Arm Xbox pad", ["arm_pad"], "Press left stick", "Centre the pad first, then arm it"],
-		["Controls", ["help"], "Y", "Open or close the full legend"],
-		["Close application", ["close"], "Window close button", "Exit VTX and its local simulator"],
+		["Controls", ["help"], "Y", "Open Controls in Options"],
+		["Options", [], "Options button", "Open Options or return to the game", "Escape"],
+		["Exit VTX", [], "Exit VTX in Options", "Exit VTX and its local simulator", "Exit VTX in Options"],
 	]],
 ]
 
@@ -1333,6 +1334,8 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 			var key_box := HBoxContainer.new()
 			binding_cell.add_child(key_box)
 			key_box.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			if row.size() > 4:
+				key_box.add_child(make_label(row[4], 14, INK))
 			for key_action: String in row[1]:
 				var key_button := Button.new()
 				key_button.custom_minimum_size.x = 76
@@ -1703,15 +1706,17 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 	help_scroll.custom_minimum_size = Vector2.ZERO
 	help_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	help_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	(help_header.get_child(0) as Label).add_theme_color_override("font_color", DeveloperStudio.INSPECTION_ACCENT)
 	help_panel.visibility_changed.connect(func() -> void:
 		if not help_panel.is_visible_in_tree():
 			end_key_capture())
-	graphics_panel.mount_in_options()
+	graphics_panel.mount_in_options(DeveloperStudio.INSPECTION_ACCENT)
 	var actions := {"controls_page": help_panel, "graphics_page": graphics_panel, "exit": request_close}
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.bind_cockpit_profile(profile)
 		actions.merge({
 			"arrange": cockpit_workspace.begin_cockpit_layout,
+			"arrangement_clearance": cockpit_workspace.set_cockpit_arrangement_clearance,
 			"set": cockpit_workspace.set_cockpit_layout,
 			"cancel": cockpit_workspace.cancel_cockpit_layout,
 		})

@@ -14,7 +14,7 @@ const CAPTIONS := {&"radio": "Cockpit radio", &"pfd": "Flight instruments", &"qu
 const MARGIN := 11.0
 const GAP := 6.0
 const GRIP_HEIGHT := 16.0
-const DEFAULT_SCALE := {&"pfd": 88.0, &"quick": 82.0}
+const DEFAULT_SCALE := {&"pfd": 75.0, &"quick": 79.0}
 
 class FloatingPanel extends Control:
 	var content: Control
@@ -34,6 +34,7 @@ var _typeface := ""
 var _panels: Dictionary[StringName, FloatingPanel] = {}
 var _editing := false
 var _top := 0.0
+var _arrangement_clearance := 0.0
 var _queued := false
 var _drag := &""
 var _drag_offset := Vector2.ZERO
@@ -109,6 +110,12 @@ func mount_panel(id: StringName, content: Control) -> void:
 func set_top_clearance(value: float) -> void:
 	if not is_equal_approx(_top, value):
 		_top = value
+		_queue_layout()
+
+
+func set_arrangement_clearance(value: float) -> void:
+	if not is_equal_approx(value, _arrangement_clearance):
+		_arrangement_clearance = value
 		_queue_layout()
 
 
@@ -206,7 +213,7 @@ func _place_forward_display(panel: FloatingPanel, area: Rect2, lower_panels: Arr
 	var scale_factor := _contained_scale(panel, area)
 	_size_panel(panel, scale_factor)
 	var left := area.get_center().x - panel.visual.x * 0.5
-	var top := area.position.y + area.size.y * 0.53 - panel.visual.y * 0.5
+	var top := maxf(MARGIN, _top) + GAP
 	for id: StringName in lower_panels:
 		var lower := _panels[id]
 		if lower.position.x < left + panel.visual.x and lower.position.x + lower.visual.x > left:
@@ -216,7 +223,7 @@ func _place_forward_display(panel: FloatingPanel, area: Rect2, lower_panels: Arr
 
 func _place_down(panel: FloatingPanel, area: Rect2) -> void:
 	_size_panel(panel, _contained_scale(panel, area))
-	_place_panel(&"down", panel, Vector2(area.end.x - panel.visual.x, maxf(88.0, area.position.y)), area)
+	_place_panel(&"down", panel, Vector2(area.end.x - panel.visual.x, maxf(88.0, _top)), area)
 
 
 func _contained_scale(panel: FloatingPanel, area: Rect2) -> float:
@@ -284,6 +291,8 @@ func _stop_drag() -> void:
 
 func _draw_area() -> Rect2:
 	var upper := maxf(MARGIN, _top)
+	if _editing:
+		upper = maxf(upper, _arrangement_clearance)
 	return Rect2(Vector2(MARGIN, upper), Vector2(maxf(0.0, size.x - 2.0 * MARGIN), maxf(0.0, size.y - upper - MARGIN)))
 
 

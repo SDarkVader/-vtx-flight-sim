@@ -40,6 +40,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(170.0, 184.0)
 	tooltip_text = "Scroll to zoom or drag to pan. Double-click to switch between World and Airport."
 	_chart.name = "SurveyedMapLayers"
+	_chart.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_chart.show_behind_parent = true
 	add_child(_chart)

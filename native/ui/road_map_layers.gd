@@ -6,7 +6,7 @@ const BASE_WORLD_HASH := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3
 const BACKGROUND := Color("#1c2826")
 const WATER := Color(75.0 / 255.0, 140.0 / 255.0, 175.0 / 255.0, 0.75)
 const SHORE := Color("#68b5d8")
-const GRID := Color(150.0 / 255.0, 195.0 / 255.0, 180.0 / 255.0, 0.12)
+const GRID := Color(150.0 / 255.0, 195.0 / 255.0, 180.0 / 255.0, 0.08)
 const BUILDING := Color("#a6a4a1")
 const RUNWAY := Color("#f4e2b7")
 const TEXT := Color("#f6eed7")
@@ -289,7 +289,7 @@ static func _terrain_texture(heights: Array) -> Texture2D:
 	var side := heights.size()
 	if side < 2:
 		return null
-	var image_size := mini(side, 401)
+	var image_size := mini(side, 801)
 	var pixels := PackedByteArray()
 	pixels.resize(image_size * image_size * 3)
 	var at := 0
@@ -308,7 +308,9 @@ static func _terrain_texture(heights: Array) -> Texture2D:
 			pixels[at + 1] = shade + 22
 			pixels[at + 2] = shade + 14
 			at += 3
-	return ImageTexture.create_from_image(Image.create_from_data(image_size, image_size, false, Image.FORMAT_RGB8, pixels))
+	var image := Image.create_from_data(image_size, image_size, false, Image.FORMAT_RGB8, pixels)
+	image.generate_mipmaps()
+	return ImageTexture.create_from_image(image)
 
 
 # These geographic paths and named zones are the Road alpine-layout.js survey.

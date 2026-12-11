@@ -232,6 +232,10 @@ func bind_cockpit_profile(profile: StudioProfile) -> void:
 	_floating_panels.bind_profile(profile)
 
 
+func set_cockpit_arrangement_clearance(bottom: float) -> void:
+	_floating_panels.set_arrangement_clearance(maxf(0.0, bottom - _floating_panels.get_global_rect().position.y))
+
+
 func mount_cockpit_panel(id: StringName, content: Control) -> void:
 	_floating_panels.mount_panel(id, content)
 

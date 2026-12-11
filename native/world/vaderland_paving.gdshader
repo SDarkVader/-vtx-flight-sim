@@ -49,6 +49,18 @@ vec3 skyline(vec3 ray, float city) {
 	return mix(sky, avenue, city);
 }
 
+// The original Meridian street and Night Velocity wet binder.
+vec3 meridian_wet_finish(vec3 tint, vec3 aggregate, float polish, float sky_angle,
+		vec3 reflected, float roughness) {
+	float film = smoothstep(0.14, 0.84, polish);
+	float damp = 0.57 + 0.29 * film;
+	vec3 binder = mix(vec3(0.043, 0.046, 0.048), tint, 0.24);
+	binder *= (0.75 + 0.57 * clamp(aggregate * 3.65, vec3(0.0), vec3(1.0))) * mix(1.12, 0.60, night_amount);
+	binder *= mix(vec3(1.03, 1.00, 0.94), vec3(0.93, 1.00, 1.10), night_amount);
+	float fresnel = 0.028 + 0.972 * pow(1.0 - clamp(sky_angle, 0.0, 1.0), 5.0);
+	return binder * (1.0 - 0.28 * film) + reflected * fresnel * damp * (1.0 - 0.52 * roughness);
+}
+
 vec3 storefront_bounce(vec3 ray, float wetness) {
 	vec3 light = vec3(0.0);
 	if (ray.x > 0.001) {
@@ -116,17 +128,8 @@ void fragment() {
 		float district = (1.0 - smoothstep(500.0, 1550.0, distance(survey, vec2(-12.0, 2328.0))));
 		float court = smoothstep(2219.0, 2270.0, survey.y) * (1.0 - smoothstep(2425.0, 2480.0, survey.y))
 			* (1.0 - smoothstep(33.0, 46.0, abs(survey.x + 21.0)));
-		// The course and street share the same physical finish wherever they meet.
-		// All detail and glossy response are in world space, including the overlap.
 		float wet = district * 0.19 + court * 0.81;
 		bool meridian_asphalt = (surface_kind == 0 || race) && district > 0.001;
-		if (meridian_asphalt) {
-			// Use one continuous wet binder on the road and circuit. Meter-scale
-			// film thickness follows the aggregate and broad drainage variation.
-			float drainage = sin(dot(survey, vec2(0.054, 0.033)) + sin(survey.y * 0.096) * 1.25);
-			float polish = smoothstep(0.20, 0.79, 0.60 - rough * 0.31 + grain * 0.20 + drainage * 0.14);
-			wet = clamp(district * (0.24 + polish * 0.52) + court * 0.24, 0.0, 0.93);
-		}
 		normal = normalize(mix(vec3(0.0, 1.0, 0.0), normal, 0.48));
 		textured_normal = normalize(normal + vec3(bump.x, 0.0, -bump.y) * (0.025 + (1.0 - wet) * 0.058));
 		NORMAL = normalize((VIEW_MATRIX * vec4(textured_normal, 0.0)).xyz);
@@ -139,12 +142,22 @@ void fragment() {
 		METALLIC = 0.025 * wet;
 		EMISSION = reflected * (grazed * (0.16 + wet * 0.52) + court * 0.068);
 		if (meridian_asphalt) {
-			float sky_angle = max(0.0, dot(view, textured_normal));
-			float fresnel = 0.028 + 0.972 * pow(1.0 - sky_angle, 5.0);
-			float damp = mix(0.15, 0.72, wet) * (1.0 - ROUGHNESS * 0.46);
-			vec3 binder = mix(vec3(0.043, 0.046, 0.048), base, 0.32);
-			ALBEDO = mix(ALBEDO, binder * (0.78 + grain * 0.55) * (1.0 - wet * 0.26), district * 0.79);
-			EMISSION = reflected * (fresnel * damp + court * 0.055);
+			vec2 road_uv = survey / 4.04;
+			vec2 wear_uv = vec2(dot(survey, vec2(0.79, 0.61)), dot(survey, vec2(-0.61, 0.79))) / 19.6;
+			vec3 aggregate = mix(texture(asphalt, road_uv).rgb,
+				texture(asphalt, wear_uv * 0.69 + vec2(0.67, 0.21)).rgb, 0.34);
+			vec2 road_bump = texture(asphalt_normal, road_uv).rg * 2.0 - 1.0;
+			float road_roughness = texture(asphalt_roughness, road_uv).r;
+			float polish = texture(asphalt_roughness, wear_uv).r;
+			textured_normal = normalize(normal_site + vec3(road_bump.x, 0.0, -road_bump.y) * 0.11);
+			NORMAL = normalize((VIEW_MATRIX * vec4(textured_normal, 0.0)).xyz);
+			reflected = skyline(reflect(-view, textured_normal), district * 0.59);
+			vec3 finish = meridian_wet_finish(COLOR.rgb, aggregate, polish,
+				dot(view, textured_normal), reflected, road_roughness);
+			ALBEDO = mix(ALBEDO, vec3(0.0), district);
+			EMISSION = mix(EMISSION, finish, district);
+			ROUGHNESS = mix(ROUGHNESS, road_roughness, district);
+			wet = mix(wet, 0.57 + 0.29 * smoothstep(0.14, 0.84, polish), district);
 		}
 		if (court > 0.001) {
 			EMISSION += storefront_bounce(reflect(-view, textured_normal), wet) * 0.84;

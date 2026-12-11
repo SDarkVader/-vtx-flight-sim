@@ -115,10 +115,11 @@ func run() -> void:
 		"Road default shows the display panel left of the flight controls")
 	var display_rect := Rect2(displays.position, displays.visual)
 	var floating_panels := workspace._floating_panels
+	var compass_bottom := workspace._view_compass.position.y + workspace._view_compass.size.y
 	check(absf(display_rect.get_center().x - floating_panels.size.x * 0.5) < 2.0
-		and display_rect.get_center().y < floating_panels.size.y * 0.6
+		and display_rect.position.y >= compass_bottom and display_rect.end.y < floating_panels.size.y * 0.35
 		and not display_rect.intersects(Rect2(flight_controls.position, flight_controls.visual)),
-		"The forward instrument is centered and clear of the flight controls")
+		"The forward instrument clears the compass, the windshield center and the flight controls")
 
 	var menu := app.find_child("OpenDeveloperTools", true, false) as Button
 	menu.pressed.emit()
@@ -160,10 +161,10 @@ func run() -> void:
 		"Arrange leaves the game visible and equips both panels for shielded dragging")
 	check(dialog._layout_name.text.is_empty() and dialog._layout_set.disabled,
 		"The authored layout requires a new name before Set is available")
-	await drag(surface, displays.grip, Vector2(85, -115))
+	await drag(surface, displays.grip, Vector2(85, 115))
 	await drag(surface, flight_controls.grip, Vector2(-110, -48))
 	var draft: Dictionary = profile.get_document()
-	check(draft.layers.get(Layout.LAYERS[&"pfd"], {}).get("y", 0.0) < -50.0
+	check(draft.layers.get(Layout.LAYERS[&"pfd"], {}).get("y", 0.0) > 50.0
 		and draft.layers.get(Layout.LAYERS[&"quick"], {}).get("x", 0.0) < -50.0,
 		"Viewport mouse input moves both the display and flight control panels")
 
@@ -174,7 +175,7 @@ func run() -> void:
 		"Cancel restores both authored positions without persisting the draft")
 	dialog._layout_arrange.pressed.emit()
 	await settle()
-	await drag(surface, displays.grip, Vector2(130, -140))
+	await drag(surface, displays.grip, Vector2(130, 140))
 	await drag(surface, flight_controls.grip, Vector2(-140, -125))
 	var original_display_scale: float = displays.scale.x
 	for index in dialog._panel_picker.item_count:
@@ -236,6 +237,19 @@ func run() -> void:
 	await settle()
 	check(dialog.visible and dialog._tool_body.visible and dialog._bench.visible,
 		"Engineering Inspection opens through the VTX Sites picker in Options")
+	var packaged_model := ProjectSettings.globalize_path("res://../public/assets/phantom-a10b-visual.glb").simplify_path()
+	dialog._file_import.pressed.emit()
+	dialog._open.file_selected.emit(packaged_model)
+	dialog._open.hide()
+	check(dialog._copy.text == "Export model" and not dialog._copy.disabled,
+		"Engineering recognizes the authored Phantom GLB from its native importer")
+	if not dialog._copy.disabled:
+		dialog._copy.pressed.emit()
+		var copy_path := folder.path_join("phantom-model-copy.glb")
+		dialog._save.file_selected.emit(copy_path)
+		dialog._save.hide()
+		check(FileAccess.get_sha256(copy_path) == FileAccess.get_sha256(packaged_model),
+			"Exported model has exactly the same bytes as the source")
 	dialog.close_tool()
 	check(profile.select_profile(Profile.DEFAULT_NAME) == OK, "Use the authored layout for pointer comparison")
 	await settle()

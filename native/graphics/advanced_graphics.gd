@@ -110,9 +110,10 @@ func toggle_panel() -> void:
 		_close_button.grab_focus()
 
 
-func mount_in_options() -> void:
+func mount_in_options(heading_color: Color) -> void:
 	_close_button.hide()
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	(find_child("AdvancedGraphicsHeading", true, false) as Label).add_theme_color_override("font_color", heading_color)
 	_settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_settings_scroll.custom_minimum_size.y = 0.0
 
@@ -149,9 +150,9 @@ func effective_settings() -> Dictionary:
 	if not is_instance_valid(_target_viewport):
 		return {}
 	var viewport_size := Vector2i.ZERO
-	var texture := _target_viewport.get_texture()
-	if texture != null and DisplayServer.get_name() != "headless":
-		viewport_size = Vector2i(texture.get_size())
+	if DisplayServer.get_name() != "headless":
+		viewport_size = (_target_viewport as SubViewport).size if _target_viewport is SubViewport \
+			else Vector2i(_target_viewport.get_visible_rect().size)
 	var measured_sizes := _probe.snapshot() if _probe != null else {}
 	var measured_output: Vector2i = measured_sizes.get("output", Vector2i.ZERO)
 	if measured_output.x > 0 and measured_output.y > 0:
@@ -203,6 +204,7 @@ func _build_panel() -> void:
 	var header := HBoxContainer.new()
 	_content.add_child(header)
 	var title := _label("Advanced graphics", 21, INK)
+	title.name = "AdvancedGraphicsHeading"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	_close_button = _button("Close", hide)
@@ -604,17 +606,18 @@ func _attach_probe(camera: Camera3D) -> void:
 
 
 func _update_monitoring() -> void:
-	if is_inside_tree() and not is_visible_in_tree() and not _trial.is_empty():
+	var page_visible := is_visible_in_tree()
+	if is_inside_tree() and not page_visible and not _trial.is_empty():
 		_revert("Graphics panel closed. Previous settings restored.")
-	var should_measure := is_visible_in_tree() and _has_render_device and is_instance_valid(_target_viewport)
+	var should_measure := page_visible and _has_render_device and is_instance_valid(_target_viewport)
 	if _monitoring != should_measure:
 		_monitoring = should_measure
 		if is_instance_valid(_target_viewport):
 			RenderingServer.viewport_set_measure_render_time(_target_viewport.get_viewport_rid(), _monitoring)
 		if _probe != null:
 			_probe.enabled = _monitoring
-	set_process(_monitoring or not _trial.is_empty())
-	if _monitoring:
+	set_process(page_visible or not _trial.is_empty())
+	if page_visible:
 		_refresh_elapsed = 0.0
 		_update_effective_values()
 
