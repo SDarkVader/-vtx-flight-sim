@@ -73,6 +73,7 @@ func _build() -> void:
 	for title: String in BANKS:
 		var title_label := _label(title)
 		title_label.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+		title_label.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
 		add_child(title_label)
 		var bank := GridContainer.new()
 		bank.columns = 2
@@ -161,6 +162,7 @@ func mount_ecu(host: Container, editable: bool) -> void:
 			_ecu_axes.hide()
 		elif _collective_input.get_parent() != _ecu_manual:
 			_collective_input.set_readout_host(null)
+			InstrumentStyle.style_axis(_collective_input.rail)
 			_collective_input.reparent(_ecu_manual, false)
 			_ecu_manual.move_child(_collective_input, 1)
 			_ecu_speed.reparent(_ecu_axes, false)
@@ -279,7 +281,7 @@ func _slider(low: float, high: float, step_size: float) -> HSlider:
 func _readout(parent: Control) -> Label:
 	var output := _label("")
 	output.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	output.add_theme_color_override("font_color", Color("#a2aea9"))
+	output.add_theme_color_override("font_color", Color("#9fe6d6"))
 	parent.add_child(output)
 	return output
 

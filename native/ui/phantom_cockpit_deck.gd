@@ -34,6 +34,7 @@ class DeckECUHost extends VBoxContainer:
 		input.reparent(collective_card, false)
 		collective_card.move_child(input, 1)
 		input.set_readout_host(collective_readout)
+		InstrumentStyle.style_axis(input.rail, true)
 
 class SwitchIndicator extends Control:
 	var selected := false
@@ -199,6 +200,18 @@ func _framed_cell(parent: Control, style: StyleBoxFlat) -> VBoxContainer:
 
 func _build_switch(caption: String) -> void:
 	var button := _button(_switch_grid, "")
+	var resting := InstrumentStyle.rule(Color("#162938"), Color("#405464"))
+	resting.set_border_width_all(1)
+	var hover := resting.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#284354")
+	hover.border_color = Color("#84acc4")
+	var selected := resting.duplicate() as StyleBoxFlat
+	selected.border_color = GREEN
+	button.add_theme_stylebox_override("normal", resting)
+	button.add_theme_stylebox_override("disabled", resting)
+	button.add_theme_stylebox_override("hover", hover)
+	button.add_theme_stylebox_override("pressed", selected)
+	button.add_theme_stylebox_override("hover_pressed", selected)
 	button.accessibility_name = caption
 	button.custom_minimum_size.y = 51
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -250,7 +263,7 @@ func _build_axis(spec: Array) -> void:
 		var input := PrecisionAxis.new()
 		cell.add_child(input)
 		slider = new_slider(spec[2], spec[3], spec[4], spec[0])
-		input.configure(slider, spec[0], 1.0 if spec[5] >= 0 else 0.1, "°" if spec[5] >= 0 else "")
+		input.configure(slider, spec[0], 1.0 if spec[5] >= 0 else 0.1, "°" if spec[5] >= 0 else "", true)
 		input.set_readout_host(header)
 		slider.value_changed.connect(_edit.bind(spec[1], spec[5]))
 	var actual := _label(cell, "—", 11)

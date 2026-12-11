@@ -8,14 +8,14 @@ var exact := SpinBox.new()
 var zero := Button.new()
 
 
-func configure(slider: HSlider, title: String, increment: float, unit := "") -> void:
+func configure(slider: HSlider, title: String, increment: float, unit := "", deck := false) -> void:
 	rail = slider
 	add_theme_constant_override("separation", 3)
 	add_child(rail)
 	rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rail.custom_minimum_size.x = 28.0
 	rail.custom_minimum_size.y = 26.0
-	InstrumentStyle.style_axis(rail)
+	InstrumentStyle.style_axis(rail, deck)
 	rail.draw.connect(_draw_graduations)
 	rail.resized.connect(_place_zero)
 	exact.custom_minimum_size.x = 58.0

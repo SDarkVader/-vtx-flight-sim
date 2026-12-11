@@ -462,6 +462,18 @@ func create_hud() -> void:
 	start_button.text = str(scenario.get("action", "Start flight"))
 	start_button.disabled = true
 	start_button.pressed.connect(start_flight)
+	if road_layout:
+		var primary := road_bar_style()
+		primary.bg_color = InstrumentStyle.SELECTED
+		primary.border_color = InstrumentStyle.SELECTED
+		primary.set_corner_radius_all(3)
+		var primary_hover := primary.duplicate() as StyleBoxFlat
+		primary_hover.bg_color = Color("#e2fa9a")
+		start_button.add_theme_stylebox_override("normal", primary)
+		start_button.add_theme_stylebox_override("hover", primary_hover)
+		start_button.add_theme_stylebox_override("pressed", primary_hover)
+		for color: String in ["font_color", "font_hover_color", "font_pressed_color"]:
+			start_button.add_theme_color_override(color, Color("#13190c"))
 	launch_tools.add_child(start_button)
 	pause_button = Button.new()
 	pause_button.name = "FlightPauseResume"
@@ -691,9 +703,12 @@ func make_road_button(host: Control, caption: String, action: Callable) -> Butto
 	var selected := base.duplicate() as StyleBoxFlat
 	selected.bg_color = Color("#232f1e")
 	selected.border_color = RoadCockpitWorkspace.HEADING
+	var hover := base.duplicate() as StyleBoxFlat
+	hover.bg_color = Color("#29352a")
 	button.add_theme_stylebox_override("normal", base)
-	button.add_theme_stylebox_override("hover", selected)
+	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", selected)
+	button.add_theme_stylebox_override("hover_pressed", selected)
 	button.add_theme_color_override("font_pressed_color", RoadCockpitWorkspace.HEADING)
 	button.pressed.connect(action)
 	host.add_child(button)
@@ -2315,7 +2330,7 @@ func update_hud() -> void:
 		status.text = "PAUSED" if paused else "LIVE  ·  %.2f s" % float(obs.get("t_s", 0.0))
 		if not paused and obs.get("weight_on_wheels", false) and lift < 0.01 and pods.size() == 4 and float(pods.min()) >= 80.0:
 			status.text += "  ·  Hold %s for VTOL lift" % ("RT" if help_device == GUIDE_XBOX else pilot.key_name("collective_up"))
-		status.modulate = INK
+		status.modulate = WARNING if paused else Color("#8df0af")
 	else:
 		var look := "Detailed" if world.detailed_city else "Original"
 		var start_key := "Menu" if help_device == GUIDE_XBOX else pilot.key_name("start")
