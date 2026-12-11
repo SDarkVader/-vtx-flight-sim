@@ -53,8 +53,8 @@ func run() -> void:
 	root.add_child(surface)
 	surface.add_child(app)
 	var deck := app.road_cockpit_deck
-	var side := app.road_cockpit_ecu
 	var dock := app.road_phantom_panel
+	var side := dock
 	var cmd := {"stability_mode":"attitude", "collective":0.24, "vertical_speed_m_s":0.0, "pitch":0.2, "roll":-0.1, "yaw":0.3,
 		"booster_throttle":[0.35,0.12], "wheel_drive":[0.1,0.2,0.3,0.4], "aileron_trim_deg":[1.0,-2.0], "brake":[0.5,0,0,0],
 		"pod_tilt_deg":[0,0,0,0], "leg_extension_m":[0.30,0.30,0.30,0.30], "wing":"hold", "canard_fold":"folded", "airbrake":"off", "engine":1.0}
@@ -71,9 +71,31 @@ func run() -> void:
 	for _i in range(4): await process_frame
 	check(deck.is_visible_in_tree() and deck._section.button_pressed and deck._detail.is_visible_in_tree(), "Default cockpit shows Flight inputs and systems")
 	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and side._vertical_speed.is_visible_in_tree(), "The cockpit ECU is available without opening the right dock")
-	check(dock._ecu.get_parent() == dock and dock._banks.size() == 5 and dock._rows.size() == 28
+	check(dock._banks.size() == 5 and dock._rows.size() == 28
 		and dock._banks.all(func(bank: GridContainer) -> bool: return bank.is_visible_in_tree()),
-		"The right dock exposes the original ECU and all mechanical control groups in cockpit")
+		"The right dock retains each mechanical control group in cockpit")
+	var shared_rows := dock._rows.filter(func(row: Dictionary) -> bool: return row.field in dock.COCKPIT_AXES)
+	check(shared_rows.size() == 5 and shared_rows.all(func(row: Dictionary) -> bool: return not row.container.visible),
+		"Pitch, roll, yaw and both aileron trims appear only in the open cockpit deck")
+	shared_rows.front().slider.value = 0.6
+	check(app.bridge.patches.is_empty(), "A hidden side control cannot send a delayed command")
+	var collective_control := dock._collective
+	deck._section.button_pressed = false
+	check(dock._collective == collective_control and dock._ecu.get_parent() == dock and dock._collective.editable
+		and shared_rows.all(func(row: Dictionary) -> bool: return row.container.visible),
+		"Collapsing the cockpit returns the same ECU and restores the shared side inputs")
+	deck._section.button_pressed = true
+	var layout := preload("res://ui/road_cockpit_layout.gd")
+	var profile := app.developer_studio._profile
+	profile.begin_arrange()
+	profile.set_layer_adjustments(layout.LAYERS[&"quick"], {"hidden": true})
+	for _i in range(3): await process_frame
+	check(dock._ecu.get_parent() == dock and dock._collective.editable,
+		"Hiding the cockpit panel through its layout leaves the side inputs available")
+	profile.cancel_arrangement()
+	for _i in range(3): await process_frame
+	check(dock._ecu.get_parent() == deck.ecu_host and dock._collective == collective_control,
+		"Showing the cockpit panel restores the same inputs without duplicating them")
 	check(dock._feedback[1].text.contains("Rudder -9.0°") and not dock._feedback[1].text.contains("Flaps limited"),
 		"An uninitialized flap interlock keeps the surface readout available")
 	var restricted_truth := truth.duplicate(true)
@@ -88,10 +110,10 @@ func run() -> void:
 	check(is_equal_approx(side._collective_input.exact.value, 0.24) and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
 	check(deck._switch_faces.Wings.indicator.selected and deck._switch_faces.Wings.state.text == "locked" and deck._switch_faces.Wings.action.text == "Stow", "Each mechanical card shows lever, measured state and next action")
 	check(deck._switch_faces.Wings.state.get_theme_color("font_color") == deck.GREEN and deck._switch_faces["Air brake"].state.get_theme_color("font_color") == deck.MUTED, "Measured active and inactive states use the source colours")
-	check(not deck.engaged and deck._take.text == "Take control" and not side._collective.editable
+	check(not deck.engaged and deck._take.text == "Enable inputs" and not side._collective.editable
 		and not side._collective_input.exact.editable and side._collective_input.zero.disabled, "Deck opens with all collective input paths locked")
 	deck._take.pressed.emit()
-	check(deck.engaged and deck._take.text == "Release control" and app.bridge.patches.is_empty() and side._collective.editable, "Explicit take enables cockpit widgets without sending a solver action")
+	check(deck.engaged and deck._take.text == "Lock inputs" and app.bridge.patches.is_empty() and side._collective.editable, "Enabling cockpit inputs sends no solver or pilot handover action")
 	var rows := {}
 	for row: Dictionary in deck._axes:
 		rows[row.spec[0]] = row

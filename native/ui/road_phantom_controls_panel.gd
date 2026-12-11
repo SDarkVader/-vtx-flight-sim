@@ -15,10 +15,10 @@ const FLIGHT_AXES := [
 	["Pitch", "pitch", -1, 1, 0.02], ["Roll", "roll", -1, 1, 0.02],
 	["Yaw / steer", "yaw", -1, 1, 0.01], ["Engine", "engine", 0, 1, 0.05],
 ]
+const COCKPIT_AXES := ["pitch", "roll", "yaw", "aileron_trim_deg"]
 const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg",
 	"canard_pitch_deg": "canard_pitch_deg", "pod_tilt_deg": "pod_tilt_deg", "leg_extension_m": "leg_extension_m"}
 
-var ecu_only := false
 var _ecu := VBoxContainer.new()
 var _ecu_axes := GridContainer.new()
 var _ecu_header := BoxContainer.new()
@@ -60,8 +60,6 @@ func update_view(view: Dictionary, held: Dictionary, enabled: bool) -> void:
 func _build() -> void:
 	add_theme_constant_override("separation", 5)
 	_build_ecu()
-	if ecu_only:
-		return
 	var heading := _label("PHANTOM A10-D · LIVE CONTROLS")
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_theme_font_override("font", InstrumentStyle.DISPLAY)
@@ -167,6 +165,9 @@ func mount_ecu(host: Container, editable: bool) -> void:
 			_ecu_title.show()
 		if host == null:
 			move_child(_ecu, 0)
+		for row: Dictionary in _rows:
+			if row.field in COCKPIT_AXES:
+				row.container.visible = host == null
 	_ecu_editable = editable
 	_refresh_ecu(_view.get("rendering_truth", {}), _view.get("observation", {}))
 
@@ -280,7 +281,7 @@ func _readout(parent: Control) -> Label:
 
 
 func _edit(value: float, field: String, index: int, count: int) -> void:
-	if not _enabled or not is_finite(value):
+	if not _enabled or not is_finite(value) or (field in COCKPIT_AXES and _ecu.get_parent() != self):
 		return
 	if index < 0:
 		_send({field: value})

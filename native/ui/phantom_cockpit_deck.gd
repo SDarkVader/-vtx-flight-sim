@@ -3,6 +3,7 @@ extends PanelContainer
 
 signal command_changed(patch: Dictionary)
 signal engagement_changed
+signal input_section_changed
 signal opacity_changed(amount: float)
 
 const InstrumentStyle = preload("road_instrument_style.gd")
@@ -108,7 +109,8 @@ func _ready() -> void:
 	_opacity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_opacity_value = _label(opacity_row, "", 11)
 	_opacity_value.custom_minimum_size.x = 28
-	_take = _button(top, "Take control")
+	_take = _button(top, "Enable inputs")
+	_take.tooltip_text = "Enable or lock this panel's flight inputs"
 	_take.add_theme_font_override("font", _heading)
 	_take.pressed.connect(_toggle_control)
 	_alerts = _label(body, "")
@@ -145,6 +147,7 @@ func _ready() -> void:
 	_section.toggled.connect(func(open: bool) -> void:
 		_section.text = ("− " if open else "+ ") + "Flight inputs and systems"
 		_detail.visible = open
+		input_section_changed.emit()
 		_fit.call_deferred())
 	body.add_child(_detail)
 	_detail.add_theme_constant_override("separation", 5)
@@ -337,9 +340,8 @@ func _toggle_control() -> void:
 		engagement_changed.emit()
 
 
-func engage_from_operator() -> void:
-	if _available and not engaged:
-		_toggle_control()
+func inputs_open() -> bool:
+	return _detail.visible
 
 
 func present(view: Dictionary, held: Dictionary, fresh: bool, available: bool, replay: bool, busy: Dictionary) -> void:
@@ -445,8 +447,8 @@ func _refresh() -> void:
 		row.actual.tooltip_text = row.actual.text if target == "—" else "%s  ·  FCC target %s" % [row.actual.text, target]
 	_update_switches(obs, ph, ecu, applied)
 	_take.disabled = not _available
-	_take.text = "Release control" if engaged else "Take control"
-	var status := "Manual control active" if engaged else "Manual available · take control"
+	_take.text = "Lock inputs" if engaged else "Enable inputs"
+	var status := "Manual inputs enabled" if engaged else "Manual inputs locked"
 	if _replay: status = "Flight replay"
 	elif not _fresh: status = "Telemetry stale · controls locked"
 	elif not _view.get("active", false): status = "No active flight"
@@ -457,7 +459,7 @@ func _refresh() -> void:
 	elif engaged and not _busy.is_empty(): status = "Manual engaged · command pending"
 	_status.text = status
 	var tone := MUTED
-	if status == "Manual control active":
+	if status == "Manual inputs enabled":
 		tone = GREEN
 	elif _available or _view.get("paused", false):
 		tone = AMBER

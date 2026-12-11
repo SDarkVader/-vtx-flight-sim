@@ -106,7 +106,6 @@ var road_harpie_weather := "calm"
 var road_vehicle_selector: RoadVehicleSelector
 var road_vehicle_panel: RoadVehicleControlsPanel
 var road_phantom_panel: RoadPhantomControlsPanel
-var road_cockpit_ecu: RoadPhantomControlsPanel
 var road_down_view: RoadPhantomDownView
 var road_down_button: Button
 var road_harpie_conditions: VBoxContainer
@@ -564,10 +563,7 @@ func create_hud() -> void:
 func setup_road_vehicles() -> void:
 	if not bridge.inspection_only():
 		road_phantom_panel = RoadPhantomControlsPanel.new()
-		road_phantom_panel.command_changed.connect(func(patch: Dictionary) -> void:
-			if is_instance_valid(road_cockpit_deck):
-				road_cockpit_deck.engage_from_operator()
-			edit_phantom_target(patch))
+		road_phantom_panel.command_changed.connect(edit_phantom_target)
 		cockpit_workspace.systems_content.add_child(road_phantom_panel)
 		cockpit_workspace.systems_content.move_child(road_phantom_panel, 0)
 		pitch_row.hide()
@@ -798,16 +794,12 @@ func build_road_quick_controls() -> void:
 	road_cockpit_deck = PhantomCockpitDeck.new()
 	road_cockpit_deck.command_changed.connect(edit_phantom_target)
 	road_cockpit_deck.engagement_changed.connect(sync_phantom_deck)
+	road_cockpit_deck.input_section_changed.connect(sync_phantom_deck)
+	road_cockpit_deck.visibility_changed.connect(sync_phantom_deck.call_deferred)
 	road_cockpit_deck.opacity_changed.connect(func(amount: float) -> void:
 		cockpit_hud_opacity = amount
 		cockpit_workspace.set_instrument_opacity(amount))
 	cockpit_workspace.quick_controls.add_child(road_cockpit_deck)
-	road_cockpit_ecu = RoadPhantomControlsPanel.new()
-	road_cockpit_ecu.ecu_only = true
-	road_cockpit_ecu.command_changed.connect(edit_phantom_target)
-	road_cockpit_deck.add_child(road_cockpit_ecu)
-	road_cockpit_ecu.hide()
-	road_cockpit_ecu.mount_ecu(road_cockpit_deck.ecu_host, false)
 	cockpit_workspace.quick_controls.hide()
 
 
@@ -1024,10 +1016,11 @@ func sync_phantom_deck() -> void:
 	cockpit_workspace.quick_controls.visible = shown
 	road_cockpit_deck.visible = shown and phantom
 	cockpit_workspace.set_instrument_opacity(cockpit_hud_opacity if phantom else 1.0)
-	road_phantom_panel.visible = phantom
+	road_phantom_panel.visible = phantom and not replay
 	road_cockpit_deck.present(view, held, fresh, allowed and phantom, replay, pending)
-	road_cockpit_ecu.mount_ecu(road_cockpit_deck.ecu_host, shown and phantom and road_cockpit_deck.engaged)
-	road_cockpit_ecu.update_view(view if fresh else {}, held, allowed and shown and phantom)
+	var cockpit_inputs := road_cockpit_deck.is_visible_in_tree() and road_cockpit_deck.inputs_open()
+	road_phantom_panel.mount_ecu(road_cockpit_deck.ecu_host if cockpit_inputs else null,
+		not cockpit_inputs or road_cockpit_deck.engaged)
 	if phantom:
 		road_phantom_panel.update_view(view if fresh else {}, held, allowed)
 
