@@ -3,8 +3,11 @@ extends Node3D
 
 const DECK_FINISH := preload("res://world/proving_loop_pavement.gdshader")
 const ASPHALT := preload("res://world/surface_textures/asphalt-base.webp")
+const ASPHALT_ROUGHNESS := preload("res://world/surface_textures/asphalt-rough.webp")
 const COLLISION_ID_PREFIX := "proving-loop-"
-const SECTION_FINISH := {"approach": 0.05, "arc": 0.35, "runout": 0.65, "return": 0.95}
+const SECTION_FINISH := {"east-link": 0.15, "east-run-up": 0.15,
+	"approach": 0.05, "arc": 0.35, "runout": 0.65, "return": 0.95}
+const ROAD_LIFT_M := 0.013
 const STRUCTURE_TINT := {
 	"loopBed": Color(0.19, 0.24, 0.28),
 	"loopMetal": Color(0.29, 0.37, 0.42),
@@ -137,6 +140,7 @@ func build(profile: Dictionary, solids: Array, draper: Callable, night: float) -
 	var finish := ShaderMaterial.new()
 	finish.shader = DECK_FINISH
 	finish.set_shader_parameter("asphalt", ASPHALT)
+	finish.set_shader_parameter("asphalt_roughness", ASPHALT_ROUGHNESS)
 	finish.set_shader_parameter("night_amount", night)
 	_attach_mesh("Collision deck running surface", pavement.mesh(finish))
 	if not structure.vertices.is_empty():
@@ -181,6 +185,11 @@ func build(profile: Dictionary, solids: Array, draper: Callable, night: float) -
 		var guide := finish.duplicate() as ShaderMaterial
 		guide.set_shader_parameter("paint_only", true)
 		approach_faces = _build_terrain_ribbon(course, first, last, draper, guide, "approach")
+	var east_faces := 0
+	for key: String in ["east-link", "east-run-up"]:
+		if sections.has(key):
+			var course := sections[key]
+			east_faces += _build_terrain_ribbon(course, 0, course.centres.size() - 1, draper, finish, key)
 	var pavement_faces := floori(pavement.vertices.size() / 3.0)
 	var structure_faces := floori((structure.vertices.size() + marker.vertices.size()) / 3.0)
 	stats = {
@@ -193,6 +202,7 @@ func build(profile: Dictionary, solids: Array, draper: Callable, night: float) -
 		"terrain_return_triangles": terrain_faces,
 		"approach_guide_triangles": approach_faces,
 		"apron_join_triangles": apron_join_faces,
+		"east_approach_triangles": east_faces,
 		"sections": sections.keys(),
 	}
 	return true
@@ -287,7 +297,7 @@ func _join_lift(course: Stations, join: int, blend_distance: float) -> Callable:
 		var offset := clampf((section_point.w - join_station) / blend_distance, 0.0, 1.0)
 		var lateral := clampf(section_point.z / (2.0 * half_width) + 0.5, 0.0, 1.0)
 		var join_height := lerpf(right_y, left_y, lateral)
-		return lerpf(maxf(join_height - ground_height, 0.006), 0.182, smoothstep(0.0, 1.0, offset))
+		return lerpf(maxf(join_height - ground_height, 0.006), ROAD_LIFT_M, smoothstep(0.0, 1.0, offset))
 
 
 func _build_terrain_ribbon(course: Stations, first: int, last: int, draper: Callable,
@@ -295,7 +305,7 @@ func _build_terrain_ribbon(course: Stations, first: int, last: int, draper: Call
 	if not draper.is_valid() or first < 0 or last >= course.centres.size() or first >= last:
 		return 0
 	var approach := key == "approach"
-	var ribbon: Variant = draper.call(0.191 if approach else 0.182)
+	var ribbon: Variant = draper.call(ROAD_LIFT_M)
 	ribbon.surface_offset = transition
 	var tint := Color(course.half_width / 16.0, 1.0, 1.0, SECTION_FINISH[key])
 	for i in range(first, last):

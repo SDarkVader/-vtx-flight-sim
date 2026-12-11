@@ -37,6 +37,20 @@
     "destination": [3739.79, -4354.51],
     "launcher": "Run Proving Apron.cmd"
   },
+  "proving-apron-east": {
+    "environment": "vaderland-33-proving-east-access",
+    "version": "33.1-proving-east-r1",
+    "world_hash": "cd77696c6b53276a1a63712acd3308ecc4e9f62c55c0b48d191f325465fa0fdf",
+    "aircraft": "phantom-a10d",
+    "aircraft_name": "Phantom A10-D",
+    "title": "Proving Apron East",
+    "action": "Start drive",
+    "start_configuration": "road",
+    "start_heading_deg": 270.0,
+    "departure": [6380.4, -4890.0],
+    "destination": [3739.79, -4354.51],
+    "launcher": "Run Proving Apron East.cmd"
+  },
   "cathedral-speedway": {
     "environment": "vaderland-33-playgrounds",
     "version": "33.1-playgrounds-r1",

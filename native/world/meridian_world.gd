@@ -56,6 +56,8 @@ const PROVING_LOOP_ROUTES := {
 	"arc": "Proving Apron Grand Loop deck",
 	"runout": "Proving Apron Grand Loop braking straight",
 	"return": "Proving Apron Grand Loop return to Gallery east approach",
+	"east-link": "Proving Apron eastern link",
+	"east-run-up": "Proving Apron eastern run-up",
 }
 const ROAD_STEP := 12.0
 const CITY_ROAD_OFFSET := 0.17
@@ -1110,6 +1112,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 	var race := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.186)
 	var avenue := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_ROAD_OFFSET)
 	var avenue_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET)
+	var proving_apron := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.006)
 	var median_tint := Color(0.46, 0.43, 0.35)
 	var omitted_poles := 0
 	for road_index in surveyed.size():
@@ -1125,6 +1128,11 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 			continue
 		var default_tint: Color = ROAD_COLORS.get(kind, Color(0.16, 0.18, 0.20))
 		var tint := Color.from_string(str(road.get("surface_color", "")), default_tint) if detailed_city else default_tint
+		if road.get("name") == "Proving apron" and _authored_routes.has(PROVING_LOOP_ROUTES.approach):
+			for index in range(points.size() - 1):
+				_add_strip(proving_apron, points[index], points[index + 1], width, tint, INF)
+			stats["road_count"] += 1
+			continue
 		var elevated := road.has("deck_z_m")
 		var level := float(road.get("deck_z_m", 0.0)) + 0.24 if elevated else INF
 		var urban := kind in STREET_KINDS
@@ -1237,6 +1245,7 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 	_attach(roads, "Surveyed streets and bridges", finish, layer)
 	_attach(city, "Meridian streets draped on surveyed terrain", finish, layer)
 	_attach(city_paint, "Meridian junction-clipped markings", finish, layer)
+	_attach(proving_apron, "Level Proving Apron pavement", finish, layer)
 	stats["meridian_road_triangles"] = floori(city.points.size() / 3.0)
 	stats["meridian_poles_clearance_omissions"] = omitted_poles
 	_attach(avenue, "Meridian Avenue surveyed pavement", finish, layer)

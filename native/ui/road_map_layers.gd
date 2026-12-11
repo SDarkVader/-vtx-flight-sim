@@ -70,7 +70,7 @@ func configure(world: Dictionary) -> void:
 		for road: Dictionary in MeridianStreets.ROUTES:
 			_street(road)
 		_build_alpine()
-	if world.get("id") == "vaderland-33-playgrounds":
+	if world.get("id") in ["vaderland-33-playgrounds", "vaderland-33-proving-east-access"]:
 		for route: Dictionary in land.get("cathedral_speedway", {}).get("routes", []):
 			if route.get("startable", false):
 				_trace(route.get("points", []), float(route.get("width_m", 4)), Color.from_string(str(route.get("color", "")), Color("#d4af84")), false, bool(route.get("closed", false)))
@@ -280,6 +280,8 @@ static func _point(point: Array) -> Vector2:
 static func _has_vaderland_33_layout(world: Dictionary, land: Dictionary) -> bool:
 	if world.get("id") == "vaderland-33":
 		return true
+	if world.get("id") == "vaderland-33-proving-east-access":
+		return world.get("displayed_world_sha256") == "cd77696c6b53276a1a63712acd3308ecc4e9f62c55c0b48d191f325465fa0fdf"
 	var base: Dictionary = land.get("base_environment", {})
 	return world.get("id") == "vaderland-33-playgrounds" and world.get("version") == "33.1-playgrounds-r1" \
 		and base.get("id") == "vaderland-33" and base.get("version") == "33.1" and base.get("sha256") == BASE_WORLD_HASH

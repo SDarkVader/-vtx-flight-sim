@@ -8,6 +8,8 @@ Run **Run Proving Apron.cmd** and select **Start drive**. The stock Phantom A10-
 
 The verification used stock steering, wheel, booster and brake commands in the offline simulator. Its supported runs covered the complete inversion and standstill on the runout. The measured passes are near the target speed. Treat the first manual drive as a handling test.
 
+**Run Proving Apron East.cmd** opens the revised apron test from the eastern run-up. The 1,095 m extension and its connector to Proving ground access share the apron elevation of 164.7 m. Use about 80 m/s at the loop entry. This scenario keeps its own world identity so runs in the original Playgrounds and Proving Apron remain usable there.
+
 ## Open Vaderland Playgrounds
 
 The Start menu shortcut and **VTX Native Flight.exe** open at the main airfield in Vaderland Playgrounds. It includes Proving Apron, Cathedral Speedway and Northwest Cirque at their surveyed locations. **Run Vaderland Playgrounds.cmd** and the named course launchers start in the same world. To open the standard Vaderland 33.1 scenario, run `"VTX Native Flight.exe" -- --scenario=standard`.

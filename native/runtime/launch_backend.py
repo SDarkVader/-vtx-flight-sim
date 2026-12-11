@@ -106,6 +106,9 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
     if scenario.get("multi_vehicle") and scenario["environment"] == "vaderland-33-playgrounds":
         os.environ["VTX_UNIFIED_VADERLAND"] = "1"
     os.environ.pop("VERCEL", None)
+    from proving_access import register
+
+    register()
     access_token = secrets.token_urlsafe(32)
     os.environ["VTX_CLOUD_ACCESS_TOKEN"] = access_token
 

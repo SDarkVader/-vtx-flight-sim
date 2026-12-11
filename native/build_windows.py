@@ -103,6 +103,7 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     shutil.copy2(native_source / "runtime" / "launch_backend.py", game / "launch_backend.py")
     shutil.copy2(native_source / "runtime" / "flight_archive.py", game / "flight_archive.py")
     shutil.copy2(native_source / "runtime" / "checkpoint_recovery.py", game / "checkpoint_recovery.py")
+    shutil.copy2(native_source / "runtime" / "proving_access.py", game / "proving_access.py")
     shutil.copy2(native_source / "runtime" / "scenarios.json", game / "scenarios.json")
     shutil.copy2(native_source / "runtime" / "cirque_session.py", game / "cirque_session.py")
     if source_hash(game / "src" / "vtx") != runtime_sha256:
@@ -137,6 +138,10 @@ import sys
 
 game = Path.cwd()
 sys.path.insert(0, str(game / "src"))
+sys.path.insert(0, str(game))
+from proving_access import register
+
+register()
 from vtx.live_server import make_world, world_fingerprint
 
 identities = {}
