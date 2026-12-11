@@ -519,7 +519,16 @@ func _poll_trial(now: int) -> void:
 			if state.get_value("trial", "state", "") != "ready" or device.is_empty():
 				_revert("Vulkan GPU check failed. " + device)
 				return
-			_gpu_trial.verified_device = device
+			# The engine can fall back to another Vulkan adapter. Read its startup
+			# line after the child closes and releases the Windows log handle.
+			if OS.is_process_running(_gpu_trial.pid):
+				return
+			var log_text := FileAccess.get_file_as_string(folder.path_join("device.log"))
+			var index := GPUTrial.vulkan_device(log_text)
+			if index < 0 or (_trial.gpu_index >= 0 and _trial.gpu_index != index):
+				_revert("The requested Vulkan GPU was unavailable. Previous settings restored.")
+				return
+			_gpu_trial.verified_device = "Vulkan #%d · %s" % [index, device]
 			apply_button.disabled = false
 		elif not OS.is_process_running(_gpu_trial.pid):
 			_revert("Vulkan GPU check stopped. Previous settings restored.")

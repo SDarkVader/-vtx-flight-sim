@@ -63,8 +63,12 @@ func _ready() -> void:
 	if directory.is_empty() or request.load(directory.path_join("request.cfg")) != OK or not _parent_waiting():
 		get_tree().quit(2)
 		return
-	var settings: Dictionary = request.get_value("trial", "settings", {})
-	var index: int = settings.get("gpu_index", -1)
+	var driver := RenderingServer.get_current_rendering_driver_name()
+	var adapter := RenderingServer.get_video_adapter_name()
+	if driver.to_lower() != "vulkan" or RenderingServer.get_rendering_device() == null:
+		_publish("failed", "Vulkan is unavailable on this launch.")
+		get_tree().quit(1)
+		return
 	var viewport := SubViewport.new()
 	viewport.size = Vector2i(64, 64)
 	viewport.own_world_3d = true
@@ -82,21 +86,19 @@ func _ready() -> void:
 	material.albedo_color = Color.GREEN
 	box.material_override = material
 	viewport.add_child(box)
-	for frame in 3:
+	while _parent_waiting():
 		await RenderingServer.frame_post_draw
-		if not _parent_waiting():
+		var draws := viewport.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		if draws <= 0:
+			continue
+		var image := viewport.get_texture().get_image()
+		if image == null or image.is_empty():
+			continue
+		var pixel := image.get_pixel(32, 32)
+		if pixel.g > 0.25 and pixel.g > pixel.r * 1.5 and pixel.g > pixel.b * 1.5:
+			_publish("ready", adapter)
 			get_tree().quit()
 			return
-	var log_path := directory.path_join("device.log")
-	var actual := vulkan_device(FileAccess.get_file_as_string(log_path)) if FileAccess.file_exists(log_path) else -1
-	var correct_adapter := RenderingServer.get_current_rendering_driver_name().to_lower() == "vulkan" \
-		and RenderingServer.get_rendering_device() != null and actual >= 0 and (index < 0 or index == actual)
-	var image := viewport.get_texture().get_image() if correct_adapter else null
-	var pixel := image.get_pixel(32, 32) if image != null and not image.is_empty() else Color.TRANSPARENT
-	if pixel.a > 0.9 and pixel.g > pixel.r and pixel.g > pixel.b:
-		_publish("ready", "Vulkan #%d · %s" % [actual, RenderingServer.get_video_adapter_name()])
-	else:
-		_publish("failed", "The requested adapter did not complete a verified Vulkan draw.")
 	get_tree().quit()
 
 
