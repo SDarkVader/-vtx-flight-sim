@@ -1,30 +1,38 @@
-# Vaderland development log
+# VTX development log: from flying car to playable world
 
-## Origin — 20 November 2026
+**Evidence checked 5 December 2026.** This is the project timeline, not a release list. A merge to `main`, a test branch, a ready deployment and a retained flight prove different things.
 
-Vaderland began with a conversation about Elon Musk's flying-car idea and what a realistic flying car might look like. A 2D concept image was selected, engineering calculations followed, and the design became the Argon R6 simulation. The Phantom and Ricochet followed the same approach: each began as 2D concept art and was developed into a 3D simulated vehicle with engineering models, controls and physics testing. As the vehicles developed, the airfield, city, roads, marina and trial courses grew around them, forming the connected world of Vaderland.
+VTX began with flying-car concept art that Steven Dark developed into a simulated Argon R6. Phantom, Ricochet and Harpie expanded the range of machines. Vaderland gave them somewhere worth taking them: an airfield, city, loops, roads, marina and rapids.
 
-## Vaderland 32 · Manual-flight replay
+[Play or watch](../README.md) · [Film and replay evidence](VADERLAND_MEDIA.md) · [Vehicle test checklist](MAIN_VEHICLE_TESTING.md)
 
-The field check followed a manual Phantom A10-D from vertical takeoff at Runway 08 to the northwest side of Meridian. The replay reel shows the hover attempt, loss of control and recorded terrain impact. The world showcase also retains the Grand Loop DNFs, the Argon transports and the Ricochet runs. [See the current media](VADERLAND_MEDIA.md).
+## The development story
 
-## Conversational AI piloting
+| When | What changed | What the record proves |
+| --- | --- | --- |
+| **31 Oct · The flight laboratory** | The first day in Git went from a [README](https://github.com/SDarkVader/-vtx-flight-sim/commit/248bec972ae30605c96553466392d68fcafa0275) to a live lab that kept flight attempts and added cockpit view controls. | [#1](https://github.com/SDarkVader/-vtx-flight-sim/pull/1) records 11 retained sorties, including a landing after manual takeover, not an autonomous finish. |
+| **3–4 Nov · Argon and the pilot audit** | The verified desktop R6 became the canonical cockpit. The passive pilot recorder and opt-in mock established an audit trail for model exchanges. | [#15](https://github.com/SDarkVader/-vtx-flight-sim/pull/15) pins the R6. [#19](https://github.com/SDarkVader/-vtx-flight-sim/pull/19) and [#20](https://github.com/SDarkVader/-vtx-flight-sim/pull/20) concern recording and mock checks, not live API piloting. |
+| **9–11 Nov · One cockpit, more than one machine** | Phantom A10 variants and Argon came together in a unified cockpit and experiment runtime. A10-B received a pinned identity and a provider-neutral pilot connection. | [#37](https://github.com/SDarkVader/-vtx-flight-sim/pull/37) and [#39](https://github.com/SDarkVader/-vtx-flight-sim/pull/39) landed on `main`. The [pilot contract](LIVE_FLY_BY_WIRE_PILOT_CONTRACT.md) separates pilot observations and controls from simulator authority. |
+| **16–18 Nov · Airfield, harbour and A10-D** | Runway, harbour, vehicle-specific cockpits, maps and Windows launch work came together. A10-D became a separately selectable Phantom test revision. | [#58](https://github.com/SDarkVader/-vtx-flight-sim/pull/58), [#59](https://github.com/SDarkVader/-vtx-flight-sim/pull/59), [#61](https://github.com/SDarkVader/-vtx-flight-sim/pull/61), [#62](https://github.com/SDarkVader/-vtx-flight-sim/pull/62) and [#63](https://github.com/SDarkVader/-vtx-flight-sim/pull/63) merged. A Windows launcher for the browser cockpit is not a verified native renderer. |
+| **19–21 Nov · Vaderland 32** | The world supplied a route for the Phantom’s recorded Meridian approach, the Shore Link drive and the Islet Trial. The reel retains the failed hover and terrain strike. | [#68](https://github.com/SDarkVader/-vtx-flight-sim/pull/68) merged the media and field notes. The [V32 environment](https://github.com/SDarkVader/-vtx-flight-sim/tree/codex/vaderland-v32) is a separate snapshot; [#69](https://github.com/SDarkVader/-vtx-flight-sim/pull/69) did not merge it into `main`. |
+| **21–26 Nov · Vaderland 33 and Ricochet** | Meridian rooftops, the Brake Line, Lantern Race and Falls Gorge expanded the playground. Harbour runtime and water work fed the V33 candidate; Ricochet RC-01 continued separately. | [#71](https://github.com/SDarkVader/-vtx-flight-sim/pull/71) merged into the V33 candidate. [#70](https://github.com/SDarkVader/-vtx-flight-sim/pull/70) closed unmerged; [its test snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/3603f1927568ebcbc236c328a292f8fb3ce150e9) is distinct from the browser production branch. [RC-01 PR #66](https://github.com/SDarkVader/-vtx-flight-sim/pull/66) is not the baseline selector build. |
+| **25 Nov onward · Sound, radio and native work** | The cockpit radio and Sound Studio split into experiments. Sound Studio auditions samples against a recorded run; the mobile Producer is a separate multitrack project. | [#72](https://github.com/SDarkVader/-vtx-flight-sim/pull/72) merged documentation, not those apps. [Native cockpit](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125) · [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio) · [Producer PR #73](https://github.com/SDarkVader/-vtx-flight-sim/pull/73). |
+| **26 Nov · Phase II integration candidate** | The integrated test line brought together native Godot and browser radio, Argon presentation, Phantom contact and Ricochet harbour work. | The [qualification receipt](https://github.com/SDarkVader/-vtx-flight-sim/blob/0e99ce3fc8f716ca51fe076e6f55f05a33af8702/docs/VTX_CONTINUITY.md#26-november-2026--phase-ii-integration-receipt) records 637 Python and 123 JavaScript checks, with desktop/operator acceptance open. The [standalone Godot prototype](https://github.com/SDarkVader/-vtx-flight-sim/blob/0e99ce3fc8f716ca51fe076e6f55f05a33af8702/native/README.md) and the [Windows installer that opens Edge](https://github.com/SDarkVader/-vtx-flight-sim/blob/0e99ce3fc8f716ca51fe076e6f55f05a33af8702/packaging/windows/README.md) are not the same client. |
+| **30 Nov onward · Harpie** | Harpie broadened the simulation beyond conventional vehicle cockpits, with separately versioned models, editable assets and isolated diagnostics. | The [Harpie manifest](https://github.com/SDarkVader/-vtx-flight-sim/blob/00ef9ac449d486d386418a24a4890864e7dd0d01/inputs/harpie_pinned_model.json) pins the model. It’s not a change to the default selector, a native integration or physical validation. |
 
-Alongside manual flying and driving, VTX has been developed around AI models taking live control of simulated vehicles. The owner can give conversational instructions; an AI pilot receives limited, permitted telemetry and view information, decides what control inputs to issue, and adjusts after observing the results. The aim is genuine piloting through the vehicle's controls, not following a prerecorded trajectory or hiding an autopilot behind an AI voice. AI-piloted flight attempts and manoeuvres are already part of the project's history. Dedicated AI-only time trials are a planned competition format, not a claim that the mode is finished.
+## How the full system works
 
-## Cockpit radio and vehicle sound · 25 November 2026
+1. **Identify the run.** Keep the world, selected vehicle, model revision and run ID together. A preview mesh is not proof of the loaded physics revision.
+2. **Take the controls.** A person flies or drives. In agent trials, the pilot gets permitted observations and issues control inputs. Replay playback is not a new pilot trial.
+3. **Let simulation decide.** The simulator owns the outcome. The cockpit and renderer show state. Display FPS, simulation throughput and native packaging are separate checks.
+4. **Keep the result.** Flight Records retains failures as well as successes. Films can switch camera angles or cut between moments; those edits do not change the recorded outcome.
 
-Work began on how the Phantom A10-D sounds and on a radio for the cockpit. **All of it is in development. None of it is part of the game yet, and no vehicle sound has been approved for it.** The owner listens and approves before sound goes in.
+[Runtime notes](UNIFIED_RUNTIME.md) · [Cockpit gallery: frozen UI fixtures](COCKPIT_GALLERY.md) · [V32 field evidence](VADERLAND_32_VERIFICATION.md)
 
-**Vehicle sound.** The owner is making takes in Adobe Firefly and chose a mix of grounded and heightened sound, because this is a video game. So far the takes cover moving parts: wing deployment, flaps, a geared motor and the thruster pods. Fans, boosters, air brake, wing latch, touchdown, tyres, wind and cockpit hum are still computer-made stand-ins.
+## Where to run it
 
-**Sound Studio.** A set of local tools on [`claude/sound-studio-dev-20261125`](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio) offers several designs for each part and replays recorded flight `20261119T194125-4656ed` step by step: vertical takeoff and landing, then a runway takeoff and transition to hover. Starting volumes were set by measurement and then tuned by the owner. The flight replay has only been partly tested.
+- **GitHub `main`:** the baseline launcher and docs. See the [README](../README.md) for local setup.
+- **[Browser cockpit](https://vtx-flight-sim.vercel.app/):** the production alias points to a [separate V33 production commit](https://github.com/SDarkVader/-vtx-flight-sim/commit/760698508c7f00865553ac4d81eb1da6900d39c5). A ready deployment doesn’t demonstrate a sustained live physics run.
+- **Native Windows, Harpie and audio:** use their own branch and evidence. A replay, mock exchange or successful browser launch doesn’t prove an installed native build.
 
-**Cockpit radio.** It plays the player's own music, with a song knob. There are two separate versions:
-
-- **PC game:** native Windows, on [`claude/native-cockpit-radio-20261125`](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125). [How to add it to a Windows build](https://github.com/SDarkVader/-vtx-flight-sim/blob/claude/native-cockpit-radio-20261125/native/radio/README.md). Its headless radio checks (13) and the injected flight-input test (131 checks) passed.
-- **Local development:** the browser cockpit, on [`claude/cockpit-radio-20261125`](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125). Its unit test passed, and the panel was tried on a blank test page.
-
-Neither radio had been launched inside its full application, or checked by ear there, when this was written. The branches were pushed with hosted CI skipped, to avoid creating Vercel previews, so the hosted tests have not run on them. No music or sound takes are in the repository.
-
-Claude also wrote lyrics and a production prompt for an original radio song, *One Sixty and Climbing*, drawn from the AI pilot's aborted transition in that flight record. It has not been produced.
+[Archived 25 November log: detailed radio and sound development notes](https://github.com/SDarkVader/-vtx-flight-sim/blob/b6e08adb857526febd8306fe54939aa9719d8fd4/docs/VADERLAND_DEVELOPMENT_LOG.md)
