@@ -216,6 +216,10 @@ func _ready() -> void:
 	world.detailed_city = appearance.detailed_city
 	expanded_cockpit = appearance.expanded_cockpit
 	scene_quality = appearance.quality
+	# Keep the loading HUD responsive while the bridge and first pose are verified.
+	# Submitting the cold 3D scene can otherwise stall the first socket poll.
+	if not benchmark_requested:
+		get_viewport().disable_3d = true
 	add_child(world)
 	add_child(aircraft)
 	camera.fov = 48.0
@@ -1005,9 +1009,11 @@ func _process(delta: float) -> void:
 	if world_ready:
 		world.set_simulation_time(float(latest.get("scenery_time_s", 0.0)), latest.get("iris", {}))
 	update_camera(delta)
+	if flight_ready and get_viewport().disable_3d and bridge.has_fresh_snapshot():
+		get_viewport().disable_3d = false
 	update_hud()
 	refresh_flight_controls()
-	if flight_ready and verify_only and not receipt_armed:
+	if flight_ready and verify_only and not receipt_armed and bridge.has_fresh_snapshot():
 		ready_frame_count += 1
 		if ready_frame_count == 8 and camera_override < 0 and not control_smoke and bridge.scenario_key == "standard":
 			set_camera_mode(2)
@@ -1213,8 +1219,7 @@ func update_hud() -> void:
 
 func can_start_flight() -> bool:
 	return flight_ready and not closing and flight_command.is_empty() and not bridge.inspection_only() \
-		and not latest.get("active", false) and snapshot_usec > 0 \
-		and Time.get_ticks_usec() - snapshot_usec <= BackendBridge.CONTROL_FRESHNESS_MSEC * 1000
+		and not latest.get("active", false) and bridge.has_fresh_snapshot()
 
 
 func can_manage_flight() -> bool:

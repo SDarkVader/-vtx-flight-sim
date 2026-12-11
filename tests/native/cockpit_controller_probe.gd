@@ -9,6 +9,7 @@ class MockBridge extends RefCounted:
 	var pauses: Array[bool] = []
 	var ends := 0
 	var allowed := false
+	var fresh := true
 
 	func inspection_only() -> bool:
 		return false
@@ -18,6 +19,9 @@ class MockBridge extends RefCounted:
 
 	func accepts_controls() -> bool:
 		return allowed
+
+	func has_fresh_snapshot() -> bool:
+		return fresh
 
 	func send_controls(patch: Dictionary) -> void:
 		patches.append(patch.duplicate(true))
@@ -82,6 +86,11 @@ func run() -> void:
 		"observation": {"leg_extension_m": [0.31, 0.32, 0.33, 0.34], "wing_state": {"left": "locked", "right": "locked"}},
 		"rendering_truth": {"command": command, "phantom": {"transition_ecu": ecu}}}
 	app.on_view({"active": false, "mode": "inspection", "run_id": null})
+	app.bridge.fresh = false
+	app.refresh_flight_controls()
+	app.handle_action("start_or_pause")
+	check(app.start_button.disabled and app.bridge.starts.is_empty(), "A boot pose cannot arm Start after its transport timestamp expires")
+	app.bridge.fresh = true
 	app.pilot.sample_state(true, 5, {}, {}, {})
 	app.departure_picker.select(1)
 	app.handle_action("start_or_pause")

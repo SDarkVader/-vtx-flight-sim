@@ -9,6 +9,10 @@ signal session_command_finished(path: String, error: String)
 const SCENARIOS_PATH := "res://runtime/scenarios.json"
 const START_TIMEOUT_MSEC := 120_000
 const SNAPSHOT_TIMEOUT_MSEC := 12_000
+const SNAPSHOT_LIMIT_BYTES := 4 * 1024 * 1024
+const STREAM_GRACE_MSEC := 750
+const STREAM_RETRY_MSEC := 1500
+const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
@@ -26,6 +30,10 @@ var _token := ""
 var _started_msec := 0
 var _snapshot_wait_started_msec := 0
 var _last_snapshot_msec := 0
+var _last_stream_snapshot_msec := 0
+var _snapshot_epoch := 0
+var _last_snapshot_poll_msec := 0
+var _snapshot_recovering_from_stall := false
 var _next_connect_msec := 0
 var _next_input_msec := 0
 var _ready := false
@@ -34,6 +42,10 @@ var _failed := false
 var _world: Dictionary = {}
 var _socket: WebSocketPeer
 var _snapshot_reconnected := false
+var _view_request: HTTPRequest
+var _view_requested_msec := -1
+var _view_request_epoch := 0
+var _next_view_read_msec := 0
 var _command_request: HTTPRequest
 var _command_path := ""
 var _pending_controls: Dictionary = {}
@@ -75,6 +87,11 @@ func start() -> void:
 		return
 	_command_request = _new_request()
 	_command_request.request_completed.connect(_on_command)
+	if not inspection_only():
+		_view_request = _new_request()
+		_view_request.timeout = float(SNAPSHOT_TIMEOUT_MSEC) / 1000.0
+		_view_request.body_size_limit = SNAPSHOT_LIMIT_BYTES
+		_view_request.request_completed.connect(_on_view_request)
 	_started_msec = Time.get_ticks_msec()
 	_pid = OS.create_process(python, PackedStringArray([
 		"-B", launcher, "--session", session_path, "--parent-pid", str(OS.get_process_id()),
@@ -163,8 +180,12 @@ func can_manage_run() -> bool:
 
 
 func _session_available() -> bool:
-	return _ready and not _closing and not _failed and not inspection_only() and _session_command.is_empty() \
-		and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
+	return not _closing and not _failed and not inspection_only() and _session_command.is_empty() \
+		and has_fresh_snapshot()
+
+
+func has_fresh_snapshot() -> bool:
+	return _ready and Time.get_ticks_msec() - _last_snapshot_msec <= CONTROL_FRESHNESS_MSEC
 
 
 func _queue_session_command(path: String, body: Dictionary) -> void:
@@ -200,10 +221,24 @@ func _check_snapshot_watchdog(now: int) -> bool:
 		return false
 	if snapshot_age * 2 >= SNAPSHOT_TIMEOUT_MSEC and not _snapshot_reconnected:
 		_snapshot_reconnected = true
-		if _socket != null:
-			_socket.close()
-			_socket = null
+		_close_view_stream()
 		_next_connect_msec = now
+	return true
+
+
+func _resume_snapshot_polling(now: int) -> bool:
+	var stalled := _last_snapshot_poll_msec > 0 and now - _last_snapshot_poll_msec >= SNAPSHOT_TIMEOUT_MSEC
+	_last_snapshot_poll_msec = now
+	if not stalled or _snapshot_recovering_from_stall or _session_request_in_flight():
+		return false
+	# A render stall can consume the whole deadline without a single network
+	# service opportunity. Give one recovery window, leaving control data stale.
+	_snapshot_recovering_from_stall = true
+	_snapshot_wait_started_msec = now
+	_snapshot_reconnected = false
+	_snapshot_epoch += 1
+	_close_view_stream()
+	_next_connect_msec = now
 	return true
 
 
@@ -232,14 +267,15 @@ func _process_session_command(now: int) -> void:
 	if now - _session_command.queued_msec > CONTROL_FRESHNESS_MSEC \
 			or now - _last_snapshot_msec > CONTROL_FRESHNESS_MSEC or _session_fence(last_view) != _session_command.fence:
 		_finish_session_command("The flight state changed before the command was sent. Try again with the current flight state.")
-	elif not _send(_session_command.path, _session_command.body):
+	elif _send(_session_command.path, _session_command.body):
+		_snapshot_epoch += 1
+	else:
 		_finish_session_command("The cockpit could not send the flight command.")
 
 
 func quit() -> void:
 	_closing = true
-	if _socket != null:
-		_socket.close()
+	_close_view_stream()
 	_pending_controls.clear()
 	if not session_path.is_empty():
 		var stop := FileAccess.open(session_path.path_join("stop-server.flag"), FileAccess.WRITE)
@@ -269,9 +305,11 @@ func _process(_delta: float) -> void:
 	# A view queued during a render stall must not revive pre-stall pilot inputs.
 	if now - _last_snapshot_msec > CONTROL_FRESHNESS_MSEC:
 		_pending_controls.clear()
+	var resumed := _resume_snapshot_polling(now)
 	_poll_views(now)
 	if _failed:
 		return
+	_poll_view_fallback(now, resumed)
 	if not accepts_controls():
 		_pending_controls.clear()
 	if not _check_snapshot_watchdog(now):
@@ -316,15 +354,12 @@ func _readiness_check() -> void:
 	):
 		_fail("The supported Harpy inspection identity was not provided.")
 		return
-	# Build the shipped world before the snapshot stream starts sending frames.
-	# The main thread cannot poll the WebSocket while it builds the surveyed scene.
 	var world := _read_json(session_path.path_join("initial-world.json"))
 	if not accepts_world(world):
 		_fail("The cockpit received an unexpected scenario world.")
 		return
 	runtime_identity = identity
 	_world = world
-	ready_to_fly.emit(_world)
 	_snapshot_wait_started_msec = Time.get_ticks_msec()
 
 
@@ -334,7 +369,7 @@ func _poll_views(now: int) -> void:
 			return
 		_next_connect_msec = now + 300
 		_socket = WebSocketPeer.new()
-		_socket.inbound_buffer_size = 4 * 1024 * 1024
+		_socket.inbound_buffer_size = SNAPSHOT_LIMIT_BYTES
 		_socket.handshake_headers = PackedStringArray(["Authorization: Bearer " + _token])
 		if _socket.connect_to_url("ws://127.0.0.1:%d/ws" % _port) != OK:
 			_socket = null
@@ -346,16 +381,49 @@ func _poll_views(now: int) -> void:
 	var packet := PackedByteArray()
 	while _socket.get_available_packet_count() > 0:
 		packet = _socket.get_packet()
-	if packet.is_empty():
+	if not packet.is_empty():
+		_accept_snapshot(packet, now, true)
+
+
+func _close_view_stream() -> void:
+	if _socket != null:
+		_socket.close()
+		_socket = null
+
+
+func _poll_view_fallback(now: int, resumed := false) -> void:
+	if _view_request == null or _view_requested_msec >= 0 or now < _next_view_read_msec:
 		return
+	if _session_request_in_flight() or (not resumed and now - maxi(_last_stream_snapshot_msec, _snapshot_wait_started_msec) < STREAM_GRACE_MSEC):
+		return
+	_next_view_read_msec = now + VIEW_READ_INTERVAL_MSEC
+	if _view_request.request(_url("/api/view"), _headers(), HTTPClient.METHOD_GET) == OK:
+		_view_requested_msec = now
+		_view_request_epoch = _snapshot_epoch
+
+
+func _on_view_request(result: int, code: int, _received_headers: PackedStringArray, body: PackedByteArray) -> void:
+	var sampled_msec := _view_requested_msec
+	_view_requested_msec = -1
+	if _closing or _failed or result != HTTPRequest.RESULT_SUCCESS or code != 200 or sampled_msec < 0:
+		return
+	if _view_request_epoch != _snapshot_epoch or Time.get_ticks_msec() - sampled_msec > CONTROL_FRESHNESS_MSEC:
+		return
+	_accept_snapshot(body, sampled_msec, false)
+
+
+func _accept_snapshot(packet: PackedByteArray, sampled_msec: int, from_stream: bool) -> void:
 	var value: Variant = JSON.parse_string(packet.get_string_from_utf8())
-	if not value is Dictionary:
+	if not value is Dictionary or not value.get("rendering_truth") is Dictionary or not value.get("environment") is Dictionary:
 		_fail("The VTX simulator sent an invalid cockpit snapshot.")
 		return
-	var truth: Dictionary = value.get("rendering_truth", {})
-	var world: Dictionary = value.get("environment", {})
-	if truth.get("variant") != scenario.aircraft or world.get("displayed_world_sha256") != scenario.world_hash:
+	var truth: Dictionary = value.rendering_truth
+	if truth.get("variant") != scenario.aircraft or not accepts_world(value.environment):
 		_fail("The VTX simulator changed the selected aircraft or world.")
+		return
+	var expected_runtime: Variant = runtime_identity.get("runtime_source_sha256")
+	if expected_runtime is String and value.get("runtime_source_sha256") != expected_runtime:
+		_fail("The VTX simulator changed the verified runtime.")
 		return
 	if inspection_only() and (
 		value.get("mode") != "preview" or value.get("active") != false
@@ -363,15 +431,31 @@ func _poll_views(now: int) -> void:
 	):
 		_fail("The Harpy inspection received an unexpected aircraft state.")
 		return
-	_last_snapshot_msec = now
+	_last_snapshot_msec = sampled_msec
+	_snapshot_recovering_from_stall = false
 	_snapshot_reconnected = false
+	_snapshot_epoch += 1
+	if from_stream:
+		_last_stream_snapshot_msec = sampled_msec
+	elif _socket != null:
+		# A pre-existing stream can carry frames sampled before this HTTP reply.
+		_close_view_stream()
+		_next_connect_msec = Time.get_ticks_msec() + STREAM_RETRY_MSEC
 	if value.get("run_id") != last_view.get("run_id") or value.get("authority") != last_view.get("authority"):
 		_pending_controls.clear()
 		_submitted_controls.clear()
 		_submitted_run = null
 		_field_apply_times.clear()
 	last_view = value
-	_ready = true
+	if not _ready:
+		_ready = true
+		# Acquire a measured pose before constructing the heavy scene. Start a
+		# clean stream afterward, when the main thread can poll it again.
+		_close_view_stream()
+		ready_to_fly.emit(_world)
+		_snapshot_wait_started_msec = Time.get_ticks_msec()
+		_last_snapshot_poll_msec = _snapshot_wait_started_msec
+		_next_connect_msec = _snapshot_wait_started_msec
 	view_received.emit(last_view)
 
 
