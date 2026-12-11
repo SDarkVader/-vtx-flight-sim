@@ -8,3 +8,40 @@ export function missionDeparture({departure, explicit, variant, environment, run
   }
   return [...departure];
 }
+
+export function playgroundDepartures(world) {
+  if (world?.environment !== 'vaderland-33-playgrounds') return [];
+  const survey = world.vaderland;
+  const proving = survey?.proving_loop;
+  const cirque = survey?.cirque_stage;
+  const speedway = survey?.cathedral_speedway?.routes ?? [];
+  const presets = [
+    {id: 'proving-apron', name: 'Proving Apron · Grand Loop', start: proving?.start, destination: proving?.finish,
+      heading: proving?.start_heading_deg, configuration: 'road'},
+    ...speedway.filter(route => route.startable).map(route => ({
+      id: 'speedway-' + route.id,
+      name: 'Cathedral Speedway · ' + route.name + (route.id === 'jump-stage' ? ' (experimental)' : ''),
+      start: route.start, destination: route.destination, heading: route.heading_deg, configuration: 'road',
+    })),
+    {id: 'northwest-cirque', name: 'Northwest Cirque · ledge to dry finish', start: cirque?.ledge?.center?.slice(0, 2),
+      destination: cirque?.dry_finish, heading: 141, configuration: 'vtol'},
+  ];
+  return presets.filter(preset => [
+    preset.start, preset.destination
+  ].every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite)) &&
+    Number.isFinite(preset.heading));
+}
+
+
+export function selectDeparturePreset(select, departure, stagedId) {
+  const position = departure.join(',');
+  const options = [...select.options];
+  if (stagedId) {
+    const index = options.findIndex(option => option.value === position && option.dataset?.playground === stagedId);
+    if (index !== -1) {
+      select.selectedIndex = index;
+      return;
+    }
+  }
+  select.value = options.some(option => option.value === position) ? position : 'custom';
+}

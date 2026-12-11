@@ -34,12 +34,14 @@ from ._rotation import Rotation
 from .aircraft import Aircraft,DT,ROOT
 from .mission_selection import MapPoint,SurfaceDecision,select_mission
 from .harbour_session import HarbourSession
-from .world import TestWorld,SandboxWorld,make_world,resolve_environment_key
+from .world import TestWorld,SandboxWorld,make_world,resolve_environment_key,world_fingerprint
 from .r6_historical_valley import R6_HISTORICAL_VARIANT
 from .r6_hold import R6HoldController
 from .phantom import live as phantom_live
 from .phantom.controls import PhantomAction
 from .phantom.identity import asset_sha256
+from .ricochet import live as ricochet_live
+from .ricochet.live import RicochetAction, normalize_ricochet_action
 from .frontend_identity import server_frontend_manifest
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
@@ -85,22 +87,6 @@ R6_CHECKPOINT_DERIVED = ('xpos','xquat','xmat','xipos','ximat','xanchor','xaxis'
                          'subtree_com','cvel','actuator_force','actuator_velocity',
                          'ten_length','ten_velocity','ten_J')
 
-def world_fingerprint(world):
-    """Hash the actual terrain and world definition, not just its version label."""
-    heights=np.ascontiguousarray(world.heights,dtype='<f8')
-    metadata=dict(key=world.environment_key,id=world.id,version=world.version,seed=world.seed,
-        n=world.n,half=world.half,label=world.label,shape=list(heights.shape),
-        obstacles=world.obstacles,water=world.water,default_departure=world.default_departure,
-        default_destination=world.default_destination)
-    if hasattr(world, 'runway'):
-        metadata.update(runway=world.runway, approach_corridor=world.approach_corridor)
-    if hasattr(world, 'harbour'):
-        metadata['harbour']=world.harbour
-    raw=json.dumps(metadata,sort_keys=True,separators=(',',':'),allow_nan=False).encode('utf-8')
-    digest=hashlib.sha256(b'vtx-world-v1\0')
-    digest.update(len(raw).to_bytes(8,'big'));digest.update(raw);digest.update(heights.tobytes())
-    return digest.hexdigest()
-
 def environment_identity(world,flight_world,aircraft):
     hfield=np.ascontiguousarray(aircraft.model.hfield_data,dtype='<f4')
     return dict(scheme='vtx-world-v1',seed=world.seed,displayed_world_sha256=world_fingerprint(world),
@@ -113,7 +99,22 @@ def landing_support(world,point,purpose,variant):
         from .phantom.mission import footprint
         if world.harbour_overlaps(point.x_m,point.y_m,footprint(variant)['swept_radius_m']):
             return SurfaceDecision(False,'Harbour water overlaps the aircraft footprint')
+    if purpose == 'departure' and phantom_live.is_phantom_variant(variant):
+        purpose = 'phantom-departure'
     return world.validate(point,purpose)
+
+
+def place_at_departure(aircraft, request, terrain_z):
+    if phantom_live.is_phantom_variant(request.airframe_variant):
+        # An as-flown preset with no new heading retains its recorded spawn convention.
+        if request.departure_heading_deg is None and aircraft.provenance.get('flight_revision'):
+            aircraft.spawn(*request.departure, terrain_z)
+            return
+        heading = 90.0 if request.departure_heading_deg is None else request.departure_heading_deg
+        aircraft.spawn_on_surface(*request.departure, terrain_z, heading_deg=90.0 - heading)
+        aircraft.departure_heading_deg = heading % 360.0
+    else:
+        aircraft.spawn(*request.departure, terrain_z)
 
 
 class Action(BaseModel):
@@ -149,6 +150,7 @@ class Action(BaseModel):
 class Mission(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
     departure:list[float]=Field(default_factory=lambda:[0.,0.])
+    departure_heading_deg:float|None=Field(default=None, allow_inf_nan=False)
     destination:list[float]=Field(default_factory=lambda:[-50.,20.])
     authority:str='manual'
     time_scale:float=Field(default=1.,ge=.01,le=1)
@@ -214,6 +216,7 @@ def mission_dump(request):
     operator; an unset value is the four-fan default and is not Phantom fuel."""
     d=request.model_dump()
     if d.get('phantom') is None:d.pop('phantom',None)
+    if d.get('departure_heading_deg') is None:d.pop('departure_heading_deg',None)
     if phantom_live.is_phantom_variant(d.get('airframe_variant')):d['fuel_kg_explicit']='fuel_kg' in request.model_fields_set
     return d
 
@@ -254,6 +257,8 @@ class Laboratory:
         # Display worlds are built before selection and are not mutated afterwards.
         # Compute on selection, never in the telemetry/400 Hz integration loop.
         fingerprint=world_fingerprint(world)
+        if hasattr(self,'_harbours') and self.harbour_key(self.world.environment_key)!=self.harbour_key(world.environment_key):
+            self.harbour_session.set_rate(0.)
         self._world=world
         self._displayed_world_sha256=fingerprint
 
@@ -263,23 +268,43 @@ class Laboratory:
         return snapshot
 
     def airport_harbour_world(self):
-        if self.world.environment_key == 'airport':
+        require_unified_world(self.world.environment_key)
+        if getattr(self.world,'harbour',None):
             return self.world
         airport = getattr(self, '_harbour_airport', None)
         if airport is None or airport.seed != self.world.seed:
             self._harbour_airport = make_world('airport', seed=self.world.seed)
         return self._harbour_airport
 
+    @staticmethod
+    def harbour_key(environment):
+        # The historical sandbox/valley boat menu explicitly opens Main Airport.
+        return environment if environment.startswith('vaderland-') else 'airport'
+
+    def harbour_for(self, environment):
+        key=self.harbour_key(resolve_environment_key(environment))
+        if key not in self._harbours:
+            self._harbours[key]=HarbourSession(self.data_root/'worlds'/key, environment=key)
+        return self._harbours[key]
+
+    @property
+    def harbour_session(self):
+        return self.harbour_for(self.world.environment_key)
+
     def __init__(self, data_root=None):
-        self.world=TestWorld();self.flight_world=self.world;self.aircraft=Aircraft(self.world,gear_variant='critical-damping-proposal',rpm=1200.,fuel_kg=10.,airframe_variant='r6',engine_power_limit_kw=300.);self.aircraft.spawn(0,0,self.world.surface_z(0,0))
+        # VTX_DEFAULT_ENVIRONMENT picks the world a fresh server opens on (unset: the Main Airport, as before).
+        # A restored checkpoint or saved selection still takes precedence.
+        default_env=_UNIFIED_WORLD if _UNIFIED_VADERLAND else os.environ.get('VTX_DEFAULT_ENVIRONMENT')
+        self.world=make_world(default_env) if default_env else TestWorld();self.flight_world=self.world;self.aircraft=Aircraft(self.world,gear_variant='critical-damping-proposal',rpm=1200.,fuel_kg=10.,airframe_variant='r6',engine_power_limit_kw=300.);self.aircraft.spawn(0,0,self.world.surface_z(0,0))
         self.active=False;self.paused=False;self.time_scale=1.;self.authority='manual';self.run_id=None
         self.mission=None;self.objective=None;self.pilot_owner=None;self.pending_pilot=None;self.pilot_epoch=0;self.fallback_controller=None;self.fallback_status=None;self.action_log=[];self.action_sequence=0;self.next_pending_action=0;self.last_command_time=0.;self.lease_expired=False
         self.obs_id=0;self.last_obs=None;self.observations={};self.last_sensor_t=-1.;self.sensor_rng=np.random.default_rng(41031)
         self.audit_file=None;self.log_path=None;self.last_audit_t=-1.;self.settled_s=0.;self.left_ground=False;self.landing_recorded=False;self.last_landing=None
         self.error=None;self.recovery_notice=None;self.preview_generation=0;self.clock_lag_s=0.;self.wall_started=None;self.end_summary=None;self.clock_epoch=0
         self.retry_hint=None
+        self.inspection_clock=None
         self.data_root=Path(data_root if data_root is not None else os.environ.get('VTX_DATA_ROOT',str(ROOT))).resolve()
-        self.harbour_session=HarbourSession(self.data_root)
+        self._harbours={'airport':HarbourSession(self.data_root)}
         self.harbour_helm_outside_airport=False
         self.checkpoint_path=self.data_root/'pilot/live-flight-checkpoint.json'
         self.saved_flights_path=self.data_root/'pilot/saved-flights'
@@ -383,7 +408,7 @@ class Laboratory:
             aircraft=Aircraft(flight_world,request.gear_variant,request.reference_rpm,fuel_kg=request.fuel_kg,
                 airframe_variant=request.airframe_variant,engine_power_limit_kw=request.engine_power_limit_kw,
                 atmosphere_model=request.atmosphere_model,wind_world_mps=request.wind_world_mps)
-        aircraft.spawn(*request.departure,world.surface_z(*request.departure))
+        place_at_departure(aircraft, request, flight_world.surface_z(*request.departure))
         if aircraft.provenance['model_xml_sha256']!=state['model_xml_sha256'] or aircraft.provenance.get('config_sha256')!=state.get('config_sha256'):
             raise ValueError('Selected aircraft model or configuration differs; record retained')
         if state.get('environment_identity')!=environment_identity(world,flight_world,aircraft):
@@ -467,6 +492,7 @@ class Laboratory:
 
     def _write_checkpoint(self,state,force=False):
         d=self.aircraft.data
+        if getattr(self.world,'timing',None):state['course_timing']=self.world.timing.save()
         state['harbour_fleet']=self.harbour_session.flight_snapshot(force=force)
         payload=json.dumps(state,allow_nan=False,separators=(',',':'),default=float)
         target=self.checkpoint_path
@@ -567,6 +593,58 @@ class Laboratory:
         return dict(run_id=self.run_id,restored=True,paused=True,environment=(self.mission or {}).get('environment_key'),
                     **({'warning':self.recovery_notice} if warnings else {}))
 
+    def _recovery_records(self):
+        records = {}
+        for path in (self.checkpoint_path, self.inspection_path):
+            try:
+                records[path] = path.read_bytes()
+            except FileNotFoundError:
+                pass
+        return records
+
+    @staticmethod
+    def _recovery_token(records):
+        fingerprints = {path.name: hashlib.sha256(payload).hexdigest() for path,payload in records.items()}
+        return hashlib.sha256(json.dumps(fingerprints,sort_keys=True).encode('utf-8')).hexdigest()
+
+    def start_fresh_after_recovery(self,expected_token):
+        """Set the blocked records aside without changing a flight or its evidence."""
+        if self.active or not self.recovery_blocked:
+            raise HTTPException(409,'The recovery state changed. Check the current flight before starting fresh.')
+        try:
+            records = self._recovery_records()
+            token = self._recovery_token(records)
+            if not records or expected_token != token:
+                raise HTTPException(409,'Saved records changed. Refresh the recovery choices.')
+            archive = self.data_root/'pilot/checkpoint-history'/('start-fresh-'+token)
+            archive.mkdir(parents=True,exist_ok=True)
+            for source,payload in records.items():
+                target = archive/source.name
+                if target.exists():
+                    if target.read_bytes()!=payload:
+                        raise OSError('The recovery archive differs from the saved record')
+                    continue
+                temporary = archive/('.'+uuid.uuid4().hex+'.tmp')
+                try:
+                    with temporary.open('xb') as stream:
+                        stream.write(payload);stream.flush();os.fsync(stream.fileno())
+                    os.replace(temporary,target)
+                finally:
+                    temporary.unlink(missing_ok=True)
+            if self._recovery_records()!=records:
+                raise HTTPException(409,'Saved records changed during archiving. Refresh the recovery choices.')
+            for source in records:
+                source.unlink()
+        except OSError as exc:
+            raise HTTPException(409,'Could not set aside the saved flight. Recovery is still required: '+str(exc)) from exc
+        self.recovery_blocked=False
+        self.inspection_selection_known=False
+        self.error=None
+        self.recovery_notice=None
+        self.retry_hint=None
+        self.end_summary=None
+        return dict(self.view(),recovery_notice='Previous records retained.')
+
     def fork_checkpoint_continuation(self,expected_run_id,expected_sha256):
         """Explicitly branch a diverged checkpoint into a new evidence directory.
 
@@ -639,11 +717,16 @@ class Laboratory:
         staged_checkpoint=stage/'pilot/live-flight-checkpoint.json';staged_checkpoint.parent.mkdir(parents=True)
         durable_new(staged_checkpoint,json.dumps(state,separators=(',',':'),allow_nan=False).encode('utf-8'))
         candidate=Laboratory(data_root=stage)
-        if not candidate.active or not candidate.paused:
-            raise HTTPException(409,'Checkpoint continuation validation failed: '+str(candidate.error))
-        if getattr(candidate.aircraft,'is_phantom',False) and candidate.aircraft.step_log:
-            candidate.aircraft.step_log.close();candidate.aircraft.step_log=None
-        candidate.audit_file.close();candidate.audit_file=None
+        try:
+            if not candidate.active or not candidate.paused:
+                raise HTTPException(409,'Checkpoint continuation validation failed: '+str(candidate.error))
+        finally:
+            if getattr(candidate.aircraft,'is_phantom',False) and candidate.aircraft.step_log:
+                candidate.aircraft.step_log.close();candidate.aircraft.step_log=None
+            if candidate.audit_file:
+                candidate.audit_file.close();candidate.audit_file=None
+            for harbour in candidate._harbours.values():
+                harbour.close()
         for name in ('events.jsonl',*(['phantom_steps.csv.gz'] if schema=='phantom-2' else [])):
             with (staged_evidence/name).open('ab') as f:f.flush();os.fsync(f.fileno())
         # Ensure neither the checkpoint nor the evidence changed during staging.
@@ -671,15 +754,12 @@ class Laboratory:
         durable_new(transaction_update,json.dumps(dict(parent_run_id=parent,child_run_id=child,
             checkpoint_sha256=digest,staged_root=str(stage),state='committed')).encode('utf-8'))
         os.replace(transaction_update,transaction)
-        candidate.data_root=self.data_root;candidate.checkpoint_path=self.checkpoint_path
-        candidate.saved_flights_path=self.saved_flights_path;candidate.inspection_path=self.inspection_path
-        candidate.memory_path=self.memory_path;candidate.log_path=target
-        candidate.audit_file=(target/'events.jsonl').open('a',encoding='utf-8')
-        if schema=='phantom-2':candidate.aircraft.step_log=gzip.open(target/'phantom_steps.csv.gz','at',encoding='utf-8')
-        candidate.recovery_blocked=False;candidate.error=None;candidate.inspection_selection_known=True
-        self.harbour_session.take_over(candidate.harbour_session)
-        candidate.harbour_session=self.harbour_session
-        self.__dict__.update(candidate.__dict__)
+        # Restore from the final path so the fleet worker attaches to its own
+        # journal once. A validated staging worker already has a staging journal.
+        if not self.restore_checkpoint():
+            raise HTTPException(409,'Continuation was saved but could not open: '+str(self.error))
+        self.recovery_blocked=False;self.error=None;self.inspection_selection_known=True
+        self.harbour_session.set_rate(0.)
         self.log('checkpoint_continuation',lineage)
         return dict(run_id=child,parent_run_id=parent,checkpoint_time_s=checkpoint_time,paused=True,continuation=lineage)
 
@@ -699,7 +779,9 @@ class Laboratory:
                 raise ValueError(f'Checkpoint has no runtime source fingerprint; source equivalence is unverified. Checkpoint retained at {path}')
             frontend=self._verify_server_frontend(state)
             if state.get('harbour_fleet') is not None:
-                fleet=self.harbour_session.stage((state.get('mission',{}).get('environment_identity') or {})['seed'],state['harbour_fleet'])
+                mission=state['mission']
+                harbour=self.harbour_for(mission.get('environment_key') or mission.get('environment'))
+                fleet=harbour.stage(mission['environment_identity']['seed'],state['harbour_fleet'],harbour.environment)
             if state['schema']=='phantom-1':
                 raise ValueError('Legacy Phantom checkpoint lacks actuator and controller state required for verified continuation; retained for inspection')
             if state['schema']=='phantom-2':
@@ -786,7 +868,8 @@ class Laboratory:
             candidate.governor.telemetry=plant['governor_telemetry']
             session=state['session']
             self.sensor_rng.bit_generator.state=session['sensor_rng_state']
-            self.harbour_session.restore_flight(state,fleet)
+            self.harbour_for(restored_world.environment_key).restore_flight(state,fleet)
+            if 'course_timing' in state:restored_world.timing.restore(state['course_timing'])
             self.world=restored_world
             self.aircraft=candidate
             self.server_frontend_identity=frontend
@@ -890,7 +973,8 @@ class Laboratory:
         if step_columns is not None and step_columns!=list(candidate.step_row()):
             raise ValueError('Original Phantom telemetry columns differ from this runtime')
         session=state['session'];self.sensor_rng.bit_generator.state=session['sensor_rng_state']
-        self.harbour_session.restore_flight(state,fleet)
+        self.harbour_for(restored_world.environment_key).restore_flight(state,fleet)
+        if 'course_timing' in state:restored_world.timing.restore(state['course_timing'])
         self.world=restored_world;self.aircraft=candidate;self.flight_world=flight_world;self.run_id=run_id;self.log_path=evidence
         self.audit_file=(evidence/'events.jsonl').open('a',encoding='utf-8')
         candidate.step_log=_gz.open(evidence/'phantom_steps.csv.gz','at');candidate.STEP_COLS=step_columns
@@ -964,6 +1048,12 @@ class Laboratory:
             if len(self.observations)>3000:del self.observations[min(self.observations)]
             self.log('observation',obs)
             return obs
+        if getattr(p,'is_ricochet',False):
+            obs=ricochet_live.sensor_observation(self)
+            self.last_obs=obs;self.observations[self.obs_id]=obs
+            if len(self.observations)>3000:del self.observations[min(self.observations)]
+            self.log('observation',obs)
+            return obs
         bid=p.bids['airframe'];q=d.xquat[bid]
         euler=Rotation.from_quat([q[1],q[2],q[3],q[0]]).as_euler('xyz',degrees=True)
         velocity=np.zeros(6);mj.mj_objectVelocity(m,d,mj.mjtObj.mjOBJ_BODY,bid,velocity,0)
@@ -1023,6 +1113,8 @@ class Laboratory:
         return world
 
     def start(self,request:Mission):
+        require_stock_controls()
+        require_unified_world(request.environment or self.world.environment_key)
         if os.environ.get('VTX_ENFORCE_RELEASE')=='1' and request.airframe_variant!='r6':
             raise HTTPException(409,'This cockpit is pinned to R6; use a separate experimental runtime for other airframes')
         if self.recovery_blocked:raise HTTPException(409,'Saved checkpoint requires recovery before starting another mission')
@@ -1056,7 +1148,7 @@ class Laboratory:
                                fuel_kg=request.fuel_kg,airframe_variant=request.airframe_variant,
                                engine_power_limit_kw=request.engine_power_limit_kw,
                                atmosphere_model=request.atmosphere_model,wind_world_mps=request.wind_world_mps)
-        candidate.spawn(*request.departure,departure_check.terrain_z_m)
+        place_at_departure(candidate, request, departure_check.terrain_z_m)
         self._remember_inspection_selection(request,candidate,target_world)
         self.world=target_world;self.aircraft=candidate
         self.phantom_landing_site=None;self.phantom_cg_gate=None
@@ -1076,6 +1168,8 @@ class Laboratory:
                           environment_label=getattr(self.world,'label','Main Airport'),
                           label=request.label,
                           ignore_scenery_collisions=request.ignore_scenery_collisions,landing_precision_m=request.landing_precision_m)
+        if request.departure_heading_deg is not None and phantom_live.is_phantom_variant(request.airframe_variant):
+            self.mission['departure_heading_deg'] = candidate.departure_heading_deg
         self.objective=None
         self.pilot_owner=None;self.pending_pilot=None;self.pilot_epoch=0
         self.fallback_controller=None;self.fallback_status=None
@@ -1138,6 +1232,8 @@ class Laboratory:
             raise HTTPException(409,'Flight changed; refresh before sending controls')
         if isinstance(a,PhantomAction)!=bool(getattr(self.aircraft,'is_phantom',False)):
             raise HTTPException(409,'Action schema does not match the active airframe (Phantom requires schema phantom-fbw-1)')
+        if isinstance(a,RicochetAction)!=bool(getattr(self.aircraft,'is_ricochet',False)):
+            raise HTTPException(409,'Action schema does not match the active airframe (Ricochet requires schema ricochet-1)')
         if a.authority!=self.authority:raise HTTPException(409,'This operator does not hold control authority')
         if a.authority=='colin' and getattr(a,'pti',None) is not None and a.pti.command!='abort':
             raise HTTPException(409,'Timed test excitation is offline only; pilot decisions must be individual telemetry-based commands')
@@ -1172,7 +1268,7 @@ class Laboratory:
         self.action_sequence+=1
         row=dict(sequence=self.action_sequence,issued_t_s=float(self.aircraft.data.time),
                  apply_t_s=float(self.aircraft.data.time)+.02,observation=obs,decision=a.reason,
-                 issued=a.model_dump(by_alias=True,exclude_none=True) if isinstance(a,PhantomAction) else a.model_dump())
+                 issued=a.model_dump(by_alias=True,exclude_none=True) if isinstance(a,(PhantomAction,RicochetAction)) else a.model_dump())
         if isinstance(a,PhantomAction):phantom_live.accept_timing(self,row)
         self.action_log.append(row);self.last_command_time=float(self.aircraft.data.time);self.lease_expired=False
         self.log('pilot_decision',row)
@@ -1191,8 +1287,18 @@ class Laboratory:
         if not self.active:
             return
         p=self.aircraft
+        if timing:=getattr(self.world,'timing',None):
+            if getattr(timing,'air',None):
+                timing.sample(p.data.time,p.data.qpos[:3],air_allowed=self.flight_world is self.world,
+                              contact=bool(p.data.ncon) or p.crashed)
+            else:
+                timing.sample(p.data.time,p.data.qpos[:3])
         if getattr(p,'is_phantom',False):
             phantom_live.integrate(self);self.compact_actions()
+            if p.crashed:self.reset_after_failure('Physical crash detected')
+            return
+        if getattr(p,'is_ricochet',False):
+            ricochet_live.integrate(self);self.compact_actions()
             if p.crashed:self.reset_after_failure('Physical crash detected')
             return
         if self.fallback_controller and p.data.time-self.fallback_controller.last_time>=.05:
@@ -1278,7 +1384,9 @@ class Laboratory:
                      max_gear_load_n=getattr(p,'max_gear_load_n',None),max_nongear_impact_n=getattr(p,'max_nongear_impact_n',None),
                      final=p.physical_snapshot(),mission=self.mission,landing_assessment=self.last_landing,
                      claim='Conditional experimental model; not validated VTX performance')
-        if getattr(p,'is_phantom',False):summary['phantom']=phantom_live.summary_extras(self)
+        if getattr(p,'is_phantom',False):
+            summary['contact_load_peaks_complete']=p.contact_load_peaks_complete
+            summary['phantom']=phantom_live.summary_extras(self)
         publish_new_evidence(self.log_path/'summary.json',json.dumps(summary,indent=2,default=float).encode('utf-8'))
         self.log('sortie_end',summary)
         self.audit_file.close();self.audit_file=None
@@ -1344,6 +1452,7 @@ class Laboratory:
         retry_env=request.get('environment',old.get('environment') or hint.get('mission',{}).get('environment_key') or hint.get('mission',{}).get('environment'))
         if not retry_env:raise HTTPException(409,'Retained mission has no environment; choose one explicitly')
         m=Mission(departure=hint['mission']['departure'],destination=hint['mission']['destination'],
+                  departure_heading_deg=old.get('departure_heading_deg'),
                   authority=request.get('authority','manual'),time_scale=retained('time_scale'),
                   stability_assist=retained('stability_assist'),
                   reference_rpm=retained('reference_rpm'),gear_variant=retained('gear_variant'),
@@ -1368,9 +1477,26 @@ class Laboratory:
                     objective=self.objective, airframe_variant=observation['configuration']['airframe_variant'],
                     warning_lamps=observation['warning_lamps'], outcome=(self.end_summary or {}).get('outcome'))
 
+    def scenery_snapshot(self):
+        plant=self.aircraft
+        if not getattr(plant,'scenery',None):return {}
+        t=float(plant.data.time)
+        if self.active or self.run_id:
+            self.inspection_clock=None
+        else:
+            now=time.monotonic()
+            if self.inspection_clock is None or self.inspection_clock[0] is not plant:
+                self.inspection_clock=(plant,now)
+            t=now-self.inspection_clock[1]
+            plant.scenery.apply(plant.data,scene_time=t)
+            import mujoco as mj
+            mj.mj_kinematics(plant.model,plant.data)
+        return dict(iris=plant.scenery.doors(plant.data),course_timing=self.world.timing.runs,scenery_time_s=t)
+
     def view(self):
         return dict(mode='live' if self.active else 'inspection',run_id=self.run_id,authority=self.authority,
                     start_configuration=getattr(self.aircraft,'start_configuration',None),
+                    departure_heading_deg=(self.mission or {}).get('departure_heading_deg',getattr(self.aircraft,'departure_heading_deg',None)),
                     runtime_source_sha256=RUNTIME_SOURCE_SHA256, runtime_hash_scheme='vtx-python-tree-at-import-v1',
                     server_frontend_last_capture_sha256=(self.server_frontend_identity or {}).get('sha256'),
                     browser_frontend_verified=False,
@@ -1381,7 +1507,9 @@ class Laboratory:
                                      half_m=self.world.half,
                                      default_departure=list(getattr(self.world,'default_departure',[-700.,0.])),
                                      default_destination=list(getattr(self.world,'default_destination',[-50.,20.]))),
-                    active=self.active,paused=self.paused,time_scale=self.time_scale,error=self.error,recovery_notice=self.recovery_notice,landing_assessment=self.last_landing,inspection_selection_known=self.inspection_selection_known,
+                    active=self.active,paused=self.paused,time_scale=self.time_scale,error=self.error,recovery_notice=self.recovery_notice,
+                    recovery_blocked=self.recovery_blocked,landing_assessment=self.last_landing,inspection_selection_known=self.inspection_selection_known,
+                    **self.scenery_snapshot(),
                     clock_lag_s=self.clock_lag_s,observation=self.sensor_observation(),
                     rendering_truth=self.aircraft.physical_snapshot(),mission=self.mission,objective=self.objective,
                     pilot_owner=self.pilot_owner,pending_pilot=self.pending_pilot,pilot_epoch=self.pilot_epoch,fallback=self.fallback_status,
@@ -1392,16 +1520,45 @@ class Laboratory:
 # belongs at server startup rather than at module import (audit F16).
 lab=None
 
+_UNIFIED_VADERLAND = os.environ.get('VTX_UNIFIED_VADERLAND') == '1'
+_UNIFIED_WORLD = 'vaderland-33-playgrounds'
+_HARPIE_STOCK_MUTATIONS = frozenset({
+    '/api/action', '/api/model-preview', '/api/environment', '/api/mission', '/api/destination',
+    '/api/stop', '/api/save-flight', '/api/restart-flight', '/api/restore-flight',
+    '/api/fork-checkpoint', '/api/checkpoint-start-fresh', '/api/retry', '/api/operator', '/api/pilot/command',
+    '/api/pilot/handover', '/api/pilot/failure', '/api/pilot/openai-decision', '/api/harbour/action',
+})
+
+
+def require_stock_controls():
+    if harpie_session is not None and harpie_session.engaged:
+        raise HTTPException(409, 'Finish and leave the Harpie selection before using other vehicle controls.')
+
+
+def require_unified_world(key):
+    if _UNIFIED_VADERLAND and key != _UNIFIED_WORLD:
+        raise HTTPException(409, 'This Windows game uses the current Vaderland Playgrounds world.')
+
+
 def get_lab():
     """Create the Laboratory on first use."""
     global lab
     if lab is None:lab=Laboratory()
     return lab
 
+
+harpie_session=None
+if _UNIFIED_VADERLAND:
+    from .harpie_live import HarpieSession, harpie_router
+    harpie_session=HarpieSession(lambda: get_lab().data_root)
+
+
 async def physical_clock():
     last=time.monotonic();accum=0.;seen_run=None;seen_epoch=lab.clock_epoch
     while True:
-        await asyncio.sleep(.005)
+        # Yield to other requests even while catching up, without adding a
+        # timed wait between batches when complete physics steps are owed.
+        await asyncio.sleep(0 if accum >= DT and lab.active and not lab.paused else .005)
         now=time.monotonic();delta=now-last;last=now
         harbour_rate = lab.time_scale if lab.active else 1.
         if not getattr(lab.world,'harbour',None) and lab.harbour_helm_outside_airport:
@@ -1409,6 +1566,11 @@ async def physical_clock():
         elif (lab.active and lab.paused) or not getattr(lab.world,'harbour',None):
             harbour_rate = 0.
         lab.harbour_session.set_rate(harbour_rate)
+        if harpie_session is not None and harpie_session.active:
+            try:
+                harpie_session.advance_wall(delta)
+            except (RuntimeError, ValueError, OSError):
+                harpie_session.end('solver_error')
         if not lab.active or lab.paused:accum=0.;continue
         if seen_epoch!=lab.clock_epoch:
             lab.log('scheduler_clock_rebase',dict(unintegrated_backlog_s=accum,time_scale=lab.time_scale,reason='Explicit operator clock change; no physical state reset'))
@@ -1416,7 +1578,8 @@ async def physical_clock():
         if seen_run!=lab.run_id:
             seen_run=lab.run_id;accum=0.;continue
         accum+=delta*lab.time_scale
-        n=min(int(accum/DT),40)
+        # A short batch lets cockpit I/O run between groups of solver steps.
+        n=min(int(accum/DT),4)
         try:
             for _ in range(n):
                 if lab.active:lab.integrate()
@@ -1438,10 +1601,15 @@ async def lifespan(app):
         if lab.audit_file:
             lab.audit_file.close();lab.audit_file=None
     task.cancel()
-    await asyncio.to_thread(lab.harbour_session.close)
+    for harbour in lab._harbours.values():
+        await asyncio.to_thread(harbour.close)
     await asyncio.to_thread(close_recorders)
 
 app=FastAPI(title='VTX live engineering laboratory',lifespan=lifespan)
+if harpie_session is not None:
+    app.include_router(harpie_router(harpie_session, lambda: get_lab().world,
+                                    lambda: get_lab().active or get_lab().recovery_blocked))
+
 
 # Authentication is opt-in for the existing PC/LAN installation. Public cloud
 # instances must set a unique high-entropy token and run behind HTTPS.
@@ -1465,6 +1633,11 @@ async def cloud_access(request:Request,call_next):
         origin=request.headers.get('origin','')
         if origin!='https://'+request.headers.get('host',''):
             return JSONResponse({'detail':'Invalid origin'},status_code=403)
+    if request.method=='POST' and request.url.path in _HARPIE_STOCK_MUTATIONS:
+        try:
+            require_stock_controls()
+        except HTTPException as exc:
+            return JSONResponse({'detail':exc.detail},status_code=exc.status_code)
     return await call_next(request)
 
 @app.get('/login',response_class=HTMLResponse)
@@ -1482,6 +1655,26 @@ async def login(request:Request):
     return response
 @app.get('/api/world')
 async def world():return lab.world_snapshot()
+
+@app.post('/api/scenery/iris')
+async def set_iris(request:dict):
+    import mujoco as mj
+    plant=lab.aircraft
+    if request.get('environment')!=lab.world.environment_key or not getattr(plant,'scenery',None):
+        raise HTTPException(409,'The selected environment has no matching iris doors')
+    door=request.get('door');opened=request.get('open')
+    if door not in ('west','east') or type(opened) is not bool:raise HTTPException(422,'Choose a portal and its open state')
+    if not opened and lab.active:
+        cfg=next(d for d in lab.world.vaderland['operations']['annex']['doors'] if d['id']==door)
+        x,y,z=plant.data.qpos[:3]-cfg['center']
+        if abs(x)<16. and math.hypot(y,z)<21.:raise HTTPException(409,'Aircraft occupies the iris clearance zone')
+    instant=not lab.active or lab.paused
+    lab.harbour_session.set_iris(door,opened,instant)
+    plant.scenery.command(plant.data,door,opened,instant)
+    mj.mj_forward(plant.model,plant.data)
+    if lab.active:
+        lab.log('environment_iris',dict(portal=door,open=opened));lab.checkpoint(force=True)
+    return dict(iris=plant.scenery.doors(plant.data),door=door,open=opened)
 
 @app.get('/api/harbour/world')
 async def harbour_world():
@@ -1505,9 +1698,9 @@ async def harbour_model(boatId:str,airport:bool=False):
 @app.post('/api/harbour/action')
 async def harbour_action(request:dict,airport:bool=False):
     action=request.get('action')
-    if action not in ('activate','select','command','dock','undock','save','restore','restart'):
+    if action not in ('activate','select','command','dock','undock','save','restore','restart','set_profile'):
         raise HTTPException(422,'Unknown harbour action')
-    if action in ('select','command','dock','undock','restart') and not isinstance(request.get('boatId'),str):
+    if action in ('select','command','dock','undock','restart','set_profile') and not isinstance(request.get('boatId'),str):
         raise HTTPException(422,'Select the boat explicitly')
     if action=='dock' and not isinstance(request.get('berthId'),str):
         raise HTTPException(422,'Select the berth explicitly')
@@ -1515,7 +1708,7 @@ async def harbour_action(request:dict,airport:bool=False):
         raise HTTPException(422,'Expected a boat command')
     try:
         result=await asyncio.to_thread(lab.harbour_session.act,lab.airport_harbour_world() if airport else lab.world,action,request)
-        if airport and action in ('activate','select','command','undock','restart'):
+        if airport and action in ('activate','select','command','undock','restart','set_profile'):
             lab.harbour_helm_outside_airport=not bool(getattr(lab.world,'harbour',None))
         return result
     except (OSError,ValueError,KeyError) as exc:
@@ -1674,6 +1867,7 @@ async def model_preview(request:dict):
         except ValueError as e:raise HTTPException(422,str(e))
         if getattr(lab.world,'environment_key','airport')!=env_key:
             target_world=make_world(env_key,seed=lab.world.seed)
+    require_unified_world(target_world.environment_key)
     dep_default=list(getattr(target_world,'default_departure',[0,0])) if request.get('environment') is not None else [0,0]
     variant=request.get('airframe_variant')
     options={}
@@ -1684,18 +1878,14 @@ async def model_preview(request:dict):
             if not options.pop('fuel_kg_explicit',True):options.pop('fuel_kg',None)
     phantom={**(options.get('phantom') or {}),'start_configuration':request.get('start_configuration','vtol')}
     options.update(environment=request.get('environment'),airframe_variant=variant,departure=request.get('departure',dep_default),phantom=phantom)
+    if 'departure_heading_deg' in request:options['departure_heading_deg']=request['departure_heading_deg']
     try:selection=Mission(**options)
     except ValidationError as e:raise HTTPException(422,str(e))
     flight_world=copy.copy(target_world) if selection.ignore_scenery_collisions else target_world
     if selection.ignore_scenery_collisions:flight_world.obstacles=[]
     point=MapPoint(*selection.departure)
-    if phantom_live.is_phantom_variant(selection.airframe_variant):
-        from .phantom.mission import validate_phantom
-        verdict=validate_phantom(flight_world,point,selection.airframe_variant)
-        if not verdict['ok']:raise HTTPException(422,verdict['reason'])
-    else:
-        verdict=flight_world.validate(point,'departure')
-        if not verdict.valid:raise HTTPException(422,verdict.reason)
+    verdict = landing_support(flight_world, point, 'departure', selection.airframe_variant)
+    if not verdict.valid:raise HTTPException(422,verdict.reason)
     lab.preview_generation+=1
     generation=lab.preview_generation
     def build():
@@ -1706,10 +1896,11 @@ async def model_preview(request:dict):
                               fuel_kg=selection.fuel_kg,airframe_variant=selection.airframe_variant,
                               engine_power_limit_kw=selection.engine_power_limit_kw,
                               atmosphere_model=selection.atmosphere_model,wind_world_mps=selection.wind_world_mps)
-        aircraft.spawn(*selection.departure,flight_world.surface_z(*selection.departure))
+        place_at_departure(aircraft, selection, verdict.terrain_z_m)
         return aircraft
     try:aircraft=await asyncio.to_thread(build)
     except ValueError as e:raise HTTPException(422,str(e)) from e
+    require_stock_controls()
     if (lab.run_id if lab.active else None) != save_run or generation!=lab.preview_generation:
         raise HTTPException(409,'The flight or model selection changed while the inspection model was loading')
     if getattr(aircraft,'is_phantom',False):
@@ -1735,6 +1926,7 @@ async def set_environment(request:dict):
     if not lab.inspection_selection_known:raise HTTPException(409,'Select an aircraft explicitly before switching environments')
     try:env_key=resolve_environment_key(request.get('environment'))
     except ValueError as e:raise HTTPException(422,str(e))
+    require_unified_world(env_key)
     current_variant=getattr(lab.aircraft,'variant',None) or getattr(lab.aircraft,'airframe_variant',None)
     if not current_variant:
         raise HTTPException(409,'Loaded aircraft identity is unavailable; environment was not changed')
@@ -1747,16 +1939,11 @@ async def set_environment(request:dict):
     start_cfg=request.get('start_configuration') or getattr(lab.aircraft,'start_configuration','vtol')
     dep=request.get('departure') if request.get('departure') is not None else list(target_world.default_departure)
     dest=request.get('destination') if request.get('destination') is not None else list(target_world.default_destination)
-    try:selection=Mission(environment=env_key,airframe_variant=current_variant,departure=dep,destination=dest,phantom={'start_configuration':start_cfg})
+    try:selection=Mission(environment=env_key,airframe_variant=current_variant,departure=dep,destination=dest,departure_heading_deg=request.get('departure_heading_deg'),phantom={'start_configuration':start_cfg})
     except ValidationError as e:raise HTTPException(422,str(e))
     point=MapPoint(*selection.departure)
-    if phantom_live.is_phantom_variant(selection.airframe_variant):
-        from .phantom.mission import validate_phantom
-        verdict=validate_phantom(target_world,point,selection.airframe_variant)
-        if not verdict['ok']:raise HTTPException(422,verdict['reason'])
-    else:
-        verdict=target_world.validate(point,'departure')
-        if not verdict.valid:raise HTTPException(422,verdict.reason)
+    verdict = landing_support(target_world, point, 'departure', selection.airframe_variant)
+    if not verdict.valid:raise HTTPException(422,verdict.reason)
     lab.preview_generation+=1
     generation=lab.preview_generation
     def build():
@@ -1767,9 +1954,11 @@ async def set_environment(request:dict):
                               fuel_kg=selection.fuel_kg,airframe_variant=selection.airframe_variant,
                               engine_power_limit_kw=selection.engine_power_limit_kw,
                               atmosphere_model=selection.atmosphere_model,wind_world_mps=selection.wind_world_mps)
-        aircraft.spawn(*selection.departure,target_world.surface_z(*selection.departure))
+        place_at_departure(aircraft, selection, verdict.terrain_z_m)
         return aircraft
-    aircraft=await asyncio.to_thread(build)
+    try:aircraft=await asyncio.to_thread(build)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
+    require_stock_controls()
     if lab.active or generation!=lab.preview_generation:
         raise HTTPException(409,'The flight or model selection changed while the environment was loading')
     if getattr(aircraft,'is_phantom',False):
@@ -1866,9 +2055,11 @@ async def pilot_failure(request:dict):
     return dict(run_id=lab.run_id, pilot_epoch=lab.pilot_epoch,
                 pilot_owner=lab.pilot_owner, objective=lab.objective, fallback=lab.fallback_status)
 @app.get('/api/validate')
-async def validate(x:float,y:float,variant:str|None=None,ignore_scenery_collisions:bool=False):
+async def validate(x:float,y:float,variant:str|None=None,ignore_scenery_collisions:bool=False,purpose:str='mission'):
     from dataclasses import asdict
     world=lab.world_for(ignore_scenery_collisions)
+    if purpose == 'departure':
+        return asdict(landing_support(world,MapPoint(x,y),purpose,variant))
     if phantom_live.is_phantom_variant(variant):
         from .phantom.mission import validate_phantom
         return validate_phantom(world,MapPoint(x,y),variant)
@@ -1889,11 +2080,17 @@ async def destination(request:dict):
         raise HTTPException(422,str(e))
 
 def parse_action(body):
-    """One endpoint, two schemas: 'phantom-fbw-1' -> PhantomAction, anything else -> the unchanged legacy Action."""
-    model=PhantomAction if isinstance(body,dict) and body.get('schema')=='phantom-fbw-1' else Action
-    try:return model.model_validate(body)
+    """One endpoint, three schemas: 'phantom-fbw-1' -> PhantomAction, 'ricochet-1' -> RicochetAction, anything else -> the unchanged legacy Action."""
+    try:
+        if isinstance(body,dict) and body.get('schema')=='phantom-fbw-1':
+            return PhantomAction.model_validate(body)
+        if isinstance(body,dict) and body.get('schema')=='ricochet-1':
+            return RicochetAction.model_validate(normalize_ricochet_action(body))
+        return Action.model_validate(body)
     except ValidationError as e:
         raise RequestValidationError([{**err,'loc':('body',*err['loc'])} for err in e.errors()])
+    except ValueError as e:
+        raise RequestValidationError([{'type':'value_error','loc':('body',),'msg':str(e),'input':body}])
 @app.post('/api/action')
 async def action(request:Request):
     try:body=await request.json()
@@ -1931,25 +2128,57 @@ async def saved_flights():return lab.saved_flights()
 async def restore_flight(request:dict):return lab.restore_saved_flight(request.get('run_id'))
 @app.get('/api/checkpoint-recovery')
 async def checkpoint_recovery():
-    path=lab.checkpoint_path
-    if not lab.recovery_blocked or not path.is_file():return dict(available=False)
+    if not lab.recovery_blocked or lab.active:return dict(available=False)
     try:
-        data=path.read_bytes();state=json.loads(data)
-        digest=hashlib.sha256(data).hexdigest();txn=lab.data_root/'pilot/fork-transactions'/(digest+'.json')
-        transaction=json.loads(txn.read_text(encoding='utf-8')) if txn.is_file() else None
-        physics=state.get('plant',{}) if state.get('schema')=='phantom-2' else state.get('physics',{})
-        reason=lab.error or ''
-        fork_available=transaction is None and any(s in reason for s in ('extends beyond the checkpoint','evidence is incomplete or unreadable'))
-        if not fork_available and transaction is None and state.get('schema') in (2,'phantom-2'):
-            def malformed_evidence():
-                try:lab._verify_evidence_tail(lab.data_root/'evidence/flights'/state['run_id'],physics['time'],state['schema']=='phantom-2')
-                except json.JSONDecodeError:return True
-                except (ValueError,KeyError,OSError,TypeError):return False
+        records=lab._recovery_records()
+    except OSError:
+        return dict(available=True,fresh_start_available=False,fork_available=False,
+                    reason='Saved records cannot be opened. They have been retained.')
+    result=dict(available=True,reason=lab.error,fresh_start_available=bool(records),
+                recovery_token=lab._recovery_token(records),fork_available=False)
+    data=records.get(lab.checkpoint_path)
+    if data is None:return result
+    try:
+        state=json.loads(data)
+        if not isinstance(state,dict):return result
+        run_id=state.get('run_id')
+        if not isinstance(run_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{1,80}',run_id):return result
+        digest=hashlib.sha256(data).hexdigest()
+        txn=lab.data_root/'pilot/fork-transactions'/(digest+'.json')
+        phantom=state.get('schema')=='phantom-2'
+        physics=state.get('plant' if phantom else 'physics',{})
+        checkpoint_time=float(physics['time'])
+        if not math.isfinite(checkpoint_time):return result
+        result.update(run_id=run_id,checkpoint_sha256=digest,checkpoint_time_s=checkpoint_time,
+                      transaction=json.loads(txn.read_text(encoding='utf-8')) if txn.is_file() else None)
+        if txn.is_file() or state.get('schema') not in (2,'phantom-2') or state.get('runtime_source_sha256')!=RUNTIME_SOURCE_SHA256:
+            return result
+
+        def check_current_evidence():
+            evidence=lab.data_root/'evidence/flights'/run_id
+            if (evidence/'summary.json').exists():return False
+            try:
+                lab._verify_server_frontend(state)
+            except (OSError,ValueError):
                 return False
-            fork_available=await asyncio.to_thread(malformed_evidence)
-        return dict(available=True,run_id=state.get('run_id'),checkpoint_sha256=digest,
-                    checkpoint_time_s=physics.get('time'),reason=lab.error,transaction=transaction,fork_available=fork_available)
-    except (OSError,ValueError):return dict(available=False,reason='Checkpoint cannot be read; retained for inspection')
+            try:
+                lab._verify_evidence_tail(evidence,checkpoint_time,phantom)
+            except json.JSONDecodeError:
+                return True
+            except ValueError as exc:
+                return any(part in str(exc) for part in ('extends beyond the checkpoint','incomplete or unreadable'))
+            return False
+
+        result['fork_available']=await asyncio.to_thread(check_current_evidence)
+    except (OSError,ValueError,KeyError,TypeError):
+        pass
+    return result
+
+@app.post('/api/checkpoint-start-fresh')
+async def checkpoint_start_fresh(request:dict):
+    require_stock_controls()
+    return lab.start_fresh_after_recovery(request.get('recovery_token'))
+
 @app.post('/api/fork-checkpoint')
 async def fork_checkpoint(request:dict):return lab.fork_checkpoint_continuation(request.get('run_id'),request.get('checkpoint_sha256'))
 @app.post('/api/retry')
@@ -2301,15 +2530,30 @@ async def stream(ws:WebSocket):
     if not _authorized(ws.headers,ws.cookies):
         await ws.close(code=1008);return
     await ws.accept()
+    loop=asyncio.get_running_loop()
+    next_send=loop.time()
+    interval=None
     try:
         while True:
+            delay=next_send-loop.time()
+            if delay>0:
+                await asyncio.sleep(delay)
             try:
                 snapshot=lab.view()
             except Exception:
-                await asyncio.sleep(.05)
+                next_send=loop.time()+.05
+                interval=None
                 continue
             await ws.send_json(snapshot)
-            await asyncio.sleep(.25 if lab.paused or not lab.active else .1)
+            period=.25 if lab.paused or not lab.active else .1
+            sent_at=loop.time()
+            if period!=interval:
+                next_send=sent_at+period
+            else:
+                # Skip missed slots and avoid sending a second frame immediately after a stall.
+                slots=max(1,math.ceil((sent_at+period/2-next_send)/period))
+                next_send+=slots*period
+            interval=period
     except (WebSocketDisconnect,RuntimeError):pass
 from .experiments import install_experiment_routes
 install_experiment_routes(app, get_lab, Laboratory, Mission, parse_action, DT)

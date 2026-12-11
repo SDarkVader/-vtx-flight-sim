@@ -1,0 +1,359 @@
+extends VBoxContainer
+## Manual command targets and measured readbacks from the Road vehicle APIs.
+
+signal target_changed(field: String, value: Variant, index: Array)
+signal pilot_action(action: String)
+
+const InputTargets = preload("res://flight/road_vehicle_controls.gd")
+const InstrumentStyle = preload("road_instrument_style.gd")
+const PrecisionAxis = preload("road_precision_axis.gd")
+const FAN_NAMES := ["All fans", "F1 / East", "F2 / North", "F3 / West", "F4 / South"]
+const HELM_ROWS := [
+	["Throttle", "throttle", 0.01], ["Rudder", "rudder_deg", 0.5], ["Reverse bucket", "reverse_bucket", 0.05],
+	["Differential thrust", "differential_thrust", 0.02], ["Elevator", "elevator_deg", 0.5],
+	["Ailerons", "aileron_deg", 0.5], ["Ski collective", "ski_incidence_deg", 0.25],
+	["Ski differential", "ski_differential_deg", 0.25], ["Aft trim ski", "aft_ski_incidence_deg", 0.25],
+	["Trim ECU assist", "ecu_assist", 0.05],
+]
+const DIM := Color("#a2aea9")
+
+var _family := ""
+var _view: Dictionary = {}
+var _held: Dictionary = {}
+var _enabled := false
+var _fan := -1
+var _azimuth := {}
+var _sliders: Dictionary = {}
+var _actions: Array[Button] = []
+var _posture: OptionButton
+var _level: CheckBox
+var _feedback: Label
+
+
+func update_view(family: String, view: Dictionary, held: Dictionary, enabled: bool) -> void:
+	_view = view
+	_held = held
+	_enabled = enabled
+	if _family != family:
+		_family = family
+		_rebuild()
+	if not visible or _feedback == null:
+		return
+	for button in _actions:
+		button.disabled = not enabled
+	match family:
+		"r6":
+			_update_r6()
+		"harpie":
+			_update_harpie()
+		"ricochet":
+			_update_helm()
+
+
+func _rebuild() -> void:
+	for node in get_children():
+		remove_child(node)
+		node.queue_free()
+	_sliders.clear()
+	_actions.clear()
+	_level = null
+	_posture = null
+	_feedback = null
+	_fan = -1
+	_azimuth.clear()
+	visible = _family in ["r6", "harpie", "ricochet"]
+	if not visible:
+		return
+	add_theme_constant_override("separation", 5)
+	match _family:
+		"r6":
+			_build_r6()
+		"harpie":
+			_build_harpie()
+		"ricochet":
+			_title("Helm")
+			for spec in HELM_ROWS:
+				if spec[1] == "differential_thrust":
+					_action("Cut throttle", "cut_throttle")
+					_title("Surface trim")
+				_slider(spec[1], spec[0], 0, 1, spec[2], "°" if spec[1].ends_with("_deg") else "")
+	_feedback = _label("")
+	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_feedback.add_theme_color_override("font_color", DIM)
+	add_child(_feedback)
+
+
+func _build_r6() -> void:
+	_title("Engine and fans")
+	_slider("engine", "Engine / shaft governor", 0, 1, 0.01, "")
+	var selector := OptionButton.new()
+	selector.focus_mode = Control.FOCUS_NONE
+	selector.tooltip_text = "Select which fan targets to change"
+	for title in FAN_NAMES:
+		selector.add_item(title)
+	selector.item_selected.connect(func(item: int) -> void:
+		_fan = item - 1
+		_update_r6())
+	add_child(selector)
+	_slider("collective_deg", "Collective", 0, 30, 0.1, "°")
+	_slider("tilt_x", "Tilt X", -20, 20, 0.1, "°")
+	_slider("tilt_y", "Tilt Y", -20, 20, 0.1, "°")
+	_slider("azimuth", "Tilt direction", 0, 360, 1, "°")
+	_slider("radius", "Tilt magnitude", 0, 20, 0.1, "°")
+	_action("Feather", "feather")
+	_title("Cabin gimbal")
+	_level = CheckBox.new()
+	_level.text = "Cabin levelling"
+	_level.focus_mode = Control.FOCUS_NONE
+	_level.toggled.connect(func(value: bool) -> void:
+		if _enabled:
+			target_changed.emit("cabin_level", value, []))
+	add_child(_level)
+	_slider("cabin_x", "Cabin X", -15, 15, 0.1, "°")
+	_slider("cabin_y", "Cabin Y", -15, 15, 0.1, "°")
+	_slider("cabin_yaw", "Cabin heading", -180, 180, 1, "°")
+	_action("Face direction of travel", "face_travel")
+
+
+func _build_harpie() -> void:
+	_title("Harpie pilot")
+	for field: String in ["pitch", "roll", "yaw", "throttle"]:
+		_slider(field, field.capitalize() + " input", 0 if field == "throttle" else -1, 1, 0.01, "")
+	add_child(_label("Body posture"))
+	_posture = OptionButton.new()
+	_posture.focus_mode = Control.FOCUS_NONE
+	for title: String in ["Standing", "Swan dive", "Prone glide"]:
+		_posture.add_item(title)
+	_posture.item_selected.connect(func(index: int) -> void:
+		if _enabled and index >= 0 and index < InputTargets.HARPIE_POSTURES.size():
+			target_changed.emit("posture", InputTargets.HARPIE_POSTURES[index], []))
+	add_child(_posture)
+	_action("Centre axes", "center_axes")
+
+
+func _label(title: String) -> Label:
+	var label := Label.new()
+	label.text = title
+	label.add_theme_font_size_override("font_size", 12)
+	return label
+
+
+func _title(title: String) -> void:
+	var label := _label(title)
+	label.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	label.add_theme_color_override("font_color", Color("#d4f66a"))
+	add_child(label)
+
+
+func _action(title: String, action: String) -> void:
+	var button := Button.new()
+	button.text = title
+	button.focus_mode = Control.FOCUS_NONE
+	InstrumentStyle.style_key(button)
+	button.pressed.connect(func() -> void:
+		if _enabled:
+			pilot_action.emit(action))
+	add_child(button)
+	_actions.append(button)
+
+
+func _slider(key: String, title: String, lo: float, hi: float, step: float, unit: String) -> void:
+	var container := VBoxContainer.new()
+	container.add_theme_constant_override("separation", 0)
+	add_child(container)
+	var line := HBoxContainer.new()
+	container.add_child(line)
+	var label := _label(title)
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	line.add_child(label)
+	var target := _label("—")
+	target.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	line.add_child(target)
+	var slider := HSlider.new()
+	slider.focus_mode = Control.FOCUS_NONE
+	slider.scrollable = false
+	slider.min_value = lo
+	slider.max_value = hi
+	slider.step = step
+	slider.tooltip_text = title
+	slider.value_changed.connect(_on_slider.bind(key))
+	var precision := PrecisionAxis.new()
+	container.add_child(precision)
+	precision.configure(slider, title, 1.0 if unit == "°" else 0.1, unit)
+	_sliders[key] = {"control": slider, "row": container, "target": target, "unit": unit, "precision": precision}
+
+
+func _on_slider(value: float, key: String) -> void:
+	if not _enabled or not _sliders[key].control.editable:
+		return
+	if _family != "r6":
+		target_changed.emit(key, value, [])
+		return
+	var fan_index: Array = [] if _fan == -1 else [_fan]
+	match key:
+		"collective_deg":
+			target_changed.emit(key, value, fan_index)
+		"tilt_x", "tilt_y":
+			target_changed.emit("tilt_deg", value, [_fan, 0 if key == "tilt_x" else 1])
+		"azimuth", "radius":
+			var angle: float = value if key == "azimuth" else _sliders.azimuth.control.value
+			var radius: float = value if key == "radius" else _sliders.radius.control.value
+			_azimuth[_fan] = angle
+			target_changed.emit("tilt_deg", Vector2.from_angle(deg_to_rad(angle)) * radius, fan_index)
+		"cabin_x", "cabin_y", "cabin_yaw":
+			target_changed.emit("cabin_deg", value, [["cabin_x", "cabin_y", "cabin_yaw"].find(key)])
+		_:
+			target_changed.emit(key, value, [])
+
+
+func _display(key: String, value: Variant, allow := true, mixed := false) -> void:
+	var row: Dictionary = _sliders[key]
+	var slider: HSlider = row.control
+	slider.editable = _enabled and allow and _number(value)
+	if _number(value):
+		slider.set_value_no_signal(value)
+		row.target.text = "Mixed" if mixed else _format(value, row.unit)
+	else:
+		row.target.text = "—"
+	row.precision.sync()
+
+
+func _update_r6() -> void:
+	_display("engine", _held.get("engine"))
+	var pitch := _fan_values(_held.get("collective_deg"))
+	var x := _fan_values(_held.get("tilt_deg"), 0)
+	var y := _fan_values(_held.get("tilt_deg"), 1)
+	_display("collective_deg", _mean(pitch), true, _mixed(pitch))
+	_display("tilt_x", _mean(x), true, _mixed(x))
+	_display("tilt_y", _mean(y), true, _mixed(y))
+	var can_tilt := not x.is_empty() and not y.is_empty()
+	var tilt := Vector2(_mean(x), _mean(y)) if can_tilt else Vector2.ZERO
+	if tilt.length() > 0.001:
+		_azimuth[_fan] = fposmod(rad_to_deg(tilt.angle()), 360.0)
+	var mixed_tilt := _mixed(x) or _mixed(y)
+	_display("azimuth", _azimuth.get(_fan, 0.0) if can_tilt else null, true, mixed_tilt)
+	_display("radius", tilt.length() if can_tilt else null, true, mixed_tilt)
+	var level: Variant = _held.get("cabin_level")
+	_level.disabled = not _enabled or not level is bool
+	_level.set_pressed_no_signal(level == true)
+	for i in 3:
+		_display(["cabin_x", "cabin_y", "cabin_yaw"][i], _at(_held.get("cabin_deg"), i), i == 2 or level == false)
+	var obs: Dictionary = _view.get("observation", {})
+	var lines: Array[String] = []
+	if _fan < 0:
+		_series(lines, "Fan RPM (E/N/W/S)", obs.get("rotor_rpm"), "")
+		_series(lines, "Measured collective", obs.get("collective_feedback_deg"), "°")
+	else:
+		_reading(lines, "Fan RPM", _at(obs.get("rotor_rpm"), _fan), "")
+		_reading(lines, "Measured collective", _at(obs.get("collective_feedback_deg"), _fan), "°")
+		_series(lines, "Measured tilt X/Y", _at(obs.get("tilt_feedback_deg"), _fan), "°")
+	_series(lines, "Gimbal X/Y/yaw", obs.get("cabin_feedback_deg"), "°")
+	_feedback.text = "\n".join(lines)
+
+
+func _fan_values(values: Variant, axis := -1) -> Array[float]:
+	var result: Array[float] = []
+	var fans: Array = range(4) if _fan < 0 else [_fan]
+	for i: int in fans:
+		var value: Variant = _at(values, i)
+		if axis >= 0:
+			value = _at(value, axis)
+		if not _number(value):
+			result.clear()
+			break
+		result.append(value)
+	return result
+
+
+func _update_harpie() -> void:
+	for key: String in _sliders:
+		_display(key, _held.get(key))
+	var posture := InputTargets.HARPIE_POSTURES.find(_held.get("posture"))
+	_posture.select(posture)
+	_posture.disabled = not _enabled or posture < 0
+	var details: Dictionary = _view.get("harpie", {})
+	var obs: Dictionary = _view.get("observation", {})
+	var lines: Array[String] = []
+	_reading(lines, "Airspeed", obs.get("airspeed_mps"), " m/s")
+	var attitude: Variant = obs.get("roll_pitch_heading_deg")
+	_reading(lines, "Pitch", _at(attitude, 1), "°")
+	_reading(lines, "Bank", _at(attitude, 0), "°")
+	_reading(lines, "Clearance at centre of mass", details.get("clearance_m"), " m")
+	_reading(lines, "Total thrust", details.get("propulsion", {}).get("total_thrust_n"), " N")
+	_feedback.text = "\n".join(lines)
+
+
+func _update_helm() -> void:
+	var boat: Dictionary = _view.get("boat", {})
+	var limits: Dictionary = boat.get("surface_limits", {})
+	for key: String in _sliders:
+		var row: Dictionary = _sliders[key]
+		var limit: Dictionary = limits.get(key, {})
+		var supported: bool = _number(limit.get("min")) and _number(limit.get("max")) and limit.min <= limit.max
+		row.row.visible = supported
+		if supported:
+			var slider: HSlider = row.control
+			slider.set_block_signals(true)
+			slider.min_value = limit.min
+			slider.max_value = limit.max
+			slider.set_block_signals(false)
+		_display(key, _held.get(key), supported and limit.get("min") != limit.get("max"))
+	var lines: Array[String] = []
+	_reading(lines, "Speed", boat.get("speed_mps"), " m/s")
+	var surfaces: Dictionary = boat.get("control_surfaces", {})
+	for key: String in ["rudder", "elevator", "aileron", "aft_ski"]:
+		var surface: Dictionary = surfaces.get(key, {})
+		var caption := "Aft trim ski" if key == "aft_ski" else key.capitalize()
+		_reading(lines, caption + " measured", surface.get("achieved_deg"), "°", surface.get("saturated") == true)
+	var skis: Dictionary = surfaces.get("skis", {})
+	for key: String in ["port", "stbd"]:
+		_reading(lines, ("Port" if key == "port" else "Starboard") + " ski", skis.get(key + "_achieved_deg"), "°", skis.get("saturated") == true)
+	var ecu: Variant = surfaces.get("ecu", {}).get("mode")
+	if ecu is String:
+		lines.append("ECU  " + ecu)
+	_feedback.text = "\n".join(lines)
+
+
+static func _at(values: Variant, i: int) -> Variant:
+	return values[i] if values is Array and i >= 0 and i < values.size() else null
+
+
+static func _number(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(float(value))
+
+
+static func _mean(values: Array[float]) -> Variant:
+	if values.is_empty():
+		return null
+	var total := 0.0
+	for value in values:
+		total += value
+	return total / values.size()
+
+
+static func _mixed(values: Array[float]) -> bool:
+	for value in values:
+		if not is_equal_approx(value, values[0]):
+			return true
+	return false
+
+
+static func _format(value: float, unit: String) -> String:
+	return "%.2f" % value if unit.is_empty() else "%.1f%s" % [value, unit]
+
+
+static func _reading(lines: Array[String], title: String, value: Variant, unit: String, saturated := false) -> void:
+	if _number(value):
+		lines.append("%s  %s%s" % [title, _format(value, unit), " [SAT]" if saturated else ""])
+
+
+static func _series(lines: Array[String], title: String, values: Variant, unit: String) -> void:
+	if not values is Array or values.is_empty():
+		return
+	var text: PackedStringArray = []
+	for value: Variant in values:
+		if not _number(value):
+			return
+		text.append(_format(value, unit))
+	lines.append(title + "  " + " / ".join(text))

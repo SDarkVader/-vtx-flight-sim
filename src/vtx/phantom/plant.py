@@ -9,6 +9,7 @@ No pose, velocity or force is ever written to the vehicle except through these p
 """
 from __future__ import annotations
 import base64, gzip, hashlib, io, json, math, sys, zlib
+from functools import cached_property
 import xml.etree.ElementTree as ET
 import mujoco as mj
 import numpy as np
@@ -16,11 +17,12 @@ from ..aircraft import DT
 from .params import Params, ROOT, load_a10b_characteristics
 from .flight_revisions import REGISTRY_PATH, flight_revision
 from .ledger import PhantomLedger
-from .geometry import PODS, SIDE, FRONT, WING_SIDES, WING_SIGN, PINS
+from .geometry import PODS, SIDE, FRONT, WING_SIDES, WING_SIGN, PINS, cross3
 from .propulsion import DuctedFan
 from .energy_bus import EnergyBus
 from .surface_aero import SurfaceAero
 from .controls import FlightControl, default_command
+from .terrain_ray import GROUND_GROUP, TerrainRay
 
 AIRBORNE_DEBOUNCE_S = 0.25   # continuous no-support time before the plant counts itself airborne
 VEH = dict(contype='2', conaffinity='1', group='3')
@@ -28,6 +30,7 @@ WING_STATES = ('stowed', 'hatch_opening', 'sliding_out', 'pinning', 'locked', 'u
 CHECKPOINT_DERIVED_FIELDS = ('xpos', 'xquat', 'xmat', 'xipos', 'ximat', 'xanchor', 'xaxis', 'cdof', 'cdof_dot',
                              'geom_xpos', 'geom_xmat', 'site_xpos', 'site_xmat', 'subtree_com', 'cvel', 'actuator_force',
                              'actuator_velocity')
+PACKED_CHECKPOINT_FIELDS = ('geom_xpos', 'geom_xmat')
 
 
 def checkpoint_json(value):
@@ -102,12 +105,15 @@ def build_xml(L: PhantomLedger, world):
     d = ET.SubElement(x, 'default')
     ET.SubElement(d, 'geom', friction='.75 .005 .0001', condim='4', solref='.008 1', solimp='.98 .999 .001', density='0', margin='.001')
     asset = ET.SubElement(x, 'asset')
-    ET.SubElement(asset, 'hfield', name='terrain', nrow=str(world.n), ncol=str(world.n), size=f'{world.half} {world.half} 70 2')
+    terrain_scale = getattr(world, 'height_scale_m', 70)
+    ET.SubElement(asset, 'hfield', name='terrain', nrow=str(world.n), ncol=str(world.n), size=f'{world.half} {world.half} {terrain_scale} 2')
     pieces = P.geometry['hull']['convex_pieces']
     for i, pc in enumerate(pieces):
         ET.SubElement(asset, 'mesh', name=f'hull_{i}', vertex=f3(pc['vertices']))
     wb = ET.SubElement(x, 'worldbody')
     ET.SubElement(wb, 'geom', name='terrain', type='hfield', hfield='terrain', contype='1', conaffinity='2', group='0')
+    if hasattr(world, 'add_contact_geometry'):
+        world.add_contact_geometry(asset, wb)
     revision = flight_revision(P.requested_variant)
     if revision is None:
         # The current aircraft retains the later world-edge floor.
@@ -115,6 +121,10 @@ def build_xml(L: PhantomLedger, world):
     elif revision['boundary_floor'] == 'sandbox_only' and getattr(world, 'environment_key', None) == 'sandbox':
         ET.SubElement(wb, 'geom', name='sandbox_boundary_floor', type='plane', pos='0 0 -0.2', size='0 0 0.1', contype='1', conaffinity='2')
     for o in world.obstacles:
+        if o['kind']=='mesh':
+            from ..scenery_mesh import add_static_mesh
+            add_static_mesh(asset,wb,o,name=o['id'],contype='1',conaffinity='2',group='0')
+            continue
         a = dict(name=o['id'], type=o['kind'], pos=f3(o['center']), contype='1', conaffinity='2', group='0')
         a['size'] = f3(o['half']) if o['kind'] == 'box' else f3([o['half'][0], o['half'][2]])
         ET.SubElement(wb, 'geom', **a)
@@ -215,6 +225,9 @@ def build_xml(L: PhantomLedger, world):
     eq = ET.SubElement(x, 'equality')
     for s in WING_SIDES:
         ET.SubElement(eq, 'joint', name=f'lock_{s}', joint1=f'wing_{s}', polycoef='0 0 0 0 0', active='false', solref='.004 1')
+    if getattr(world,'moving_scenery',False):
+        from ..scenery_mesh import finish_scenery
+        finish_scenery(x,wb)
     return ET.tostring(x, encoding='unicode')
 
 
@@ -249,10 +262,16 @@ class PhantomAircraft:
         self.xml = build_xml(self.L, world)
         self.suspension = suspension_design(self.P, self.L, self.L.body_inertials())
         self.model = mj.MjModel.from_xml_string(self.xml)
-        self.model.hfield_data[:] = (world.heights / 70).ravel()
+        if hasattr(world, 'load_contact_geometry'):
+            world.load_contact_geometry(self.model)
+        else:
+            self.model.hfield_data[:] = (world.heights / self.model.hfield_size[0, 2]).ravel()
+        self.contact_step = getattr(world, 'contact_step', mj.mj_step)
         self.data = mj.MjData(self.model)
+        from ..scenery_mesh import native_scenery
+        self.scenery=native_scenery(self.model,self.data,world)
         m = self.model
-        self.bids = {m.body(i).name: i for i in range(m.nbody)}
+        self.bids = {m.body(i).name: i for i in range(m.nbody) if m.body_mocapid[i]<0}
         self.jid = {m.joint(i).name: i for i in range(m.njnt)}
         self.aid = {m.actuator(i).name: i for i in range(m.nu)}
         self.eqid = {m.eq(i).name: i for i in range(m.neq)}
@@ -279,6 +298,9 @@ class PhantomAircraft:
         self.targets = {}; self.wing_state = {s: 'stowed' for s in WING_SIDES}; self.wing_timer = {s: 0.0 for s in WING_SIDES}
         self.flap_interlock = None
         self.faults = []; self.events = []; self.flags = set(); self.crashed = False; self.max_alt = 0.0; self.max_impact_n = 0.0
+        self.max_gear_load_n = 0.0
+        self.max_nongear_impact_n = 0.0
+        self.contact_load_peaks_complete = True
         self.step_count = 0; self.last_mass_update = 0.0
         self.fan_omega_cmd = [0.0] * 4; self.fan_state = [{} for _ in PODS]; self.booster_state = [{}, {}]
         self.motor_torque = np.zeros(4); self.booster_torque = np.zeros(2); self.prop_scale = 1.0
@@ -361,6 +383,76 @@ class PhantomAircraft:
         self.data.qpos[3:7] = [1, 0, 0, 0]
         self.data.qvel[:] = 0
         mj.mj_forward(self.model, self.data)
+        self._set_spawn_reference()
+
+    def spawn_on_surface(self, x, y, z, heading_deg=0.0):
+        """Place the selected ground supports against the collision surface at the chosen yaw."""
+        d, m = self.data, self.model
+        heading = math.radians(heading_deg % 360.0)
+        forward_xy = np.array([math.cos(heading), math.sin(heading)])
+        d.qpos[:3] = [x, y, z]
+        mj.mju_axisAngle2Quat(d.qpos[3:7], np.array([0., 0., 1.]), heading)
+        d.qvel[:] = 0
+        mj.mj_forward(m, d)
+
+        road = self.start_configuration == 'road'
+        prefix = 'tyre' if road else 'foot'
+        supports = [self.gid[f'{prefix}_{pod}'] for pod in PODS]
+        down = np.array([0., 0., -1.])
+        origin_z = z + 3.0
+
+        def surface_z(xy):
+            hit = self.ray_height(np.array([*xy, origin_z]), down)
+            if hit is None:
+                raise ValueError('No collision surface under a ground support')
+            return origin_z - hit
+
+        xy = d.geom_xpos[supports, :2].copy()
+        heights = np.array([surface_z(point) for point in xy])
+        slope = np.linalg.lstsq(xy - xy.mean(axis=0), heights - heights.mean(), rcond=None)[0]
+        normal = np.array([-slope[0], -slope[1], 1.0])
+        normal /= np.linalg.norm(normal)
+        forward = np.array([*forward_xy, slope @ forward_xy])
+        forward /= np.linalg.norm(forward)
+        basis = np.column_stack((forward, np.cross(normal, forward), normal))
+        mj.mju_mat2Quat(d.qpos[3:7], basis.ravel())
+        mj.mj_forward(m, d)
+
+        # Check the actual support shapes across the fitted surface.
+        lifts = []
+        for geom in supports:
+            center = d.geom_xpos[geom]
+            radius, half_width = m.geom_size[geom, :2]
+            if road:
+                axis = d.geom_xmat[geom].reshape(3, 3)[:, 2]
+                radial = normal - (axis @ normal) * axis
+                radial_length = np.linalg.norm(radial)
+                if radial_length < 1e-9:
+                    raise ValueError('The tyre tread cannot face the surveyed support surface')
+                tread = center - radius * radial / radial_length
+                points = [tread + edge * half_width * axis for edge in (-1, 0, 1)]
+            else:
+                points = [center - radius * normal]
+            lifts.append(max(surface_z(point[:2]) - point[2] for point in points))
+        lift = max(lifts)
+        travel = []
+        for pod in PODS:
+            name = f'pod_{pod}_susp' if road else f'leg_{pod}_oleo'
+            joint = self.jid.get(name)
+            travel.append(float(np.ptp(m.jnt_range[joint])) if joint is not None else 0.)
+        if sum(lift - height <= stroke + 0.005 for height, stroke in zip(lifts, travel)) < 3:
+            raise ValueError('Fewer than three ground supports can reach the surface within suspension travel')
+        d.qpos[2] += lift + 0.005
+        mj.mj_forward(m, d)
+        for contact in d.contact:
+            if contact.dist >= 0.0:
+                continue
+            names = [m.geom(int(g)).name for g in (contact.geom1, contact.geom2)]
+            if any(name in self.gid and m.geom_group[self.gid[name]] == 3 for name in names):
+                raise ValueError('Ground placement overlaps collision geometry: ' + ' / '.join(names))
+        self._set_spawn_reference()
+
+    def _set_spawn_reference(self):
         self.spawn_z = float(self.data.qpos[2])
         rp = self.data.site_xpos[self.model.site('radar').id]
         h = self.ray_height(rp, np.array([0, 0, -1.0]))
@@ -399,19 +491,33 @@ class PhantomAircraft:
         b = self.bids['airframe']
         mass = float(m.body_subtreemass[b]); cg_w = d.subtree_com[b].copy()
         J = np.zeros((3, 3))
-        for i in range(1, m.nbody):
+        # The compiled world contains massless scenery bodies. Keep the sum
+        # in body order and include every body with mass or inertia.
+        has_mass = m.body_mass[1:] != 0
+        has_inertia = np.any(m.body_inertia[1:] != 0, axis=1)
+        identity = np.eye(3)
+        for i in np.flatnonzero(has_mass | has_inertia) + 1:
             R = d.ximat[i].reshape(3, 3); I = R @ np.diag(m.body_inertia[i]) @ R.T
             r = d.xipos[i] - cg_w
-            J += I + m.body_mass[i] * (r @ r * np.eye(3) - np.outer(r, r))
+            J += I + m.body_mass[i] * (r @ r * identity - np.outer(r, r))
         Rb = self.R()
         return dict(mass_kg=mass, cg_world_m=cg_w.tolist(), cg_body_m=(Rb.T @ (cg_w - d.xpos[b])).tolist(), inertia_body_kg_m2=(Rb.T @ J @ Rb).tolist())
 
     def pod_axis(self, k):
         return self.data.xmat[self.bids[f'pod_{k}']].reshape(3, 3) @ np.array([0, SIDE[k], 0])
 
+    @cached_property
+    def _terrain_ray(self):
+        return TerrainRay.build(self.model, self.data, self.gid['terrain'])
+
     def ray_height(self, p, direction):
-        gid = np.zeros(1, np.int32)
-        dist = mj.mj_ray(self.model, self.data, p, direction, np.array([1, 0, 0, 0, 0, 0], np.uint8), 1, -1, gid)
+        if getattr(self.world, 'environment_key', None) == 'vaderland-33' and TerrainRay.suitable(p, direction):
+            query = self._terrain_ray
+            if query is not None:
+                hit = query.hit(p, direction)
+                if hit is not None:
+                    return hit[0]
+        dist = mj.mj_ray(self.model, self.data, p, direction, GROUND_GROUP, True, -1, None)
         return None if dist < 0 else float(dist)
 
     # ------------------------------------------------------------ commands
@@ -535,7 +641,7 @@ class PhantomAircraft:
                           fan_vertical_n=float(sum(st.get('thrust_n', 0.0) * self.pod_axis(k)[2] for k, st in zip(PODS, self.fan_state))),
                           u_ground=float(cy * d.qvel[0] + sy * d.qvel[1]), v_ground_left=float(-sy * d.qvel[0] + cy * d.qvel[1]))
         joint_positions = {name: float(self.joint(name)[0]) for name in self.L.bodies if name in self.jid}
-        led = self.L.mass_properties(joint_positions, fuel_kg=list(self.fuel))
+        led = self.L.mass_properties(joint_positions, fuel_kg=list(self.fuel), include_inertia=False)
         fan_en = {k: abs(self.joint(f'pod_{k}')[0]) >= math.radians(P['pods.fan_enable_tilt_deg']) for k in PODS}
         avail = {k: self.fan.thrust_max * min(1.0, (self.bus.motor_power_limit(i) / P['pods.motor_power_peak_w']) ** (2 / 3)) for i, k in enumerate(PODS)}
         al = self.alloc = self.fcc.update(float(d.time), sensed, float(sum(self.model.body_mass)), led['cg_m'][0], g, fan_en, avail)
@@ -766,12 +872,14 @@ class PhantomAircraft:
     def point_velocity(self, b, p):
         v6 = np.zeros(6)
         mj.mj_objectVelocity(self.model, self.data, mj.mjtObj.mjOBJ_XBODY, b, v6, 0)
-        return v6[3:] + np.cross(v6[:3], p - self.data.xpos[b])
+        return v6[3:] + cross3(v6[:3], p - self.data.xpos[b])
 
     # ------------------------------------------------------------ contacts
-    def contact_samples(self):
+    def _contact_forces(self):
         d, m = self.data, self.model
-        samples = []; f6 = np.zeros(6)
+        if not d.ncon:
+            return
+        f6 = np.zeros(6)
         for i in range(d.ncon):
             con = d.contact[i]
             g1, g2 = con.geom1, con.geom2
@@ -780,10 +888,20 @@ class PhantomAircraft:
                 continue
             mj.mj_contactForce(m, d, i, f6)
             other = g2 if veh == g1 else g1
-            samples.append(dict(vehicle_geom=m.geom(veh).name, other_geom=m.geom(other).name,
-                                normal_force_n=float(abs(f6[0])),
-                                position_world_m=np.asarray(con.pos).tolist(), separation_m=float(con.dist)))
-        return samples
+            yield m.geom(veh).name, other, float(abs(f6[0])), con
+
+    def contact_samples(self):
+        return [dict(vehicle_geom=name, other_geom=self.model.geom(other).name,
+                     normal_force_n=force, position_world_m=contact.pos.tolist(),
+                     separation_m=float(contact.dist))
+                for name, other, force, contact in self._contact_forces()]
+
+    def _track_contact_load(self, force, gear):
+        self.max_impact_n = max(self.max_impact_n, force)
+        if gear:
+            self.max_gear_load_n = max(self.max_gear_load_n, force)
+        else:
+            self.max_nongear_impact_n = max(self.max_nongear_impact_n, force)
 
     def check_contacts(self):
         d = self.data
@@ -794,8 +912,9 @@ class PhantomAircraft:
         self._restored_contact_samples = None
         for sample in samples:
             fn = sample['normal_force_n']; name = sample['vehicle_geom']
-            self.max_impact_n = max(self.max_impact_n, fn)
-            if name.startswith(('foot_', 'tyre_')):
+            gear = name.startswith(('foot_', 'tyre_'))
+            self._track_contact_load(fn, gear)
+            if gear:
                 sup.add(name); sup_force += fn
             else:
                 if fn > hard:hard = fn;hard_contact = sample
@@ -824,7 +943,11 @@ class PhantomAircraft:
         if self.step_count % 4 == 0:
             self.control_update(4 * DT)
         self.apply_forces()
-        mj.mj_step(self.model, self.data)
+        if self.scenery:self.scenery.apply(self.data)
+        self.contact_step(self.model, self.data)
+        # Sample every solver step. Support and collision decisions keep their existing control cadence.
+        for name, _, force, _ in self._contact_forces():
+            self._track_contact_load(force, name.startswith(('foot_', 'tyre_')))
         self.step_count += 1
         if not np.all(np.isfinite(self.data.qpos)):
             raise FloatingPointError('Phantom physics produced non-finite state')
@@ -873,6 +996,8 @@ class PhantomAircraft:
                         f'ail_{s}': math.degrees(self.joint(f'aileron_{s}')[0]), f'canard_{s}': math.degrees(self.joint(f'canard_{s}')[0]), f'wingstate_{s}': self.wing_state[s]})
         F = self.aero_out['force_body']; M = self.aero_out['moment_body']
         row.update(aero_Fx=F[0], aero_Fy=F[1], aero_Fz=F[2], aero_Mx=M[0], aero_My=M[1], aero_Mz=M[2])
+        row.update(max_gear_load_n=self.max_gear_load_n, max_nongear_impact_n=self.max_nongear_impact_n,
+                   contact_load_peaks_complete=self.contact_load_peaks_complete)
         return row
 
     def write_step_row(self):
@@ -925,6 +1050,8 @@ class PhantomAircraft:
                               surfaces=self.aero_out['surfaces'], hinge_moments=self.aero_out['hinge_moments']),
                     energy=dict(b, totals=self.bus.energy), fcc=self.fcc.last, command=self.fcc.cmd, targets=self.targets,
                     fuel_kg=self.fuel.tolist(), contact=dict(support=getattr(self, 'support', []), max_contact_force_n=self.max_impact_n,
+                        max_gear_load_n=self.max_gear_load_n, max_nongear_impact_n=self.max_nongear_impact_n,
+                        contact_load_peaks_complete=self.contact_load_peaks_complete,
                         samples=(self.contact_samples() if getattr(self, '_restored_contact_samples', None) is None else self._restored_contact_samples)),
                     faults=self.faults, flags=sorted(self.flags), crashed=self.crashed,
                     mechanical_energy_j=float(d.energy[0] + d.energy[1]))
@@ -974,6 +1101,14 @@ class PhantomAircraft:
         spec = mj.mjtState.mjSTATE_INTEGRATION
         integration = np.empty(mj.mj_stateSize(m, spec))
         mj.mj_getState(m, d, integration, spec)
+        # Preserve each float exactly without converting the entire scenery to decimal JSON.
+        derived = {name: getattr(d, name) for name in CHECKPOINT_DERIVED_FIELDS}
+        for name in PACKED_CHECKPOINT_FIELDS:
+            values = derived[name]
+            if not np.isfinite(values).all():
+                raise ValueError('Non-finite checkpoint derived state: ' + name)
+            raw = values.astype('<f8', copy=False).tobytes()
+            derived[name] = {'float64le': base64.b64encode(raw).decode('ascii')}
         evolving = dict(wing_timer=self.wing_timer, nose_lift=self.nose_lift,
                         rng_state=self.rng.bit_generator.state, rudder=self.rudder, tvc=self.tvc,
                         fan_omega_cmd=self.fan_omega_cmd, fan_state=self.fan_state,
@@ -996,13 +1131,16 @@ class PhantomAircraft:
                     model_state=dict(body_mass=m.body_mass, body_inertia=m.body_inertia,
                                      qpos_spring=m.qpos_spring, jnt_range=m.jnt_range,
                                      dof_frictionloss=m.dof_frictionloss), evolving=evolving,
-                    derived_state={name:getattr(d,name) for name in CHECKPOINT_DERIVED_FIELDS},
+                    derived_state=derived,
                     contact_samples=(self.contact_samples() if getattr(self, '_restored_contact_samples', None) is None
                                      else self._restored_contact_samples),
                     qpos=d.qpos.tolist(), qvel=d.qvel.tolist(), act=d.act.tolist(), ctrl=d.ctrl.tolist(), qacc_warmstart=d.qacc_warmstart.tolist(), time=float(d.time),
                     eq_active=d.eq_active.tolist(), cmd=self.fcc.cmd, vs_int=self.fcc.vs_int, targets=self.targets, wing_state=self.wing_state, fuel=self.fuel.tolist(),
                     bus=self.bus.state(), flags=sorted(self.flags), faults=self.faults, events=self.events[-200:], crashed=self.crashed, max_alt=self.max_alt,
-                    max_impact_n=self.max_impact_n, step_count=self.step_count, airborne=self.airborne, spawn_z=getattr(self, 'spawn_z', 0.0),
+                    max_impact_n=self.max_impact_n, max_gear_load_n=self.max_gear_load_n,
+                    max_nongear_impact_n=self.max_nongear_impact_n,
+                    contact_load_peaks_complete=self.contact_load_peaks_complete,
+                    step_count=self.step_count, airborne=self.airborne, spawn_z=getattr(self, 'spawn_z', 0.0),
                     stab_te_up=self.stab_te_up, jet_spool=list(self.jet_spool)))
 
     def restore_state(self, s):
@@ -1021,6 +1159,14 @@ class PhantomAircraft:
         versions = dict(python='.'.join(map(str, sys.version_info[:3])), numpy=np.__version__, mujoco=mj.__version__)
         if s.get('dependency_versions') != versions:
             raise ValueError('Checkpoint Python, NumPy or MuJoCo version differs from this runtime')
+        gear_peak = s.get('max_gear_load_n', 0.0)
+        nongear_peak = s.get('max_nongear_impact_n', 0.0)
+        peaks_complete = s.get('contact_load_peaks_complete', False)
+        if (type(peaks_complete) is not bool or
+                any(type(peak) not in (float, int) or not math.isfinite(peak) or
+                    not 0.0 <= peak <= s['max_impact_n'] for peak in (gear_peak, nongear_peak)) or
+                (peaks_complete and max(gear_peak, nongear_peak) != s['max_impact_n'])):
+            raise ValueError('Invalid checkpoint Phantom contact load peaks')
         d = self.data; m = self.model
         spec = mj.mjtState.mjSTATE_INTEGRATION
         if s.get('integration_spec') != int(spec):
@@ -1038,17 +1184,31 @@ class PhantomAircraft:
         mj.mj_setConst(m, scratch)
         mj.mj_setState(m, d, integration, spec)
         warmstart = d.qacc_warmstart.copy()
+        if self.scenery:self.scenery.apply(d)
         mj.mj_forward(m, d)
         d.qacc_warmstart[:] = warmstart
         for name in CHECKPOINT_DERIVED_FIELDS:
-            arr = np.asarray(s['derived_state'][name], dtype=float)
             target = getattr(d, name)
+            stored = s['derived_state'][name]
+            if name in PACKED_CHECKPOINT_FIELDS and isinstance(stored, dict):
+                encoded = stored.get('float64le')
+                if not isinstance(encoded, str) or len(encoded) != 4 * ((target.nbytes + 2) // 3):
+                    raise ValueError('Invalid packed checkpoint derived state: ' + name)
+                raw = base64.b64decode(encoded, validate=True)
+                if len(raw) != target.nbytes:
+                    raise ValueError('Invalid packed checkpoint derived state: ' + name)
+                arr = np.frombuffer(raw, dtype='<f8').reshape(target.shape)
+            else:
+                arr = np.asarray(stored, dtype=float)
             if arr.shape != target.shape or not np.all(np.isfinite(arr)):
                 raise ValueError('Checkpoint derived state cannot be reconstructed: ' + name)
             target[:] = arr
         self.fcc.cmd = s['cmd']; self.fcc.vs_int = s['vs_int']; self.targets = s['targets']; self.wing_state = s['wing_state']
         self.fuel = np.array(s['fuel']); self.bus.restore(s['bus']); self.flags = set(s['flags']); self.faults = s['faults']; self.events = s['events']
         self.crashed = s['crashed']; self.max_alt = s['max_alt']; self.max_impact_n = s['max_impact_n']; self.step_count = s['step_count']
+        self.max_gear_load_n = gear_peak
+        self.max_nongear_impact_n = nongear_peak
+        self.contact_load_peaks_complete = peaks_complete
         self._restored_contact_samples = s['contact_samples'] if self.step_count % 4 == 0 else None
         self.airborne = s['airborne']; self.spawn_z = s['spawn_z']
         self.radar_ground_reference_m = radar_reference

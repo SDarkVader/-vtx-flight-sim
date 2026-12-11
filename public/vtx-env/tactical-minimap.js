@@ -5,6 +5,9 @@
 import { LAYOUT } from './layout.js';
 import {primaryRunwayCues} from './runway-layout.js?v=20261116-runway-1';
 import {drawHarbourMap, drawHarbourBoats} from './harbour-map.js?v=20261116-harbour-3';
+import {ALPINE_ACCESS,ALPINE_LIFTS,ALPINE_ROUTES,ALPINE_ZONES} from './vaderland/alpine-layout.js';
+import {meridianStreets} from './vaderland/meridian-streets.js';
+import {hasVaderland33Layout} from './vaderland/presentation-version.js';
 
 function evalCubicBezier(p0, p1, p2, p3, t) {
   const mt = 1 - t, mt2 = mt * mt, mt3 = mt2 * mt, t2 = t * t, t3 = t2 * t;
@@ -124,7 +127,7 @@ function drawAircraftMarker(ctx, canvas, proj, fix) {
 }
 
 export class TacticalMinimap {
-  constructor(canvas, { isLarge = false } = {}) {
+  constructor(canvas, { isLarge = false, redraw } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.isLarge = isLarge;
@@ -134,8 +137,8 @@ export class TacticalMinimap {
     this.center = [0, 100]; // centered to capture both runways and northern facilities
     this.airportCenter = [0, 100];
     this.tacticalMode = false; // false: airport, true: whole world
-    this.dragStart = null;
-    this.isDragging = false;
+    this.suppressPointerClick = false;
+    this.redraw = redraw ?? (() => { if (this.lastRender) this.render(...this.lastRender); });
     
     this.bindEvents();
   }
@@ -147,6 +150,7 @@ export class TacticalMinimap {
     
     // Double click to toggle tactical zoom
     c.addEventListener('dblclick', (e) => {
+      if (this.isNavigationClick(e)) return;
       this.tacticalMode = !this.tacticalMode;
       this.zoom = this.tacticalMode ? 1000 / (this.worldHalf * 2 * Math.max(1, c.width / c.height)) : this.airportZoom;
       this.center = this.tacticalMode ? [0, 0] : [...this.airportCenter];
@@ -154,36 +158,68 @@ export class TacticalMinimap {
       e.preventDefault();
     });
 
-    // Touch support: drag to pan
-    let touchDist = 0;
-    c.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) {
-        this.isDragging = true;
-        this.dragStart = [e.touches[0].clientX, e.touches[0].clientY, ...this.center];
-      } else if (e.touches.length === 2) {
-        touchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    const pointers = new Map();
+    const dragThreshold = 5;
+    let redrawPending = false;
+    const pinchDistance = () => {
+      const [first, second] = pointers.values();
+      return Math.hypot(second[0] - first[0], second[1] - first[1]);
+    };
+    const movePointer = e => {
+      const previous = pointers.get(e.pointerId);
+      if (!previous) return;
+      const point = [e.clientX, e.clientY];
+      const dx = point[0] - previous[0], dy = point[1] - previous[1];
+      if (!dx && !dy) return;
+      if (pointers.size > 1) {
+        const previousDistance = pointers.size === 2 ? pinchDistance() : 0;
+        pointers.set(e.pointerId, point);
+        if (previousDistance > 0) this.zoomBy(pinchDistance() / previousDistance);
+        return;
       }
-    }, { passive: true });
-
-    c.addEventListener('touchmove', (e) => {
-      if (e.touches.length === 1 && this.isDragging && this.dragStart) {
-        const dx = e.touches[0].clientX - this.dragStart[0];
-        const dy = e.touches[0].clientY - this.dragStart[1];
-        const span = 1000 / this.zoom;
-        const rect = c.getBoundingClientRect();
-        this.center[0] = this.dragStart[2] - (dx / rect.width) * span;
-        this.center[1] = this.dragStart[3] + (dy / rect.height) * span * c.height / c.width;
-        backgroundCache.delete(c);
-      } else if (e.touches.length === 2 && touchDist > 0) {
-        const newDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        const scale = newDist / touchDist;
-        this.zoomBy(scale);
-        touchDist = newDist;
-        backgroundCache.delete(c);
+      if (!this.suppressPointerClick && Math.hypot(dx, dy) < dragThreshold) return;
+      this.suppressPointerClick = true;
+      pointers.set(e.pointerId, point);
+      const rect = c.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const span = 1000 / this.zoom;
+      this.center[0] -= dx * span / rect.width;
+      this.center[1] += dy * span * c.height / (rect.height * c.width);
+      if (redrawPending) return;
+      redrawPending = true;
+      requestAnimationFrame(() => {
+        redrawPending = false;
+        this.redraw();
+      });
+    };
+    c.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      this.suppressPointerClick = pointers.size > 0;
+      pointers.set(e.pointerId, [e.clientX, e.clientY]);
+      if (e.isTrusted) c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener('pointermove', e => {
+      if (e.buttons & 1) movePointer(e);
+    });
+    c.addEventListener('pointerup', e => {
+      if (!pointers.has(e.pointerId)) return;
+      movePointer(e);
+      pointers.delete(e.pointerId);
+      // Pointer capture may deliver a click after a release outside the map.
+      const rect = c.getBoundingClientRect();
+      if (e.clientX < rect.left || e.clientX >= rect.right || e.clientY < rect.top || e.clientY >= rect.bottom) {
+        this.suppressPointerClick = true;
       }
-    }, { passive: true });
+    });
+    const cancelPointer = e => {
+      if (pointers.delete(e.pointerId)) this.suppressPointerClick = true;
+    };
+    c.addEventListener('pointercancel', cancelPointer);
+    c.addEventListener('lostpointercapture', cancelPointer);
+  }
 
-    c.addEventListener('touchend', () => { this.isDragging = false; }, { passive: true });
+  isNavigationClick(event) {
+    return this.suppressPointerClick && event.isTrusted === true;
   }
 
   zoomBy(factor,anchor=[this.canvas.width/2,this.canvas.height/2]){
@@ -193,7 +229,7 @@ export class TacticalMinimap {
     this.zoom=Math.max(limits.min,Math.min(limits.max,this.zoom*factor));
     const after=this.getProjection();this.center[0]+=point[0]-after.unpx(anchor[0]);this.center[1]+=point[1]-after.unpy(anchor[1]);
     backgroundCache.delete(this.canvas);
-    if(this.lastRender)this.render(...this.lastRender);
+    this.redraw();
   }
 
   getProjection(worldHalf = 500) {
@@ -265,6 +301,69 @@ export class TacticalMinimap {
       g.beginPath(); g.moveTo(0, py(y)); g.lineTo(w, py(y)); g.stroke();
     }
 
+    if(world?.vaderland){
+      const line=(points,width,color)=>{
+        if(!points.length)return;
+        g.strokeStyle=color;g.lineWidth=Math.max(.65,scaleM(width));g.beginPath();
+        points.forEach(([x,y],i)=>g[i?'lineTo':'moveTo'](px(x),py(y)));g.stroke();
+      };
+      for(const route of world.vaderland.air_trials??[]){
+        g.setLineDash([4,3]);
+        line(route.gates.map(gate=>gate.center),2,route.name==='Parallax Thread'?'#ffb771':'#8debfa');
+        g.setLineDash([]);
+      }
+      for(const stream of world.vaderland.streams||[])line(stream.points,stream.width_m,'#68b7cf');
+      for(const road of meridianStreets(world))line(road.points,road.width_m,
+        road.edge_color??({viaduct:'#edb770',express:'#b99acb',boulevard:'#b9a48b',lane:'#706e65',cycleway:'#a38471'}[road.kind]??'#868988'));
+      for(const o of world.obstacles){
+        if(o.role!=='architecture')continue;
+        const [x,y]=o.center,[a,b]=o.half;g.fillStyle='#a6a4a1';
+        g.fillRect(px(x-a),py(y+b),Math.max(.65,scaleM(a*2)),Math.max(.65,scaleM(b*2)));
+      }
+      const r=world.runway;line([[r.x0,r.yc],[r.x1,r.yc]],r.width+8,'#f4e2b7');
+      if(hasVaderland33Layout(world)){
+        line(ALPINE_ACCESS,12,'#e7bd7a');
+        for(const route of [...ALPINE_LIFTS,...ALPINE_ROUTES]){
+          if(route.kind!=='descent')g.setLineDash([3,3]);
+          line(route.points,12,route.color??'#c4d3e2');
+          g.setLineDash([]);
+        }
+        g.font='10px system-ui';g.textAlign='center';
+        for(const zone of ALPINE_ZONES){
+          const x=px(zone.point[0]),y=py(zone.point[1]);
+          g.fillStyle='#fff2d7';
+          g.beginPath();g.arc(x,y,2.4,0,Math.PI*2);g.fill();
+          if(['village','high-summit','cirque','east-launch','race-west'].includes(zone.id)){
+            const caption=zone.id==='high-summit'?zone.name:zone.area;
+            const labelY=y+(zone.id==='high-summit'?13:-7);
+            g.lineWidth=3;g.strokeStyle='#17252a';
+            g.strokeText(caption,x,labelY);g.fillText(caption,x,labelY);
+          }
+        }
+      }
+      if(world.id==='vaderland-33-playgrounds'){
+        const speedway=world.vaderland.cathedral_speedway;
+        for(const route of speedway?.routes??[]){
+          if(!route.startable||!route.points?.length)continue;
+          const points=route.closed?[...route.points,route.points[0]]:route.points;
+          line(points,route.width_m,route.color??'#d4af84');
+        }
+        const cirque=world.vaderland.cirque_stage;
+        if(cirque?.airborne_profile?.length){
+          g.setLineDash([3,3]);
+          line(cirque.airborne_profile,2,'#add5d8');
+          g.setLineDash([]);
+        }
+        const approach=cirque?.local_access?.dry_bench;
+        if(approach?.centreline?.length)line(approach.centreline,approach.width_m,'#e2c68e');
+      }
+      g.font='11px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#17252a';
+      for(const place of world.vaderland.places){
+        const x=px(place.point[0]),y=py(place.point[1])-7;g.strokeText(place.name,x,y);
+        g.fillStyle='#e8e3ca';g.fillText(place.name,x,y);
+      }
+      return layer;
+    }
     const isSandbox = world && (world.environment === 'sandbox' || world.id === 'stage1-valley');
     if (isSandbox) {
       // Stage 1 Valley Test Sandbox east-west runway (Runway 09/27: 1,900m x 42m) & cross apron

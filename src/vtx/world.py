@@ -1,9 +1,34 @@
 """Stage 1 only. Shared terrain data for renderer, contact and map validation."""
 from __future__ import annotations
 from dataclasses import asdict
+import hashlib
+import json
 import math
 import numpy as np
 from .mission_selection import MapPoint, SurfaceDecision
+
+
+def world_fingerprint(world):
+    """Hash the actual terrain and world definition, not just its version label."""
+    heights = np.ascontiguousarray(world.heights, dtype='<f8')
+    metadata = dict(
+        key=world.environment_key, id=world.id, version=world.version, seed=world.seed,
+        n=world.n, half=world.half, label=world.label, shape=list(heights.shape),
+        obstacles=world.obstacles, water=world.water, default_departure=world.default_departure,
+        default_destination=world.default_destination,
+    )
+    if hasattr(world, 'runway'):
+        metadata.update(runway=world.runway, approach_corridor=world.approach_corridor)
+    if hasattr(world, 'harbour'):
+        metadata['harbour'] = world.harbour
+    if hasattr(world, 'vaderland'):
+        metadata['vaderland'] = world.vaderland
+    raw = json.dumps(metadata, sort_keys=True, separators=(',', ':'), allow_nan=False).encode('utf-8')
+    digest = hashlib.sha256(b'vtx-world-v1\0')
+    digest.update(len(raw).to_bytes(8, 'big'))
+    digest.update(raw)
+    digest.update(heights.tobytes())
+    return digest.hexdigest()
 
 
 class TestWorld:
@@ -95,11 +120,13 @@ class TestWorld:
             if abs(x-w['x'])<w['half_x']+4 and abs(y-w['y'])<w['half_y']+4:
                 return SurfaceDecision(False,'Water: no flotation or submerged support model')
         z=self.surface_z(x,y)
-        foot_z=[self.surface_z(x+1.9*math.cos(a),y+1.9*math.sin(a)) for a in np.arange(6)*math.pi/3]
-        if max(foot_z)-min(foot_z)>.065:return SurfaceDecision(False,'Uneven six-foot support exceeds the provisional preflight limit')
-        for a in np.linspace(0,2*math.pi,25)[:-1]:
-            px,py=x+4.1*math.cos(a),y+4.1*math.sin(a)
-            if self.surface_z(px,py)>z+.15:return SurfaceDecision(False,'Aircraft swept footprint intersects a surface edge or obstacle')
+        fitted = purpose == 'phantom-departure'
+        if not fitted:
+            foot_z=[self.surface_z(x+1.9*math.cos(a),y+1.9*math.sin(a)) for a in np.arange(6)*math.pi/3]
+            if max(foot_z)-min(foot_z)>.065:return SurfaceDecision(False,'Uneven six-foot support exceeds the provisional preflight limit')
+            for a in np.linspace(0,2*math.pi,25)[:-1]:
+                px,py=x+4.1*math.cos(a),y+4.1*math.sin(a)
+                if self.surface_z(px,py)>z+.15:return SurfaceDecision(False,'Aircraft swept footprint intersects a surface edge or obstacle')
         for o in self.obstacles:
             ox,oy,oz=o['center'];hx,hy,hz=o['half']
             dx=max(abs(x-ox)-hx,0);dy=max(abs(y-oy)-hy,0)
@@ -110,6 +137,8 @@ class TestWorld:
             elif math.hypot(dx,dy)<5.5 and oz+hz>z+.2:
                 return SurfaceDecision(False,'Obstacle blocks rotor clearance or the immediate vertical approach column')
         # This verifies a local vertical approach column, not an obstacle-free route.
+        if fitted:
+            return SurfaceDecision(True, 'Approach clear; aircraft support is checked at placement', z)
         return SurfaceDecision(True,'Six-foot support, swept footprint and local vertical approach column are clear',z)
 
     def public(self):
@@ -180,13 +209,252 @@ def _historical_r6_valley(seed=41031):
     return R6HistoricalValley(seed=seed)
 
 
+def _vaderland(seed=41031):
+    from .vaderland import Vaderland
+    return Vaderland(seed)
+
+
+def _vaderland_city(seed=41031):
+    from .vaderland import VaderlandCity
+    return VaderlandCity(seed)
+
+
+def _vaderland_network(seed=41031):
+    from .vaderland import VaderlandNetwork
+    return VaderlandNetwork(seed)
+
+
+def _vaderland_review(seed=41031):
+    from .vaderland import VaderlandReview
+    return VaderlandReview(seed)
+
+
+def _meridian(seed=41031):
+    from .vaderland import Meridian
+    return Meridian(seed)
+
+
+def _twin_falls(seed=41031):
+    from .vaderland import TwinFalls
+    return TwinFalls(seed)
+
+
+def _lantern_gallery(seed=41031):
+    from .vaderland import LanternGallery
+    return LanternGallery(seed)
+
+
+def _lantern_sound(seed=41031):
+    from .vaderland import LanternSound
+    return LanternSound(seed)
+
+
+def _meridian_airfield(seed=41031):
+    from .vaderland import MeridianAirfield
+    return MeridianAirfield(seed)
+
+def _airport_landing(seed=41031):
+    from .vaderland import AirportLanding
+    return AirportLanding(seed)
+
+def _meridian_arrivals(seed=41031):
+    from .vaderland import MeridianArrivals
+    return MeridianArrivals(seed)
+
+
+def _meridian_operations(seed=41031):
+    from .vaderland import MeridianOperations
+    return MeridianOperations(seed)
+
+
+def _aviator_plaza(seed=41031):
+    from .vaderland import AviatorPlaza
+    return AviatorPlaza(seed)
+
+def _crest_plaza(seed=41031):
+    from .vaderland import CrestPlaza
+    return CrestPlaza(seed)
+
+def _night_velocity(seed=41031):
+    from .vaderland import NightVelocity
+    return NightVelocity(seed)
+
+def _market_quarter(seed=41031):
+    from .vaderland import MarketQuarter
+    return MarketQuarter(seed)
+
+def _meridian_lights(seed=41031):
+    from .vaderland import MeridianCityLights
+    return MeridianCityLights(seed)
+
+
+def _meridian_parallax(seed=41031):
+    from .meridian_parallax import MeridianParallax
+    return MeridianParallax(seed)
+
+
+def _parallax_court(seed=41031):
+    from .meridian_parallax import ParallaxCourt
+    return ParallaxCourt(seed)
+
+
+def _parallax_instrument_room(seed=41031):
+    from .meridian_parallax import ParallaxInstrumentRoom
+    return ParallaxInstrumentRoom(seed)
+
+
+def _cathedral(seed=41031):
+    from .cathedral import CathedralOfVelocity
+    return CathedralOfVelocity(seed)
+
+
+def _cathedral_approach(seed=41031):
+    from .cathedral import CathedralRaceApproach
+    return CathedralRaceApproach(seed)
+
+
+def _meridian_yard(seed=41031):
+    from .meridian_yard import MeridianHandlingYard
+    return MeridianHandlingYard(seed)
+
+
+def _cathedral_vertical_loops(seed=41031):
+    from .vertical_loops import CathedralVerticalLoops
+    return CathedralVerticalLoops(seed)
+
+
+def _cathedral_east(seed=41031):
+    from .cathedral_east import CathedralEastDistrict
+    return CathedralEastDistrict(seed)
+
+
+def _lantern_islet(seed=41031):
+    from .lantern_islet import LanternIsletDistrict
+    return LanternIsletDistrict(seed)
+
+
+def _meridian_air_trials(seed=41031):
+    from .meridian_air_trials import MeridianAirTrials
+    return MeridianAirTrials(seed)
+
+
+def _cathedral_grand_loop(seed=41031):
+    from .cathedral_grand_loop import CathedralGrandLoop
+    return CathedralGrandLoop(seed)
+
+
+def _crest_gardens(seed=41031):
+    from .crest_gardens import CrestGardensDistrict
+    return CrestGardensDistrict(seed)
+
+
+def _rooftop_quarter(seed=41031):
+    from .rooftop_quarter import RooftopQuarter
+    return RooftopQuarter(seed)
+
+
+def _proving_loop(seed=41031):
+    from .proving_loop import proving_loop_world
+    return proving_loop_world(seed)
+
+
+def _northwest_cirque(seed=41031):
+    from .cirque_stage import CirqueStage
+    return CirqueStage(seed)
+
+
+def _playgrounds(seed=41031):
+    from .playgrounds import playgrounds_world
+    return playgrounds_world(seed)
+
+
+def _cathedral_speedway(seed=41031):
+    from .cathedral_speedway import CathedralSpeedway
+    return CathedralSpeedway(seed)
+
+
+def _lantern_marina(seed=41031):
+    from .lantern_marina import LanternMarinaDistrict
+    return LanternMarinaDistrict(seed)
+
+
 ENVIRONMENTS = {
+    'vaderland-33-playgrounds': _playgrounds,
+    'vaderland-33-speedway': _cathedral_speedway,
+    'vaderland-33-nw-cirque-stage': _northwest_cirque,
+    'vaderland-33-proving-loop': _proving_loop,
+    'vaderland-33': _rooftop_quarter,
+    'vaderland-32': _lantern_marina,
+    'vaderland-31': _crest_gardens,
+    'vaderland-30': _cathedral_grand_loop,
+    'vaderland-29': _meridian_air_trials,
+    'vaderland-28': _lantern_islet,
+    'vaderland-27': _cathedral_east,
+    'vaderland-26': _cathedral_vertical_loops,
+    'vaderland-25': _meridian_yard,
+    'vaderland-24': _cathedral_approach,
+    'vaderland-22': _cathedral,
+    'vaderland-21': _parallax_instrument_room,
+    'vaderland-20': _parallax_court,
+    'vaderland-19': _meridian_parallax,
+    'vaderland-17': _meridian_lights,
+    'vaderland-16': _market_quarter,
+    'vaderland-15': _night_velocity,
+    'vaderland-14': _crest_plaza,
+    'vaderland-13': _aviator_plaza,
+    'vaderland-12': _meridian_operations,
+    'vaderland-11': _meridian_arrivals,
+    'vaderland-10': _airport_landing,
+    'vaderland-09': _meridian_airfield,
+    'vaderland-08': _lantern_sound,
+    'vaderland-07': _lantern_gallery,
+    'vaderland-06': _twin_falls,
+    'vaderland-05': _meridian,
+    'vaderland-04': _vaderland_review,
+    'vaderland-03': _vaderland_network,
+    'vaderland-02': _vaderland_city,
+    'vaderland-01': _vaderland,
     'airport': TestWorld,
     'sandbox': SandboxWorld,
     'r6-valley-20261103': _historical_r6_valley,
 }
 
 ENVIRONMENT_ALIASES = {
+    'vaderland-33-playgrounds': 'vaderland-33-playgrounds',
+    'vaderland-33-speedway': 'vaderland-33-speedway',
+    'vaderland-33-nw-cirque-stage': 'vaderland-33-nw-cirque-stage',
+    'vaderland-33-proving-loop': 'vaderland-33-proving-loop',
+    'vaderland-33': 'vaderland-33',
+    'vaderland-32': 'vaderland-32',
+    'vaderland-31': 'vaderland-31',
+    'vaderland-30': 'vaderland-30',
+    'vaderland-29': 'vaderland-29',
+    'vaderland-28': 'vaderland-28',
+    'vaderland-27': 'vaderland-27',
+    'vaderland-26': 'vaderland-26',
+    'vaderland-25': 'vaderland-25',
+    'vaderland-24': 'vaderland-24',
+    'vaderland-22': 'vaderland-22',
+    'vaderland-21': 'vaderland-21',
+    'vaderland-20': 'vaderland-20',
+    'vaderland-19': 'vaderland-19',
+    'vaderland-17': 'vaderland-17',
+    'vaderland-16': 'vaderland-16',
+    'vaderland-15': 'vaderland-15',
+    'vaderland-14': 'vaderland-14',
+    'vaderland-13': 'vaderland-13',
+    'vaderland-12': 'vaderland-12',
+    'vaderland-11': 'vaderland-11',
+    'vaderland-10': 'vaderland-10',
+    'vaderland-09': 'vaderland-09',
+    'vaderland-08': 'vaderland-08',
+    'vaderland-07': 'vaderland-07',
+    'vaderland-06': 'vaderland-06',
+    'vaderland-05': 'vaderland-05',
+    'vaderland-04': 'vaderland-04',
+    'vaderland-03': 'vaderland-03',
+    'vaderland-02': 'vaderland-02',
+    'vaderland-01': 'vaderland-01',
     'airport': 'airport',
     'main-airport': 'airport',
     'main_airport': 'airport',

@@ -82,7 +82,7 @@ def test_the_test_aircraft_file_is_optional_and_versioned(tmp_path):
         load_test_variants(tmp_path / 'v2.json')
 
 
-def test_a10d_is_offered_as_a_test_aircraft_and_never_as_the_main_a10c():
+def test_a10d_is_offered_explicitly_as_its_own_test_aircraft():
     assert 'phantom-a10d' in VARIANTS and is_phantom_variant('phantom-a10d') and Mission.airframe('phantom-a10d') == 'phantom-a10d'
     html = (ROOT / 'public/index.html').read_text(encoding='utf-8')
     airframe = re.search(r'<select id="airframe">(.*?)</select>', html, re.S).group(1)
@@ -93,7 +93,9 @@ def test_a10d_is_offered_as_a_test_aircraft_and_never_as_the_main_a10c():
     option = re.search(r'<option value="phantom-a10d">([^<]*)</option>', earlier)
     assert option and 'test aircraft' in option.group(1) and 'A10-C' in option.group(1)
     main = re.search(r'<select id="main-aircraft"[^>]*>(.*?)</select>', html, re.S).group(1)
-    assert 'phantom-a10d' not in main
+    main_option = re.search(r'<option value="phantom-a10d">([^<]*)</option>', main)
+    assert main_option and 'Phantom A10-D' in main_option.group(1) and 'test aircraft' in main_option.group(1)
+    assert 'phantom-a10c' not in main
     look = (ROOT / 'public/vtx-env/phantom-look.js').read_text(encoding='utf-8')
     assert f"'phantom-a10d': '{A10D}'" in look and f"'phantom-a10c': '{A10C}'" in look
 

@@ -1,6 +1,7 @@
 // Additive Main Airport harbour. Boat meshes follow the fleet's body poses;
 // no aircraft selection, flight command or independent motion is generated here.
 import * as THREE from 'three';
+import {buildLanternMarks} from './lantern-marks.js';
 import {harbourWorldPoint} from './harbour-map.js?v=20261116-harbour-3';
 
 const finiteArray = (values, length) => Array.isArray(values) && values.length === length && values.every(Number.isFinite);
@@ -154,6 +155,16 @@ export function applyBoatPoses(rig, poses, previous = null, fraction = 1) {
   return missing;
 }
 
+function displayedBoatPoses(rig) {
+  const poses = {};
+  for (const [name, node] of rig.bodies) {
+    if (!node.visible) continue;
+    const {w, x, y, z} = node.quaternion;
+    poses[name] = {position: node.position.toArray(), quaternion_wxyz: [w, x, y, z]};
+  }
+  return poses;
+}
+
 function disposeTree(root) {
   const geometries = new Set(), materials = new Set(), textures = new Set();
   root.traverse(node => {if (node.geometry) geometries.add(node.geometry); for (const material of [].concat(node.material || [])) {materials.add(material);for(const value of Object.values(material))if(value?.isTexture)textures.add(value);}});
@@ -167,6 +178,9 @@ export function buildHarbour(world, {fetchModel, onError = () => {}} = {}) {
   const water = new THREE.Mesh(harbourWaterGeometry(harbour), new THREE.MeshPhysicalMaterial({color: '#2f8296', roughness: .23,
     metalness: .08, side: THREE.DoubleSide}));
   water.name = 'harbour-water'; water.position.z = harbour.waterLevelM; water.receiveShadow = true; root.add(water);
+  let tide=null;
+  const updateTrialMarks=buildLanternMarks(root,world);
+  updateTrialMarks?.(null);
   const routes = new THREE.Group(); routes.name = 'harbour-routes'; root.add(routes);
   for (const [index, route] of (harbour.layout.routes || []).entries()) {
     const color = ['#efd48b', '#a4ddd2', '#b9b7ee'][index % 3];
@@ -225,14 +239,26 @@ export function buildHarbour(world, {fetchModel, onError = () => {}} = {}) {
   };
   return {
     root, water, routes, boats, berthNodes, structureNodes,
+    setWaterSurface(surface){
+      tide?.dispose();tide=surface;
+      if(latest)tide.update(latest);
+    },
     update(state, {snap = false, now = performance.now()} = {}) {
-      const advancing = latest?.available && latest.generation === state?.generation &&
-        Number.isFinite(latest.t_s) && state?.t_s > latest.t_s;
+      const continuing = !snap && latest?.available && latest.generation === state?.generation &&
+        Number.isFinite(latest.t_s);
+      const advancing = continuing && state?.t_s > latest.t_s;
+      const repeated = continuing && state?.t_s === latest.t_s;
       latest = state;
+      tide?.update(state);
+      updateTrialMarks?.(state);
+      if(tide && water.material.uniforms?.waterClock)
+        water.material.uniforms.waterClock.value=tide.time;
       if (Number.isFinite(state?.water_level_m)) {
         water.position.z = state.water_level_m; routes.position.z = state.water_level_m - harbour.waterLevelM;
         for (const mark of berthNodes.values()) mark.position.z = state.water_level_m + .14;
       }
+      const chartGrid = water.material.uniforms?.waterChartGrid?.value;
+      if (chartGrid) chartGrid.w = water.position.z;
       for (const spec of state?.structures || []) {
         if (!finiteArray(spec.center, 3) || !finiteArray(spec.half_extents, 3) || !Number.isFinite(spec.yaw_deg)) continue;
         const node = structureNodes.get(spec.id) || addBox(spec.id, spec.center.slice(0, 2), 1, 1, 0);
@@ -245,10 +271,17 @@ export function buildHarbour(world, {fetchModel, onError = () => {}} = {}) {
         if (!state.available) {if (rig) rig.root.visible = false; continue;}
         if (!rig || rig.identity !== identity) {if (rig) rig.root.visible = false; void load(boat);}
         else {
-          const interval = now - rig.receivedAt;
-          rig.previous = !snap && advancing && interval > 0 && interval < 300 ? rig.poses : null;
-          rig.poses = boat.body_poses; rig.receivedAt = now; rig.interval = interval;
-          rig.missingBodies = applyBoatPoses(rig, rig.poses, rig.previous, rig.previous ? 0 : 1);
+          // A paused restart can publish new body poses at the same clock time.
+          if (!repeated || JSON.stringify(boat.body_poses) !== JSON.stringify(rig.poses)) {
+            const gap = now - rig.receivedAt;
+            const smooth = advancing && gap > 0 && gap < 300;
+            // A packet can arrive before the last blend reaches its measured target.
+            rig.previous = smooth ? displayedBoatPoses(rig) : null;
+            rig.interval = smooth ? THREE.MathUtils.clamp(.7 * (rig.interval ?? gap) + .3 * gap, 40, 250) : null;
+            rig.poses = boat.body_poses;
+            rig.receivedAt = now;
+            rig.missingBodies = applyBoatPoses(rig, rig.poses, rig.previous, smooth ? 0 : 1);
+          }
           rig.root.visible = boatsVisible && state.available;
         }
       }
@@ -264,7 +297,7 @@ export function buildHarbour(world, {fetchModel, onError = () => {}} = {}) {
     },
     setBoatsVisible(visible) {boatsVisible = visible; for (const rig of boats.values()) rig.root.visible = visible && !!latest?.available;},
     setRoutesVisible(visible) {routes.visible = !!visible;},
-    dispose() {disposed = true; pending.clear(); disposeTree(root); boats.clear();},
+    dispose() {disposed = true; pending.clear(); tide?.dispose(); disposeTree(root); boats.clear();},
   };
 }
 
@@ -284,10 +317,22 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
     <div class="map-tools"><button type="button" data-harbour="activate">Initialize two Concept A boats</button><button type="button" data-harbour="lake">View harbour</button></div>
     <label class="control-label">Boat<select data-harbour="boat"><option value="">Choose a boat</option></select></label>
     <p data-harbour="telemetry" class="muted small">No boat selected.</p>
+    <section data-harbour="trial" hidden aria-label="Lantern Islet Trial">
+      <div class="section-label">Lantern Islet Trial</div>
+      <button type="button" data-harbour="stage-trial" title="Save the selected boat’s current state and move it to the trial staging water">Stage selected boat for trial</button>
+      <p data-harbour="trial-status" class="muted small" aria-live="polite"></p>
+    </section>
+    <section data-harbour="races" hidden aria-label="Lantern Race">
+      <div class="section-label">Lantern Race · Needle narrows</div>
+      <label class="control-label">Line<select data-harbour="race-line"></select></label>
+      <button type="button" data-harbour="stage-race" title="Save the selected boat’s current state and move it above the race start">Stage selected boat for the race</button>
+      <p data-harbour="race-status" class="muted small" aria-live="polite"></p>
+    </section>
     <div class="map-tools"><button type="button" data-harbour="focus">View selected boat</button><button type="button" data-harbour="cockpit">Cockpit camera</button></div>
     <label class="control-label">Berth<select data-harbour="berth"><option value="">Choose a berth</option></select></label>
     <div class="map-tools"><button type="button" data-harbour="dock">Dock at berth</button><button type="button" data-harbour="undock">Release mooring</button></div>
     <label class="control-label">Restart position · east, north (m)<input data-harbour="position" placeholder="Home berth"></label>
+    <label class="control-label">Hydro profile for restart<select data-harbour="profile"></select></label>
     <button type="button" data-harbour="restart">Restart selected boat</button>
     <div role="group" aria-label="Helm"><div class="section-label">Helm</div>
       <label class="range-label">Throttle <output data-value="throttle">0%</output><input data-command="throttle" aria-label="Boat throttle" type="range" min="0" max="1" step=".01" value="0"></label>
@@ -299,6 +344,13 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
         <label class="range-label">Elevator <output data-value="elevator_deg">0°</output><input data-command="elevator_deg" aria-label="Boat elevator angle" type="range" min="-20" max="20" step=".5" value="0"></label>
         <label class="range-label">Ailerons <output data-value="aileron_deg">0°</output><input data-command="aileron_deg" aria-label="Boat aileron angle" type="range" min="-25" max="25" step=".5" value="0"></label>
       </details>
+      <details data-harbour="ski-controls" open hidden><summary class="section-label">Hydro-skis &amp; ECU</summary>
+        <label class="range-label" data-channel-row="ski_incidence_deg">Ski collective <output data-value="ski_incidence_deg">0°</output><input data-command="ski_incidence_deg" aria-label="Boat ski collective incidence" type="range" min="-6" max="12" step=".25" value="0"></label>
+        <label class="range-label" data-channel-row="ski_differential_deg">Ski differential <output data-value="ski_differential_deg">0°</output><input data-command="ski_differential_deg" aria-label="Boat ski differential incidence" type="range" min="-4" max="4" step=".25" value="0"></label>
+        <label class="range-label" data-channel-row="aft_ski_incidence_deg" hidden>Aft trim ski <output data-value="aft_ski_incidence_deg">0°</output><input data-command="aft_ski_incidence_deg" aria-label="Boat aft trim ski incidence" type="range" min="-8" max="10" step=".25" value="0"></label>
+        <label class="range-label" data-channel-row="ecu_assist" hidden>Trim ECU assist <output data-value="ecu_assist">100%</output><input data-command="ecu_assist" aria-label="Boat trim ECU assist" type="range" min="0" max="1" step=".05" value="1"></label>
+      </details>
+      <p data-harbour="actuator-telemetry" class="muted small" hidden></p>
     </div>
     <label><input type="checkbox" data-harbour="routes" checked> Show marked boat routes</label>
     <div class="map-tools"><button type="button" data-harbour="save">Save harbour</button><button type="button" data-harbour="restore">Restore saved harbour</button></div>
@@ -306,8 +358,10 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
   host.append(panel);
   const el = name => panel.querySelector(`[data-harbour="${name}"]`), fields = [...panel.querySelectorAll('[data-command]')];
   let world = null, state = null, enabled = false, disposed = false, pendingActions = 0, pendingGets = 0;
+  const routePreferences = new Map();
   let revision = 0, worldEpoch = 0, lastSuccess = 0, status = '', helmTimer = null, helmBoat = null, helmPatch = {}, chain = Promise.resolve();
   const dirty = new Map();
+  let profileDraft = null;
   const selected = () => state?.boats?.find(boat => boat.id === state.selectedId);
   const ready = () => enabled && state?.available && !state.error && state?.initialized !== false && (state?.boats?.length || 0) > 0 && Date.now() - lastSuccess < 2000;
   const format = (key, value) => key.endsWith('_deg') ? `${value.toFixed(1)}°` : `${Math.round(value * 100)}%`;
@@ -339,13 +393,89 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
     el('lake').disabled = !world?.harbour;
     el('cut').disabled = !live || !boat;
     el('restart').disabled = !live || !boat;
+    const profileSelector = el('profile');
+    const canChooseProfile = boat?.variant === 'ricochet-concept-a' && !!state?.available_profiles?.length;
+    if (profileDraft && (boat?.id !== profileDraft.boatId || boat?.profile_id === profileDraft.id)) profileDraft = null;
+    setOptions(profileSelector, (state?.available_profiles || []).map(p => option(p.id || '', p.label)),
+      profileDraft ? profileDraft.id : boat?.profile_id);
+    profileSelector.disabled = !live || !canChooseProfile;
+    const trial=world.harbour.timeTrial;
+    el('trial').hidden=!trial;
+    el('stage-trial').disabled=!live || !boat || !trial;
+    if(trial){
+      const run=state?.lantern_trial?.runs?.[boat?.id];
+      const parts=[];
+      if(run?.foul)parts.push(run.foul);
+      if(run?.start==null)parts.push('Cross the first gate to start');
+      else parts.push(run.next===0?'Finish gate':'Next gate '+(run.next+1)+' of '+trial.gates.length);
+      if(run?.splits?.length)parts.push('Split '+run.splits.at(-1).toFixed(2)+' s');
+      if(run?.last!=null)parts.push('Last '+run.last.toFixed(2)+' s');
+      if(run?.best!=null)parts.push('Best '+run.best.toFixed(2)+' s');
+      const text=parts.join(' · ');
+      if(el('trial-status').textContent!==text) el('trial-status').textContent=text;
+    }
+    const races=world.harbour.races||[];
+    el('races').hidden=!races.length;
+    if(races.length){
+      const line=el('race-line');
+      if(line.options.length!==races.length)setOptions(line,races.map(r=>option(r.id,r.name.replace(/^Lantern Race · /,''))),line.value||races[0].id);
+      line.disabled=!live||!boat;el('stage-race').disabled=!live||!boat;
+      const runs=state?.lantern_races?.runs?.[boat?.id]||{},foul=state?.lantern_races?.fouls?.[boat?.id];
+      const running=races.find(r=>runs[r.name]?.start!=null),chosen=running||races.find(r=>r.id===line.value)||races[0],run=runs[chosen.name];
+      const parts=[];
+      if(foul)parts.push(foul);
+      if(!running)parts.push('Cross the start gate · the first line gate you take commits you to that line');
+      else parts.push(chosen.name.replace(/^Lantern Race · /,'')+' · '+(run.next===chosen.gates.length-1?'Finish gate':'Next gate '+run.next+' of '+(chosen.gates.length-2)));
+      if(run?.splits?.length)parts.push('Split '+run.splits.at(-1).toFixed(2)+' s');
+      if(run?.last!=null)parts.push('Last '+run.last.toFixed(2)+' s');
+      if(run?.best!=null)parts.push('Best '+run.best.toFixed(2)+' s');
+      const text=parts.join(' · ');
+      if(el('race-status').textContent!==text)el('race-status').textContent=text;
+    }
     el('save').disabled = !live;
     el('restore').disabled = !enabled || !state?.available || !state.saved || busy;
+    const skiChannels = ['ski_incidence_deg', 'ski_differential_deg', 'aft_ski_incidence_deg', 'ecu_assist'];
+    const limitsMap = boat?.surface_limits || {};
+    let hasSkiChannel = false;
+    for (const key of skiChannels) {
+      const supported = !!(boat && (key in (boat.command || {}) || key in limitsMap));
+      const row = panel.querySelector(`[data-channel-row="${key}"]`);
+      if (row) row.hidden = !supported;
+      if (supported) hasSkiChannel = true;
+    }
+    const skiBox = el('ski-controls');
+    if (skiBox) skiBox.hidden = !hasSkiChannel;
     for (const input of fields) {
       const key = input.dataset.command;
-      input.disabled = !ready() || !boat;
+      const supported = !skiChannels.includes(key) || !!(boat && (key in (boat.command || {}) || key in limitsMap));
+      const lim = limitsMap[key];
+      if (lim && Number.isFinite(lim.min) && Number.isFinite(lim.max)) {
+        input.min = String(lim.min);
+        input.max = String(lim.max);
+      }
+      input.disabled = !ready() || !boat || !supported;
       if (!dirty.has(key) && doc.activeElement !== input && Number.isFinite(boat?.command?.[key])) input.value = String(boat.command[key]);
       panel.querySelector(`[data-value="${key}"]`).textContent = format(key, Number(input.value));
+    }
+    const actTel = el('actuator-telemetry');
+    if (actTel) {
+      const cs = boat?.control_surfaces;
+      if (boat && cs) {
+        const parts = [];
+        if (boat.model_revision) parts.push(boat.model_revision);
+        if (cs.ecu?.mode) parts.push(`ECU ${cs.ecu.mode}`);
+        if (cs.rudder) parts.push(`Rud ${cs.rudder.achieved_deg?.toFixed?.(1) ?? '—'}°${cs.rudder.saturated ? ' [SAT]' : ''}`);
+        if (cs.elevator) parts.push(`Elev ${cs.elevator.achieved_deg?.toFixed?.(1) ?? '—'}°${cs.elevator.saturated ? ' [SAT]' : ''}`);
+        if (cs.aileron) parts.push(`Ail ${cs.aileron.achieved_deg?.toFixed?.(1) ?? '—'}°${cs.aileron.saturated ? ' [SAT]' : ''}`);
+        if (cs.skis) parts.push(`Skis P/S ${cs.skis.port_achieved_deg?.toFixed?.(1) ?? '—'}/${cs.skis.stbd_achieved_deg?.toFixed?.(1) ?? '—'}° (${Math.max(cs.skis.port_load_pct || 0, cs.skis.stbd_load_pct || 0).toFixed(0)}%${cs.skis.saturated ? ' SAT' : ''})`);
+        if (cs.aft_ski) parts.push(`Aft ${cs.aft_ski.achieved_deg?.toFixed?.(1) ?? '—'}°`);
+        if (boat.capsized || boat.flags?.includes?.('CAPSIZED')) parts.push('CAPSIZED');
+        actTel.hidden = parts.length === 0;
+        actTel.textContent = parts.join(' · ');
+      } else {
+        actTel.hidden = true;
+        actTel.textContent = '';
+      }
     }
     el('telemetry').textContent = boat ? `${boat.name || boat.id} · ${Number.isFinite(boat.speed_mps) ? boat.speed_mps.toFixed(2) + ' m/s' : 'speed unavailable'} · ${boat.dockedAt ? 'Moored at ' + (state.berths?.find(b => b.id === boat.dockedAt)?.name || boat.dockedAt) : 'Under way'}` : 'No boat selected.';
     el('status').textContent = !enabled ? 'Boat controls are unavailable in this view.' : state?.error ? 'Harbour stopped: ' + state.error : Date.now() - lastSuccess >= 2000 && state?.initialized ? 'Harbour data is stale. Controls unavailable.' : status || (state?.initialized ? 'Boat positions and moorings are retained when you switch boats.' : 'Initialize the two boats to use the harbour.');
@@ -393,7 +523,7 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
     });
   };
   for (const input of fields) input.addEventListener('input', () => {
-    const boat = selected(); if (!boat || !ready()) return;
+    const boat = selected(); if (input.disabled || !boat || !ready()) return;
     if (helmBoat && helmBoat !== boat.id) flushHelm();
     const key = input.dataset.command; helmBoat = boat.id; helmPatch[key] = Number(input.value); dirty.set(key, (dirty.get(key) || 0) + 1);
     panel.querySelector(`[data-value="${key}"]`).textContent = format(key, Number(input.value));
@@ -407,6 +537,12 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
   el('cut').addEventListener('click', () => {flushHelm(); void send({action: 'command', boatId: state.selectedId, command: {throttle: 0}});});
   el('save').addEventListener('click', () => {flushHelm(); void send({action: 'save'});});
   el('restore').addEventListener('click', () => {discardHelm(); void send({action: 'restore'});});
+  el('profile').addEventListener('change', () => {
+    const boat = selected();
+    if (!boat || el('profile').disabled) return;
+    const id = el('profile').value || null;
+    profileDraft = id === (boat.profile_id || null) ? null : {boatId: boat.id, id};
+  });
   el('restart').addEventListener('click', () => {
     const text = el('position').value.trim();
     const parts = text.split(',').map(v=>v.trim());
@@ -414,7 +550,34 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
       toast('Enter two harbour coordinates in metres or leave both blank for the home berth.'); return;
     }
     discardHelm();
-    void send({action:'restart', boatId:state.selectedId, position:text ? parts.map(Number) : null});
+    const profile = profileDraft?.boatId === state.selectedId ? {profile: profileDraft.id} : {};
+    profileDraft = null;
+    void send({action:'restart', boatId:state.selectedId, position:text ? parts.map(Number) : null, ...profile});
+  });
+  el('stage-trial').addEventListener('click', async () => {
+    const boat=selected();
+    if(!boat || !ready() || !world?.harbour.timeTrial)return;
+    discardHelm();
+    const epoch=worldEpoch;
+    try{
+      await send({action:'restart',boatId:boat.id,timeTrial:true},{throwOnError:true});
+      if(epoch!==worldEpoch)return;
+      const staged=selected();
+      if(staged?.id===boat.id)onFocus(staged.position,'boat',staged.id);
+    }catch{}
+  });
+  el('race-line').addEventListener('change', render);
+  el('stage-race').addEventListener('click', async () => {
+    const boat=selected(),raceId=el('race-line').value;
+    if(!boat || !ready() || !raceId)return;
+    discardHelm();
+    const epoch=worldEpoch;
+    try{
+      await send({action:'restart',boatId:boat.id,raceId},{throwOnError:true});
+      if(epoch!==worldEpoch)return;
+      const staged=selected();
+      if(staged?.id===boat.id)onFocus(staged.position,'boat',staged.id);
+    }catch{}
   });
   el('focus').addEventListener('click', () => {const boat = selected(); if (boat) onFocus(boat.position, 'boat', boat.id);});
   el('cockpit').addEventListener('click', () => {const boat = selected(); if (boat) onFocus(boat.position, 'boat-cockpit', boat.id);});
@@ -430,7 +593,7 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
   }, 100);
   return {
     panel, refresh, get state() {return enabled && Date.now() - lastSuccess < 2000 ? state : null;},
-    async chooseBoat(boatId, restoreFocus = false, current = () => true) {
+    async chooseBoat(boatId, restoreFocus = false, current = () => true, profile) {
       if (!enabled || !world?.harbour) throw Error('Select Main Airport to use the harbour.');
       await flushHelm();
       if (!ready()) await refresh();
@@ -440,13 +603,25 @@ export function createHarbourControls({host, api, toast = () => {}, onState = ()
       if (!state?.initialized) throw Error(status || 'Could not start the harbour.');
       if (!current()) throw Error('Vehicle selection changed.');
       if (!restoreFocus) await send({action: 'select', boatId}, {throwOnError: true});
+      if (profile && selected()?.profile_id !== profile) {
+        if (!current()) throw Error('Vehicle selection changed.');
+        await send({action:'set_profile', boatId, profile}, {throwOnError:true});
+      }
       const boat = selected();
-      if (!current() || !ready() || boat?.id !== boatId) throw Error(status || 'Could not select the boat.');
+      if (!current() || !ready() || boat?.id !== boatId || (profile && boat.profile_id !== profile)) {
+        throw Error(status || 'Could not select the boat and profile.');
+      }
       panel.open = true;
       onFocus(boat.position, 'boat-cockpit', boat.id);
       return boat;
     },
-    setWorld(next) {worldEpoch++; revision++; discardHelm(); world = next; state = null; status = ''; lastSuccess = 0; onRoutes(el('routes').checked); render(); if (enabled) void refresh();},
+    setWorld(next) {
+      const routes = el('routes');
+      if (world) routePreferences.set(world.environment, routes.checked);
+      routes.checked = routePreferences.get(next.environment) ?? !next.vaderland;
+      worldEpoch++; revision++; discardHelm(); profileDraft = null; world = next; state = null; status = ''; lastSuccess = 0;
+      onRoutes(routes.checked); render(); if (enabled) void refresh();
+    },
     setEnabled(next) {if (enabled === !!next) return; enabled = !!next; revision++; if (!enabled) {worldEpoch++; discardHelm(); onState(null);} else void refresh(); render();},
     dispose() {disposed = true; revision++; clearInterval(timer); clearTimeout(helmTimer); panel.remove();},
   };

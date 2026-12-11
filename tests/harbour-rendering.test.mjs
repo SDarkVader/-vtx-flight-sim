@@ -5,8 +5,13 @@ import {harbourWorldPoint, drawHarbourMap, drawHarbourBoats} from '../public/vtx
 // Use the exact repository Three build headlessly; production uses its import map.
 const threeUrl = new URL('../public/vendor/three.module.js', import.meta.url).href;
 const mapUrl = new URL('../public/vtx-env/harbour-map.js', import.meta.url).href;
+const lanternSource = (await readFile(new URL('../public/vtx-env/lantern-marks.js', import.meta.url), 'utf8'))
+  .replace("from 'three'", `from '${threeUrl}'`);
+const lanternUrl = 'data:text/javascript;base64,' + Buffer.from(lanternSource).toString('base64');
 const source = (await readFile(new URL('../public/vtx-env/harbour.js', import.meta.url), 'utf8'))
-  .replace("from 'three'", `from '${threeUrl}'`).replace(/from '\.\/harbour-map\.js(?:\?[^']*)?'/, `from '${mapUrl}'`);
+  .replace("from 'three'", `from '${threeUrl}'`)
+  .replace(/from '\.\/harbour-map\.js(?:\?[^']*)?'/, `from '${mapUrl}'`)
+  .replace("from './lantern-marks.js'", `from '${lanternUrl}'`);
 const {harbourWaterGeometry, harbourOverviewView, buildBoatRig, applyBoatPoses, buildHarbour} = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
 const THREE = await import(threeUrl);
 const harbour = {origin: [100, -200], waterLevelM: 7,
@@ -44,6 +49,11 @@ let resolve, errors = [];
 const layer = buildHarbour({harbour}, {fetchModel: () => new Promise(r => {resolve = r;}), onError: (id, error) => errors.push(error.message)});
 assert.equal(layer.boats.size, 0, 'planned fixture boats must never replace physical fleet state');
 assert.equal(layer.root.getObjectByName('harbour-route-route').geometry.attributes.position.getX(0), 110);
+const opticalDatum = new THREE.Vector4(0, 0, .05, harbour.waterLevelM);
+layer.water.material.uniforms = {waterChartGrid: {value: opticalDatum}};
+layer.update({available: true, water_level_m: 7.3});
+assert.equal(opticalDatum.w, layer.water.position.z, 'shore optics and displayed solver datum must move together');
+delete layer.water.material.uniforms;
 const boat = {id: 'actual', variant: 'ricochet-concept-a', configuration: {geometry_sha256: 'known'}, body_poses: {rudder: {position: [10, 20, 7], quaternion_wxyz: [1, 0, 0, 0]}}};
 layer.update({available: true, boats: [boat], occupancy: {berth: 'actual'}});
 resolve(payload); await new Promise(r => setTimeout(r, 0)); assert.equal(layer.boats.size, 1);
@@ -59,8 +69,16 @@ layer.update(sample(1, 10), {now: 1000});
 layer.update(sample(1.1, 12), {now: 1100});
 layer.animate(1150);
 assert.equal(rudder.position.x, 11, 'draw intermediate positions between measured boat snapshots');
+layer.update(sample(1.1, 12), {now: 1160});
+assert.equal(rudder.position.x, 11, 'a repeated clock sample preserves the transition');
+layer.update(sample(1.2, 14), {now: 1170});
+assert.equal(rudder.position.x, 11, 'an early packet retargets from the pose already on screen');
+layer.animate(1200);
+assert.ok(rudder.position.x > 11 && rudder.position.x < 14);
 layer.animate(1400);
-assert.equal(rudder.position.x, 12, 'never extrapolate beyond the last physical sample');
+assert.equal(rudder.position.x, 14, 'never extrapolate beyond the last physical sample');
+layer.update(sample(1.2, 9), {now: 1405});
+assert.equal(rudder.position.x, 9, 'a changed pose at a paused clock time snaps immediately');
 layer.update(sample(.5, 8), {now: 1410});
 assert.equal(rudder.position.x, 8, 'restoring an earlier simulation time must snap to the saved boat');
 layer.update(sample(2, 13), {now: 1460, snap: true});

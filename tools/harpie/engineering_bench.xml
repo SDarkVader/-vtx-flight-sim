@@ -1,0 +1,15 @@
+<!-- Calibration fixture for solver testing. Dimensions and loads here are synthetic. -->
+<mujoco model="vtx_engineering_tensile_bench">
+  <option timestep="0.0025" integrator="implicitfast" gravity="0 0 -9.80665"/>
+  <worldbody>
+    <geom name="catch_plane" type="plane" size="4 4 0.1" pos="0 0 -3"/>
+    <site name="frame_left" pos="0 -0.2 0.5" size="0.02"/>
+    <site name="frame_right" pos="0 0.2 0.5" size="0.02"/>
+    <body name="guided_test_mass" pos="0 0 -0.6">
+      <joint name="payload_travel" type="slide" axis="0 0 1"/>
+      <geom name="payload" type="box" size="0.12 0.25 0.1" mass="10"/>
+      <site name="payload_left" pos="0 -0.2 0" size="0.02"/>
+      <site name="payload_right" pos="0 0.2 0" size="0.02"/>
+    </body>
+  </worldbody>
+</mujoco>

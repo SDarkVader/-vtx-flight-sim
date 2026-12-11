@@ -30,20 +30,20 @@ The posters open the existing 720p videos without another encode. [Playback and 
 | --- | --- | --- |
 | ![Vaderland 33: approach over the lit Meridian skyline](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/meridian-night-v33.jpg) | ![Vaderland 33: white water, rocks and ramps between two islands](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/lantern-race-v33.jpg) | ![Vaderland 33: waterfall descending into the gorge at dusk](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/falls-gorge-v33.jpg) |
 
-*The hero is a retained Vaderland 32 manual flight. The gallery shows the Vaderland 33 test snapshot, not the default `main` checkout. Showcase cuts are edited; the vehicle motion and outcomes come from recorded runs.*
+*The hero is a retained Vaderland 32 manual flight. The gallery was captured in the pinned Vaderland 33 test snapshot. Showcase cuts are edited; the vehicle motion and outcomes come from recorded runs.*
 
 ## Where things stand
 
 | Build or workstream | What’s in it |
 | --- | --- |
-| **GitHub `main`** | The earlier Main Airport and harbour baseline. The local selector offers Phantom A10-C, Argon R6, Ricochet and experimental variants including A10-D. |
+| **GitHub `main`** | The Vaderland Road baseline includes the native Windows cockpit and the browser cockpit source. The native build opens in Vaderland Playgrounds and includes Phantom A10-D, Argon R6, Harpie and Ricochet. |
 | **Browser cockpit** | The production alias is deployed from a [separate V33 production commit](https://github.com/SDarkVader/-vtx-flight-sim/commit/760698508c7f00865553ac4d81eb1da6900d39c5), not from `main` or the V33 review snapshot below. A ready deployment is not live flight acceptance. |
 | **Vaderland 32** | [Reviewed environment snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/codex/vaderland-v32) and [field report](docs/VADERLAND_32_VERIFICATION.md). Includes a manual A10-D sortie, Shore Link drive and Islet Trial evidence. |
 | **Vaderland 33** | [Pinned test snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/3603f1927568ebcbc236c328a292f8fb3ce150e9): Meridian rooftops, the Brake Line air course, Lantern Race, Falls Gorge and alpine routes. [PR #70](https://github.com/SDarkVader/-vtx-flight-sim/pull/70) closed without merging to `main`. |
-| **Harpie** | [Separate experimental model](https://github.com/SDarkVader/-vtx-flight-sim/blob/Harpie/inputs/harpie_pinned_model.json), pinned independently of the main vehicle selector. |
-| **Windows, cockpit audio and creator tools** | Separate development work. See the [native cockpit branch](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125), [browser radio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125) and [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio). A model running in MuJoCo and a native Windows renderer are not the same milestone. The tiered vehicle creator is still a development goal. |
+| **Harpie** | The native Road cockpit includes Harpie. Its [experimental model](https://github.com/SDarkVader/-vtx-flight-sim/blob/Harpie/inputs/harpie_pinned_model.json) is pinned independently. |
+| **Windows, cockpit audio and creator tools** | See the [native Windows build and cockpit guide](native/README.md), [browser radio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125) and [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio). Console Studio opens inside the native Options page. The tiered vehicle creator is still a development goal. |
 
-MuJoCo runs the vehicle and contact physics. The browser draws the state and provides cockpit, chase and map views. Flight Records keeps the good landings and the bad ones. [Frame-pacing PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67) reports roughly 60 FPS in three short offline replay views; that is not a sustained real-time flight result. The project started with flying-car concept art and grew into the Argon, Phantom and Ricochet. The [development timeline](docs/VADERLAND_DEVELOPMENT_LOG.md) ties together vehicle revisions, world builds, live control, Windows clients, sound and the evidence behind them.
+MuJoCo runs the vehicle and contact physics. The native Windows and browser clients draw the state and provide cockpit, chase and map views. Flight Records keeps the good landings and the bad ones. [Frame-pacing PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67) reports roughly 60 FPS in three short offline replay views; that is not a sustained real-time flight result. The project started with flying-car concept art and grew into the Argon, Phantom and Ricochet. The [development timeline](docs/VADERLAND_DEVELOPMENT_LOG.md) ties together vehicle revisions, world builds, live control, Windows clients, sound and the evidence behind them.
 
 ## How the pieces fit
 
@@ -57,6 +57,12 @@ MuJoCo runs the vehicle and contact physics. The browser draws the state and pro
 The [vehicle test checklist](docs/MAIN_VEHICLE_TESTING.md) covers the Phantom, Argon and both Ricochet berths. The [pilot contract](docs/LIVE_FLY_BY_WIRE_PILOT_CONTRACT.md) sets out what counts as a live pilot run.
 
 ## Run VTX locally
+
+### Native Windows
+
+Use the [native Windows build and cockpit guide](native/README.md). The approved Windows review build came from [`3e44a23`](https://github.com/SDarkVader/-vtx-flight-sim/commit/3e44a2376d721df2f6d015b746ad60df6d856325). The installer uses a versioned application directory and a separate flight-data profile.
+
+### Browser cockpit
 
 For an authorized Windows test, use Python 3.11 and a browser with WebGL 2. Run these commands from the repository root in PowerShell.
 

@@ -11,7 +11,10 @@ run and schema checks, and is reported as applied only after the plant's telemet
 
 Standard library only, so it can ship inside a packaged Windows build."""
 from __future__ import annotations
+import argparse
 import json, os, sys, time, uuid
+from pathlib import Path
+import re
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
@@ -159,6 +162,23 @@ def handle(msg):
 
 
 def main():
+    global URL, TOKEN
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--native-session', type=Path, metavar='DIRECTORY',
+                        help='Connect to the specified running native game session')
+    args = parser.parse_args()
+    if args.native_session is not None:
+        try:
+            if (args.native_session / 'stop-server.flag').exists():
+                raise ValueError('Closed session')
+            ready = json.loads((args.native_session / 'ready.json').read_bytes())
+            port, token = ready['port'], ready['token']
+            if (type(port) is not int or not 1 <= port <= 65535
+                    or not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{32,128}', token)):
+                raise ValueError('Invalid native session')
+        except (OSError, KeyError, TypeError, ValueError):
+            parser.error('The specified native game session is closed or has no valid readiness record.')
+        URL, TOKEN = f'http://127.0.0.1:{port}', token
     for line in sys.stdin:
         line = line.strip()
         if not line:

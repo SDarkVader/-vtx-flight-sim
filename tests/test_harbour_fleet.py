@@ -1,11 +1,165 @@
 """Real marine plants in a small isolated world; never a live Laboratory."""
 
 from copy import deepcopy
+import gzip
+import hashlib
 import json
+import time
 from types import SimpleNamespace
+import mujoco
 import numpy as np
 import pytest
 from vtx.harbour_fleet import HarbourFleet, DT
+
+
+@pytest.mark.parametrize("persistent", [False, True])
+def test_harbour_checkpoint_retry_preserves_atomic_replacement(tmp_path, monkeypatch, persistent):
+    from vtx import harbour_session
+
+    checkpoint = tmp_path / "current.json.gz"
+    checkpoint.write_bytes(b"old checkpoint")
+    real_replace = harbour_session.os.replace
+    attempts = []
+
+    def contested_replace(source, target):
+        assert target.read_bytes() == b"old checkpoint"
+        attempts.append(source)
+        if persistent or len(attempts) <= 2:
+            error = PermissionError("file is open elsewhere")
+            error.winerror = 5
+            raise error
+        real_replace(source, target)
+
+    monkeypatch.setattr(harbour_session.os, "replace", contested_replace)
+    monkeypatch.setattr(harbour_session.time, "sleep", lambda _: None)
+    if persistent:
+        with pytest.raises(PermissionError):
+            harbour_session._publish(checkpoint, b"new checkpoint")
+        assert checkpoint.read_bytes() == b"old checkpoint"
+        assert len(attempts) == 5
+    else:
+        harbour_session._publish(checkpoint, b"new checkpoint")
+        assert checkpoint.read_bytes() == b"new checkpoint"
+        assert len(attempts) == 3
+    assert list(tmp_path.iterdir()) == [checkpoint]
+
+
+@pytest.mark.parametrize("pin", [
+    "PREVIOUS_FLEET_DEPENDENCIES", "SINGLE_PASS_FLEET_DEPENDENCIES",
+    "ARRAY_CAPTURE_FLEET_DEPENDENCIES", "SAMPLE_REUSE_FLEET_DEPENDENCIES",
+    "SHARED_WATER_FLEET_DEPENDENCIES",
+])
+def test_worker_restores_only_the_known_equivalent_checkpoint(monkeypatch, pin):
+    from vtx import harbour_fleet, harbour_session
+
+    world = harbour_world()
+    fleet = HarbourFleet(world)
+    state = fleet.serialize()
+    state["dependencies_sha256"] = previous = getattr(harbour_session, pin)
+    # Reflective walls change water dynamics. The old dependency group remains
+    # interchangeable only on its original, force-equivalent runtime.
+    with pytest.raises(ValueError, match="physics/assets differ"):
+        harbour_session._restore_worker_fleet(world, state)
+
+    capsize_runtime = harbour_session.CAPSIZE_FLEET_DEPENDENCIES
+    monkeypatch.setattr(harbour_fleet, "dependency_fingerprint", lambda: capsize_runtime)
+    restored = harbour_session._restore_worker_fleet(world, state)
+    assert state["dependencies_sha256"] == previous
+    assert restored.dependencies_sha256 == capsize_runtime
+    np.testing.assert_array_equal(restored._integration_state(), fleet._integration_state())
+
+
+def test_capsize_latches_in_solver_state_and_harbour_report():
+    fleet = HarbourFleet(harbour_world())
+    boat_id = next(iter(fleet.crafts))
+    boat = fleet.crafts[boat_id]
+    free_position = next(shared for native, shared, width, *_ in fleet.mappings[boat_id]["joints"]
+                         if native == 0 and width == 7)
+    orientation = fleet.data.qpos[free_position + 3:free_position + 7]
+    assert not boat.capsized
+    orientation[:] = [0.0, 1.0, 0.0, 0.0]
+    mujoco.mj_forward(fleet.model, fleet.data)
+    fleet.step()
+    assert boat.capsized
+    assert not boat.crashed
+    assert boat.physical_snapshot()["capsized"]
+    assert next(b for b in fleet.public()["boats"] if b["id"] == boat_id)["capsized"]
+
+    orientation[:] = [1.0, 0.0, 0.0, 0.0]
+    mujoco.mj_forward(fleet.model, fleet.data)
+    fleet.step()
+    restored = HarbourFleet.restore(harbour_world(), fleet.serialize())
+    assert restored.crafts[boat_id].capsized
+    assert "CAPSIZED" in restored.crafts[boat_id].flags
+    events = [event for event in restored.events if event["event"] == "capsize"]
+    assert len(events) == 1
+    assert events[0]["craft_id"] == boat_id and events[0]["body_up_z"] < 0.0
+
+
+def test_worker_journal_runs_without_polling_and_preserves_previous_segment(tmp_path):
+    from vtx.harbour_session import HarbourSession
+    from vtx.world import make_world
+
+    world = make_world("airport")
+    session = HarbourSession(tmp_path)
+    directory = session.directory / "harbour-journal"
+    try:
+        session.act(world, "activate", {})
+        original, = directory.glob("*.jsonl")
+        session.set_rate(4.0)
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            contents = original.read_bytes()
+            prefix = contents[:contents.rfind(b"\n") + 1]
+            rows = [json.loads(line) for line in prefix.splitlines()]
+            if any(row["kind"] == "sample" and row["step"] >= 100 for row in rows):
+                break
+            time.sleep(0.02)
+        else:
+            pytest.fail("No scheduled journal sample appeared without a status call")
+        session.set_rate(0.0)
+        session.act(world, "save", {})
+        restored_hash = hashlib.sha256(session.saved.read_bytes()).hexdigest()
+        session.act(world, "restore", {})
+        restored, = set(directory.glob("*.jsonl")) - {original}
+        assert original.read_bytes().startswith(prefix)
+        assert json.loads(original.read_bytes().splitlines()[-1])["kind"] == "end"
+        start = json.loads(restored.read_bytes().splitlines()[0])
+        assert start["restored_from_sha256"] == restored_hash
+        assert start["world_sha256"] == rows[0]["world_sha256"]
+        assert start["dependencies_sha256"] == rows[0]["dependencies_sha256"]
+        assert start["mujoco_version"] == mujoco.__version__
+        assert [row["sequence"] for row in rows] == list(range(len(rows)))
+        assert all(row["run_id"] == rows[0]["run_id"] for row in rows)
+        assert rows[-1]["boats"][0]["configuration"]["geometry_sha256"]
+    finally:
+        session.close()
+
+
+def test_checkpoint_codec_preserves_original_water_values_and_accepts_legacy_json():
+    from vtx import harbour_session
+
+    fleet = HarbourFleet(harbour_world())
+    original = fleet.serialize()
+    legacy = gzip.compress(json.dumps(original, allow_nan=False).encode())
+    packed = harbour_session._encode(fleet)
+    arrays = fleet.serialize(validate_json=False, water_arrays=True)["water"]["native"]["shallow"]
+    assert harbour_session._decode(legacy) == original
+    decoded = harbour_session._decode(packed)
+    assert decoded == original
+    restored = HarbourFleet.restore(harbour_world(), decoded)
+    for key in harbour_session.WATER_ARRAY_KEYS:
+        assert not np.shares_memory(arrays[key], getattr(fleet.water.shallow, key))
+        np.testing.assert_array_equal(arrays[key], original["water"]["native"]["shallow"][key])
+        np.testing.assert_array_equal(
+            getattr(restored.water.shallow, key).view(np.uint64),
+            getattr(fleet.water.shallow, key).view(np.uint64),
+        )
+
+    damaged = json.loads(gzip.decompress(packed))
+    damaged["water"]["native"]["shallow"]["h"] = "AAAA"
+    with pytest.raises(ValueError, match="water array length"):
+        harbour_session._decode(gzip.compress(json.dumps(damaged).encode()))
 
 
 def harbour_world():
@@ -357,17 +511,13 @@ def test_airport_crop_keeps_global_lattice_and_offset_sample_impulses_exact():
 
 
 @pytest.mark.parametrize("wave_mode", ["still", "regular", "irregular"])
-def test_shared_query_cache_is_exact_for_overlapping_wakes_shores_and_new_steps(
+def test_shared_query_is_exact_for_overlapping_wakes_shores_and_new_steps(
     wave_mode,
 ):
     from vtx.harbour_water import HarbourWorld, HarbourWater
-    from vtx.water.shallow_water import HybridWaterField
     from vtx.water.datum import WaterEnvironmentConfig
 
-    class UncachedWater(HarbourWater):
-        def _base_components(self, x, y, z, t, eta_only):
-            return HybridWaterField._base_components(self, x, y, z, t, eta_only)
-
+    class AllWakesWater(HarbourWater):
         @staticmethod
         def _zero_wake_contribution(wake, x, y):
             return False
@@ -381,7 +531,7 @@ def test_shared_query_cache_is_exact_for_overlapping_wakes_shores_and_new_steps(
         water_level_m=7.0, wave_mode=wave_mode, wave_height_m=0.25, wind_speed_mps=1.0
     )
     cached = HarbourWater(world, config)
-    reference = UncachedWater(world, config)
+    reference = AllWakesWater(world, config)
     x = np.array([-100.01, -99.99, -35.0, 0.0, 30.0, 99.99, 100.01, 115.0])
     y = np.array([0.0, -45.0, 20.0, 0.0, -10.0, 35.0, 0.0, 0.0])
     for separation in (30.0, 500.0):
@@ -418,12 +568,11 @@ def test_shared_query_cache_is_exact_for_overlapping_wakes_shores_and_new_steps(
                         getattr(actual, field).tobytes()
                         == getattr(expected, field).tobytes()
                     ), field
-                assert cached._query_base_cache is None
             cached.step(DT)
             reference.step(DT)
 
 
-def test_water_query_cache_clears_after_interruption(monkeypatch):
+def test_interrupted_water_query_leaves_wake_untouched(monkeypatch):
     from vtx.harbour_water import HarbourWorld, HarbourWater
     from vtx.water.datum import WaterEnvironmentConfig
 
@@ -431,6 +580,7 @@ def test_water_query_cache_clears_after_interruption(monkeypatch):
         HarbourWorld(harbour_world()), WaterEnvironmentConfig(water_level_m=7.0)
     )
     original = water.open_water.evaluate
+    wake = deepcopy(water._vessel_wake)
 
     def interrupted(*args, **kwargs):
         raise RuntimeError("injected query interruption")
@@ -438,7 +588,7 @@ def test_water_query_cache_clears_after_interruption(monkeypatch):
     monkeypatch.setattr(water.open_water, "evaluate", interrupted)
     with pytest.raises(RuntimeError, match="query interruption"):
         water.evaluate(-50.0, 50.0)
-    assert water._query_base_cache is None
+    assert water._vessel_wake == wake
     monkeypatch.setattr(water.open_water, "evaluate", original)
     assert float(water.evaluate(-50.0, 50.0).wet_fraction) > 0
 
@@ -494,3 +644,48 @@ def test_calm_turn_has_bounded_roll_after_docking_release_and_native_restore():
     assert peak_roll < 0.1  # The delayed force interpolation grew past5deg here.
     assert peak_wrench < 3e4
     assert not any(c.crashed for c in fleet.crafts.values())
+
+
+def test_optional_lantern_clock_restores_order_and_leaves_base_fleets_unchanged():
+    from vtx.harbour_trial import LanternTrialFleet, fleet_type
+
+    world = harbour_world()
+    assert fleet_type(world) is HarbourFleet
+    course = {
+        'id': 'test-water-event', 'name': 'Test Water Event',
+        'gates': [
+            {'center': [x, -18., 7.], 'normal': [1., 0.],
+             'width_m': 16., 'marks': [f'gate-{i}-a', f'gate-{i}-b']}
+            for i, x in enumerate((0., 30., 60.))
+        ],
+    }
+    world.harbour['timeTrial'] = course
+    for gate in course['gates']:
+        x, y, _ = gate['center']
+        for side, key in zip((-10., 10.), gate['marks']):
+            world.obstacles.append(
+                dict(id=key, kind='cylinder', center=[x, y+side, 7.],
+                     half=[.6, .6, 4.], role='race-mark', landable=False)
+            )
+    fleet = fleet_type(world)(world)
+    assert isinstance(fleet, LanternTrialFleet)
+    boat_id = 'ricochet-marina'
+    fleet.release(boat_id)
+    for _ in range(32):
+        fleet.step()
+    clock = fleet.race_clocks[boat_id]
+    for t, x in ((.05, 3.), (.10, -3.), (.15, 3.), (.20, 60.), (.25, 23.), (.30, 34.)):
+        clock.sample(t, (x, -18., 7.))
+    run = clock.runs[course['name']]
+    assert run['laps'] == 0 and run['next'] == 2
+
+    restored = LanternTrialFleet.restore(world, json.loads(json.dumps(fleet.serialize())))
+    assert restored.public()['lantern_trial'] == fleet.public()['lantern_trial']
+    persisted = restored.race_clocks[boat_id]
+    for t, x in ((.35, 57.), (.40, 64.), (.45, -5.), (.50, 4.)):
+        persisted.sample(t, (x, -18., 7.))
+    run = persisted.runs[course['name']]
+    assert run['laps'] == 1 and run['last'] == run['best']
+    restored.reset_trial(boat_id, 'Course marker contact')
+    assert run['start'] is None and run['next'] == 0 and run['laps'] == 1
+    assert restored.public()['lantern_trial']['runs'][boat_id]['foul'] == 'Course marker contact'

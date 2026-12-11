@@ -337,7 +337,7 @@ class GTAOPass extends Pass {
 
 	render( renderer, writeBuffer, readBuffer /*, deltaTime, maskActive */ ) {
 
-		// render normals and depth (honor only meshes, points and lines do not contribute to AO)
+		// Render normals and depth without points, lines or marked optical effects.
 
 		if ( this._renderGBuffer ) {
 
@@ -513,7 +513,7 @@ class GTAOPass extends Pass {
 
 			cache.set( object, object.visible );
 
-			if ( object.isPoints || object.isLine ) object.visible = false;
+			if ( object.isPoints || object.isLine || object.userData.skipAmbientOcclusion ) object.visible = false;
 
 		} );
 

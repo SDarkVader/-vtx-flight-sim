@@ -1,7 +1,27 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "ba1c9c48b237c4c7aaef90378bc8050676dc810cd359c978f1a714725e533127",
+  "integrated_runtime_sha256": "117168863cd5dd8c0ab3f063ffed828ded43bd03bb744ac468acdf8c2cdc8457",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "6798d7c64842fa29ddbc71667587c6fa2851f1217ab0d5dffa727b5b51717748",
+      "commit": "8ae1eb2a1c763aca2e5f291e2a8b0749940ece56",
+      "superseded": "2026-11-29",
+      "reason": "The Road recovery fix restores published continuations, and offers an explicit new run that retains blocked records.",
+      "previous_model": "The 26 November Road build retains its checkpoint identity and still restores its matching records."
+    },
+    {
+      "sha256": "46ae810bbc6f187b957fd2b306b34f97da284569c6d6ae571cae011344499463",
+      "commit": "796fd9b93c781a8a64508d81c536cd940ea0d822",
+      "superseded": "2026-11-26",
+      "reason": "The local All Models game adds an isolated Harpie session and single-world vehicle selection to the Road cockpit. Stock aircraft, Ricochet solver, and Playgrounds world source remain byte-identical.",
+      "previous_model": "The original Road package retains its runtime identity and can continue to read its own checkpoints."
+    },
+    {
+      "sha256": "d5504104b0e763bff51f6bed29f1251ffd2fdfa1c1006c332685e3c0821d4c76",
+      "commit": "a39383e54664e956d8db3418b44a4b37cb960f3e",
+      "superseded": "2026-11-26",
+      "reason": "The original desktop game package uses the clean checkout's declared line endings. Five Python files differed from the previous portable package in line endings only. No Python statement, aircraft definition, or world snapshot changed. The earlier portable package retains its own runtime pin and records."
+    },
     {
       "sha256": "e861234423ec2110e63f9e27779743fe58baeeb7c3553d88618713e6c150abb7",
       "commit": "ac9f1e72b5a5fc9830dd13554885bc48537400a1",
@@ -33,6 +53,94 @@
       "commit": "bca9a77f0a70ebb433321d47924eb47cf10ee3e0",
       "superseded": "2026-11-18",
       "reason": "The Vercel preview now verifies the same public bytes from a compressed bundle. Aircraft configurations, numerical models, Ricochet dependencies and original asset bytes are identical."
+    },
+    {
+      "sha256": "ba1c9c48b237c4c7aaef90378bc8050676dc810cd359c978f1a714725e533127",
+      "commit": "e69620dde66d9cb2f44d40e61d9a4ad7d69c955e",
+      "superseded": "2026-11-18",
+      "reason": "Local Vaderland environment branch adds versioned scenery, terrain height range and world-specific harbour loading. The original airport runtime and its recorded checkpoints remain at the named commit."
+    },
+    {
+      "sha256": "716c52fb7ff45d535069aa0a1aed060bccbac1110ade2539893b3a500c40291a",
+      "commit": "f23beaf17640a75cd4fbabdb36cd45af55d9d60f",
+      "superseded": "2026-11-19",
+      "reason": "Local Vaderland Falls Bridge, Lantern Gallery and Lantern Sound surveys with native free-surface samples for the client.",
+      "previous_model": "All earlier vehicles, environment surveys and their source revision remain recoverable."
+    },
+    {
+      "sha256": "684b8c2b396d7e53631ddb8de04693d7c07467069f6b2005444934cca60484b6",
+      "commit": "af1cbb5c895cb4ba1bfd8512a98427987fcb33ec",
+      "superseded": "2026-11-19",
+      "reason": "The local 09 and 10 worlds add Meridian Airfield and its connected landing. Earlier worlds and their vehicle records remain available at this commit."
+    },
+    {
+      "sha256": "a15500a1167e72542c34deb34242ea64ae656c03ef39b2a8d1e598806773aeff",
+      "commit": "bf554873e653eccf0201762a0fef418bc1e2f398",
+      "superseded": "2026-11-19",
+      "reason": "The separately selectable Meridian Arrivals world loads the curved terminal as static environment meshes in the three native scenery builders."
+    },
+    {
+      "sha256": "2425c98f253a4c60ba9d3a83e3044e5ac89b1a44c7d88a974f98c86344820dcc",
+      "commit": "b8e2252e6d15a45326be0d8f70c63186eebf7989",
+      "superseded": "2026-11-19",
+      "reason": "Locally versioned Meridian Operations and Aviator Plaza add zero-mass kinematic scenery, shared iris controls and trackside timing. Vehicle dynamics, inputs and variants are preserved."
+    },
+    {
+      "sha256": "3f73227143e53e4426bfe1e3826ed17df89002408e6a9bc857412d6b663358fe",
+      "commit": "4e451e0b335dc87717f7842471de2abcfa5c48ec",
+      "superseded": "2026-11-19",
+      "reason": "Meridian Market Quarter adds occupied architecture and clock-synchronised environmental pedestrians."
+    },
+    {
+      "sha256": "c61a3baf1922d0b3a58fb2cdce7fa68c547b2119b541ec8adfe426d9168adf25",
+      "commit": "ceca99fe9fbe1e37649645b8f1792d7432d932b8",
+      "superseded": "2026-11-20",
+      "reason": "Meridian City Lights is independently selectable. The new scenery extends the Market Quarter and inherits its water-cell reuse. Aircraft source, settings and assets retain their reviewed versions."
+    },
+    {
+      "sha256": "477dfaefcd49c734485ca97521c885783cf946bc6b753627c2192555c4c17b5c",
+      "commit": "77d9d452285cdb2faa1faf3669f46a2aa5749856",
+      "superseded": "2026-11-21",
+      "reason": "Vaderland 33 harbour throughput and scenery. Harbour timing, packed checkpoints, two-thread and changed-cell shallow-water stencils, exact water-query reuse and bounded Phantom terrain rays, each reproducing its predecessor bit for bit; the Lantern Race, Rooftop Quarter, alpine routes and Meridian streets; explicit LF rules for 14 runtime files so Windows and Linux hash the same bytes. Repin authorised by the owner on 21 Nov 2026 so CI verifies the current runtime."
+    },
+    {
+      "sha256": "25a4f40ec45743c887b541c4fd4079a67d0d0dee85d883160844fcdea441b0b9",
+      "commit": "760698508c7f00865553ac4d81eb1da6900d39c5",
+      "superseded": "2026-11-26",
+      "reason": "Retained V33 baseline for the isolated Phase II engineering candidate. The historical presets keep their prior default spawn convention. Offline comparisons matched all 1,601 runway and 2,001 VTOL integration states, checkpoint vectors, model XML and configuration hashes with the V33 source. Both cases continued for 400 steps with identical qpos after same-runtime restore.",
+      "previous_model": "The V33 registry, runtime and replay configuration remain available at the named commit. Checkpoint recovery continues to require the original runtime and registry fingerprints."
+    },
+    {
+      "sha256": "f8d72ab7215faab5d3e22b926d65c1a902314f3ba582ca3e40375e7e1566e078",
+      "commit": "0e99ce3fc8f716ca51fe076e6f55f05a33af8702",
+      "superseded": "2026-11-26",
+      "reason": "The isolated Phase II RC-01 candidate adds opt-in planing and hydrofoil profiles and changes the harbour water boundary. The retained Phantom runway and vertical presets reproduced all 3,602 integration states, configuration and model XML hashes, and their checkpoint vectors on Windows. Both cases continued for 400 steps with identical qpos after same-runtime restore.",
+      "previous_model": "The published Phase II baseline and its full registry remain available at the named commit. Older flight and harbour checkpoints retain their original runtime identities."
+    },
+    {
+      "sha256": "5cb840cabb5136f90f176f63df0d1425c77415df2c86eef8737ec2afc7630002",
+      "commit": "fc34a184fd6e3ba26493ab2ca4f51a8d1c9670cc",
+      "superseded": "2026-11-26",
+      "reason": "The isolated Proving Apron candidate adds a separate selectable environment. The stock aircraft and Vaderland 33.1 fingerprint are unchanged.",
+      "previous_model": "Environment Ultra and its checkpoints remain available at the named commit. The new and old runtimes retain their distinct checkpoint identities."
+    },
+    {
+      "sha256": "f688cc2eebf212fec9cfa70cdbaa12771f37fd222fc7fc7f1583cbeef33f1d73",
+      "commit": "5332e6defa51d3e50af80a0d145b7adaf69ad895",
+      "superseded": "2026-11-26",
+      "reason": "The standalone Proving Apron candidate remains a separate package. Playgrounds combines its geometry with Cathedral Speedway and Northwest Cirque."
+    },
+    {
+      "sha256": "3366d0a5ebb3ffbf06602672f2be2e99d0f7bc7cb582ef50606245cc677e943f",
+      "commit": "2c5c2618e936498adcc30099b8ef1aa7e240ff9a",
+      "superseded": "2026-11-26",
+      "reason": "The separately packaged Cathedral Speedway used its own opt-in world, layered local terrain and material contact boundary."
+    },
+    {
+      "sha256": "9070d2459f0c8a77e32f7f4ebb98b5ec1c6d423e7946e6a1ead8b0bba910dea2",
+      "commit": "b427ca8aeec8a78db58db48a6c2abefab4925b11",
+      "superseded": "2026-11-26",
+      "reason": "The separately packaged Northwest Cirque worlds preserve a stock Phantom start and a read-only, flight-disabled Harpy inspection."
     }
   ],
   "text_dependencies_sha256_lf": {
@@ -41,7 +149,7 @@
   },
   "revisions": {
     "phantom-a10c-runway-20261112": {
-      "name": "Phantom A10-C · runway 12 Nov",
+      "name": "Phantom A10-C ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· runway 12 Nov",
       "status": "Integrated test candidate derived from flown revision; promotion pending",
       "base_variant": "phantom-a10c",
       "parent_commit": "b38d5f1b10c2869e603f948f8abd9d1f0411c326",
@@ -74,7 +182,7 @@
       }
     },
     "phantom-a10c-vtol-20261112": {
-      "name": "Phantom A10-C · VTOL 12 Nov",
+      "name": "Phantom A10-C ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã¢â‚¬Â ÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ÃƒÆ’Ã†â€™Ãƒâ€šÃ‚Â¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡Ãƒâ€šÃ‚Â¬ÃƒÆ’Ã¢â‚¬Â¦Ãƒâ€šÃ‚Â¡ÃƒÆ’Ã†â€™Ãƒâ€ Ã¢â‚¬â„¢ÃƒÆ’Ã‚Â¢ÃƒÂ¢Ã¢â‚¬Å¡Ã‚Â¬Ãƒâ€¦Ã‚Â¡ÃƒÆ’Ã†â€™ÃƒÂ¢Ã¢â€šÂ¬Ã…Â¡ÃƒÆ’Ã¢â‚¬Å¡Ãƒâ€šÃ‚Â· VTOL 12 Nov",
       "status": "Integrated test candidate derived from flown revision; promotion pending",
       "base_variant": "phantom-a10c",
       "parent_commit": "eb855817be9a1318e1482dd3cd6acf677e18e865",

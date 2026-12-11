@@ -3,8 +3,13 @@
 # or repin runtime identities merely to make a checkout pass.
 # Mixed-ending files, if any, are explicitly kept byte-for-byte.
 
+evidence/source/airframe_ledger_r6.json text eol=crlf
 inputs/aircraft_identity.json text eol=crlf
 inputs/flight_revisions.json text eol=lf
+native/flight/harpy_rig.gd text eol=lf
+src/vtx/proving_loop.py text eol=lf
+inputs/ricochet_profiles/*.json text eol=crlf
+docs/ricochet/components/components.json text eol=crlf
 inputs/live_mechanism.json text eol=crlf
 inputs/phantom_a10_cg_changes_stage1.json text eol=crlf
 inputs/phantom_overlays/control_effectors_v1.json text eol=crlf
@@ -146,6 +151,9 @@ src/vtx/release.py text eol=crlf
 src/vtx/training_assist.py text eol=crlf
 src/vtx/urban_reference.py text eol=crlf
 src/vtx/world.py text eol=crlf
+src/vtx/cirque_stage.py text eol=lf
+src/vtx/harpy/*.py text eol=lf
+src/vtx/playgrounds.py text eol=lf
 inputs/main_airport_harbour.json text eol=lf
 public/vtx-env/runway-layout.js text eol=lf
 public/vtx-env/harbour.js text eol=lf
@@ -165,3 +173,32 @@ Test-VTX-Vehicles.bat text eol=crlf
 inputs/phantom_overlays/transition_ecu_v1.json text eol=lf
 evidence/phantom/a10c_airbrake_ecu_20261118/** -text
 inputs/phantom_test_variants_v1.json text eol=lf
+src/vtx/vaderland.py text eol=lf
+src/vtx/scenery_mesh.py text eol=lf
+inputs/vaderland/*.json text eol=lf
+public/vtx-env/vaderland/*.js text eol=lf
+src/vtx/course_timing.py text eol=lf
+src/vtx/lantern_marina.py text eol=lf
+src/vtx/water/repeated_faces.py text eol=lf
+src/vtx/air_trial_timing.py text eol=lf
+src/vtx/cathedral.py text eol=lf
+src/vtx/cathedral_speedway.py text eol=lf
+src/vtx/cathedral_speedway_layout.py text eol=lf
+src/vtx/cathedral_east.py text eol=lf
+src/vtx/cathedral_grand_loop.py text eol=lf
+src/vtx/crest_gardens.py text eol=lf
+src/vtx/harbour_trial.py text eol=lf
+src/vtx/lantern_islet.py text eol=lf
+src/vtx/meridian_air_trials.py text eol=lf
+src/vtx/meridian_parallax.py text eol=lf
+src/vtx/meridian_yard.py text eol=lf
+src/vtx/mission_timing.py text eol=lf
+src/vtx/phantom/terrain_ray.py text eol=lf
+src/vtx/rooftop_quarter.py text eol=lf
+src/vtx/vertical_loops.py text eol=lf
+public/vendor/fonts/*.css text eol=lf
+public/vendor/fonts/*.ttf binary
+public/vendor/fonts/*-OFL.txt text eol=crlf
+
+/src/vtx/harpie_live.py text eol=lf
+/src/harpie_study/*.py text eol=lf
