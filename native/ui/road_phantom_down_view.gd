@@ -55,7 +55,8 @@ func _ready() -> void:
 	_camera.name = "BellyCamera"
 	_camera.fov = 68.0
 	_camera.near = 0.025
-	_camera.far = 2500.0
+	_camera.far = 6000.0
+	_camera.set_cull_mask_value(PhantomView.AIRFRAME_RENDER_LAYER, false)
 	_viewport.add_child(_camera)
 	_camera.make_current()
 
@@ -102,7 +103,7 @@ func present(actor: Node3D, view: Dictionary, enabled: bool, fresh: bool) -> voi
 	_update_readout(observation if observation is Dictionary else {})
 	if _viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED:
 		_viewport.disable_3d = false
-		_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+		_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 		_picture.show()
 		_aim.show()
 		_waiting.hide()

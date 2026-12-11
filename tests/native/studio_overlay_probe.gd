@@ -110,6 +110,7 @@ func run() -> void:
 	var profile = dialog._profile
 	var default_displays: Vector2 = displays.position
 	var default_controls: Vector2 = flight_controls.position
+	var default_controls_offset: Vector2 = flight_controls.position - flight_controls.home
 	check(dialog is PanelContainer and not dialog.visible, "Game starts with the Options page closed")
 	check(default_displays.x < default_controls.x and displays.visible and flight_controls.visible,
 		"Road default shows the display panel left of the flight controls")
@@ -148,8 +149,7 @@ func run() -> void:
 	await drag(surface, displays.grip, Vector2(75, -100))
 	check(displays.position == default_displays, "A direct mouse drag does not move locked displays")
 
-	dialog._developer_toggle.button_pressed = true
-	await settle()
+	await click(surface, dialog._developer_toggle)
 	var options_height: float = dialog.size.y
 	check(dialog._tool_body.visible and dialog._picker.item_count == dialog.TOOLS.size(),
 		"Developer mode reveals the five existing tools in Options")
@@ -171,8 +171,9 @@ func run() -> void:
 	dialog._layout_cancel.pressed.emit()
 	await settle()
 	check(not workspace.is_arranging_cockpit and displays.position.is_equal_approx(default_displays)
-		and flight_controls.position.is_equal_approx(default_controls) and profile.get_document().layers.is_empty(),
-		"Cancel restores both authored positions without persisting the draft")
+		and (flight_controls.position - flight_controls.home).is_equal_approx(default_controls_offset)
+		and profile.get_document().layers.is_empty(),
+		"Cancel restores both authored anchors without persisting the draft")
 	dialog._layout_arrange.pressed.emit()
 	await settle()
 	await drag(surface, displays.grip, Vector2(130, 140))
@@ -232,7 +233,7 @@ func run() -> void:
 		and profile.get_document() == fixture, "Closing Options discards the unfinished draft")
 	dialog.set_developer_mode(false)
 	menu.pressed.emit()
-	dialog._developer_toggle.button_pressed = true
+	await click(surface, dialog._developer_toggle)
 	dialog._picker.item_selected.emit(dialog.TOOLS.find(dialog.ENGINEERING_TOOL))
 	await settle()
 	check(dialog.visible and dialog._tool_body.visible and dialog._bench.visible,

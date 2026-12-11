@@ -1,5 +1,7 @@
 extends PanelContainer
 
+signal return_requested
+
 const Exchange = preload("res://tools/exchange_file.gd")
 const Engineering = preload("res://tools/engineering_client.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
@@ -154,7 +156,8 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_heading.add_theme_color_override("font_color", INSPECTION_ACCENT)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_heading)
-	var back := _button(header, "Back to game", close_tool)
+	var back := _button(header, "Back to game", func() -> void: return_requested.emit())
+	back.name = "BackToGame"
 	back.add_theme_stylebox_override("normal", _inspection_surface(INSPECTION_ACCENT, INSPECTION_ACCENT, 6, 11, 6))
 	back.add_theme_color_override("font_color", Color("#0b251f"))
 	if (_workspace_controls.get("exit", Callable()) as Callable).is_valid():
@@ -190,7 +193,8 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 			page.reparent(_page_host, false)
 			page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_developer_toggle = CheckButton.new()
-	_developer_toggle.text = "Developer mode"
+	_developer_toggle.text = "Developer tools"
+	_developer_toggle.name = "OpenNativeDeveloperTools"
 	_developer_toggle.toggled.connect(set_developer_mode)
 	_settings.add_child(_developer_toggle)
 	_page_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -203,7 +207,7 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_tool_selector = HBoxContainer.new()
 	_tool_body.add_child(_tool_selector)
 	var apps := Label.new()
-	apps.text = "VTX Sites"
+	apps.text = "VTX developer tools"
 	apps.add_theme_color_override("font_color", INSPECTION_ACCENT)
 	_tool_selector.add_child(apps)
 	_picker = OptionButton.new()
@@ -316,6 +320,8 @@ func _open_option(option: String) -> void:
 
 func _select_page(page_name: String) -> void:
 	_current_page = page_name
+	_developer_mode = _current_page == "developer"
+	_developer_toggle.set_pressed_no_signal(_developer_mode)
 	for choice: String in _page_buttons:
 		_page_buttons[choice].set_pressed_no_signal(choice == _current_page)
 	for choice: String in _pages:

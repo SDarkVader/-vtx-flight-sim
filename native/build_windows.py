@@ -331,6 +331,12 @@ def main():
         parser.error("Expected the verified Godot 4.7.2 Windows x64 release template.")
     native_ref = revision if args.source_ref is not None else None
     executable = export_project(workspace, output, godot, template, native_ref)
+    if native_ref:
+        # Side-by-side releases get separate settings, saved flights and checkpoint ownership.
+        (output / "override.cfg").write_text(
+            f'[application]\nconfig/custom_user_dir_name="VTX Road Native {revision[:12]}"\n',
+            encoding="utf-8",
+        )
     native_source = workspace / "export-project" if native_ref else SOURCE
     stage_game(output, revision, runtime_sha256, game_paths, native_source)
     runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision, runner)

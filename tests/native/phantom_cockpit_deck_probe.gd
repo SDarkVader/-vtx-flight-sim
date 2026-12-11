@@ -105,7 +105,9 @@ func run() -> void:
 	dock.update_view(restricted_view, cmd, true)
 	check(dock._feedback[1].text.ends_with("Flaps limited to zero by airspeed (80 m/s)"),
 		"Live flap limiting appears after the interlock reports a reason")
-	check(deck._switch_grid.columns == 6 and deck._system_grid.columns == 6, "Six mechanical switches and six measured columns share their source rows")
+	check(deck._switch_grid.get_parent() == dock.switch_host and deck._switch_grid.get_child_count() == 6
+		and deck._switch_grid.columns == 2 and deck._system_grid.columns == 6,
+		"The visible side Controls dock holds the original six aircraft switch boxes")
 	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective_input.get_parent() == deck.ecu_host.collective_card, "Eight axes include the original ECU collective and its precision entry")
 	check(is_equal_approx(side._collective_input.exact.value, 0.24) and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
 	check(deck._switch_faces.Wings.indicator.selected and deck._switch_faces.Wings.state.text == "locked" and deck._switch_faces.Wings.action.text == "Stow", "Each mechanical card shows lever, measured state and next action")
@@ -184,6 +186,22 @@ func run() -> void:
 	await process_frame
 	check(app.bridge.patches.back().get("pod_tilt_deg", [null])[0] == 90.0, "The existing pod command accepts exactly 90 degrees by numeric entry")
 	app.toggle_road_quick_controls()
+	app.set_camera_mode(app.ORBIT_CAMERA)
+	for _frame in range(3): await process_frame
+	check(deck.is_visible_in_tree() and app.road_quick_button.visible,
+		"Orbit keeps the same flight deck and viewport controls")
+	check(app.camera.far == app.WORLD_CAMERA_FAR, "Orbit uses the full scenery distance")
+	app.open_road_page("Controls")
+	await process_frame
+	app.sync_phantom_deck()
+	check(deck._switch_grid.get_parent() == deck._switch_deck and deck._switch_grid.get_child_count() == 6,
+		"Closing the side dock moves the same six switches to the orbit deck")
+	app.open_road_page("Controls")
+	await process_frame
+	app.sync_phantom_deck()
+	check(deck._switch_grid.get_parent() == dock.switch_host, "Reopening Controls restores the original side-panel switches")
+	app.set_camera_mode(app.COCKPIT_CAMERA)
+	check(app.camera.far == app.WORLD_CAMERA_FAR, "Cockpit retains the same horizon as Orbit")
 	app.bridge.fresh = false
 	app.sync_phantom_deck()
 	check(deck._measurements["Rudder"].text == "—" and not rows["Boost both"].slider.get_parent().exact.visible and deck._take.disabled, "Stale measurements clear and controls lock")

@@ -216,10 +216,10 @@ func set_instrument_opacity(amount: float) -> void:
 	_instrument.modulate.a = amount
 
 
-func show_flight_instrument(show_readings: bool) -> void:
+func show_flight_instrument(show_readings: bool, cockpit: bool) -> void:
 	_instrument.visible = show_readings
-	look_controls.visible = show_readings
-	if not show_readings:
+	look_controls.visible = cockpit
+	if not cockpit:
 		_view_compass.hide()
 
 

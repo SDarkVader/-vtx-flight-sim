@@ -20,6 +20,7 @@ const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg
 	"canard_pitch_deg": "canard_pitch_deg", "pod_tilt_deg": "pod_tilt_deg", "leg_extension_m": "leg_extension_m"}
 
 var _ecu := VBoxContainer.new()
+var switch_host := VBoxContainer.new()
 var _ecu_axes := GridContainer.new()
 var _ecu_header := BoxContainer.new()
 var _ecu_manual := VBoxContainer.new()
@@ -66,6 +67,9 @@ func _build() -> void:
 	heading.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
 	add_child(heading)
 	move_child(heading, 0)
+	switch_host.name = "AircraftConfigurationSwitches"
+	add_child(switch_host)
+	move_child(switch_host, 1)
 	for title: String in BANKS:
 		var title_label := _label(title)
 		title_label.add_theme_font_override("font", InstrumentStyle.DISPLAY)

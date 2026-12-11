@@ -56,6 +56,7 @@ var _alerts: Label
 var _opacity: HSlider
 var _opacity_value: Label
 var _switch_grid := GridContainer.new()
+var _switch_deck := VBoxContainer.new()
 var _system_grid := GridContainer.new()
 var _axis_grid := GridContainer.new()
 var _switches := {}
@@ -131,7 +132,8 @@ func _ready() -> void:
 	_switch_grid.columns = 6
 	_switch_grid.add_theme_constant_override("h_separation", 4)
 	_switch_grid.add_theme_constant_override("v_separation", 4)
-	body.add_child(_switch_grid)
+	body.add_child(_switch_deck)
+	_switch_deck.add_child(_switch_grid)
 	for caption: String in SWITCHES:
 		_build_switch(caption)
 	_section = _button(body, "− Flight inputs and systems")
@@ -320,7 +322,8 @@ func _fit() -> void:
 		return
 	var available := _live_bounds.size if is_instance_valid(_live_bounds) else get_viewport_rect().size
 	var width := minf(610.0, maxf(maxf(218, available.x * 0.60), available.x - 271.0))
-	_switch_grid.columns = 6 if width >= 475 else 3
+	if _switch_grid.get_parent() == _switch_deck:
+		_switch_grid.columns = 6 if width >= 475 else 3
 	_axis_grid.columns = 4 if width >= 460 else 2
 	_system_grid.columns = 6 if width >= 475 else (3 if width >= 310 else 2)
 	var height := (_scroll.get_child(0) as Control).get_combined_minimum_size().y + 10
@@ -342,6 +345,25 @@ func _toggle_control() -> void:
 
 func inputs_open() -> bool:
 	return _detail.visible
+
+
+func mount_switches(host: Container) -> void:
+	var destination: Container = _switch_deck if host == null else host
+	if _switch_grid.get_parent() == destination:
+		return
+	_switch_grid.reparent(destination, false)
+	_switch_deck.visible = host == null
+	_switch_grid.columns = 2 if host != null else 6
+	_refresh()
+	_fit.call_deferred()
+
+
+func set_expanded_readouts(expanded: bool) -> void:
+	_system_grid.visible = expanded
+
+
+func _switches_editable() -> bool:
+	return _available and (_switch_grid.get_parent() != _switch_deck or engaged)
 
 
 func present(view: Dictionary, held: Dictionary, fresh: bool, available: bool, replay: bool, busy: Dictionary) -> void:
@@ -384,7 +406,7 @@ func _switch(caption: String) -> void:
 		_discard_wing_double_click = false
 		_refresh()
 		return
-	if is_visible_in_tree() and _available and engaged and _choices.has(caption) and not _busy.has(field):
+	if _switch_grid.is_visible_in_tree() and _switches_editable() and _choices.has(caption) and not _busy.has(field):
 		var target: Variant = _choices[caption][1]
 		_busy = _busy.duplicate()
 		_busy[field] = true
@@ -523,7 +545,7 @@ func _update_switches(obs: Dictionary, ph: Dictionary, ecu: Dictionary, command:
 	for caption: String in SWITCHES:
 		var choice: Array = _choices.get(caption, [])
 		var button: Button = _switches[caption]
-		button.disabled = not (_available and engaged) or choice.is_empty() or _busy.has(SWITCHES[caption])
+		button.disabled = not _switches_editable() or choice.is_empty() or _busy.has(SWITCHES[caption])
 		button.set_pressed_no_signal(not choice.is_empty() and choice[2])
 		var action: String = choice[0] if not choice.is_empty() else ""
 		var reading: String = state.get(caption, "—")

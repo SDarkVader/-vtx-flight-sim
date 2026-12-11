@@ -82,8 +82,18 @@ func run() -> void:
 	check(app.developer_studio._snapshot.call().is_empty(), "Engineering never labels a stale snapshot as current")
 	app.bridge.fresh = true
 	app.request_developer_options()
-	check(not app.developer_studio_open() and app.latest.get("paused") and app.bridge.pause_requests == [true],
-		"Closing Options leaves the simulator paused and does not send Resume")
+	check(not app.developer_studio_open() and app.latest.get("paused") and app.bridge.pause_requests == [true, false],
+		"Closing Options requests Resume for the pause it owns")
+	app.on_session_command_finished("/api/operator", "")
+	app.report(false)
+	check(app.can_send_controls(), "Controls return when the simulator reports that the flight resumed")
+	app.report(true)
+	app.show_developer_studio()
+	app.developer_studio.return_requested.emit()
+	check(not app.developer_studio_open() and app.latest.get("paused") and app.bridge.pause_requests == [true, false],
+		"Back to game leaves a pre-paused flight paused")
+	check(app.pause_button.visible and app.pause_button.text == "Resume",
+		"The flight toolbar exposes Resume for a manually paused flight")
 	app.show_developer_studio()
 	app.report(false)
 	check(not app.developer_studio_open() and app.can_send_controls(), "An unpaused simulator update dismisses Options and returns input")
@@ -103,5 +113,5 @@ func run() -> void:
 	var right_drag := InputEventMouseMotion.new()
 	right_drag.button_mask = MOUSE_BUTTON_MASK_RIGHT
 	check(app.unwanted_pointer_input(right_drag), "Right drag never reaches game UI or the camera")
-	print(JSON.stringify({"checks": 17, "failures": failures}))
+	print(JSON.stringify({"checks": 20, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)

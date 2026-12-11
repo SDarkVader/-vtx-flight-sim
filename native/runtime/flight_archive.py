@@ -65,12 +65,8 @@ def saved_directory(session: Path) -> Path | None:
     return child(pilot, "saved-flights") if pilot is not None else None
 
 
-def stage_previous_inspection(simulator, session: Path, scenario: dict) -> dict:
-    """Carry the latest normal Playgrounds inspection into an empty private root.
-
-    Road's Laboratory independently verifies and constructs the aircraft at
-    get_lab(). A staged selection is never authority to open a cockpit early.
-    """
+def check_prior_session(session: Path, scenario: dict) -> dict:
+    """Register interrupted flights for recovery without restoring a parked selection."""
     empty = {"status": "empty"}
     if not scenario.get("multi_vehicle"):
         return empty
@@ -100,57 +96,12 @@ def stage_previous_inspection(simulator, session: Path, scenario: dict) -> dict:
     pilot = child(prior, "pilot")
     if pilot is None:
         return empty
-    # A normal Road restart first considers retained live physics; any such
-    # checkpoint, even if malformed, must reach the recovery path before an
-    # older selection can be considered. Do not mutate its historical files.
+    # The recovery path verifies any interrupted checkpoint before a new run.
+    # Parked selections and completed flight records stay in their source sessions.
     if os.path.lexists(pilot / "live-flight-checkpoint.json"):
         write_claim(session / "native-prior-recovery.json", origin)
         return {"status": "recovery", **origin}
-    selection = pilot / "inspection-selection.json"
-    if not os.path.lexists(selection):
-        # This includes Road's explicit Start fresh, which archived both records.
-        return empty
-    try:
-        if child(pilot, selection.name) is None or selection.stat().st_size > MAX_INDEX_DOCUMENT:
-            raise ValueError("Unsupported inspection source.")
-        payload = selection.read_bytes()
-        digest = hashlib.sha256(payload).hexdigest()
-        state = json.loads(payload)
-        env = state["environment"]
-        identity = state["environment_identity"]
-        variant = state["request"]["airframe_variant"]
-        if (state["schema"] != 1 or state["runtime_source_sha256"] != simulator.RUNTIME_SOURCE_SHA256
-                or variant not in ("r6", scenario["aircraft"]) or env["key"] != scenario["environment"]
-                or env["id"] != scenario["environment"] or env["version"] != scenario["version"]
-                or identity["scheme"] != "vtx-world-v1" or identity["seed"] != env["seed"]
-                or identity["displayed_world_sha256"] != scenario["world_hash"]
-                or not re.fullmatch("[0-9a-f]{64}", state["model_xml_sha256"])):
-            raise ValueError("The retained selection differs from this scenario.")
-        simulator.Laboratory._verify_server_frontend(state)
-        if not closed_session(prior) or selection.read_bytes() != payload:
-            raise ValueError("The retained selection changed during validation.")
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
-        write_claim(session / "native-prior-recovery.json", origin)
-        return {"status": "recovery", **origin}
-    destination = session / "pilot"
-    destination.mkdir(exist_ok=True)
-    if (destination.resolve(strict=True) != destination
-            or any(os.path.lexists(destination / name) for name in ("live-flight-checkpoint.json", selection.name))):
-        raise ValueError("The destination already has startup recovery records.")
-    target = destination / selection.name
-    try:
-        with target.open("xb") as output:
-            try:
-                output.write(payload)
-                output.flush()
-                os.fsync(output.fileno())
-            except BaseException:
-                output.close()
-                target.unlink(missing_ok=True)
-                raise
-    except FileExistsError:
-        raise ValueError("The destination already has an inspection selection.") from None
-    return {"status": "inspection", **origin, "variant": variant, "sha256": digest}
+    return empty
 
 
 def claim_directory(session: Path) -> Path:

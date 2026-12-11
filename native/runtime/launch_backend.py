@@ -188,7 +188,7 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
             else:
                 from vtx import live_server as simulator
 
-                from flight_archive import install_flight_archive, stage_previous_inspection
+                from flight_archive import check_prior_session, install_flight_archive
 
                 app = simulator.app
                 install_flight_archive(simulator, session)
@@ -198,7 +198,7 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                 @asynccontextmanager
                 async def native_lifespan(app):
                     road_workspace = scenario.get("multi_vehicle", False) and not diagnostic_preview
-                    previous = stage_previous_inspection(simulator, session, scenario) if road_workspace else {}
+                    previous = check_prior_session(session, scenario) if road_workspace else {}
                     lab = simulator.get_lab()
                     unselected = road_workspace and not lab.inspection_selection_known
                     if not road_workspace:
@@ -213,12 +213,6 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                             request["departure"] = scenario["departure"]
                         await simulator.model_preview(request)
                     identity = await simulator.identity()
-                    if previous.get("status") == "inspection":
-                        if lab.recovery_blocked:
-                            previous["status"] = "recovery"
-                            unselected = True
-                        elif unselected or lab.active or identity.get("variant") != previous.get("variant"):
-                            raise ValueError("The prior inspection did not restore its verified vehicle.")
                     if previous.get("status") == "recovery":
                         lab.recovery_blocked = True
                     world = await simulator.world()

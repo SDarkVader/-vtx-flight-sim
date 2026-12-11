@@ -55,6 +55,7 @@ var _close_button: Button
 var _content: VBoxContainer
 var _settings_scroll: ScrollContainer
 var _settings_body: VBoxContainer
+var _live_preview: TextureRect
 var _dock_end := Vector2.ZERO
 
 
@@ -116,6 +117,17 @@ func mount_in_options(heading_color: Color) -> void:
 	(find_child("AdvancedGraphicsHeading", true, false) as Label).add_theme_color_override("font_color", heading_color)
 	_settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_settings_scroll.custom_minimum_size.y = 0.0
+	if _target_viewport is SubViewport:
+		_live_preview = TextureRect.new()
+		_live_preview.name = "LiveGraphicsPreview"
+		_live_preview.texture = _target_viewport.get_texture()
+		_live_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_live_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_live_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_live_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_live_preview.hide()
+		_content.add_child(_live_preview)
+		_content.move_child(_live_preview, _settings_scroll.get_index() + 1)
 
 
 func dock_at(end: Vector2, top_limit: float) -> void:
@@ -502,6 +514,8 @@ func _apply_runtime(settings: Dictionary) -> void:
 func _show_trial() -> void:
 	var pending := not _trial.is_empty()
 	_settings_scroll.visible = not pending
+	if is_instance_valid(_live_preview):
+		_live_preview.visible = pending
 	defaults_button.text = "Revert" if pending else "Defaults"
 	apply_button.text = "Keep" if pending else "Apply"
 	apply_button.disabled = pending and not _gpu_trial.is_empty()

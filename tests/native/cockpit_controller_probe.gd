@@ -199,8 +199,9 @@ func run() -> void:
 	escape.pressed = true
 	escape.physical_keycode = KEY_ESCAPE
 	app._input(escape)
-	check(not app.developer_studio_open() and app.latest.paused,
-			"Escape closes Options and leaves the run paused")
+	check(not app.developer_studio_open() and app.latest.paused and app.flight_command == "/api/operator",
+			"Escape closes Options and awaits confirmation of Resume")
+	app.on_session_command_finished("/api/operator", "")
 	app.on_view(live)
 	app.pilot.sample_state(true, 5, {}, {}, {})
 	app.handle_action("arm_pad")

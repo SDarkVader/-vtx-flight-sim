@@ -229,6 +229,8 @@ func is_arranging() -> bool:
 func set_layer_offset(layer_id: String, offset: Vector2, forward_anchor := false) -> void:
 	if not offset.is_finite():
 		return
+	# Preserve subpixel placement without storing floating-point noise from a drag.
+	offset = offset.snapped(Vector2(0.125, 0.125))
 	set_layer_adjustments(layer_id, {"x": clampf(offset.x, NUMERIC_BOUNDS.x.x, NUMERIC_BOUNDS.x.y),
 		"y": clampf(offset.y, NUMERIC_BOUNDS.y.x, NUMERIC_BOUNDS.y.y)}, forward_anchor)
 

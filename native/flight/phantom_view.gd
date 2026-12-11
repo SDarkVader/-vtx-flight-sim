@@ -5,6 +5,7 @@ const VISUAL := preload("res://flight/phantom-a10b-visual.glb")
 const BoosterExhaust = preload("res://flight/booster_exhaust.gd")
 const VARIANT := "phantom-a10d"
 const VISUAL_URI := "/assets/phantom-a10b-visual.glb"
+const AIRFRAME_RENDER_LAYER := 2
 const CONFIG_SHA256 := "58d12857e3d38b50deeefa982974f4e54bd37f72823218a3e5c31b9000144ba3"
 # The GLB is authored X-forward, Y-north, Z-up, matching the backend neutral rig.
 # Godot's world uses East, Up, -North. This is a proper rotation.
@@ -90,6 +91,10 @@ func _ready() -> void:
 		return
 	_bind_booster_exhaust(model, "left", "R")
 	_bind_booster_exhaust(model, "right", "L")
+	# The belly camera sees through its own vehicle while all other cameras see it.
+	for visual: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
+		visual.set_layer_mask_value(1, false)
+		visual.set_layer_mask_value(AIRFRAME_RENDER_LAYER, true)
 
 
 func update_from_view(view: Dictionary, delta: float) -> void:
