@@ -21,8 +21,8 @@ uniform sampler2D reflection_night : source_color, filter_linear_mipmap, repeat_
 // Simulation scenery time keeps recorded views repeatable.
 uniform float scenery_clock = 0.0;
 
-const float DUSK = 0.65;
-const vec3 SUN = vec3(-0.873, 0.186, -0.451);
+uniform float night_amount = 0.65;
+uniform vec3 sun_direction = vec3(-0.873, 0.186, -0.451);
 
 varying flat vec4 facade;
 varying flat vec4 building_envelope;
@@ -93,7 +93,7 @@ vec3 reflected_city(vec3 ray) {
 	dx.x -= round(dx.x);
 	dy.x -= round(dy.x);
 	vec3 buildings = mix(sample_probe(reflection_day, uv, dx, dy),
-		sample_probe(reflection_night, uv, dx, dy), DUSK);
+		sample_probe(reflection_night, uv, dx, dy), night_amount);
 	vec2 sky_uv = vec2(azimuth, clamp(elevation * 2.0, 0.001, 0.999));
 	vec3 daylight = sample_probe(sky_photo, sky_uv, vec2(dx.x, dx.y * 2.0), vec2(dy.x, dy.y * 2.0));
 	float west = pow(max(dot(ray, normalize(vec3(-0.89, 0.16, -0.46))), 0.0), 4.0);
@@ -112,8 +112,8 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	float u = wall.x;
 	float height = wall.y;
 	vec2 survey = vec2(site.x, -site.z);
-	float direct = max(dot(normal, SUN), 0.0);
-	float nightfall = smoothstep(0.01, 0.91, DUSK);
+	float direct = max(dot(normal, sun_direction), 0.0);
+	float nightfall = smoothstep(0.01, 0.91, night_amount);
 	float district = 1.0 - smoothstep(370.0, 1240.0, distance(survey, vec2(-200.0, 2210.0)));
 	float court = 1.0 - smoothstep(210.0, 440.0, length((survey - vec2(28.0, 2356.0)) * vec2(1.24, 0.93)));
 	float parcel = fract(seed * 13.91);
@@ -240,7 +240,7 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 
 	float exposure = 0.61 * bank + 0.25 * room + 0.14 * floors;
 	float occupied = smoothstep(0.39, 0.66, exposure);
-	float closed = step(0.64 - 0.10 * DUSK * DUSK, fract(seed * 7.31 + 0.17));
+	float closed = step(0.64 - 0.10 * night_amount * night_amount, fract(seed * 7.31 + 0.17));
 	float level = shop ? mix(0.070, 1.10, smoothstep(0.18, 0.70, bank)) :
 		mix(0.002, 0.11 + 1.08 * room, occupied * occupied) * mix(1.0, 0.22, closed);
 	level *= mix(0.59, 1.48, floors);
@@ -298,14 +298,14 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	if (tower && top > 60.0 && seed > 0.40) {
 		float crown = top - 3.1 - 2.0 * floor(seed * 3.0);
 		vec3 signal = seed < 0.49 ? vec3(1.65, 0.53, 0.095) : seed < 0.73 ? vec3(0.53, 0.24, 1.27) : vec3(0.97, 0.19, 0.43);
-		surface += signal * DUSK * DUSK * 1.51 * exp(-abs(height - crown) * 2.7);
+		surface += signal * night_amount * night_amount * 1.51 * exp(-abs(height - crown) * 2.7);
 	}
 	return surface;
 }
 
 vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, vec3 tint) {
 	int kind = int(facade.x + 0.5);
-	float direct = max(dot(normal, SUN), 0.0);
+	float direct = max(dot(normal, sun_direction), 0.0);
 	float axis = abs(normal.x) > abs(normal.z) ? -site.z : site.x;
 	float height = site.y;
 	vec2 finish_uv = vec2(axis, height);
@@ -393,7 +393,7 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 		glass += interior * lamp * (0.12 + occupied * 1.16 * activity) * (1.0 - 0.62 * fresnel);
 		glass += vec3(1.18, 0.66, 0.29) * occupied * ceiling * 0.16;
 	} else if (atrium) {
-		glass = interior * vec3(1.26, 0.91, 0.62) * (0.90 + DUSK * 0.38)
+		glass = interior * vec3(1.26, 0.91, 0.62) * (0.90 + night_amount * 0.38)
 			+ reflection * vec3(0.45, 0.61, 0.96) * (0.09 + 0.27 * fresnel);
 	} else if (kind == 11) {
 		// Road's district.js holds whole floor banks back at dusk. The unlit
@@ -410,7 +410,7 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 		vec3 room_light = photographed * (0.56 + 2.15 * floor_light) * window_lamp * activity;
 		vec3 occupied_rooms = mix(unlit, room_light, smoothstep(0.08, 0.53, floor_light));
 		vec3 pane_body = pane_tint * vec3(0.014, 0.022, 0.041);
-		glass = pane_body + mix(daylight, occupied_rooms, DUSK) * 0.85
+		glass = pane_body + mix(daylight, occupied_rooms, night_amount) * 0.85
 			+ blue_glass * (0.10 + fresnel * 0.14) + tint * vec3(0.014, 0.026, 0.054);
 	}
 	float frame = max(ribbon(across, pitch.x, kind == 12 ? 0.10 : 0.068),
@@ -436,7 +436,7 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 reflection) {
 	int kind = int(facade.x + 0.5) - 32;
 	float seed = facade.z;
-	float direct = max(0.0, dot(normal, SUN));
+	float direct = max(0.0, dot(normal, sun_direction));
 	bool roof = normal.y > 0.83;
 	if (roof || kind > 5) {
 		vec2 uv = (roof ? vec2(site.x, -site.z) : wall) / 3.1;
@@ -446,7 +446,7 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		}
 		if (kind == 9) {
 			vec3 fabric = mix(vec3(0.035, 0.24, 0.28), vec3(0.48, 0.16, 0.054), step(0.5, seed));
-			return fabric * (0.74 + 0.41 * direct) + reflection * 0.12 + vec3(0.11, 0.073, 0.032) * DUSK;
+			return fabric * (0.74 + 0.41 * direct) + reflection * 0.12 + vec3(0.11, 0.073, 0.032) * night_amount;
 		}
 		if (kind == 8) {
 			return vec3(0.095, 0.063, 0.038) * (0.81 + 0.52 * stone.r);
@@ -478,7 +478,7 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	vec3 daylight = photo * (0.85 + 0.64 * direct) + reflection * (0.026 + fresnel * 0.105);
 	vec3 evening = photo * (shop ? 0.33 : 0.17) + vec3(0.014, 0.024, 0.037)
 		+ opening * (photo * (shop ? 1.78 : 1.48) * lamp * rooms + reflection * (0.14 + 0.32 * fresnel));
-	vec3 finish = mix(daylight, evening, DUSK);
+	vec3 finish = mix(daylight, evening, night_amount);
 	float mullions = max(ribbon(wall.y, 3.53, 0.075), ribbon(wall.x, 3.57, 0.042));
 	finish = mix(finish, finish * 0.63 + vec3(0.048, 0.064, 0.077), mullions * 0.68);
 	if (shop) {
@@ -507,5 +507,5 @@ void fragment() {
 	vec4 neighbouring_light = vtx_city_light_at(vec2(site.x, -site.z));
 	vec3 local_temperature = mix(vec3(1.0), vec3(0.91) + neighbouring_light.rgb * 0.18,
 		smoothstep(0.04, 0.65, neighbouring_light.a) * 0.66);
-	ALBEDO = vtx_aerial_haze(surface * local_temperature, site, CAMERA_POSITION_WORLD, DUSK);
+	ALBEDO = vtx_aerial_haze(surface * local_temperature, site, CAMERA_POSITION_WORLD, night_amount);
 }

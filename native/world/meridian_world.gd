@@ -448,6 +448,8 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 		return facades["ids"]
 	var finish := ShaderMaterial.new()
 	finish.shader = FACADE_SHADER
+	finish.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
+	finish.set_shader_parameter("sun_direction", _visual_environment.get_sun_direction())
 	_facade_material = finish
 	for sampler: String in FACADE_TEXTURES:
 		finish.set_shader_parameter(sampler, FACADE_TEXTURES[sampler])
@@ -564,6 +566,10 @@ func set_lighting_mode(mode: StringName) -> void:
 			material.set_shader_parameter("night_amount", night)
 		if material.get_shader_parameter("sun_direction") != null:
 			material.set_shader_parameter("sun_direction", sunlight)
+
+
+func get_lighting_state() -> Dictionary:
+	return _visual_environment.get_graphics_quality_state() if is_instance_valid(_visual_environment) else {}
 
 
 func _add_environment(lighting_mode: StringName) -> void:
@@ -1467,6 +1473,8 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 		stats["structure_count"] += 1
 	var walls := ShaderMaterial.new()
 	walls.shader = DETAILED_BUILDING_SHADER if detailed_city else BUILDING_SHADER
+	if detailed_city:
+		walls.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
 	for tile in batches:
 		var batch: Triangles = batches[tile]
 		_attach(batch, "Surveyed buildings %s" % tile, walls, layer)
@@ -1496,6 +1504,7 @@ func _structure_color(obstacle: Dictionary, half: Vector3) -> Color:
 		color = color.lerp(Color(0.25, 0.405, 0.49), 0.64)
 	elif facade.begins_with("masonry") or facade.begins_with("apartments"):
 		color = color.lerp(Color(0.46, 0.35, 0.27), 0.39)
+	color = color.srgb_to_linear()
 	color.a = (profile if detailed_city else 1.0) if windows else 0.0
 	return color
 

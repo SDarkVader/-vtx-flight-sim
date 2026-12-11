@@ -8,6 +8,10 @@ const SKY_NIGHT := preload("res://world/environment_textures/sky-night.webp")
 const CITY_LIGHT_DENSITY := preload("res://world/environment_textures/meridian-city-density.png")
 const SUN_DIRECTION := Vector3(-0.89, 0.19, -0.46)
 const DAWN_SUN_DIRECTION := Vector3(0.89, 0.16, 0.46)
+# The Road compositor's exposure, bloom threshold, intensity and saturation.
+const DAY_LOOK := Vector4(1.05, 0.90, 0.22, 1.06)
+const DUSK_LOOK := Vector4(1.08, 0.96, 0.48, 1.15)
+const NIGHT_LOOK := Vector4(1.15, 0.93, 0.56, 1.13)
 
 var _scene_environment: Environment
 var _sun: DirectionalLight3D
@@ -33,6 +37,7 @@ func _ready() -> void:
 	_scene_environment = Environment.new()
 	_scene_environment.background_mode = Environment.BG_SKY
 	_scene_environment.sky = sky
+	_scene_environment.tonemap_mode = Environment.TONE_MAPPER_ACES
 	_scene_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_scene_environment.ambient_light_sky_contribution = 0.0
 	_scene_environment.fog_enabled = true
@@ -91,14 +96,40 @@ func _apply_lighting() -> void:
 	_sky_glow_material.set_shader_parameter("night_amount", night)
 	_sun.basis = Basis.looking_at(-get_sun_direction())
 
-	# The browser routes every survey material through its own lighting response.
-	# These values supply corresponding illumination to Godot's standard materials.
-	_sun.light_color = Color(1.0, 0.94, 0.82).lerp(Color(1.0, 0.72, 0.49), night)
-	_sun.light_energy = lerpf(1.6, 0.22, night)
-	_scene_environment.ambient_light_color = Color(0.70, 0.80, 0.98).lerp(Color(0.40, 0.51, 0.75), night)
-	_scene_environment.ambient_light_energy = lerpf(0.85, 0.55, night)
-	_scene_environment.fog_light_color = Color(0.067, 0.122, 0.201).lerp(
-		Color(0.026, 0.044, 0.078), night).linear_to_srgb()
+	# Road's time-of-day settings describe the sun and hemisphere separately.
+	var look := DAY_LOOK
+	var sunlight := Color(1.0, 0.94, 0.82)
+	var sun_energy := 1.6
+	var ambient := Color(0.70, 0.80, 0.98)
+	var ambient_energy := 0.85
+	var fog := Color(0.067, 0.122, 0.201).linear_to_srgb()
+	match _lighting_mode:
+		&"dawn":
+			look = DAY_LOOK.lerp(DUSK_LOOK, night)
+			sunlight = sunlight.lerp(Color("#ffb378"), night)
+		&"dusk":
+			look = DUSK_LOOK
+			sunlight = Color("#ffb378")
+			sun_energy = 1.8
+			ambient = Color("#8f9ccf")
+			ambient_energy = 0.64
+			fog = Color("#655b72")
+		&"night":
+			look = NIGHT_LOOK
+			sunlight = Color("#9fb4ff")
+			sun_energy = 0.45
+			ambient = Color("#3a4f80")
+			ambient_energy = 0.22
+			fog = Color(0.010, 0.014, 0.030).linear_to_srgb()
+	_sun.light_color = sunlight
+	_sun.light_energy = sun_energy
+	_scene_environment.ambient_light_color = ambient
+	_scene_environment.ambient_light_energy = ambient_energy
+	_scene_environment.fog_light_color = fog
+	_scene_environment.tonemap_exposure = look.x
+	_scene_environment.glow_hdr_threshold = look.y
+	_scene_environment.glow_intensity = look.z
+	_scene_environment.adjustment_saturation = look.w
 
 
 func _add_sky_glow() -> void:
@@ -130,7 +161,9 @@ func get_graphics_quality_state() -> Dictionary:
 		return {"quality": _graphics_quality}
 	return {"quality": _graphics_quality, "glow": _scene_environment.glow_enabled,
 		"ssao": _scene_environment.ssao_enabled, "ssil": _scene_environment.ssil_enabled,
-		"ssr": _scene_environment.ssr_enabled}
+		"ssr": _scene_environment.ssr_enabled, "lighting_mode": str(_lighting_mode),
+		"exposure": _scene_environment.tonemap_exposure, "bloom": _scene_environment.glow_intensity,
+		"bloom_threshold": _scene_environment.glow_hdr_threshold, "saturation": _scene_environment.adjustment_saturation}
 
 
 func _apply_graphics_quality() -> void:
@@ -139,13 +172,14 @@ func _apply_graphics_quality() -> void:
 	var forward_plus := RenderingServer.get_current_rendering_method() == "forward_plus"
 	_sun.shadow_enabled = high and forward_plus
 	_scene_environment.glow_enabled = _graphics_quality != "low"
+	_scene_environment.adjustment_enabled = _scene_environment.glow_enabled
 	_scene_environment.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
-	_scene_environment.glow_intensity = 0.27 if high else 0.14
-	_scene_environment.glow_hdr_threshold = 0.96
 	_scene_environment.glow_hdr_scale = 1.45
 	_scene_environment.set_glow_level(1, 0.65)
-	_scene_environment.set_glow_level(2, 0.22 if high else 0.0)
-	_scene_environment.set_glow_level(3, 0.08 if high else 0.0)
+	_scene_environment.set_glow_level(2, 0.46)
+	_scene_environment.set_glow_level(3, 0.27 if high else 0.0)
+	_scene_environment.set_glow_level(4, 0.12 if high else 0.0)
+	_scene_environment.ssr_enabled = ultra and forward_plus
 	_scene_environment.ssao_enabled = high and forward_plus
 	_scene_environment.ssao_radius = 1.9 if ultra else 1.6
 	_scene_environment.ssao_intensity = 0.48 if ultra else 0.38

@@ -1,5 +1,7 @@
 shader_type spatial;
 
+uniform float night_amount = 0.65;
+
 varying vec3 site;
 varying vec3 wall_normal;
 
@@ -46,6 +48,8 @@ void fragment() {
 		vec3 room_light = mix(amber, blue, smoothstep(0.52, 0.86, region + glazed * 0.19));
 		// Fade single panes before they alias and keep a restrained block light at distance.
 		float light = mix(0.045 + 0.055 * region + 0.035 * glazed, panes * occupied, detail);
-		EMISSION = room_light * light * (1.04 + 0.14 * commercial);
+		float dusk = mix(1.0, 1.35, min(night_amount / 0.65, 1.0));
+		float window_brightness = mix(dusk, 1.8, max(0.0, (night_amount - 0.65) / 0.35));
+		EMISSION = room_light * light * (1.04 + 0.14 * commercial) * window_brightness;
 	}
 }

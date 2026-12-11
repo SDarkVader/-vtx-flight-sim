@@ -2758,6 +2758,7 @@ func write_receipt(passed: bool, detail: String) -> void:
 			"rotation_wxyz": [orientation.w, orientation.x, orientation.y, orientation.z], "vertical_fov_deg": camera.fov},
 		"graphics": {"preset": scene_quality, "scale": rendered.scaling_3d_scale, "msaa": rendered.msaa_3d,
 			"anisotropy": rendered.anisotropic_filtering_level, "frame_cap": Engine.max_fps},
+		"lighting": world.get_lighting_state(),
 		"scenario": bridge.scenario_key,
 		"world_id": world_data.get("id"),
 		"world_sha256": world_data.get("displayed_world_sha256"),

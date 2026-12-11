@@ -138,7 +138,7 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 		var seed := _parcel_seed(id)
 		var datum := float(obstacle.get("datum_m", float(centre_world[2]) - float(half[2])))
 		var roof := float(centre_world[2]) + float(half[2])
-		var tint := Color.from_string(obstacle.get("color", ""), Color("68767b"))
+		var tint := Color.from_string(obstacle.get("color", ""), Color("68767b")).srgb_to_linear()
 		var kind: int
 		var tile_width: float
 		var group: String
