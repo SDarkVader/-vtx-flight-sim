@@ -132,7 +132,7 @@ func _ready() -> void:
 	body.add_child(_switch_grid)
 	for caption: String in SWITCHES:
 		_build_switch(caption)
-	_section = _button(body, "▾ Flight inputs and systems")
+	_section = _button(body, "− Flight inputs and systems")
 	_section.flat = true
 	_section.add_theme_font_override("font", _heading)
 	_section.add_theme_stylebox_override("normal", _top_rule())
@@ -143,7 +143,7 @@ func _ready() -> void:
 	_section.button_pressed = true
 	_section.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_section.toggled.connect(func(open: bool) -> void:
-		_section.text = ("▾ " if open else "▸ ") + "Flight inputs and systems"
+		_section.text = ("− " if open else "+ ") + "Flight inputs and systems"
 		_detail.visible = open
 		_fit.call_deferred())
 	body.add_child(_detail)
@@ -230,10 +230,11 @@ func _build_axis(spec: Array) -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 4)
 	cell.add_child(header)
-	var title := _label(header, spec[0], 12)
+	var title := _label(header, spec[0], 11)
 	title.add_theme_font_override("font", _heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var slider: HSlider
 	if spec[1] != "collective":
 		var input := PrecisionAxis.new()
