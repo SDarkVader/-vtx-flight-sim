@@ -39,6 +39,18 @@ func settle() -> void:
 		await process_frame
 
 
+func click(surface: SubViewport, button: Button) -> void:
+	var point := button.get_global_transform_with_canvas() * (button.size * 0.5)
+	for down: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.position = point
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+		event.pressed = down
+		surface.push_input(event, true)
+	await settle()
+
+
 func drag(surface: SubViewport, grip: Control, shift: Vector2) -> void:
 	var origin := grip.get_global_transform_with_canvas() * (grip.size * 0.5)
 	var press := InputEventMouseButton.new()
@@ -102,6 +114,18 @@ func run() -> void:
 	await settle()
 	check(dialog.visible and dialog._heading.text == "Options" and not dialog._tool_body.visible,
 		"Options must explicitly enable Developer mode")
+	var controls_option := dialog.find_child("OpenNativeControls", true, false) as Button
+	var graphics_option := dialog.find_child("OpenAdvancedGraphics", true, false) as Button
+	check(controls_option != null and graphics_option != null, "Options exposes separate native Controls and Advanced graphics actions")
+	if controls_option != null and graphics_option != null:
+		await click(surface, controls_option)
+		check(app.help_panel.visible and not dialog.visible, "Controls closes Options and opens the existing Controls panel")
+		menu.pressed.emit()
+		await settle()
+		await click(surface, graphics_option)
+		check(app.graphics_panel.visible and not dialog.visible, "Advanced graphics closes Options and opens the existing settings")
+		menu.pressed.emit()
+		await settle()
 	dialog._arrange()
 	check(not workspace.is_arranging_cockpit, "Arrange is guarded while Developer mode is off")
 	await drag(surface, displays.grip, Vector2(75, -100))
@@ -117,6 +141,8 @@ func run() -> void:
 	check(workspace.is_arranging_cockpit and dialog.size.y < options_height
 		and displays.grip.visible and flight_controls.grip.visible and flight_controls.shield.visible,
 		"Arrange leaves the game visible and equips both panels for shielded dragging")
+	check(dialog._layout_name.text.is_empty() and dialog._layout_set.disabled,
+		"The authored layout requires a new name before Set is available")
 	await drag(surface, displays.grip, Vector2(85, -115))
 	await drag(surface, flight_controls.grip, Vector2(-110, -48))
 	var draft: Dictionary = profile.get_document()
@@ -134,6 +160,8 @@ func run() -> void:
 	await drag(surface, displays.grip, Vector2(130, -140))
 	await drag(surface, flight_controls.grip, Vector2(-140, -125))
 	dialog._layout_name.text = "Road field layout"
+	dialog._layout_name.text_changed.emit(dialog._layout_name.text)
+	check(not dialog._layout_set.disabled, "A new name enables Set for the first arrangement")
 	dialog._layout_set.pressed.emit()
 	await settle()
 	var saved_displays: Vector2 = displays.position
@@ -173,6 +201,35 @@ func run() -> void:
 	await settle()
 	check(dialog.visible and dialog._tool_body.visible and dialog._bench.visible,
 		"The direct Engineering shortcut opens its tool in Options")
+	dialog.close_tool()
+	check(profile.select_profile(Profile.DEFAULT_NAME) == OK, "Use the authored layout for pointer comparison")
+	await settle()
+	var deck_section := app.road_cockpit_deck._section
+	var section_was_open := deck_section.button_pressed
+	await click(surface, deck_section)
+	check(deck_section.button_pressed != section_was_open, "A click reaches the visible aircraft deck")
+	await click(surface, deck_section)
+
+	var transparent := Profile.DEFAULT_DOCUMENT.duplicate(true)
+	transparent.name = "Transparent aircraft controls"
+	transparent.layers[Layout.LAYERS[&"quick"]] = {"opacity": 0.0}
+	check(profile.apply_document(transparent) == OK, "Apply the transparent cockpit profile")
+	await settle()
+	check(is_zero_approx(flight_controls.holder.modulate.a), "The imported flight controls are fully transparent")
+	section_was_open = deck_section.button_pressed
+	await click(surface, deck_section)
+	check(deck_section.button_pressed == section_was_open, "A fully transparent aircraft deck cannot consume a mouse click")
+	dialog.open_tool("Console Studio")
+	dialog._layout_arrange.pressed.emit()
+	await settle()
+	check(flight_controls.grip.visible and flight_controls.outline.visible,
+		"Arrange exposes the fully transparent flight deck's placeholder and drag grip")
+	await drag(surface, flight_controls.grip, Vector2(-100, -100))
+	var transparent_draft: Dictionary = profile.get_document()
+	check(transparent_draft.layers[Layout.LAYERS[&"quick"]].get("x", 0.0) < -50.0
+		and transparent_draft.layers[Layout.LAYERS[&"quick"]].opacity == 0.0,
+		"The transparent deck can be repositioned in Arrange while retaining its opacity")
+	dialog.close_tool()
 	root.remove_child(surface)
 	surface.free()
 	print("Console Studio overlay, genuine mouse drag, lock and v2 import/export: ",

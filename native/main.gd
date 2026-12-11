@@ -28,6 +28,7 @@ const RoadPhantomDownView = preload("res://ui/road_phantom_down_view.gd")
 const RoadCheckpointRecovery = preload("res://ui/road_checkpoint_recovery.gd")
 const RoadExperiments = preload("res://ui/road_experiments.gd")
 const RoadFlightDashboard = preload("res://ui/road_flight_dashboard.gd")
+const RoadStartupScreen = preload("res://ui/road_startup_screen.gd")
 const CAMERA_NAMES := ["Chase", "Cockpit", "Meridian", "Close orbit", "Free roam"]
 const COCKPIT_CAMERA := 1
 const ORBIT_CAMERA := 3
@@ -165,6 +166,8 @@ var receipt_armed := false
 var smoke_command_sent := false
 var smoke_start_s := -1.0
 var ready_frame_count := 0
+var startup_screen: RoadStartupScreen
+var startup_receipt: Dictionary = {}
 
 var status: Label
 var instruments: Label
@@ -188,6 +191,7 @@ var graphics_panel: AdvancedGraphics
 var radio_button: Button
 var radio: CockpitRadio
 var developer_studio: DeveloperStudio
+var developer_options_button: Button
 var flight_records: FlightRecords
 var replay_aircraft: Node3D
 var _replay_aircraft_family := ""
@@ -277,8 +281,13 @@ func _ready() -> void:
 	world.detailed_city = appearance.detailed_city
 	expanded_cockpit = appearance.expanded_cockpit
 	scene_quality = appearance.quality
-	# Keep the loading HUD responsive while the bridge and first pose are verified.
-	# Submitting the cold 3D scene can otherwise stall the first socket poll.
+	if not benchmark_requested and (not verify_only or not screenshot_path.is_empty()) \
+			and DisplayServer.get_name() != "headless":
+		startup_screen = RoadStartupScreen.new()
+		add_child(startup_screen)
+		startup_screen.close_requested.connect(request_close)
+		startup_screen.ready_to_reveal.connect(_reveal_loaded_game)
+	# Wait for a fresh cockpit snapshot before submitting the first 3D frame.
 	if not benchmark_requested:
 		get_viewport().disable_3d = true
 	add_child(world)
@@ -291,6 +300,8 @@ func _ready() -> void:
 	camera.position = Vector3(-3830.0, 24.0, 66.0)
 	camera.look_at(Vector3(-3885.0, 3.0, 0.0), Vector3.UP)
 	create_hud()
+	if startup_load_active():
+		startup_screen.watch_scene(flight_render_viewport(), _startup_scene_ready)
 	if camera_override >= 0 and not benchmark_requested:
 		set_camera_mode(camera_override)
 	if bridge.inspection_only():
@@ -313,10 +324,34 @@ func _ready() -> void:
 	bridge.view_received.connect(on_measured_view)
 	bridge.session_command_finished.connect(on_session_command_finished)
 	bridge.fault.connect(on_fault)
+	if startup_load_active():
+		# Let the loading surface paint before any native startup work begins.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	if closing:
+		return
 	bridge.start()
 	if verify_only:
 		var startup_allowance := BackendBridge.START_TIMEOUT_MSEC / 1000.0
 		get_tree().create_timer(startup_allowance + 60.0).timeout.connect(on_readiness_timeout)
+
+
+func startup_load_active() -> bool:
+	return is_instance_valid(startup_screen)
+
+
+func _startup_scene_ready() -> bool:
+	return not closing and world_ready and (flight_ready or live_vehicle_family == "unselected") \
+		and not flight_render_viewport().disable_3d and bridge.has_fresh_snapshot()
+
+
+func _reveal_loaded_game(receipt: Dictionary) -> void:
+	startup_receipt = receipt
+	startup_receipt["loading_elapsed_msec"] = (Time.get_ticks_usec() - launched_usec) / 1000
+	startup_screen.hide()
+	startup_screen.queue_free()
+	startup_screen = null
+	print("VTX startup ready ", JSON.stringify(startup_receipt))
 
 
 func start_meridian_benchmark() -> void:
@@ -782,10 +817,33 @@ func open_road_engineering() -> void:
 func show_developer_studio(tool: String = "") -> void:
 	if not is_instance_valid(developer_studio):
 		return
+	var blocker := developer_options_blocker()
+	if not blocker.is_empty():
+		status.text = blocker
+		status.modulate = WARNING
+		return
 	help_panel.hide()
 	graphics_panel.hide()
 	end_key_capture()
 	developer_studio.open_tool(tool)
+
+
+func developer_options_blocker() -> String:
+	if startup_load_active():
+		return "Options is available after VTX finishes loading."
+	if not flight_command.is_empty():
+		return "Wait for the current simulator action before opening Options."
+	if latest.get("active", false) and not latest.get("paused", false):
+		return "Pause the flight before opening Options."
+	if flight_ready and not bridge.has_fresh_snapshot():
+		return "Waiting for current simulator data before opening Options."
+	return ""
+
+
+func current_engineering_snapshot() -> Dictionary:
+	if replay_active() or latest.is_empty() or not bridge.has_fresh_snapshot():
+		return {}
+	return latest.duplicate(true)
 
 
 func toggle_cockpit_view() -> void:
@@ -1575,7 +1633,7 @@ func _update_replay(delta: float) -> void:
 func create_developer_studio(hud: CanvasLayer) -> void:
 	var profile := StudioProfile.new()
 	var profile_error := profile.load_profiles()
-	var actions := {"graphics": toggle_graphics}
+	var actions := {"controls": toggle_help, "graphics": toggle_graphics}
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.bind_cockpit_profile(profile)
 		actions.merge({
@@ -1584,7 +1642,7 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 			"cancel": cockpit_workspace.cancel_cockpit_layout,
 		})
 	developer_studio = DeveloperStudio.new()
-	developer_studio.setup(func() -> Dictionary: return latest.duplicate(true), radio.add_producer_audio,
+	developer_studio.setup(current_engineering_snapshot, radio.add_producer_audio,
 		tray_style(), profile, actions)
 	hud.add_child(developer_studio)
 	developer_studio.mount_in_overlay()
@@ -1592,8 +1650,8 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 	if profile_error != OK and profile_error != ERR_FILE_NOT_FOUND:
 		push_warning("Could not load the Console Studio layout: " + error_string(profile_error))
 	var host: Control = road_toolbar if is_instance_valid(road_toolbar) else shortcut_row
-	var button := make_road_button(host, "Options", show_developer_studio)
-	button.name = "OpenDeveloperTools"
+	developer_options_button = make_road_button(host, "Options", show_developer_studio)
+	developer_options_button.name = "OpenDeveloperTools"
 
 
 func developer_studio_open() -> bool:
@@ -1651,7 +1709,16 @@ func on_world(payload: Dictionary) -> void:
 		on_fault("The world differs from the reviewed scenario")
 		return
 	status.text = "Building Meridian from surveyed terrain and scenery"
+	if startup_load_active():
+		startup_screen.set_phase("Building the world")
+		# Draw the new phase before the world adds its meshes and textures.
+		await get_tree().process_frame
+		await get_tree().process_frame
+	if closing or (startup_load_active() and startup_screen.failed):
+		return
 	build_world()
+	if startup_load_active() and world_ready:
+		startup_screen.set_phase("Waiting for verified flight data")
 	if is_instance_valid(road_recovery) and world_ready:
 		if not bridge.requires_recovery:
 			lookup_road_recovery()
@@ -1680,6 +1747,8 @@ func build_world() -> void:
 
 
 func on_measured_view(view: Dictionary) -> void:
+	if startup_load_active() and not world_ready:
+		return
 	if is_instance_valid(road_recovery) and bridge.requires_recovery != road_recovery_was_blocked:
 		road_recovery_was_blocked = bridge.requires_recovery
 		var reason := "Review the retained records before selecting a vehicle." if road_recovery_was_blocked else ""
@@ -1764,6 +1833,8 @@ func on_view(view: Dictionary) -> void:
 		pilot.disarm_pad()
 		pilot.resample_owned_axes()
 	latest = view
+	if developer_studio_open() and view.get("active", false) and not view.get("paused", false):
+		developer_studio.close_tool()
 	if live_vehicle_family == "harpie":
 		road_harpie_weather = view.get("harpie", {}).get("weather", road_harpie_weather)
 	if changed_family and is_instance_valid(road_vehicle_identity) and not bridge.inspection_only():
@@ -1812,7 +1883,7 @@ func sync_power(command: Dictionary, changed_run: bool) -> void:
 func _process(delta: float) -> void:
 	if benchmark_requested:
 		return
-	if not verify_only:
+	if not verify_only and not startup_load_active():
 		var focused := get_viewport().gui_get_focus_owner()
 		var editing := focused is LineEdit or focused is TextEdit
 		pilot.set_keyboard_capture(editing or not capture_action.is_empty() or developer_studio_open() \
@@ -1842,6 +1913,8 @@ func _process(delta: float) -> void:
 	if is_instance_valid(cockpit_workspace):
 		update_road_hud()
 	refresh_flight_controls()
+	if startup_load_active():
+		return
 	if flight_ready and verify_only and not receipt_armed and bridge.has_fresh_snapshot():
 		ready_frame_count += 1
 		if ready_frame_count == 8 and camera_override < 0 and not control_smoke and bridge.scenario_key == "standard":
@@ -2094,19 +2167,19 @@ func update_hud() -> void:
 
 
 func can_start_flight() -> bool:
-	return not replay_active() and not developer_studio_open() and flight_ready and not closing \
+	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
 		and flight_command.is_empty() and not bridge.inspection_only() \
 		and not bridge.requires_recovery \
 		and not latest.get("active", false) and bridge.has_fresh_snapshot()
 
 
 func can_manage_flight() -> bool:
-	return not replay_active() and not developer_studio_open() and flight_ready and not closing \
+	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
 		and flight_command.is_empty() and bridge.can_manage_run()
 
 
 func can_send_controls() -> bool:
-	return not replay_active() and not developer_studio_open() and flight_ready and not closing \
+	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
 		and flight_command.is_empty() and bridge.accepts_controls()
 
 
@@ -2115,6 +2188,10 @@ func refresh_flight_controls() -> void:
 	var can_start := can_start_flight()
 	var can_manage := can_manage_flight()
 	var can_take_control := can_take_paused_control()
+	if is_instance_valid(developer_options_button):
+		var blocker := developer_options_blocker()
+		developer_options_button.disabled = not blocker.is_empty()
+		developer_options_button.tooltip_text = blocker
 	start_button.disabled = not can_start or verify_only
 	if is_instance_valid(cockpit_workspace):
 		start_button.visible = not active and live_vehicle_family not in ["unselected", "harpy"] and not verify_only
@@ -2139,7 +2216,8 @@ func refresh_flight_controls() -> void:
 	var phantom := live_vehicle_family == "phantom"
 	sync_phantom_deck()
 	if is_instance_valid(road_vehicle_selector):
-		var enabled: bool = not verify_only and not replay_active() and not developer_studio_open() and not closing and flight_command.is_empty() \
+		var enabled: bool = not verify_only and not startup_load_active() and not replay_active() \
+			and not developer_studio_open() and not closing and flight_command.is_empty() \
 			and not bridge.requires_recovery and bridge.startup_status != "busy" and bridge.has_fresh_snapshot()
 		road_vehicle_selector.update_view(live_vehicle_family, latest.get("boat", {}).get("id", ""), active, enabled)
 		if not phantom:
@@ -2203,7 +2281,8 @@ func start_flight(from_pad := false) -> void:
 
 
 func can_take_paused_control() -> bool:
-	return not replay_active() and not developer_studio_open() and flight_ready and not closing and flight_command.is_empty() \
+	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready \
+		and not closing and flight_command.is_empty() \
 		and bridge.can_take_paused_control()
 
 
@@ -2273,7 +2352,7 @@ func edit_phantom_target(patch: Dictionary) -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if closing or benchmark_requested or verify_only or not get_window().has_focus():
+	if closing or benchmark_requested or verify_only or startup_load_active() or not get_window().has_focus():
 		return
 	if developer_studio_open():
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
@@ -2322,7 +2401,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if closing or benchmark_requested or verify_only or developer_studio_open():
+	if closing or benchmark_requested or verify_only or startup_load_active() or developer_studio_open():
 		return
 	if camera_mode == FREE_CAMERA and world_ready:
 		if road_view.pointer(camera, world.terrain_height_at, event):
@@ -2446,6 +2525,7 @@ func write_receipt(passed: bool, detail: String) -> void:
 		"passed": passed,
 		"detail": detail,
 		"startup_s": (Time.get_ticks_usec() - launched_usec) / 1000000.0,
+		"startup_graphics": startup_receipt,
 		"mode": "headless_control_smoke" if control_smoke else "native_readiness",
 		"driver": driver,
 		"display": DisplayServer.get_name(),
@@ -2502,6 +2582,8 @@ func on_readiness_timeout() -> void:
 func on_fault(message: String) -> void:
 	status.text = message
 	status.modulate = WARNING
+	if startup_load_active():
+		startup_screen.show_failure(message)
 	if verify_only:
 		write_receipt(false, message)
 

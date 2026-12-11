@@ -136,13 +136,16 @@ func _layout() -> void:
 			continue
 		var panel := _panels[id]
 		var layer := _layer(id)
-		var shown: bool = panel.content.visible and layer.get("hidden") != true
-		panel.visible = (shown or _editing) and area.has_area()
+		var included: bool = panel.content.visible and layer.get("hidden") != true
+		var opacity := float(layer.get("opacity", 100.0)) / 100.0
+		var shown := included and opacity > 0.0
+		# A fully transparent layer keeps its layout space without exposing its controls.
+		panel.visible = (included or _editing) and area.has_area()
 		panel.holder.visible = shown
 		panel.outline.visible = _editing and not shown
 		panel.grip.visible = _editing
 		panel.shield.visible = _editing
-		panel.holder.modulate.a = clampf(float(layer.get("opacity", 100.0)) / 100.0, 0.0, 1.0)
+		panel.holder.modulate.a = opacity
 		if not panel.visible:
 			continue
 		var explicit_size := Vector2(float(layer.get("w", 0.0)), float(layer.get("h", 0.0))) * canvas_scale

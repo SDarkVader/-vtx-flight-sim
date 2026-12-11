@@ -122,7 +122,10 @@ func _confirm_receipt(receipt: Dictionary) -> void:
 	if receipt.get("kind") != "bench receipt" or receipt.details.get("assembly_json_sha256") != _assembly.sha256:
 		_finish({}, "The bench did not return a receipt matching the submitted assembly.")
 		return
-	_finish(receipt, "Completed the isolated bench run.")
+	var message := "Completed the isolated bench run."
+	if receipt.details.get("rated_load_exceeded") == true:
+		message += " Rated component load exceeded."
+	_finish(receipt, message)
 
 
 func _finish(receipt: Dictionary, message: String) -> void:

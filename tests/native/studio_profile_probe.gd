@@ -17,6 +17,58 @@ func _check(passed: bool, message: String) -> void:
 		printerr(message)
 
 
+func _check_factory_profile(path: String) -> void:
+	var profile := Profile.new()
+	_check(profile.load_profiles(path) == OK and profile.begin_arrange(), "Arrange from the factory layout.")
+	profile.set_layer_offset(PFD, Vector2(67, -40))
+	_check(profile.set_arrangement() == ERR_ALREADY_EXISTS and profile.is_arranging(),
+		"A first Set without a new name must preserve Road default and keep the draft.")
+	if profile.is_arranging():
+		_check(profile.set_arrangement(Profile.DEFAULT_NAME) == ERR_ALREADY_EXISTS,
+			"Typing the reserved Road default name cannot replace it.")
+		_check(profile.set_arrangement("New Road layout") == OK, "Save the draft under a new name.")
+	var reopened := Profile.new()
+	_check(reopened.load_profiles(path) == OK and reopened.get_active_name() == "New Road layout"
+		and reopened.get_document().layers.get(PFD, {}).get("x") == 67,
+		"The newly named layout remains active after reload.")
+	_check(reopened.select_profile(Profile.DEFAULT_NAME) == OK and reopened.get_document() == Profile.DEFAULT_DOCUMENT,
+		"The authored default is still available after saving and reloading.")
+	DirAccess.remove_absolute(path)
+
+
+func _check_legacy_default(path: String) -> void:
+	var legacy := Profile.DEFAULT_DOCUMENT.duplicate(true)
+	legacy.theme.accent = "#32e3dc"
+	legacy.layers[PFD] = {"x": 180.0, "opacity": 54.0, "flow": "grid"}
+	legacy.layers[SLIDER] = {"slider": "vertical", "readback": "hide"}
+	var existing := Profile.DEFAULT_DOCUMENT.duplicate(true)
+	existing.name = "Road default (previous edit)"
+	existing.layers[PFD] = {"x": 80.0}
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(JSON.stringify({"profiles": {Profile.DEFAULT_NAME: legacy, existing.name: existing},
+		"active": Profile.DEFAULT_NAME}))
+	file.close()
+
+	var profile := Profile.new()
+	_check(profile.load_profiles(path) == OK and profile.get_active_name() != Profile.DEFAULT_NAME
+		and profile.get_active_name() != existing.name,
+		"Loading a legacy custom Road default keeps its selection under a distinct name.")
+	var recovered := legacy.duplicate(true)
+	recovered.name = profile.get_active_name()
+	_check(profile.get_document() == recovered and profile.list_profiles().size() == 3,
+		"Migration retains every legacy layout field alongside the authored and prior named layouts.")
+	var migrated_bytes := FileAccess.get_file_as_bytes(path)
+	var reopened := Profile.new()
+	_check(reopened.load_profiles(path) == OK and reopened.get_document() == recovered
+		and FileAccess.get_file_as_bytes(path) == migrated_bytes,
+		"Reloading a migrated library keeps the same active layout and changes no bytes.")
+	_check(reopened.select_profile(existing.name) == OK and reopened.get_document() == existing,
+		"The collision with an existing recovery name must preserve that profile.")
+	_check(reopened.select_profile(Profile.DEFAULT_NAME) == OK and reopened.get_document() == Profile.DEFAULT_DOCUMENT,
+		"Return to the actual authored default after migrating an old customization.")
+	DirAccess.remove_absolute(path)
+
+
 func _verify() -> void:
 	var arguments := OS.get_cmdline_user_args()
 	var document: Dictionary
@@ -99,6 +151,8 @@ func _verify() -> void:
 			and FileAccess.get_file_as_string(path) == "broken layout library",
 			"A damaged library is reported and preserved.")
 	_check(DirAccess.remove_absolute(path) == OK, "Remove the test-only library.")
+	_check_factory_profile(path)
+	_check_legacy_default(path)
 	if _failures == 0:
 		print("Console Studio v2 profile exchange, named saves, and arrangement checks passed")
 	quit(0 if _failures == 0 else 1)

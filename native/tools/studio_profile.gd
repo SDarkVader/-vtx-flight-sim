@@ -50,6 +50,7 @@ func load_profiles(path := PROFILE_PATH) -> Error:
 		_load_error = ERR_FILE_CORRUPT
 		return _load_error
 	var bytes := file.get_buffer(length)
+	file.close()
 	var parser := JSON.new()
 	if bytes.size() != length or parser.parse(Exchange.utf8(bytes)) != OK \
 			or not parser.data is Dictionary:
@@ -66,12 +67,27 @@ func load_profiles(path := PROFILE_PATH) -> Error:
 		if not validate_document(document) or document.name != profile_name:
 			_load_error = ERR_FILE_CORRUPT
 			return _load_error
-	_profiles = profiles
-	_active = library.active
-	_draft.clear()
+	var active: String = library.active
+	var old_default: Dictionary = profiles.get(DEFAULT_NAME, {})
 	_load_error = OK
+	if old_default != DEFAULT_DOCUMENT:
+		profiles[DEFAULT_NAME] = DEFAULT_DOCUMENT
+		if not old_default.is_empty():
+			var recovered_name := "Road default (previous edit)"
+			var suffix := 2
+			while profiles.has(recovered_name):
+				recovered_name = "Road default (previous edit %d)" % suffix
+				suffix += 1
+			old_default.name = recovered_name
+			profiles[recovered_name] = old_default
+			if active == DEFAULT_NAME:
+				active = recovered_name
+		_load_error = _write_profiles(profiles, active)
+	_profiles = profiles
+	_active = active
+	_draft.clear()
 	changed.emit()
-	return OK
+	return _load_error
 
 
 static func decode_document(bytes: PackedByteArray) -> Dictionary:
@@ -226,7 +242,8 @@ func set_arrangement(profile_name: String = "") -> Error:
 	if not is_arranging():
 		return ERR_UNCONFIGURED
 	var name := _profile_name(profile_name, _active)
-	if _profiles.has(name) and name != _active:
+	if name == DEFAULT_NAME or (_active == DEFAULT_NAME and name.strip_edges().is_empty()) \
+			or (_profiles.has(name) and name != _active):
 		return ERR_ALREADY_EXISTS
 	var document := _draft.duplicate(true)
 	document.name = name
@@ -246,13 +263,17 @@ func cancel_arrangement() -> void:
 func _commit(profiles: Dictionary, active: String) -> Error:
 	if _load_error != OK:
 		return _load_error
-	var bytes := JSON.stringify({"profiles": profiles, "active": active}, "", false, true).to_utf8_buffer()
-	if bytes.size() > Exchange.MAX_DOCUMENT_BYTES:
-		return ERR_OUT_OF_MEMORY
-	var error := Exchange.save_copy(_path, bytes)
+	var error := _write_profiles(profiles, active)
 	if error == OK:
 		_profiles = profiles
 		_active = active
 		_draft = {}
 		changed.emit()
 	return error
+
+
+func _write_profiles(profiles: Dictionary, active: String) -> Error:
+	var bytes := JSON.stringify({"profiles": profiles, "active": active}, "", false, true).to_utf8_buffer()
+	if bytes.size() > Exchange.MAX_DOCUMENT_BYTES:
+		return ERR_OUT_OF_MEMORY
+	return Exchange.save_copy(_path, bytes)

@@ -115,8 +115,10 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_button(header, "Close", close_tool)
 	_settings = HBoxContainer.new()
 	body.add_child(_settings)
+	if (_workspace_controls.get("controls", Callable()) as Callable).is_valid():
+		_button(_settings, "Controls", _open_option.bind("controls")).name = "OpenNativeControls"
 	if (_workspace_controls.get("graphics", Callable()) as Callable).is_valid():
-		_button(_settings, "Graphics & input", _open_graphics)
+		_button(_settings, "Advanced graphics", _open_option.bind("graphics")).name = "OpenAdvancedGraphics"
 	_developer_toggle = CheckButton.new()
 	_developer_toggle.text = "Developer mode"
 	_developer_toggle.toggled.connect(set_developer_mode)
@@ -224,9 +226,9 @@ func set_developer_mode(enabled: bool) -> void:
 	_show_entry()
 
 
-func _open_graphics() -> void:
+func _open_option(option: String) -> void:
 	close_tool()
-	var callback: Callable = _workspace_controls.graphics
+	var callback: Callable = _workspace_controls[option]
 	callback.call()
 
 
@@ -275,6 +277,7 @@ func _build_layout_controls(body: Control) -> void:
 	_layout_apply = _button(controls, "Apply import", _apply_layout)
 	_layout_arrange = _button(controls, "Arrange", _arrange)
 	_layout_set = _button(controls, "Set", _set_layout)
+	_layout_name.text_changed.connect(func(_value: String) -> void: _refresh_set_availability())
 	_layout_cancel = _button(controls, "Cancel", _cancel_layout)
 	_layout_status = Label.new()
 	_layout_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -367,8 +370,10 @@ func _arrange() -> void:
 	if not callback.call():
 		_notice.text = "The cockpit layout cannot be arranged right now."
 		return
-	_layout_name.text = _profile.get_active_name()
-	_notice.text = "Move the cockpit panels, then choose Set or Cancel."
+	var use_new_name := _profile.get_active_name() == StudioProfile.DEFAULT_NAME
+	_layout_name.text = "" if use_new_name else _profile.get_active_name()
+	_notice.text = "Move the panels and name the new layout." if use_new_name \
+		else "Move the cockpit panels, then choose Set or Cancel."
 	_show_entry()
 	_refresh_layout()
 
@@ -382,6 +387,12 @@ func _set_layout() -> void:
 	_layout_name.clear()
 	_notice.text = "Set " + _profile.get_active_name() + "."
 	_refresh_layout()
+
+
+func _refresh_set_availability() -> void:
+	var name := _layout_name.text
+	_layout_set.disabled = _profile.get_active_name() == StudioProfile.DEFAULT_NAME \
+		and (name.strip_edges().is_empty() or name == StudioProfile.DEFAULT_NAME)
 
 
 func _cancel_layout() -> void:
@@ -432,6 +443,7 @@ func _refresh_layout() -> void:
 	_layout_apply.visible = not working and not _layout_import.is_empty()
 	_layout_arrange.visible = not working and _layout_import.is_empty()
 	_layout_set.visible = working
+	_refresh_set_availability()
 	_layout_cancel.visible = working or not _layout_import.is_empty()
 	_profiles.visible = not working
 	_layout_status.visible = not working
@@ -537,19 +549,37 @@ func _show_entry() -> void:
 func _show_receipt(details: Dictionary) -> void:
 	_preview.add_text("MuJoCo %s · %s steps\n" % [str(details.get("mujoco_version")), str(int(details.get("completed_steps", 0)))])
 	_preview.add_text("Assembly SHA-256  %s\n" % str(details.get("assembly_json_sha256")))
+	var exceeded: Variant = details.get("rated_load_exceeded")
+	if exceeded is bool:
+		if exceeded:
+			_preview.push_color(Color("#ffbf80"))
+			_preview.add_text("Rated component load exceeded.\n")
+			_preview.pop()
+		else:
+			_preview.add_text("Peak loads stayed within the recorded ratings.\n")
+	else:
+		_preview.add_text("Rated-load outcome unavailable.\n")
 	var components: Array = details.components
 	for index in components.size():
 		var link: Variant = components[index]
 		if not link is Dictionary:
 			return
 		_preview.push_color(COLORS[index % COLORS.size()])
-		_preview.add_text("%s · %s N peak\n" % [str(link.get("name")), str(link.get("peak_tension_n"))])
+		var load := "%s · %s N peak" % [str(link.get("name")), str(link.get("peak_tension_n"))]
+		if _finite(link.get("rated_load_n")):
+			load += " / %s N rated" % str(link.rated_load_n)
+		_preview.add_text(load + "\n")
 		_preview.pop()
+	if not details.has("load_trace"):
+		_preview.add_text("\nLoad trace unavailable for this receipt.\n")
+		return
 	var trace: Array = details.load_trace
 	if _valid_trace(trace, components.size()):
 		_plot.trace = trace
 		_plot.show()
 		_plot.queue_redraw()
+	else:
+		_preview.add_text("\nLoad trace has no usable chart points.\n")
 
 
 func _valid_trace(trace: Array, series: int) -> bool:

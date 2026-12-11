@@ -57,7 +57,8 @@ static func from_json(file_name: String, data: PackedByteArray, tool: String) ->
 			if not pitch.is_empty():
 				return record(file_name, "pitch analysis", data, pitch)
 		"Engineering Inspection", "Component Workbench":
-			if project.get("schema") == BENCH_RECEIPT and project.get("load_trace") is Array and project.get("components") is Array:
+			if project.get("schema") == BENCH_RECEIPT and project.get("components") is Array \
+					and (not project.has("load_trace") or project.load_trace is Array):
 				return record(file_name, "bench receipt", data, project)
 			if tool == "Engineering Inspection" and project.get("rendering_truth") is Dictionary:
 				return record(file_name, "flight snapshot", data, project)
