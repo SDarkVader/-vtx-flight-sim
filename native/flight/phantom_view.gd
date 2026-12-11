@@ -20,6 +20,14 @@ const HULL_OBSTRUCTION_MATERIALS := [
 	"A6 VTX Phantom satin gunmetal armour", "A6 sharp black polygon windscreen",
 	"A6 dark carbon structural CFRP", "A8 ventilated intake duct internal carbon liner",
 ]
+# The original Road Phantom's linear RGB finishes and lamp outputs.
+const EXTERIOR_FINISH := {
+	"A6 sharp graphite armour facet": [Color(0.105, 0.12, 0.14), 0.76, 0.30],
+	"A6 VTX Phantom satin gunmetal armour": [Color(0.075, 0.085, 0.105), 0.72, 0.32],
+	"A6 dark carbon structural CFRP": [Color(0.035, 0.04, 0.05), 0.42, 0.40],
+	"A6 dark wheel face and thrust cover": [Color(0.035, 0.04, 0.05), 0.65, 0.30],
+}
+const ACCENT_MATERIALS := ["A6 amber accent light", "Vaders amber luminescent edge"]
 
 class Joint:
 	var node: Node3D
@@ -66,6 +74,7 @@ func _ready() -> void:
 	visible = false
 	var model := VISUAL.instantiate() as Node3D
 	add_child(model)
+	_apply_exterior_finish(model)
 	_bind_cockpit_surfaces(model)
 	for child in model.find_children("*", "Node3D", true, false):
 		var node := child as Node3D
@@ -95,6 +104,37 @@ func _ready() -> void:
 	for visual: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
 		visual.set_layer_mask_value(1, false)
 		visual.set_layer_mask_value(AIRFRAME_RENDER_LAYER, true)
+
+
+func _apply_exterior_finish(model: Node3D) -> void:
+	var finishes := {}
+	for mesh: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh == null:
+			continue
+		var headlamp := mesh.name.begins_with("FACE_L_AMBER_CHEVRON_LAMP") or mesh.name.begins_with("FACE_R_AMBER_CHEVRON_LAMP")
+		for index in mesh.mesh.get_surface_count():
+			var source := mesh.get_active_material(index) as StandardMaterial3D
+			if source == null:
+				continue
+			var name_key := source.resource_name
+			var accent := name_key in ACCENT_MATERIALS
+			if not headlamp and not accent and not EXTERIOR_FINISH.has(name_key):
+				continue
+			var key := [source, headlamp]
+			if not finishes.has(key):
+				var finish := source.duplicate() as StandardMaterial3D
+				if headlamp or accent:
+					finish.albedo_color = (Color(0.8, 0.9, 1.0) if headlamp else Color(1.0, 0.48, 0.025)).linear_to_srgb()
+					finish.emission_enabled = true
+					finish.emission = (Color(0.65, 0.8, 1.0) if headlamp else Color(1.0, 0.35, 0.012)).linear_to_srgb()
+					finish.emission_energy_multiplier = 1.5 if headlamp else 1.15
+				else:
+					var preset: Array = EXTERIOR_FINISH[name_key]
+					finish.albedo_color = (preset[0] as Color).linear_to_srgb()
+					finish.metallic = preset[1]
+					finish.roughness = preset[2]
+				finishes[key] = finish
+			mesh.set_surface_override_material(index, finishes[key])
 
 
 func update_from_view(view: Dictionary, delta: float) -> void:
