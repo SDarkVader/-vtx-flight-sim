@@ -110,6 +110,13 @@ func toggle_panel() -> void:
 		_close_button.grab_focus()
 
 
+func mount_in_options() -> void:
+	_close_button.hide()
+	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	_settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_settings_scroll.custom_minimum_size.y = 0.0
+
+
 func dock_at(end: Vector2, top_limit: float) -> void:
 	_dock_end = end
 	fit_height(end.y - top_limit)

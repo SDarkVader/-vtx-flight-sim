@@ -2,7 +2,6 @@ extends Control
 ## Compact observation-driven flight and helm display from Road's flight deck.
 
 const NavigationMap = preload("road_navigation_map.gd")
-const InstrumentStyle = preload("road_instrument_style.gd")
 const PANEL := Color("#101d28")
 const READOUT := Color("#203749")
 const STROKE := Color("#72a6b2")
@@ -22,11 +21,13 @@ var _vertical: Variant = null
 var _fuel: Variant = null
 var _power: Variant = null
 var _rpm := "—"
+var _figures := SystemFont.new()
 
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(324.0, 113.0)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_figures.font_names = PackedStringArray(["Consolas", "DejaVu Sans Mono", "monospace"])
 
 
 func present(obs: Dictionary, view: Dictionary = {}) -> void:
@@ -88,7 +89,7 @@ func _draw() -> void:
 	var horizon := frame.get_center()
 	draw_rect(heading_band, READOUT)
 	var compass := "HDG  %03d°" % (roundi(float(_heading)) % 360) if NavigationMap._is_number(_heading) else "HDG  —"
-	_text(heading_band, compass, 13, AMBER, InstrumentStyle.DISPLAY)
+	_text(heading_band, compass, 13, AMBER, _figures)
 	draw_rect(frame, Color("#254858") if NavigationMap._is_number(_pitch) and NavigationMap._is_number(_bank) else READOUT)
 	if NavigationMap._is_number(_pitch) and NavigationMap._is_number(_bank):
 		var rotation := -deg_to_rad(float(_bank))
@@ -110,9 +111,9 @@ func _draw() -> void:
 	if NavigationMap._is_number(_pitch) and NavigationMap._is_number(_bank):
 		draw_multiline(PackedVector2Array([horizon + Vector2(-18.0, 0.0), horizon + Vector2(-6.0, 0.0), horizon + Vector2(6.0, 0.0), horizon + Vector2(18.0, 0.0)]), AMBER, 1.5)
 	var angle_band := Rect2(frame.position.x, heading_band.end.y + 2.0, frame.size.x * 0.5, 16.0)
-	_text(angle_band, "Pitch " + _angle(_pitch), 10, INK, InstrumentStyle.DISPLAY)
+	_text(angle_band, "Pitch " + _angle(_pitch), 10, INK, _figures)
 	angle_band.position.x += angle_band.size.x
-	_text(angle_band, "Bank " + _angle(_bank), 10, INK, InstrumentStyle.DISPLAY)
+	_text(angle_band, "Bank " + _angle(_bank), 10, INK, _figures)
 	var footer := Rect2(4.0, size.y - 17.0, size.x - 8.0, 15.0)
 	draw_line(footer.position, Vector2(footer.end.x, footer.position.y), STROKE)
 	_text(footer, "Fuel %s kg    Power %s kW    Fan RPM %s" % [_format(_fuel, 2), _format(_power, 1), _rpm], 10, INK)
@@ -121,7 +122,7 @@ func _draw() -> void:
 func _readout(rect: Rect2, title: String, value: Variant, unit: String, digits: int, secondary: String, rate: Variant) -> void:
 	draw_rect(rect, READOUT)
 	_text(Rect2(rect.position, Vector2(rect.size.x, 20.0)), title + " " + unit, 10, MUTED)
-	_text(Rect2(rect.position + Vector2(2.0, 22.0), Vector2(rect.size.x - 4.0, 38.0)), _format(value, digits), 19, INK, InstrumentStyle.DISPLAY)
+	_text(Rect2(rect.position + Vector2(2.0, 22.0), Vector2(rect.size.x - 4.0, 38.0)), _format(value, digits), 19, INK, _figures)
 	_text(Rect2(rect.position + Vector2(2.0, rect.size.y - 24.0), Vector2(rect.size.x - 4.0, 20.0)), secondary + " " + _format(rate, 2) + " m/s", 9, MUTED)
 
 
@@ -133,6 +134,8 @@ static func _format(value: Variant, digits: int) -> String:
 	return "%.*f" % [digits, float(value)] if NavigationMap._is_number(value) else "—"
 
 
-func _text(rect: Rect2, contents: String, point_size: int, tint: Color, font: Font = InstrumentStyle.BODY) -> void:
+func _text(rect: Rect2, contents: String, point_size: int, tint: Color, font: Font = null) -> void:
+	if font == null:
+		font = get_theme_default_font()
 	var baseline := rect.position.y + (rect.size.y + font.get_ascent(point_size) - font.get_descent(point_size)) * 0.5
 	draw_string(font, Vector2(rect.position.x, baseline), contents, HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, point_size, tint)

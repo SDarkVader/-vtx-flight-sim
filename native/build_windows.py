@@ -26,6 +26,7 @@ GAME_PATHS = (
     "public", "inputs", "assets", "src/vtx", "src/harpie_study", "docs/phantom", "docs/harpy", "evidence/source",
     "LICENSE", "VERSION.txt", "experiments/ricochet/rc01_f03/model/RC01_F03_cad_stations.npz",
     "tools/harpie/run_component_assembly.py", "tools/harpie/engineering_bench.xml",
+    "tools/vtx_pilot_mcp.py", "docs/AI_PILOT_CONNECTION.md",
     "pilot/flight_records/20261103T125202-92636c/PILOT_RECORD.md",
     *("evidence/phantom/" + name for name in (
         "a10_handover.json", "a10_mujoco_fragment.xml", "a10b_characteristics.json",

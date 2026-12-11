@@ -12,6 +12,7 @@ const NUMERIC_BOUNDS := {
 	"x": Vector2(-4000, 4000), "y": Vector2(-3000, 3000),
 	"w": Vector2(0, 3840), "h": Vector2(0, 2160),
 	"opacity": Vector2(0, 100), "order": Vector2(-100, 100), "z": Vector2(-100, 999),
+	"native_scale_percent": Vector2(50, 150),
 }
 const DEFAULT_DOCUMENT := {
 	"version": 2.0,
@@ -155,6 +156,10 @@ func get_document() -> Dictionary:
 	return _current_document().duplicate(true)
 
 
+func get_theme_settings() -> Dictionary:
+	return (_current_document().theme as Dictionary).duplicate()
+
+
 func get_layout(layer_ids: Array) -> Dictionary:
 	var document := _current_document()
 	var layout := {"canvas": document.canvas.duplicate(), "layers": {}}
@@ -221,20 +226,42 @@ func is_arranging() -> bool:
 	return not _draft.is_empty()
 
 
-func set_layer_offset(layer_id: String, offset: Vector2) -> void:
-	if not is_arranging() or layer_id.is_empty() or not _valid_layer_id(layer_id) or not offset.is_finite():
+func set_layer_offset(layer_id: String, offset: Vector2, forward_anchor := false) -> void:
+	if not offset.is_finite():
+		return
+	set_layer_adjustments(layer_id, {"x": clampf(offset.x, NUMERIC_BOUNDS.x.x, NUMERIC_BOUNDS.x.y),
+		"y": clampf(offset.y, NUMERIC_BOUNDS.y.x, NUMERIC_BOUNDS.y.y)}, forward_anchor)
+
+
+func set_layer_adjustments(layer_id: String, adjustments: Dictionary, forward_anchor := false) -> void:
+	if not is_arranging() or layer_id.is_empty() or not _valid_layer_id(layer_id) or adjustments.is_empty():
 		return
 	var layers: Dictionary = _draft.layers
 	if layers.size() >= MAX_LAYERS and not layers.has(layer_id):
 		return
-	var layer: Dictionary = layers.get(layer_id, {})
-	var x := clampf(offset.x, NUMERIC_BOUNDS.x.x, NUMERIC_BOUNDS.x.y)
-	var y := clampf(offset.y, NUMERIC_BOUNDS.y.x, NUMERIC_BOUNDS.y.y)
-	if layer.get("x") == x and layer.get("y") == y:
+	var initial: Dictionary = layers.get(layer_id, {})
+	var next := initial.duplicate()
+	for field: String in adjustments:
+		var value: Variant = adjustments[field]
+		if field == "hidden":
+			if not value is bool:
+				return
+		elif not NUMERIC_BOUNDS.has(field) or not _between(value, NUMERIC_BOUNDS[field].x, NUMERIC_BOUNDS[field].y):
+			return
+		next[field] = value
+	if forward_anchor:
+		next.native_forward_anchor = true
+	if next == initial:
 		return
-	layer.x = x
-	layer.y = y
-	layers[layer_id] = layer
+	layers[layer_id] = next
+	changed.emit()
+
+
+func set_layout_font(family: String) -> void:
+	var name := family.strip_edges()
+	if not is_arranging() or name.is_empty() or name.length() > 100 or _draft.theme.get("font") == name:
+		return
+	_draft.theme.font = name
 	changed.emit()
 
 

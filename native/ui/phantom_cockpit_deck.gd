@@ -81,7 +81,7 @@ func _ready() -> void:
 	_mono.font_names = PackedStringArray(["Consolas", "DejaVu Sans Mono", "monospace"])
 	_mono_bold.font_names = _mono.font_names
 	_mono_bold.font_weight = 700
-	_heading.base_font = InstrumentStyle.DISPLAY
+	_heading.base_font = theme.default_font
 	_heading.variation_opentype = {"wght": 600}
 	_surface = InstrumentStyle.rule(Color("#09121b"))
 	add_theme_stylebox_override("panel", _surface)
@@ -170,6 +170,11 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_fit)
 	body.minimum_size_changed.connect(_fit.call_deferred)
 	_fit.call_deferred()
+
+
+func use_layout_font(selected: Theme) -> void:
+	theme = selected
+	_heading.base_font = selected.default_font
 
 
 func _top_rule() -> StyleBoxFlat:

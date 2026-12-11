@@ -104,8 +104,8 @@ var road_vehicle_controls := RoadVehicleControls.new()
 var road_harpie_weather := "calm"
 var road_vehicle_selector: RoadVehicleSelector
 var road_vehicle_panel: RoadVehicleControlsPanel
-var road_vehicle_deck: ScrollContainer
 var road_phantom_panel: RoadPhantomControlsPanel
+var road_cockpit_ecu: RoadPhantomControlsPanel
 var road_down_view: RoadPhantomDownView
 var road_down_button: Button
 var road_harpie_conditions: VBoxContainer
@@ -199,6 +199,7 @@ var radio: CockpitRadio
 var developer_studio: DeveloperStudio
 var developer_options_button: Button
 var options_pause_run_id := ""
+var options_pause_page := ""
 var text_pointer_down := false
 var flight_records: FlightRecords
 var replay_aircraft: Node3D
@@ -414,7 +415,7 @@ func create_hud() -> void:
 	status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	header_row.add_child(status)
 	if road_layout:
-		header.theme = InstrumentStyle.cockpit_theme()
+		header.theme = InstrumentStyle.workspace_theme()
 		brand.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 		road_vehicle_identity.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 		road_header = header
@@ -488,6 +489,7 @@ func create_hud() -> void:
 		controls.add_child(cockpit_workspace.footer_readings)
 		cockpit_workspace.footer_readings.add_theme_font_size_override("font_size", 13)
 		cockpit_workspace.footer_readings.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		footer_panel.hide()
 	instruments = make_label("ALT  —     AIRSPEED  —     V/S  —", 20, INK)
 	controls.add_child(instruments)
 	configuration = make_label("Landing legs   —", 17, INK)
@@ -591,13 +593,6 @@ func setup_road_vehicles() -> void:
 	road_vehicle_panel.target_changed.connect(edit_road_vehicle_target)
 	road_vehicle_panel.pilot_action.connect(handle_action)
 	cockpit_workspace.systems_content.add_child(road_vehicle_panel)
-	road_vehicle_deck = ScrollContainer.new()
-	road_vehicle_deck.name = "VehicleCockpitControls"
-	road_vehicle_deck.custom_minimum_size = Vector2(295.0, 266.0)
-	road_vehicle_deck.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	road_vehicle_deck.add_theme_stylebox_override("panel", InstrumentStyle.rule(Color("#09121beb")))
-	cockpit_workspace.quick_controls.add_child(road_vehicle_deck)
-	road_vehicle_deck.hide()
 
 
 func select_road_vehicle(family: String, berth: String, profile: String) -> void:
@@ -806,6 +801,12 @@ func build_road_quick_controls() -> void:
 		cockpit_hud_opacity = amount
 		cockpit_workspace.set_instrument_opacity(amount))
 	cockpit_workspace.quick_controls.add_child(road_cockpit_deck)
+	road_cockpit_ecu = RoadPhantomControlsPanel.new()
+	road_cockpit_ecu.ecu_only = true
+	road_cockpit_ecu.command_changed.connect(edit_phantom_target)
+	road_cockpit_deck.add_child(road_cockpit_ecu)
+	road_cockpit_ecu.hide()
+	road_cockpit_ecu.mount_ecu(road_cockpit_deck.ecu_host, false)
 	cockpit_workspace.quick_controls.hide()
 
 
@@ -827,17 +828,21 @@ func build_road_down_view() -> void:
 	road_down_button.hide()
 
 
-func request_developer_options() -> void:
+func request_developer_options(page: String = "") -> void:
 	if developer_studio_open():
-		developer_studio.close_tool()
+		if page.is_empty():
+			developer_studio.close_tool()
+		else:
+			developer_studio.open_tool("", page)
 		return
 	if can_pause_for_options():
 		var run_id: Variant = latest.get("run_id")
 		if run_id is String and not run_id.is_empty() and bridge.pause(true):
 			options_pause_run_id = run_id
+			options_pause_page = page
 			begin_flight_command("/api/operator")
 			return
-	show_developer_studio()
+	show_developer_studio("", page)
 
 
 func can_pause_for_options() -> bool:
@@ -855,13 +860,16 @@ func open_options_after_pause() -> void:
 		return
 	if latest.get("run_id") != options_pause_run_id or not latest.get("active", false):
 		options_pause_run_id = ""
+		options_pause_page = ""
 		return
 	if flight_command.is_empty() and latest.get("paused", false) and bridge.has_fresh_snapshot():
 		options_pause_run_id = ""
-		show_developer_studio()
+		var page := options_pause_page
+		options_pause_page = ""
+		show_developer_studio("", page)
 
 
-func show_developer_studio(tool: String = "") -> void:
+func show_developer_studio(tool: String = "", page: String = "") -> void:
 	if not is_instance_valid(developer_studio):
 		return
 	var blocker := developer_options_blocker()
@@ -872,7 +880,7 @@ func show_developer_studio(tool: String = "") -> void:
 	help_panel.hide()
 	graphics_panel.hide()
 	end_key_capture()
-	developer_studio.open_tool(tool)
+	developer_studio.open_tool(tool, page)
 
 
 func developer_options_blocker() -> String:
@@ -1009,23 +1017,16 @@ func sync_phantom_deck() -> void:
 		for field: String in PhantomCockpitDeck.SWITCHES.values():
 			if bridge.field_in_transit(field):
 				pending[field] = true
-	var alternate_controls := is_instance_valid(road_vehicle_panel) and not replay and live_vehicle_family in ["r6", "harpie", "ricochet"]
-	var cockpit_controls := camera_mode == COCKPIT_CAMERA and (phantom or alternate_controls)
+	var cockpit_controls := camera_mode == COCKPIT_CAMERA and phantom
 	var shown := cockpit_controls and road_quick_enabled
 	road_quick_button.visible = cockpit_controls
 	cockpit_workspace.quick_controls.visible = shown
 	road_cockpit_deck.visible = shown and phantom
-	if is_instance_valid(road_vehicle_deck):
-		var show_vehicle_deck := shown and alternate_controls
-		road_vehicle_deck.visible = show_vehicle_deck
-		var host: Container = road_vehicle_deck if show_vehicle_deck else cockpit_workspace.systems_content
-		if road_vehicle_panel.get_parent() != host:
-			road_vehicle_panel.reparent(host, false)
 	cockpit_workspace.set_instrument_opacity(cockpit_hud_opacity if phantom else 1.0)
 	road_phantom_panel.visible = phantom
 	road_cockpit_deck.present(view, held, fresh, allowed and phantom, replay, pending)
-	road_phantom_panel.mount_ecu(road_cockpit_deck.ecu_host if shown and phantom else null,
-		not (shown and phantom) or road_cockpit_deck.engaged)
+	road_cockpit_ecu.mount_ecu(road_cockpit_deck.ecu_host, shown and phantom and road_cockpit_deck.engaged)
+	road_cockpit_ecu.update_view(view if fresh else {}, held, allowed and shown and phantom)
 	if phantom:
 		road_phantom_panel.update_view(view if fresh else {}, held, allowed)
 
@@ -1457,7 +1458,9 @@ func fit_controls_panel() -> void:
 	footer_panel.offset_top = footer_panel.offset_bottom - footer_panel.get_combined_minimum_size().y
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.offset_top = road_header.get_combined_minimum_size().y
-		cockpit_workspace.offset_bottom = footer_panel.offset_top
+		cockpit_workspace.offset_bottom = 0.0
+	if is_instance_valid(developer_studio):
+		return
 	var guide_style := help_panel.get_theme_stylebox("panel")
 	var guide_layout := help_header.get_parent() as VBoxContainer
 	var header_height := help_header.get_combined_minimum_size().y
@@ -1482,6 +1485,9 @@ func fit_controls_panel() -> void:
 
 
 func toggle_help() -> void:
+	if is_instance_valid(developer_studio):
+		request_developer_options("controls")
+		return
 	help_panel.visible = not help_panel.visible
 	if help_panel.visible:
 		if is_instance_valid(graphics_panel):
@@ -1495,6 +1501,9 @@ func toggle_help() -> void:
 
 func toggle_graphics() -> void:
 	if not is_instance_valid(graphics_panel):
+		return
+	if is_instance_valid(developer_studio):
+		request_developer_options("graphics")
 		return
 	help_panel.hide()
 	end_key_capture()
@@ -1691,7 +1700,14 @@ func _update_replay(delta: float) -> void:
 func create_developer_studio(hud: CanvasLayer) -> void:
 	var profile := StudioProfile.new()
 	var profile_error := profile.load_profiles()
-	var actions := {"controls": toggle_help, "graphics": toggle_graphics, "exit": request_close}
+	help_scroll.custom_minimum_size = Vector2.ZERO
+	help_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	help_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	help_panel.visibility_changed.connect(func() -> void:
+		if not help_panel.is_visible_in_tree():
+			end_key_capture())
+	graphics_panel.mount_in_options()
+	var actions := {"controls_page": help_panel, "graphics_page": graphics_panel, "exit": request_close}
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.bind_cockpit_profile(profile)
 		actions.merge({
@@ -1717,7 +1733,7 @@ func developer_studio_open() -> bool:
 
 
 func on_graphics_visibility_changed() -> void:
-	pilot.set_keyboard_capture(graphics_panel.visible or developer_studio_open() or not capture_action.is_empty())
+	pilot.set_keyboard_capture(graphics_panel.is_visible_in_tree() or developer_studio_open() or not capture_action.is_empty())
 	refresh_flight_controls()
 
 
@@ -1978,7 +1994,7 @@ func _process(delta: float) -> void:
 		var focused := get_viewport().gui_get_focus_owner()
 		var editing := focused is LineEdit or focused is TextEdit
 		pilot.set_keyboard_capture(editing or not capture_action.is_empty() or developer_studio_open() \
-			or (is_instance_valid(graphics_panel) and graphics_panel.visible))
+			or (is_instance_valid(graphics_panel) and graphics_panel.is_visible_in_tree()))
 		if editing or developer_studio_open():
 			road_view.clear_keys()
 		pilot.poll(get_window().has_focus() and not developer_studio_open())
@@ -2454,19 +2470,19 @@ func _input(event: InputEvent) -> void:
 	if unwanted_pointer_input(event):
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and not capture_action.is_empty():
+		get_viewport().set_input_as_handled()
+		capture_key_event(event)
+		return
 	if developer_studio_open():
 		if event is InputEventKey and event.pressed and event.physical_keycode == KEY_ESCAPE:
 			developer_studio.close_tool()
 			get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and is_instance_valid(graphics_panel) and graphics_panel.visible:
+	if event is InputEventKey and is_instance_valid(graphics_panel) and graphics_panel.is_visible_in_tree():
 		if event.pressed and event.physical_keycode == KEY_ESCAPE:
 			graphics_panel.hide()
 			get_viewport().set_input_as_handled()
-		return
-	if event is InputEventKey and not capture_action.is_empty():
-		get_viewport().set_input_as_handled()
-		capture_key_event(event)
 		return
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_ESCAPE:
 		if help_panel.visible:

@@ -19,6 +19,10 @@ class ViewCompass extends Control:
 	# Bearing, tick spacing, and cardinal labels from public/phantom-primary-flight.js.
 	const CARDINALS := {0: "N", 90: "E", 180: "S", 270: "W"}
 	var bearing := -1.0
+	var _figures := SystemFont.new()
+
+	func _init() -> void:
+		_figures.font_names = PackedStringArray(["Consolas", "DejaVu Sans Mono", "monospace"])
 
 	func present(look: Vector3) -> void:
 		var direction := Vector2(look.x, -look.z)
@@ -34,7 +38,6 @@ class ViewCompass extends Control:
 		if bearing < 0.0:
 			return
 		draw_rect(Rect2(Vector2.ZERO, size), Color("#0a182268"))
-		var font := InstrumentStyle.DISPLAY
 		var base := floori(bearing / 10.0) * 10
 		for offset: int in range(-3, 5):
 			var mark := base + offset * 10
@@ -44,9 +47,9 @@ class ViewCompass extends Control:
 			var course := posmod(mark, 360)
 			var label: String = CARDINALS.get(course, "%03d" % course)
 			var x := size.x * position
-			draw_string(font, Vector2(x - 15.0, 11.0), label, HORIZONTAL_ALIGNMENT_CENTER, 30, 11, INK)
+			draw_string(_figures, Vector2(x - 15.0, 11.0), label, HORIZONTAL_ALIGNMENT_CENTER, 30, 11, INK)
 			draw_line(Vector2(x, 13.0), Vector2(x, 15.0), DIM)
-		draw_string(font, Vector2(0.0, 25.0), "VIEW %03d°" % (roundi(bearing) % 360), HORIZONTAL_ALIGNMENT_CENTER, int(size.x), 11, INK)
+		draw_string(_figures, Vector2(0.0, 25.0), "VIEW %03d°" % (roundi(bearing) % 360), HORIZONTAL_ALIGNMENT_CENTER, int(size.x), 11, INK)
 
 var mission_content := VBoxContainer.new()
 var systems_content := VBoxContainer.new()
@@ -101,7 +104,7 @@ var _map_dock_index := 0
 
 
 func _ready() -> void:
-	theme = InstrumentStyle.cockpit_theme()
+	theme = InstrumentStyle.workspace_theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

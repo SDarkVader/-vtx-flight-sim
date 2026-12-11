@@ -110,27 +110,38 @@ func run() -> void:
 	var profile = dialog._profile
 	var default_displays: Vector2 = displays.position
 	var default_controls: Vector2 = flight_controls.position
-	check(dialog is PanelContainer and not dialog.visible, "Game starts with the Options panel closed")
+	check(dialog is PanelContainer and not dialog.visible, "Game starts with the Options page closed")
 	check(default_displays.x < default_controls.x and displays.visible and flight_controls.visible,
 		"Road default shows the display panel left of the flight controls")
+	var display_rect := Rect2(displays.position, displays.visual)
+	var floating_panels := workspace._floating_panels
+	check(absf(display_rect.get_center().x - floating_panels.size.x * 0.5) < 2.0
+		and display_rect.get_center().y < floating_panels.size.y * 0.6
+		and not display_rect.intersects(Rect2(flight_controls.position, flight_controls.visual)),
+		"The forward instrument is centered and clear of the flight controls")
 
 	var menu := app.find_child("OpenDeveloperTools", true, false) as Button
 	menu.pressed.emit()
 	await settle()
 	check(dialog.visible and dialog._heading.text == "Options" and not dialog._tool_body.visible,
 		"Options must explicitly enable Developer mode")
+	check(dialog.get_global_rect().is_equal_approx(surface.get_visible_rect()) and app.help_panel.is_visible_in_tree(),
+		"Options covers the game window and opens to the existing keyboard and Xbox controls")
+	surface.size = Vector2i(1600, 900)
+	await settle()
+	check(dialog.get_global_rect().is_equal_approx(surface.get_visible_rect()), "Options fills a resized game window")
+	surface.size = Vector2i(1920, 1080)
+	await settle()
 	var controls_option := dialog.find_child("OpenNativeControls", true, false) as Button
 	var graphics_option := dialog.find_child("OpenAdvancedGraphics", true, false) as Button
 	check(controls_option != null and graphics_option != null, "Options exposes separate native Controls and Advanced graphics actions")
 	if controls_option != null and graphics_option != null:
 		await click(surface, controls_option)
-		check(app.help_panel.visible and not dialog.visible, "Controls closes Options and opens the existing Controls panel")
-		menu.pressed.emit()
-		await settle()
+		check(app.help_panel.is_visible_in_tree() and dialog.visible and not app.graphics_panel.is_visible_in_tree(),
+			"Controls displays inside the same Options page")
 		await click(surface, graphics_option)
-		check(app.graphics_panel.visible and not dialog.visible, "Advanced graphics closes Options and opens the existing settings")
-		menu.pressed.emit()
-		await settle()
+		check(app.graphics_panel.is_visible_in_tree() and dialog.visible and not app.help_panel.is_visible_in_tree()
+			and not app.graphics_panel._close_button.visible, "Advanced graphics replaces the page content in place")
 	dialog._arrange()
 	check(not workspace.is_arranging_cockpit, "Arrange is guarded while Developer mode is off")
 	await drag(surface, displays.grip, Vector2(75, -100))
@@ -165,6 +176,19 @@ func run() -> void:
 	await settle()
 	await drag(surface, displays.grip, Vector2(130, -140))
 	await drag(surface, flight_controls.grip, Vector2(-140, -125))
+	var original_display_scale: float = displays.scale.x
+	for index in dialog._panel_picker.item_count:
+		if dialog._panel_picker.get_item_metadata(index) == &"pfd":
+			dialog._panel_picker.select(index)
+			dialog._panel_picker.item_selected.emit(index)
+			break
+	dialog._panel_values.native_scale_percent.value = 72
+	dialog._panel_values.opacity.value = 84
+	dialog._layout_font.text = "Segoe UI"
+	dialog._layout_font.text_submitted.emit("Segoe UI")
+	await settle()
+	check(displays.scale.x < original_display_scale and is_equal_approx(displays.holder.modulate.a, 0.84),
+		"The native display reads and applies the developer's size and opacity adjustments")
 	dialog._layout_name.text = "Road field layout"
 	dialog._layout_name.text_changed.emit(dialog._layout_name.text)
 	check(not dialog._layout_set.disabled, "A new name enables Set for the first arrangement")
@@ -180,6 +204,9 @@ func run() -> void:
 	var reloaded := Profile.new()
 	check(reloaded.load_profiles() == OK and reloaded.get_document() == profile.get_document()
 		and reloaded.list_profiles().has(Profile.DEFAULT_NAME), "A second load retains both named layouts")
+	check(reloaded.get_document().layers[Layout.LAYERS[&"pfd"]].native_scale_percent == 72.0
+		and reloaded.get_document().layers[Layout.LAYERS[&"pfd"]].opacity == 84.0
+		and reloaded.get_theme_settings().font == "Segoe UI", "Set saves size, opacity and font in the selected layout")
 
 	dialog._file_import.pressed.emit()
 	dialog._open.file_selected.emit(fixture_path)

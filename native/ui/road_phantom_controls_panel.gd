@@ -18,7 +18,7 @@ const FLIGHT_AXES := [
 const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg",
 	"canard_pitch_deg": "canard_pitch_deg", "pod_tilt_deg": "pod_tilt_deg", "leg_extension_m": "leg_extension_m"}
 
-var _chooser: OptionButton
+var ecu_only := false
 var _ecu := VBoxContainer.new()
 var _ecu_axes := GridContainer.new()
 var _ecu_header := BoxContainer.new()
@@ -34,7 +34,7 @@ var _vertical_speed: HSlider
 var _collective_feedback: Label
 var _vs_feedback: Label
 var _ecu_state: Label
-var _banks: Array[VBoxContainer] = []
+var _banks: Array[GridContainer] = []
 var _rows: Array[Dictionary] = []
 var _feedback: Array[Label] = []
 var _view: Dictionary = {}
@@ -44,7 +44,7 @@ var _enabled := false
 
 func update_view(view: Dictionary, held: Dictionary, enabled: bool) -> void:
 	var active := enabled and FlightActions.manual_flight(view)
-	if _chooser == null:
+	if _mode == null:
 		_build()
 	elif is_same(view, _view) and _enabled == active and held == _held:
 		return
@@ -60,17 +60,29 @@ func update_view(view: Dictionary, held: Dictionary, enabled: bool) -> void:
 func _build() -> void:
 	add_theme_constant_override("separation", 5)
 	_build_ecu()
-	_chooser = OptionButton.new()
-	_chooser.focus_mode = Control.FOCUS_NONE
-	_chooser.tooltip_text = "Phantom flight controls"
-	add_child(_chooser)
+	if ecu_only:
+		return
+	var heading := _label("PHANTOM A10-D · LIVE CONTROLS")
+	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	heading.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	heading.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
+	add_child(heading)
+	move_child(heading, 0)
 	for title: String in BANKS:
-		_chooser.add_item(title)
-		var bank := VBoxContainer.new()
-		bank.add_theme_constant_override("separation", 3)
+		var title_label := _label(title)
+		title_label.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+		add_child(title_label)
+		var bank := GridContainer.new()
+		bank.columns = 2
+		bank.add_theme_constant_override("h_separation", 7)
+		bank.add_theme_constant_override("v_separation", 5)
 		add_child(bank)
 		_banks.append(bank)
-	_chooser.item_selected.connect(func(_index: int) -> void: _refresh_bank())
+		var feedback := _label("")
+		feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		feedback.add_theme_color_override("font_color", Color("#a2aea9"))
+		add_child(feedback)
+		_feedback.append(feedback)
 	for spec: Array in FLIGHT_AXES:
 		_add_row(0, spec[0], spec[1], spec[2], spec[3], spec[4])
 	for side in range(2):
@@ -84,12 +96,6 @@ func _build() -> void:
 		_add_row(2, CORNERS[i] + " brake", "brake", 0, 1, 0.01, i, 4)
 		_add_row(3, CORNERS[i] + " pod tilt", "pod_tilt_deg", 0, 90, 1, i, 4)
 		_add_row(3, CORNERS[i] + " leg extension", "leg_extension_m", 0, 0.52, 0.01, i, 4)
-	for bank: VBoxContainer in _banks:
-		var feedback := _label("")
-		feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		feedback.add_theme_color_override("font_color", Color("#a2aea9"))
-		bank.add_child(feedback)
-		_feedback.append(feedback)
 
 
 func _build_ecu() -> void:
@@ -133,15 +139,12 @@ func _build_ecu() -> void:
 
 
 func mount_ecu(host: Container, editable: bool) -> void:
-	if _chooser == null:
+	if _mode == null:
 		_build()
 	var destination: Container = self if host == null else host
 	if _ecu.get_parent() == destination and editable == _ecu_editable:
 		return
 	if _ecu.get_parent() != destination:
-		for row: Dictionary in _rows:
-			if row.field in ["pitch", "roll", "yaw"]:
-				row.container.visible = host == null
 		_ecu.reparent(destination, false)
 		_ecu_axes.columns = 1 if host == null else 2
 		_ecu_header.vertical = host == null
@@ -236,9 +239,15 @@ func _label(caption: String) -> Label:
 func _add_row(bank: int, caption: String, field: String, low: float, high: float, step_size: float,
 		index: int = -1, count: int = 0) -> void:
 	var row := VBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 0)
 	_banks[bank].add_child(row)
-	row.add_child(_label(caption))
+	var short_caption := caption
+	for i: int in CORNERS.size():
+		short_caption = short_caption.replace(CORNERS[i], ["FL", "FR", "RL", "RR"][i])
+	var title := _label(short_caption)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	row.add_child(title)
 	var slider := _slider(low, high, step_size)
 	slider.tooltip_text = caption + " command"
 	slider.value_changed.connect(_edit.bind(field, index, count))
@@ -294,16 +303,11 @@ func _send(patch: Dictionary) -> void:
 
 
 func _refresh_bank() -> void:
-	var bank := _chooser.selected
-	for i in range(_banks.size()):
-		_banks[i].visible = bank == i
 	var truth: Dictionary = _view.get("rendering_truth", {})
 	var observation: Dictionary = _view.get("observation", {})
 	var applied: Dictionary = truth.get("command", {})
 	var boosters: Array = truth.get("boosters", [])
 	for row: Dictionary in _rows:
-		if row.bank != bank:
-			continue
 		var field: String = row.field
 		var index: int = row.index
 		var raw: Variant = _held.get(field)
@@ -327,9 +331,11 @@ func _refresh_bank() -> void:
 		elif index >= 0:
 			readback = _at(readback, index)
 		var output: Label = row.output
-		output.text = "Target %s   ·   %s %s" % [_fmt(target, unit), label, _fmt(readback, unit)]
+		output.text = "%s %s" % [label, _fmt(readback, unit)]
 	_refresh_ecu(truth, observation)
-	_feedback[bank].text = _telemetry(bank, truth, observation, boosters)
+	for index: int in _feedback.size():
+		_feedback[index].text = _telemetry(index, truth, observation, boosters)
+		_feedback[index].visible = not _feedback[index].text.is_empty()
 
 
 func _telemetry(bank: int, truth: Dictionary, observation: Dictionary, boosters: Array) -> String:

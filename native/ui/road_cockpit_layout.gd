@@ -2,6 +2,7 @@ extends Control
 ## Maps native flight panels to Vaderland Console Studio v2 visual layers.
 
 const StudioProfile = preload("res://tools/studio_profile.gd")
+const InstrumentStyle = preload("road_instrument_style.gd")
 const LAYERS := {
 	&"radio": "shared/#stage/layout/viewport/viewbottom/radio-mini",
 	&"pfd": "shared/#stage/layout/viewport/#hud",
@@ -13,6 +14,7 @@ const CAPTIONS := {&"radio": "Cockpit radio", &"pfd": "Flight instruments", &"qu
 const MARGIN := 11.0
 const GAP := 6.0
 const GRIP_HEIGHT := 16.0
+const DEFAULT_SCALE := {&"pfd": 88.0, &"quick": 82.0}
 
 class FloatingPanel extends Control:
 	var content: Control
@@ -22,11 +24,13 @@ class FloatingPanel extends Control:
 	var grip := PanelContainer.new()
 	var natural := Vector2.ZERO
 	var visual := Vector2.ZERO
+	var preferred_scale := 1.0
 	var home := Vector2.ZERO
 
 var _profile: StudioProfile
 var _layers: Dictionary = {}
 var _canvas := Vector2(1920.0, 1080.0)
+var _typeface := ""
 var _panels: Dictionary[StringName, FloatingPanel] = {}
 var _editing := false
 var _top := 0.0
@@ -72,6 +76,8 @@ func mount_panel(id: StringName, content: Control) -> void:
 	else:
 		content.reparent(panel.holder, false)
 	content.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	if not _typeface.is_empty():
+		_apply_layout_font(content, InstrumentStyle.cockpit_theme(_typeface))
 	content.minimum_size_changed.connect(_queue_layout)
 	content.visibility_changed.connect(_queue_layout)
 	panel.outline.add_theme_stylebox_override("panel", _style(Color("#16272ce8"), Color("#72a6b2")))
@@ -108,6 +114,13 @@ func set_top_clearance(value: float) -> void:
 
 func _read_profile() -> void:
 	var document := _profile.get_layout(LAYERS.values()) if is_instance_valid(_profile) else {}
+	var style := _profile.get_theme_settings() if is_instance_valid(_profile) else {}
+	var family := str(style.get("font", "Segoe UI")).strip_edges().left(100)
+	if family != _typeface:
+		_typeface = family
+		var selected := InstrumentStyle.cockpit_theme(family)
+		for panel: FloatingPanel in _panels.values():
+			_apply_layout_font(panel.content, selected)
 	var canvas: Dictionary = document.get("canvas", {})
 	_canvas = Vector2(maxf(1.0, float(canvas.get("w", 1920.0))), maxf(1.0, float(canvas.get("h", 1080.0))))
 	_layers = document.get("layers", {})
@@ -115,6 +128,13 @@ func _read_profile() -> void:
 	if not _editing:
 		_stop_drag()
 	_queue_layout()
+
+
+func _apply_layout_font(content: Control, selected: Theme) -> void:
+	content.theme = selected
+	for child: Node in content.find_children("*", "PanelContainer", true, false):
+		if child.has_method("use_layout_font"):
+			child.call("use_layout_font", selected)
 
 
 func _queue_layout() -> void:
@@ -131,6 +151,7 @@ func _layout() -> void:
 	var desired_width := 0.0
 	var desired_height := 0.0
 	var canvas_scale := _canvas_scale()
+	var forward_display: FloatingPanel
 	for id: StringName in LAYERS:
 		if not _panels.has(id):
 			continue
@@ -150,35 +171,57 @@ func _layout() -> void:
 			continue
 		var explicit_size := Vector2(float(layer.get("w", 0.0)), float(layer.get("h", 0.0))) * canvas_scale
 		panel.natural = panel.content.get_combined_minimum_size().ceil().max(explicit_size.min(area.size))
+		panel.preferred_scale = float(layer.get("native_scale_percent", DEFAULT_SCALE.get(id, 100.0))) / 100.0
+		if id == &"pfd" and takes_forward_anchor(layer):
+			forward_display = panel
+			continue
 		if id == &"down":
 			_place_down(panel, area)
 			continue
-		desired_width += panel.natural.x
-		desired_height = maxf(desired_height, panel.natural.y)
+		desired_width += panel.natural.x * panel.preferred_scale
+		desired_height = maxf(desired_height, (panel.natural.y + _grip_height()) * panel.preferred_scale)
 		ordered.append(id)
-	if ordered.is_empty() or desired_width <= 0.0 or not area.has_area():
+	if not area.has_area():
 		return
 	ordered.sort_custom(_comes_before)
-	var available_width := maxf(1.0, area.size.x - GAP * (ordered.size() - 1))
-	var available_height := maxf(1.0, area.size.y - _grip_height())
-	var scale_factor := minf(1.0, minf(available_width / desired_width, available_height / maxf(1.0, desired_height)))
+	var available_width := maxf(1.0, area.size.x - GAP * maxi(0, ordered.size() - 1))
+	var scale_factor := minf(1.0, minf(available_width / maxf(1.0, desired_width), area.size.y / maxf(1.0, desired_height)))
 	var x := area.position.x
 	for id: StringName in ordered:
 		var panel := _panels[id]
-		_size_panel(panel, scale_factor)
-		# Road places the radio and PFD bottom-left and the compact flight deck bottom-right.
-		# Explicit visual order moves the last item to the opposite edge.
+		_size_panel(panel, scale_factor * panel.preferred_scale)
 		var align_right: bool = id == ordered.back() and (&"quick" in ordered)
 		var home_x := area.end.x - panel.visual.x if align_right else x
 		_place_panel(id, panel, Vector2(home_x, area.end.y - panel.visual.y), area)
 		x += panel.visual.x + GAP
+	if forward_display != null:
+		_place_forward_display(forward_display, area, ordered)
+
+
+static func takes_forward_anchor(layer: Dictionary) -> bool:
+	return layer.get("native_forward_anchor") == true or (not layer.has("x") and not layer.has("y"))
+
+
+func _place_forward_display(panel: FloatingPanel, area: Rect2, lower_panels: Array[StringName]) -> void:
+	var scale_factor := _contained_scale(panel, area)
+	_size_panel(panel, scale_factor)
+	var left := area.get_center().x - panel.visual.x * 0.5
+	var top := area.position.y + area.size.y * 0.53 - panel.visual.y * 0.5
+	for id: StringName in lower_panels:
+		var lower := _panels[id]
+		if lower.position.x < left + panel.visual.x and lower.position.x + lower.visual.x > left:
+			top = minf(top, lower.position.y - panel.visual.y - GAP)
+	_place_panel(&"pfd", panel, Vector2(left, top), area)
 
 
 func _place_down(panel: FloatingPanel, area: Rect2) -> void:
-	var extent := panel.natural + Vector2(0.0, _grip_height())
-	var scale_factor := minf(1.0, minf(area.size.x / maxf(1.0, extent.x), area.size.y / maxf(1.0, extent.y)))
-	_size_panel(panel, scale_factor)
+	_size_panel(panel, _contained_scale(panel, area))
 	_place_panel(&"down", panel, Vector2(area.end.x - panel.visual.x, maxf(88.0, area.position.y)), area)
+
+
+func _contained_scale(panel: FloatingPanel, area: Rect2) -> float:
+	var extent := panel.natural + Vector2(0.0, _grip_height())
+	return minf(panel.preferred_scale, minf(area.size.x / maxf(1.0, extent.x), area.size.y / maxf(1.0, extent.y)))
 
 
 func _place_panel(id: StringName, panel: FloatingPanel, home: Vector2, area: Rect2) -> void:
@@ -228,7 +271,8 @@ func _drag_input(event: InputEvent, id: StringName) -> void:
 		_dragged = _dragged or pointer.distance_to(_drag_start) > 2.0
 		if _dragged:
 			var position_target := _clamp_position(pointer - _drag_offset, panel, _draw_area())
-			_profile.set_layer_offset(LAYERS[id], (position_target - panel.home) / _canvas_scale())
+			_profile.set_layer_offset(LAYERS[id], (position_target - panel.home) / _canvas_scale(),
+				id == &"pfd" and takes_forward_anchor(_layer(id)))
 		panel.grip.accept_event()
 
 

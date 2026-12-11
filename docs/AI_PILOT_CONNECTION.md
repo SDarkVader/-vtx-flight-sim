@@ -31,6 +31,17 @@ env:     VTX_LAB_URL=http://127.0.0.1:18911      (the port the simulator is runn
 An assistant running on the PC reaches `127.0.0.1` directly. An assistant running in the cloud or on a phone needs
 the simulator reachable over HTTPS with `VTX_CLOUD_ACCESS_TOKEN` set on both sides (see `R6_MOBILE_RUNTIME.md`).
 
+### Native Windows game
+
+Select **Colin · live external controls** in Mission. Start the mission, then configure the assistant's MCP server with the packaged Python and connector:
+
+```text
+command: <install folder>\runtime\python.exe
+args:    <install folder>\game\tools\vtx_pilot_mcp.py --native-session <running session folder>
+```
+
+Choose the folder for this launch inside `%APPDATA%\VTX Vaderland Road Native\sessions`. Use the separate profile's `sessions` folder if the installation uses a dedicated profile. The connector reads the chosen session's loopback port and access token locally. Pause the mission and select **Take control**, then **Resume** to return to manual flight.
+
 ## Rules the connector keeps
 
 * Authority, run ID, pilot ownership and schema checks are the server's own; a refused command returns the server's reason.

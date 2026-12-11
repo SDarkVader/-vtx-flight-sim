@@ -53,7 +53,8 @@ func run() -> void:
 	root.add_child(surface)
 	surface.add_child(app)
 	var deck := app.road_cockpit_deck
-	var side := app.road_phantom_panel
+	var side := app.road_cockpit_ecu
+	var dock := app.road_phantom_panel
 	var cmd := {"stability_mode":"attitude", "collective":0.24, "vertical_speed_m_s":0.0, "pitch":0.2, "roll":-0.1, "yaw":0.3,
 		"booster_throttle":[0.35,0.12], "wheel_drive":[0.1,0.2,0.3,0.4], "aileron_trim_deg":[1.0,-2.0], "brake":[0.5,0,0,0],
 		"pod_tilt_deg":[0,0,0,0], "leg_extension_m":[0.30,0.30,0.30,0.30], "wing":"hold", "canard_fold":"folded", "airbrake":"off", "engine":1.0}
@@ -69,7 +70,10 @@ func run() -> void:
 	app.set_camera_mode(app.COCKPIT_CAMERA)
 	for _i in range(4): await process_frame
 	check(deck.is_visible_in_tree() and deck._section.button_pressed and deck._detail.is_visible_in_tree(), "Default cockpit shows Flight inputs and systems")
-	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and side._vertical_speed.is_visible_in_tree(), "Single original ECU lives in viewport without opening right dock")
+	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and side._vertical_speed.is_visible_in_tree(), "The cockpit ECU is available without opening the right dock")
+	check(dock._ecu.get_parent() == dock and dock._banks.size() == 5 and dock._rows.size() == 28
+		and dock._banks.all(func(bank: GridContainer) -> bool: return bank.is_visible_in_tree()),
+		"The right dock exposes the original ECU and all mechanical control groups in cockpit")
 	check(deck._switch_grid.columns == 6 and deck._system_grid.columns == 6, "Six mechanical switches and six measured columns share their source rows")
 	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective_input.get_parent() == deck.ecu_host.collective_card, "Eight axes include the original ECU collective and its precision entry")
 	check(is_equal_approx(side._collective_input.exact.value, 0.24) and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
@@ -132,10 +136,9 @@ func run() -> void:
 	side._collective.value = 0.32
 	check(app.bridge.patches.back() == {"collective":0.32}, "Collective-enable edit preserves existing V/S semantics")
 	app.toggle_road_quick_controls()
-	check(not deck.is_visible_in_tree() and side._ecu.get_parent() == side and side._collective_input.get_parent() == side._ecu_manual, "Closing overlay restores the same ECU and precise input to the dock")
-	side._chooser.select(3)
-	side._chooser.item_selected.emit(3)
-	var pod_input: Control = side._rows.filter(func(row: Dictionary) -> bool: return row.field == "pod_tilt_deg" and row.index == 0)[0].slider.get_parent()
+	check(not deck.is_visible_in_tree() and dock._ecu.get_parent() == dock and dock._collective_input.get_parent() == dock._ecu_manual,
+		"Closing the cockpit deck leaves the right-dock ECU and precision input in place")
+	var pod_input: Control = dock._rows.filter(func(row: Dictionary) -> bool: return row.field == "pod_tilt_deg" and row.index == 0)[0].slider.get_parent()
 	pod_input.zero.pressed.emit()
 	pod_input.exact.get_line_edit().text = "90"
 	pod_input.exact.get_line_edit().text_submitted.emit("90")

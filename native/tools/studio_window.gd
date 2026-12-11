@@ -3,6 +3,8 @@ extends PanelContainer
 const Exchange = preload("res://tools/exchange_file.gd")
 const Engineering = preload("res://tools/engineering_client.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
+const InstrumentStyle = preload("res://ui/road_instrument_style.gd")
+const CockpitLayout = preload("res://ui/road_cockpit_layout.gd")
 const TOOLS := ["Console Studio", "Component Workbench", "Producer", "Engineering Inspection", "Blendstra"]
 const FILE_FILTERS := [
 	["*.json ; Console Studio v2 design"],
@@ -52,7 +54,14 @@ var _profile: StudioProfile
 var _workspace_controls: Dictionary
 var _developer_mode := false
 var _overlay_mounted := false
+var _current_page := "controls"
+var _pages := {}
+var _page_buttons := {}
+var _page_host := VBoxContainer.new()
+var _page_style: StyleBoxFlat
+var _arrange_style: StyleBoxFlat
 var _heading: Label
+var _exit_button: Button
 var _settings: HBoxContainer
 var _developer_toggle: CheckButton
 var _tool_body: VBoxContainer
@@ -70,6 +79,11 @@ var _layout_set: Button
 var _layout_cancel: Button
 var _layout_export: Button
 var _layout_status: Label
+var _panel_editor := HFlowContainer.new()
+var _panel_picker := OptionButton.new()
+var _panel_values := {}
+var _panel_shown := CheckButton.new()
+var _layout_font := LineEdit.new()
 var _file_import: Button
 var _import_tool := ""
 var _picker: OptionButton
@@ -101,30 +115,62 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	hide()
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_theme_stylebox_override("panel", frame_style)
+	theme = InstrumentStyle.cockpit_theme()
+	_arrange_style = frame_style
+	_page_style = StyleBoxFlat.new()
+	_page_style.bg_color = Color("#101515")
+	_page_style.content_margin_left = 42.0
+	_page_style.content_margin_right = 42.0
+	_page_style.content_margin_top = 28.0
+	_page_style.content_margin_bottom = 28.0
+	add_theme_stylebox_override("panel", _page_style)
 
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 8)
 	add_child(body)
 	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 14)
 	body.add_child(header)
+	var brand := Label.new()
+	brand.text = "VTX"
+	brand.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	brand.add_theme_font_size_override("font_size", 23)
+	brand.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
+	header.add_child(brand)
 	_heading = Label.new()
 	_heading.text = "Options"
+	_heading.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	_heading.add_theme_font_size_override("font_size", 23)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_heading)
-	_button(header, "Close", close_tool)
-	_settings = HBoxContainer.new()
-	body.add_child(_settings)
-	if (_workspace_controls.get("controls", Callable()) as Callable).is_valid():
-		_button(_settings, "Controls", _open_option.bind("controls")).name = "OpenNativeControls"
-	if (_workspace_controls.get("graphics", Callable()) as Callable).is_valid():
-		_button(_settings, "Advanced graphics", _open_option.bind("graphics")).name = "OpenAdvancedGraphics"
+	_button(header, "Back to game", close_tool)
 	if (_workspace_controls.get("exit", Callable()) as Callable).is_valid():
-		_button(_settings, "Exit VTX", _open_option.bind("exit")).name = "ExitVTX"
+		_exit_button = _button(header, "Exit VTX", _open_option.bind("exit"))
+		_exit_button.name = "ExitVTX"
+	_settings = HBoxContainer.new()
+	_settings.add_theme_constant_override("separation", 10)
+	body.add_child(_settings)
+	for spec: Array in [["controls", "Controls", "OpenNativeControls"], ["graphics", "Advanced graphics", "OpenAdvancedGraphics"]]:
+		var key: String = spec[0]
+		var page: Variant = _workspace_controls.get(key + "_page")
+		var fallback: Callable = _workspace_controls.get(key, Callable())
+		if page is Control or fallback.is_valid():
+			var button := _button(_settings, spec[1], _open_option.bind(key))
+			button.name = spec[2]
+			button.toggle_mode = true
+			_page_buttons[key] = button
+		if page is Control:
+			_pages[key] = page
+			page.hide()
+			page.reparent(_page_host, false)
+			page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_developer_toggle = CheckButton.new()
 	_developer_toggle.text = "Developer mode"
 	_developer_toggle.toggled.connect(set_developer_mode)
 	_settings.add_child(_developer_toggle)
+	body.add_child(HSeparator.new())
+	_page_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.add_child(_page_host)
 
 	_tool_body = VBoxContainer.new()
 	_tool_body.add_theme_constant_override("separation", 8)
@@ -191,23 +237,27 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	add_child(_client)
 	_port.visible = not _client.has_packaged_bench()
 	_profile.changed.connect(_profile_changed)
+	_apply_page_theme()
 	_show_entry()
 
 
 func mount_in_overlay() -> void:
-	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	_overlay_mounted = true
 	get_viewport().size_changed.connect(_fit_overlay)
 	_fit_overlay()
 
 
-func open_tool(application_name: String = "") -> void:
+func open_tool(application_name: String = "", page_name: String = "") -> void:
 	if _profile.is_arranging():
 		return
 	var index := TOOLS.find(application_name)
 	if index >= 0:
 		_select(index)
 		set_developer_mode(true)
+	elif not page_name.is_empty():
+		_select_page(page_name)
+	else:
+		_select_page(_current_page)
 	show()
 	_fit_overlay()
 
@@ -217,6 +267,8 @@ func close_tool() -> void:
 		_cancel_layout()
 	_open.hide()
 	_save.hide()
+	for page: Control in _pages.values():
+		page.hide()
 	hide()
 
 
@@ -225,16 +277,29 @@ func set_developer_mode(enabled: bool) -> void:
 		_cancel_layout()
 	_developer_mode = enabled
 	_developer_toggle.set_pressed_no_signal(enabled)
-	_show_entry()
+	_select_page("developer" if enabled else "controls")
 
 
 func _open_option(option: String) -> void:
+	if _pages.has(option):
+		_select_page(option)
+		return
 	close_tool()
 	var callback: Callable = _workspace_controls[option]
 	callback.call()
 
 
+func _select_page(page_name: String) -> void:
+	_current_page = page_name
+	for choice: String in _page_buttons:
+		_page_buttons[choice].set_pressed_no_signal(choice == _current_page)
+	for choice: String in _pages:
+		_pages[choice].visible = choice == _current_page
+	_show_entry()
+
+
 func _profile_changed() -> void:
+	_apply_page_theme()
 	var compact := _developer_mode and _profile.is_arranging()
 	if _settings.visible == compact:
 		_show_entry()
@@ -242,15 +307,28 @@ func _profile_changed() -> void:
 		_refresh_layout()
 
 
+func _apply_page_theme() -> void:
+	var design := _profile.get_theme_settings()
+	var background: Variant = design.get("bg")
+	_page_style.bg_color = Color.from_string(str(background), Color("#111617"))
+	var family := str(design.get("font", "Segoe UI")).strip_edges().left(100)
+	theme = InstrumentStyle.cockpit_theme(family)
+
+
 func _fit_overlay() -> void:
 	if not _overlay_mounted:
 		return
-	var available := get_viewport_rect().size
-	var desired_width := 690.0 if _developer_mode and not _profile.is_arranging() else 475.0
-	var desired_height := 515.0 if _developer_mode and not _profile.is_arranging() else 0.0
-	size = Vector2(minf(desired_width, maxf(1.0, available.x - 32.0)),
-		minf(desired_height, maxf(0.0, available.y - 74.0)))
-	position = Vector2(roundf((available.x - size.x) * 0.5), 46.0)
+	if _profile.is_arranging():
+		add_theme_stylebox_override("panel", _arrange_style)
+		set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+		offset_top = 44.0
+		offset_bottom = offset_top + get_combined_minimum_size().y
+	else:
+		var margin := maxf(28.0, (get_viewport_rect().size.x - 1200.0) * 0.5)
+		_page_style.content_margin_left = margin
+		_page_style.content_margin_right = margin
+		add_theme_stylebox_override("panel", _page_style)
+		set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 func _build_layout_controls(body: Control) -> void:
@@ -284,6 +362,68 @@ func _build_layout_controls(body: Control) -> void:
 	_layout_status = Label.new()
 	_layout_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_layout.add_child(_layout_status)
+	_build_panel_editor()
+
+
+func _build_panel_editor() -> void:
+	_layout.add_child(_panel_editor)
+	_panel_editor.add_theme_constant_override("h_separation", 9)
+	_panel_editor.add_theme_constant_override("v_separation", 5)
+	_panel_editor.add_child(_panel_picker)
+	for id: StringName in CockpitLayout.LAYERS:
+		_panel_picker.add_item(CockpitLayout.CAPTIONS[id])
+		_panel_picker.set_item_metadata(_panel_picker.item_count - 1, id)
+	_panel_picker.select(0)
+	_panel_picker.item_selected.connect(func(_index: int) -> void: _refresh_panel_editor())
+	for spec: Array in [["x", "X offset"], ["y", "Y offset"], ["native_scale_percent", "Size"], ["opacity", "Opacity"]]:
+		var controls := HBoxContainer.new()
+		_panel_editor.add_child(controls)
+		var label := Label.new()
+		label.text = spec[1]
+		controls.add_child(label)
+		var field := SpinBox.new()
+		var bounds: Vector2 = StudioProfile.NUMERIC_BOUNDS[spec[0]]
+		field.min_value = bounds.x
+		field.max_value = bounds.y
+		field.step = 1.0
+		if spec[0] in ["native_scale_percent", "opacity"]:
+			field.suffix = "%"
+		field.value_changed.connect(_adjust_panel.bind(spec[0]))
+		controls.add_child(field)
+		_panel_values[spec[0]] = field
+	_panel_shown.text = "Visible"
+	_panel_shown.toggled.connect(func(visible_panel: bool) -> void: _adjust_panel(not visible_panel, "hidden"))
+	_panel_editor.add_child(_panel_shown)
+	_layout_font.placeholder_text = "Font family"
+	_layout_font.custom_minimum_size.x = 152.0
+	_layout_font.max_length = 100
+	_layout_font.tooltip_text = "Enter an installed font family and press Enter"
+	_layout_font.context_menu_enabled = false
+	_layout_font.text_submitted.connect(_profile.set_layout_font)
+	_panel_editor.add_child(_layout_font)
+
+
+func _adjust_panel(value: Variant, key: String) -> void:
+	if not _profile.is_arranging():
+		return
+	var id: StringName = _panel_picker.get_selected_metadata()
+	var layer_id: String = CockpitLayout.LAYERS[id]
+	var saved: Dictionary = _profile.get_layout([layer_id]).layers.get(layer_id, {})
+	_profile.set_layer_adjustments(layer_id, {key: value}, id == &"pfd" and CockpitLayout.takes_forward_anchor(saved))
+
+
+func _refresh_panel_editor() -> void:
+	if not _profile.is_arranging():
+		return
+	var id: StringName = _panel_picker.get_selected_metadata()
+	var layer_id: String = CockpitLayout.LAYERS[id]
+	var saved: Dictionary = _profile.get_layout([layer_id]).layers.get(layer_id, {})
+	var defaults := {"x": 0.0, "y": 0.0, "native_scale_percent": CockpitLayout.DEFAULT_SCALE.get(id, 100.0), "opacity": 100.0}
+	for property: String in _panel_values:
+		_panel_values[property].set_value_no_signal(saved.get(property, defaults[property]))
+	_panel_shown.set_pressed_no_signal(saved.get("hidden") != true)
+	if not _layout_font.has_focus():
+		_layout_font.text = str(_profile.get_theme_settings().get("font", "Segoe UI"))
 
 
 func _button(parent: Control, caption: String, action: Callable) -> Button:
@@ -449,6 +589,8 @@ func _refresh_layout() -> void:
 	_layout_cancel.visible = working or not _layout_import.is_empty()
 	_profiles.visible = not working
 	_layout_status.visible = not working
+	_panel_editor.visible = working
+	_refresh_panel_editor()
 	_layout_status.text = "%s · Console Studio v2" % name if _layout_import.is_empty() \
 		else "Ready to apply %s" % _layout_from
 
@@ -515,8 +657,11 @@ func _show_entry() -> void:
 	var entry: Dictionary = _entries.get(selection, {})
 	var working := _developer_mode and _profile.is_arranging()
 	_heading.text = "Arrange cockpit layout" if working else "Options"
+	if _exit_button != null:
+		_exit_button.visible = not working
 	_settings.visible = not working
-	_tool_body.visible = _developer_mode
+	_page_host.visible = not working and _current_page in _pages
+	_tool_body.visible = _developer_mode and _current_page == "developer"
 	_tool_selector.visible = not working
 	_files.visible = not working
 	_preview.visible = not working
