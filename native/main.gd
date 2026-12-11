@@ -2046,10 +2046,11 @@ func update_camera(delta: float, replay_actor: Node3D = null) -> void:
 		return
 	if camera_mode == COCKPIT_CAMERA:
 		chase_initialised = false
-		if not bridge.inspection_only() and camera_actor.aim_cockpit(camera, cockpit_look.x, cockpit_look.y):
-			return
-		camera.position = target + forward * (0.28 if bridge.inspection_only() else 2.4) + Vector3.UP * (0.62 if bridge.inspection_only() else 2.1)
-		camera.look_at(camera.position + forward * 60.0, Vector3.UP)
+		if bridge.inspection_only() or not camera_actor.aim_cockpit(camera, cockpit_look.x, cockpit_look.y):
+			camera.position = target + forward * (0.28 if bridge.inspection_only() else 2.4) + Vector3.UP * (0.62 if bridge.inspection_only() else 2.1)
+			camera.look_at(camera.position + forward * 60.0, Vector3.UP)
+		if is_instance_valid(cockpit_workspace):
+			cockpit_workspace.show_view_bearing(-camera.global_basis.z)
 		return
 	if camera_mode == 2:
 		chase_initialised = false

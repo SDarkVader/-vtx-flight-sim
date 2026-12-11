@@ -15,7 +15,7 @@ const AXES := [
 ]
 const SWITCHES := {"Brakes":"brake", "Pods":"pod_tilt_deg", "Legs":"leg_extension_m", "Wings":"wing", "Canards":"canard_fold", "Air brake":"airbrake"}
 const OPEN_WINGS := ["hatch_opening", "sliding_out", "pinning", "locked"]
-const FEEDBACK := ["Front wheel RPM", "Rear wheel RPM", "Boost spool L/R", "Rudder", "Ailerons L/R", "Yaw rate target"]
+const FEEDBACK := ["Front RPM L/R", "Rear RPM L/R", "Boost spool L/R", "Rudder", "Ailerons L/R", "Stick P/R/Y"]
 const PREFS := "user://phantom_cockpit_hud.cfg"
 
 const MUTED := Color("#c9d7e1")
@@ -27,10 +27,12 @@ const BORDER := Color("#344857")
 
 class DeckECUHost extends VBoxContainer:
 	var collective_card: VBoxContainer
+	var collective_readout: HBoxContainer
 
-	func mount_collective(input: Control) -> void:
+	func mount_collective(input: PrecisionAxis) -> void:
 		input.reparent(collective_card, false)
 		collective_card.move_child(input, 1)
+		input.set_readout_host(collective_readout)
 
 class SwitchIndicator extends Control:
 	var selected := false
@@ -41,7 +43,6 @@ class SwitchIndicator extends Control:
 var ecu_host := DeckECUHost.new()
 var _switch_faces := {}
 var _collective_title: Label
-var _collective_value: Label
 var _collective_output: Label
 var _mono := SystemFont.new()
 var _mono_bold := SystemFont.new()
@@ -233,23 +234,23 @@ func _build_axis(spec: Array) -> void:
 	title.add_theme_font_override("font", _heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	var value := _numeric(header, "—", 12, true)
 	var slider: HSlider
 	if spec[1] != "collective":
 		var input := PrecisionAxis.new()
 		cell.add_child(input)
 		slider = new_slider(spec[2], spec[3], spec[4], spec[0])
 		input.configure(slider, spec[0], 1.0 if spec[5] >= 0 else 0.1, "°" if spec[5] >= 0 else "")
+		input.set_readout_host(header)
 		slider.value_changed.connect(_edit.bind(spec[1], spec[5]))
 	var actual := _label(cell, "—", 11)
 	actual.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if spec[1] == "collective":
 		ecu_host.collective_card = cell
+		ecu_host.collective_readout = header
 		_collective_title = title
-		_collective_value = value
 		_collective_output = actual
 	else:
-		_axes.append({"spec":spec,"slider":slider,"value":value,"actual":actual})
+		_axes.append({"spec":spec,"slider":slider,"actual":actual})
 
 
 func _numeric(parent: Control, caption: String, font_size: int, bold := false) -> Label:
@@ -311,7 +312,7 @@ func _fit() -> void:
 	var available := _live_bounds.size if is_instance_valid(_live_bounds) else get_viewport_rect().size
 	var width := minf(610.0, maxf(maxf(218, available.x * 0.60), available.x - 271.0))
 	_switch_grid.columns = 6 if width >= 475 else 3
-	_axis_grid.columns = 4 if width >= 551 else 2
+	_axis_grid.columns = 4 if width >= 460 else 2
 	_system_grid.columns = 6 if width >= 475 else (3 if width >= 310 else 2)
 	var height := (_scroll.get_child(0) as Control).get_combined_minimum_size().y + 10
 	custom_minimum_size = Vector2(width, minf(height, maxf(130, available.y * 0.54)))
@@ -402,11 +403,13 @@ func _refresh() -> void:
 	var rudder := _format(ph.get("rudder_deg"), "°")
 	var fcc: Dictionary = truth.get("fcc", {}) if truth.get("fcc") is Dictionary else {}
 	var yaw_target := _format(fcc.get("yaw_rate_cmd_deg_s"), "°/s")
-	var readings := [front, rear, boost, rudder, _pair(ailerons, "°"), yaw_target]
+	var stick := PackedStringArray()
+	for axis: String in ["pitch", "roll", "yaw"]:
+		stick.append(_format(applied.get(axis), ""))
+	var readings := [front, rear, boost, rudder, _pair(ailerons, "°"), " / ".join(stick) if applied.has("pitch") else "—"]
 	for i in range(FEEDBACK.size()):
 		_measurements[FEEDBACK[i]].text = readings[i]
 	_collective_title.text = "Collective enable" if _held.get("stability_mode") == "attitude_vs" else "Collective"
-	_collective_value.text = _format(_held.get("collective") if _fresh else null, "")
 	_collective_output.text = "FCC output  " + _format(fcc.get("collective_applied", ecu.get("collective_applied")), "")
 	var feedback := {"pitch":_format(attitude.get("pitch"), "°"), "roll":_format(attitude.get("roll"), "°"), "yaw":rudder,
 		"booster_throttle":boost, "wheel_drive":front + " · " + rear if front != "—" or rear != "—" else "—"}
@@ -427,16 +430,13 @@ func _refresh() -> void:
 		row.slider.editable = _available and engaged and _number(value)
 		if _number(value):
 			row.slider.set_value_no_signal(value)
-		(row.slider.get_parent() as PrecisionAxis).sync()
-		var command := "Mixed" if mixed else _format(value, "°" if s[5] >= 0 else "")
+		var precision := row.slider.get_parent() as PrecisionAxis
+		precision.sync()
+		precision.exact.visible = _number(value)
 		var actual: String = _format(_at(ailerons, s[5]), "°") if s[5] >= 0 else feedback[field]
-		if targets.has(field):
-			var target: String = targets[field]
-			row.value.text = actual
-			row.actual.text = "Target  " + target if target != "—" else "Input  " + command
-		else:
-			row.value.text = command
-			row.actual.text = s[6] + "  " + actual
+		row.actual.text = ("Mixed · " if mixed else "") + s[6] + "  " + actual
+		var target: String = targets.get(field, "—")
+		row.actual.tooltip_text = row.actual.text if target == "—" else "%s  ·  FCC target %s" % [row.actual.text, target]
 	_update_switches(obs, ph, ecu, applied)
 	_take.disabled = not _available
 	_take.text = "Release control" if engaged else "Take control"

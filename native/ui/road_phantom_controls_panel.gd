@@ -154,6 +154,7 @@ func mount_ecu(host: Container, editable: bool) -> void:
 			_ecu_speed.reparent(_ecu_header, false)
 			_ecu_axes.hide()
 		elif _collective_input.get_parent() != _ecu_manual:
+			_collective_input.set_readout_host(null)
 			_collective_input.reparent(_ecu_manual, false)
 			_ecu_manual.move_child(_collective_input, 1)
 			_ecu_speed.reparent(_ecu_axes, false)
@@ -206,6 +207,7 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 		_collective.set_value_no_signal(float(collective))
 	if _number(target):
 		_vertical_speed.set_value_no_signal(float(target))
+	_collective_input.exact.visible = _number(collective)
 	_collective_input.sync()
 	(_vertical_speed.get_parent() as PrecisionAxis).sync()
 	var fcc: Dictionary = truth.fcc if truth.get("fcc") is Dictionary else {}

@@ -15,6 +15,39 @@ const HEADING := Color("#d4f66a")
 const INK := Color("#eef2ed")
 const DIM := Color("#a2aea9")
 
+class ViewCompass extends Control:
+	# Bearing, tick spacing, and cardinal labels from public/phantom-primary-flight.js.
+	const CARDINALS := {0: "N", 90: "E", 180: "S", 270: "W"}
+	var bearing := -1.0
+
+	func present(look: Vector3) -> void:
+		var direction := Vector2(look.x, -look.z)
+		visible = direction.length_squared() > 0.00000001
+		if not visible:
+			return
+		var angle := snappedf(fposmod(rad_to_deg(atan2(direction.x, direction.y)), 360.0), 0.5)
+		if angle != bearing:
+			bearing = angle
+			queue_redraw()
+
+	func _draw() -> void:
+		if bearing < 0.0:
+			return
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#0a182268"))
+		var font := InstrumentStyle.DISPLAY
+		var base := floori(bearing / 10.0) * 10
+		for offset: int in range(-3, 5):
+			var mark := base + offset * 10
+			var position := 0.5 + (mark - bearing) * 0.0125
+			if position < 0.05 or position > 0.95:
+				continue
+			var course := posmod(mark, 360)
+			var label: String = CARDINALS.get(course, "%03d" % course)
+			var x := size.x * position
+			draw_string(font, Vector2(x - 15.0, 11.0), label, HORIZONTAL_ALIGNMENT_CENTER, 30, 11, INK)
+			draw_line(Vector2(x, 13.0), Vector2(x, 15.0), DIM)
+		draw_string(font, Vector2(0.0, 25.0), "VIEW %03d°" % (roundi(bearing) % 360), HORIZONTAL_ALIGNMENT_CENTER, int(size.x), 11, INK)
+
 var mission_content := VBoxContainer.new()
 var systems_content := VBoxContainer.new()
 var airport_content := VBoxContainer.new()
@@ -34,6 +67,7 @@ var is_arranging_cockpit: bool:
 		return is_instance_valid(_cockpit_profile) and _cockpit_profile.is_arranging()
 var _scene_surface := TextureRect.new()
 var _instrument := FlightInstrument.new()
+var _view_compass := ViewCompass.new()
 var _left_width := 238.0
 var _right_width := 238.0
 var _left_open := true
@@ -182,6 +216,12 @@ func set_instrument_opacity(amount: float) -> void:
 func show_flight_instrument(show_readings: bool) -> void:
 	_instrument.visible = show_readings
 	look_controls.visible = show_readings
+	if not show_readings:
+		_view_compass.hide()
+
+
+func show_view_bearing(direction: Vector3) -> void:
+	_view_compass.present(direction)
 
 
 func bind_cockpit_profile(profile: StudioProfile) -> void:
@@ -430,6 +470,12 @@ func _create_center_hud() -> void:
 	look_controls.offset_top = 44.0
 	look_controls.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	look_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_center.add_child(_view_compass)
+	_view_compass.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_view_compass.offset_left = -150.0
+	_view_compass.offset_right = 150.0
+	_view_compass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_view_compass.hide()
 	quick_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_center.add_child(_floating_panels)
 	_floating_panels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -455,7 +501,10 @@ func _reserve_cockpit_tools() -> void:
 	var tool_end := viewport_tools.position.y + viewport_tools.size.y
 	look_controls.offset_top = maxf(44.0, tool_end + 6.0)
 	var control_end := look_controls.position.y + look_controls.size.y if look_controls.visible else 0.0
-	_floating_panels.set_top_clearance(maxf(tool_end, control_end) + 10.0)
+	var compass_top := maxf(tool_end, control_end) + 5.0
+	_view_compass.offset_top = compass_top
+	_view_compass.offset_bottom = compass_top + 29.0
+	_floating_panels.set_top_clearance(compass_top + (29.0 if look_controls.visible else 0.0) + 5.0)
 
 
 func _add_scene_surface() -> void:

@@ -72,7 +72,7 @@ func run() -> void:
 	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and side._vertical_speed.is_visible_in_tree(), "Single original ECU lives in viewport without opening right dock")
 	check(deck._switch_grid.columns == 6 and deck._system_grid.columns == 6, "Six mechanical switches and six measured columns share their source rows")
 	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective_input.get_parent() == deck.ecu_host.collective_card, "Eight axes include the original ECU collective and its precision entry")
-	check(deck._collective_value.text == "0.24" and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
+	check(is_equal_approx(side._collective_input.exact.value, 0.24) and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
 	check(deck._switch_faces.Wings.indicator.selected and deck._switch_faces.Wings.state.text == "locked" and deck._switch_faces.Wings.action.text == "Stow", "Each mechanical card shows lever, measured state and next action")
 	check(deck._switch_faces.Wings.state.get_theme_color("font_color") == deck.GREEN and deck._switch_faces["Air brake"].state.get_theme_color("font_color") == deck.MUTED, "Measured active and inactive states use the source colours")
 	check(not deck.engaged and deck._take.text == "Take control" and not side._collective.editable
@@ -83,11 +83,11 @@ func run() -> void:
 	for row: Dictionary in deck._axes:
 		rows[row.spec[0]] = row
 	check(rows.size() == 7 and deck._switches.size() == 6, "Seven separate inputs, original ECU collective, and six group switches")
-	check(rows["Boost both"].value.text == "Mixed" and rows["Wheel drive all"].value.text == "Mixed", "Unequal grouped targets retain mixed indication")
-	check(deck._measurements["Front wheel RPM"].text == "60 / 60" and deck._measurements["Rear wheel RPM"].text == "120 / 0", "Absolute wheel angular velocity converted to actual RPM by axle")
+	check(rows["Boost both"].actual.text.begins_with("Mixed") and rows["Wheel drive all"].actual.text.begins_with("Mixed"), "Unequal grouped targets retain mixed indication")
+	check(deck._measurements["Front RPM L/R"].text == "60 / 60" and deck._measurements["Rear RPM L/R"].text == "120 / 0", "Absolute wheel angular velocity converted to actual RPM by axle")
 	check(deck._measurements["Boost spool L/R"].text == "0.39 / 0.27" and deck._measurements["Rudder"].text == "-9.0°", "Named engine sides and measured rudder")
-	check(deck._measurements["Ailerons L/R"].text == "5.0° / -4.0°" and deck._measurements["Yaw rate target"].text == "7.5°/s", "Physical aileron and yaw units")
-	check(rows.Pitch.value.text == "3.0°" and rows.Pitch.actual.text.ends_with("2.1°") and rows.Roll.value.text == "-2.0°" and rows["Left aileron trim"].actual.text.ends_with("5.0°"), "Measured attitude is separate from the controller target")
+	check(deck._measurements["Ailerons L/R"].text == "5.0° / -4.0°" and deck._measurements["Stick P/R/Y"].text == "0.20 / -0.10 / 0.30", "Physical angles and unitless stick positions stay distinct")
+	check(rows.Pitch.actual.text.ends_with("3.0°") and rows.Pitch.actual.tooltip_text.ends_with("2.1°") and rows.Roll.actual.text.ends_with("-2.0°") and rows["Left aileron trim"].actual.text.ends_with("5.0°"), "Measured attitude is separate from the controller target")
 	rows["Boost both"].slider.value = 0.64
 	check(app.bridge.patches.back() == {"booster_throttle":[0.64,0.64]}, "Boost both goes through normal native command route")
 	rows["Wheel drive all"].slider.value = -0.6
@@ -96,8 +96,16 @@ func run() -> void:
 	rows["Right aileron trim"].slider.value = -6
 	check(app.bridge.patches.back() == {"aileron_trim_deg":[9.,-6.]}, "Consecutive sides preserve the pending sibling")
 	var trim_input: Control = rows["Left aileron trim"].slider.get_parent()
-	trim_input.zero.pressed.emit()
-	check(app.bridge.patches.back() == {"aileron_trim_deg":[0.,-6.]}, "Zero sets the exact axis without disturbing its sibling")
+	await process_frame
+	var previous_count: int = app.bridge.patches.size()
+	var zero_position: Vector2 = trim_input.zero.get_global_rect().get_center()
+	for pressed: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = zero_position
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		surface.push_input(click, true)
+	check(app.bridge.patches.size() == previous_count + 1 and app.bridge.patches.back() == {"aileron_trim_deg":[0.,-6.]}, "Clicking zero sends exactly one zero on the selected axis")
 	trim_input.exact.get_line_edit().text = "12"
 	trim_input.exact.get_line_edit().text_submitted.emit("12")
 	await process_frame
@@ -136,7 +144,7 @@ func run() -> void:
 	app.toggle_road_quick_controls()
 	app.bridge.fresh = false
 	app.sync_phantom_deck()
-	check(deck._measurements["Rudder"].text == "—" and rows["Boost both"].value.text == "—" and deck._take.disabled, "Stale measurements clear and controls lock")
+	check(deck._measurements["Rudder"].text == "—" and not rows["Boost both"].slider.get_parent().exact.visible and deck._take.disabled, "Stale measurements clear and controls lock")
 	app.bridge.fresh = true
 	view = view.duplicate(true)
 	view.run_id = "second-run"
