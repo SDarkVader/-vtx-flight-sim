@@ -170,8 +170,8 @@ func run() -> void:
 
 	dialog._layout_cancel.pressed.emit()
 	await settle()
-	check(not workspace.is_arranging_cockpit and displays.position == default_displays
-		and flight_controls.position == default_controls and profile.get_document().layers.is_empty(),
+	check(not workspace.is_arranging_cockpit and displays.position.is_equal_approx(default_displays)
+		and flight_controls.position.is_equal_approx(default_controls) and profile.get_document().layers.is_empty(),
 		"Cancel restores both authored positions without persisting the draft")
 	dialog._layout_arrange.pressed.emit()
 	await settle()

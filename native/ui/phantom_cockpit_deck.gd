@@ -162,7 +162,7 @@ func _ready() -> void:
 	_detail.add_child(_axis_grid)
 	for spec: Array in AXES:
 		_build_axis(spec)
-	body.add_child(ecu_host)
+	_detail.add_child(ecu_host)
 	_live_bounds = find_parent("LiveViewSpace") as Control
 	if _live_bounds != null:
 		_live_bounds.resized.connect(_fit)

@@ -140,10 +140,18 @@ func run() -> void:
 	side._vertical_speed.value = 1.0
 	check(not deck.engaged and app.bridge.patches.size() == count and not side._vertical_speed.editable, "Release stops deck input without changing held solver state")
 	deck._take.pressed.emit()
-	side._mode.item_selected.emit(2)
-	check(app.bridge.patches.back().stability_mode == "attitude_vs", "Existing V/S ECU mode route remains functional")
+	var speed_input := side._vertical_speed.get_parent()
+	count = app.bridge.patches.size()
+	speed_input.zero.pressed.emit()
+	check(app.bridge.patches.size() == count + 1 and app.bridge.patches.back() == {"stability_mode":"attitude_vs", "vertical_speed_m_s":0.0},
+		"An explicit zero vertical-speed input requests hover through the existing flight computer")
 	side._collective.value = 0.32
 	check(app.bridge.patches.back() == {"collective":0.32}, "Collective-enable edit preserves existing V/S semantics")
+	check(side._direct_lift.visible and side._ecu_state.text == "Direct collective · changing",
+		"The cockpit reports the applied mode while waiting for the ECU to change")
+	side._direct_lift.pressed.emit()
+	check(app.bridge.patches.back() == {"stability_mode":"attitude", "airbrake":"off"},
+		"Direct lift uses the existing manual lift action and releases air-braking")
 	app.toggle_road_quick_controls()
 	check(not deck.is_visible_in_tree() and dock._ecu.get_parent() == dock and dock._collective_input.get_parent() == dock._ecu_manual,
 		"Closing the cockpit deck leaves the right-dock ECU and precision input in place")

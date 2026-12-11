@@ -8,7 +8,7 @@ const InstrumentStyle = preload("road_instrument_style.gd")
 const PrecisionAxis = preload("road_precision_axis.gd")
 const BANKS := ["Flight", "Surfaces", "Wheels and brakes", "Pods and legs", "Boosters"]
 const MODES := ["attitude", "rate_damping", "attitude_vs", "off"]
-const MODE_NAMES := ["Manual collective", "Rate damping", "FCC V/S", "Stability off"]
+const MODE_NAMES := ["Direct collective", "Rate damping", "Vertical-speed hold", "Stability off"]
 const VS_COLLECTIVE_GATE := 0.05
 const CORNERS := ["Front left", "Front right", "Rear left", "Rear right"]
 const FLIGHT_AXES := [
@@ -26,7 +26,7 @@ var _ecu_manual := VBoxContainer.new()
 var _ecu_speed := VBoxContainer.new()
 var _ecu_title: Label
 var _ecu_editable := true
-var _mode: OptionButton
+var _direct_lift := Button.new()
 var _collective_name: Label
 var _collective: HSlider
 var _collective_input: PrecisionAxis
@@ -44,7 +44,7 @@ var _enabled := false
 
 func update_view(view: Dictionary, held: Dictionary, enabled: bool) -> void:
 	var active := enabled and FlightActions.manual_flight(view)
-	if _mode == null:
+	if _collective_name == null:
 		_build()
 	elif is_same(view, _view) and _enabled == active and held == _held:
 		return
@@ -104,18 +104,17 @@ func _build_ecu() -> void:
 	add_child(_ecu)
 	_ecu_header.vertical = true
 	_ecu.add_child(_ecu_header)
-	_ecu_title = _label("ECU flight controls")
+	_ecu_title = _label("Lift and vertical speed")
 	_ecu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ecu_title.add_theme_color_override("font_color", Color("#d4f66a"))
 	_ecu_header.add_child(_ecu_title)
-	_mode = OptionButton.new()
-	_mode.focus_mode = Control.FOCUS_NONE
-	_mode.add_theme_font_size_override("font_size", 12)
-	_mode.tooltip_text = "Select the Phantom flight-control mode"
-	for caption: String in MODE_NAMES:
-		_mode.add_item(caption)
-	_mode.item_selected.connect(_select_mode)
-	_ecu_header.add_child(_mode)
+	_direct_lift.text = "Direct lift"
+	_direct_lift.tooltip_text = "Take direct control of lift and release air-braking"
+	_direct_lift.focus_mode = Control.FOCUS_NONE
+	_direct_lift.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	InstrumentStyle.style_key(_direct_lift)
+	_direct_lift.pressed.connect(_request_direct_lift)
+	_ecu_header.add_child(_direct_lift)
 	_ecu.add_child(_ecu_axes)
 	for column: VBoxContainer in [_ecu_manual, _ecu_speed]:
 		column.add_theme_constant_override("separation", 0)
@@ -129,17 +128,21 @@ func _build_ecu() -> void:
 			_send({"collective": value}))
 	_collective_input = _precision(_ecu_manual, _collective, "Collective", 0.1)
 	_collective_feedback = _readout(_ecu_manual)
-	_ecu_speed.add_child(_label("FCC V/S target"))
+	_ecu_speed.add_child(_label("Vertical speed target"))
 	_vertical_speed = _slider(-3, 3, 0.1)
 	_vertical_speed.tooltip_text = "Command climb (+) or descent (−) in metres per second"
 	_vertical_speed.value_changed.connect(_set_vertical_speed)
-	_precision(_ecu_speed, _vertical_speed, "Vertical speed", 0.5, "m/s")
+	var speed_input := _precision(_ecu_speed, _vertical_speed, "Vertical speed", 0.5, "m/s")
+	speed_input.zero.pressed.connect(_request_v_s_hold)
+	speed_input.exact.get_line_edit().text_submitted.connect(func(value: String) -> void:
+		if value.is_valid_float() and value.to_float() == 0.0:
+			_request_v_s_hold())
 	_vs_feedback = _readout(_ecu_speed)
 	_ecu_state = _readout(_ecu)
 
 
 func mount_ecu(host: Container, editable: bool) -> void:
-	if _mode == null:
+	if _collective_name == null:
 		_build()
 	var destination: Container = self if host == null else host
 	if _ecu.get_parent() == destination and editable == _ecu_editable:
@@ -150,9 +153,7 @@ func mount_ecu(host: Container, editable: bool) -> void:
 		_ecu_header.vertical = host == null
 		if host != null and host.has_method("mount_collective"):
 			host.call("mount_collective", _collective_input)
-			_ecu_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-			_ecu_title.add_theme_color_override("font_color", Color("#c9d7e1"))
-			_mode.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_ecu_title.hide()
 			_ecu_manual.hide()
 			_ecu_speed.reparent(_ecu_header, false)
 			_ecu_axes.hide()
@@ -163,27 +164,23 @@ func mount_ecu(host: Container, editable: bool) -> void:
 			_ecu_speed.reparent(_ecu_axes, false)
 			_ecu_manual.show()
 			_ecu_axes.show()
-			_mode.size_flags_vertical = Control.SIZE_FILL
-			_ecu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			_ecu_title.add_theme_color_override("font_color", Color("#d4f66a"))
+			_ecu_title.show()
 		if host == null:
 			move_child(_ecu, 0)
 	_ecu_editable = editable
 	_refresh_ecu(_view.get("rendering_truth", {}), _view.get("observation", {}))
 
 
-func _select_mode(index: int) -> void:
-	if not _enabled or not _ecu_editable or index < 0 or index >= MODES.size():
-		return
-	var mode: String = MODES[index]
-	var patch := {"stability_mode": mode}
-	if mode == "attitude_vs" and _number(_held.get("vertical_speed_m_s")):
-		patch["vertical_speed_m_s"] = _held.vertical_speed_m_s
-	elif mode == "attitude":
-		var ecu: Dictionary = _view.get("rendering_truth", {}).get("phantom", {}).get("transition_ecu", {})
-		if ecu.get("fitted") and _held.get("airbrake", ecu.get("airbrake")) == "on":
-			patch["airbrake"] = "off"
-	_send(patch)
+func _request_direct_lift() -> void:
+	if _enabled and _ecu_editable:
+		var patch := FlightActions.configuration_patch("manual_collective", _view)
+		if not patch.is_empty():
+			_send(patch)
+
+
+func _request_v_s_hold() -> void:
+	if _held.get("stability_mode") != "attitude_vs":
+		_set_vertical_speed(0.0)
 
 
 func _set_vertical_speed(value: float) -> void:
@@ -198,8 +195,8 @@ func _set_vertical_speed(value: float) -> void:
 func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	var selected := MODES.find(_held.get("stability_mode"))
 	var vs: bool = _held.get("stability_mode") == "attitude_vs"
-	_mode.select(selected)
-	_mode.disabled = not _enabled or not _ecu_editable or selected < 0
+	_direct_lift.visible = vs
+	_direct_lift.disabled = not _enabled or not _ecu_editable
 	_collective_name.text = "Collective enable" if vs else "Manual collective"
 	_collective.tooltip_text = "Above 0.05 enables FCC lift" if vs else "Direct collective demand"
 	var collective: Variant = _held.get("collective")
@@ -221,8 +218,8 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 		_fmt(_at(observation.get("velocity_world_m_s"), 2), " m/s")]
 	var actual_mode := MODES.find(fcc.get("mode", observation.get("stability_mode")))
 	var state := PackedStringArray()
-	if actual_mode != selected:
-		state.append("Applied mode  " + (MODE_NAMES[actual_mode] if actual_mode >= 0 else "—"))
+	if actual_mode >= 0:
+		state.append(MODE_NAMES[actual_mode] + (" · changing" if selected >= 0 and actual_mode != selected else ""))
 	if vs and _number(collective) and float(collective) <= VS_COLLECTIVE_GATE:
 		state.append("V/S inhibited · collective ≤ 0.05")
 	_ecu_state.text = "\n".join(state)
