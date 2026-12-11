@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled, fog_disabled;
 
 #include "res://world/vaderland_haze.gdshaderinc"
 #include "res://world/vaderland_city_density.gdshaderinc"
+#include "res://world/vaderland_photo_sky.gdshaderinc"
 
 // The surveyed walls use the metre UVs and parcel data from market.js.
 // The photographed maps retain the browser renderer's colour space and atlas layout.
@@ -14,14 +15,12 @@ uniform sampler2D court_rooms : source_color, filter_linear_mipmap_anisotropic, 
 uniform sampler2D metal : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D slate : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ceramic : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D sky_photo : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D reflection_day : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D reflection_night : source_color, filter_linear_mipmap, repeat_enable;
 
 // Simulation scenery time keeps recorded views repeatable.
 uniform float scenery_clock = 0.0;
 
-uniform float night_amount = 0.65;
 uniform vec3 sun_direction = vec3(-0.873, 0.186, -0.451);
 
 varying flat vec4 facade;
@@ -94,13 +93,7 @@ vec3 reflected_city(vec3 ray) {
 	dy.x -= round(dy.x);
 	vec3 buildings = mix(sample_probe(reflection_day, uv, dx, dy),
 		sample_probe(reflection_night, uv, dx, dy), night_amount);
-	vec2 sky_uv = vec2(azimuth, clamp(elevation * 2.0, 0.001, 0.999));
-	vec3 daylight = sample_probe(sky_photo, sky_uv, vec2(dx.x, dx.y * 2.0), vec2(dy.x, dy.y * 2.0));
-	float west = pow(max(dot(ray, normalize(vec3(-0.89, 0.16, -0.46))), 0.0), 4.0);
-	float horizon = exp(-max(0.0, ray.y) * 3.75);
-	vec3 sky = daylight * mix(vec3(0.27, 0.36, 0.64), vec3(1.42, 0.64, 0.32), west * horizon);
-	sky += vec3(0.17, 0.051, 0.016) * west * horizon
-		* smoothstep(0.12, 0.65, dot(daylight, vec3(0.31, 0.51, 0.18)));
+	vec3 sky = vtx_sample_photo_sky(vec3(ray.x, -ray.z, ray.y));
 	float amount = (1.0 - smoothstep(0.12, 0.75, ray.y)) * (1.0 - 0.77 * smoothstep(100.0, 280.0, site.y));
 	return mix(sky, buildings, amount * 0.90);
 }
@@ -303,11 +296,56 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	return surface;
 }
 
+// The fixed civic towers and gold fins use the surveyed finishes in Road's district.js.
+vec3 civic_tower_finish(vec3 normal, vec3 view, vec3 tint, float axis, float height, float direct) {
+	vec3 ray = reflect(-view, normal);
+	vec3 sky = vtx_sample_photo_sky(vec3(ray.x, -ray.z, ray.y));
+	float fresnel = pow(1.0 - abs(dot(normal, view)), 3.0);
+	if (abs(normal.y) > 0.74) {
+		return (tint * (0.41 + 0.60 * direct) + sky * 0.22) * mix(1.0, 0.76, night_amount);
+	}
+	vec2 cell = floor(vec2(axis / 2.35, height / 3.62));
+	float room = room_hash(cell + vec2(67.0, 41.0));
+	float bank = room_hash(floor(cell / vec2(3.0, 2.0)));
+	vec3 lamp = mix(vec3(0.67, 0.84, 1.0), vec3(1.0, 0.72, 0.47), bank);
+	float occupancy = smoothstep(0.32, 0.83, room * 0.50 + bank * 0.67);
+	float parallax = dot(view, vec3(-normal.z, 0.0, normal.x)) * 0.026;
+	vec3 interior = sample_tiled(lounge, vec2(axis / 18.0 + parallax, fract(height / 10.86)));
+	vec3 glass = sky * (0.33 + 0.41 * fresnel) + tint * 0.27
+		+ interior * (0.18 + 0.61 * smoothstep(0.56, 0.93, room)) * vec3(1.25, 0.85, 0.51);
+	vec3 office = sample_tiled(offices, vec2(axis / 22.4, height / 28.96));
+	glass = mix(glass, office * (1.20 + 0.43 * direct) + sky * (0.10 + 0.19 * fresnel), 0.89);
+	glass = mix(glass, glass * lamp * (0.19 + occupancy * 2.65) + sky * 0.14, night_amount);
+	float floors = ribbon(height, 3.62, 0.15);
+	float mullions = ribbon(axis, 2.35, 0.068);
+	float fins = ribbon(axis, 9.4, 0.12);
+	vec3 finish = mix(glass, vec3(0.035, 0.042, 0.055), max(mullions, floors) * 0.63);
+	finish = mix(finish, vec3(0.36, 0.29, 0.21) * (0.60 + 0.68 * direct), fins);
+	vec3 ceramic_tile = sample_tiled(ceramic, vec2(axis, height) / 2.8);
+	finish = mix(finish, ceramic_tile * (0.46 + 0.70 * direct) * mix(1.0, 0.29, night_amount),
+		max(fins * 0.68, floors * 0.36));
+	finish += vec3(0.83, 0.39, 0.095) * ribbon(height, 28.96, 0.104) * (0.35 + 0.60 * direct);
+	return finish * mix(1.0, 0.76, night_amount);
+}
+
 vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, vec3 tint) {
 	int kind = int(facade.x + 0.5);
 	float direct = max(dot(normal, sun_direction), 0.0);
 	float axis = abs(normal.x) > abs(normal.z) ? -site.z : site.x;
 	float height = site.y;
+	if (kind == 11) {
+		return civic_tower_finish(normal, view, tint, axis, height, direct);
+	}
+	if (kind == 22) {
+		vec3 ray = reflect(-view, normal);
+		vec3 sky = vtx_sample_photo_sky(vec3(ray.x, -ray.z, ray.y));
+		float key = max(dot(normal, normalize(vec3(-0.40, 0.57, 0.72))), 0.0);
+		float grain = sample_tiled(metal, vec2(axis, height) * 0.16).r;
+		vec3 finish = tint * (0.27 + 1.07 * direct + 0.73 * key) * (0.83 + 0.18 * grain);
+		finish += sky * (0.11 + 0.40 * fresnel);
+		finish += vec3(0.89, 0.43, 0.16) * pow(max(dot(ray, normalize(vec3(0.84, 0.20, -0.41))), 0.0), 15.0);
+		return finish * mix(1.0, 0.68, night_amount);
+	}
 	vec2 finish_uv = vec2(axis, height);
 	if (abs(normal.y) > 0.72) {
 		finish_uv = vec2(site.x, -site.z);
@@ -395,23 +433,6 @@ vec3 landmark_surface(vec3 normal, vec3 view, float fresnel, vec3 reflection, ve
 	} else if (atrium) {
 		glass = interior * vec3(1.26, 0.91, 0.62) * (0.90 + night_amount * 0.38)
 			+ reflection * vec3(0.45, 0.61, 0.96) * (0.09 + 0.27 * fresnel);
-	} else if (kind == 11) {
-		// Road's district.js holds whole floor banks back at dusk. The unlit
-		// panes retain coloured glass and the rooms that are open stay distinct.
-		float floor_light = smoothstep(0.32, 0.83, room * 0.50 + bank * 0.67);
-		vec3 window_lamp = mix(vec3(0.57, 0.79, 1.18), vec3(1.16, 0.74, 0.45), bank);
-		vec3 pane_tint = seed < 0.23 ? vec3(0.38, 0.55, 0.97) :
-			seed < 0.49 ? vec3(0.55, 0.63, 1.0) :
-			seed < 0.74 ? vec3(0.64, 0.77, 0.94) : vec3(0.53, 0.75, 0.81);
-		vec3 blue_glass = reflection * pane_tint;
-		vec3 photographed = interior * (1.20 + direct * 0.43);
-		vec3 daylight = photographed * (0.31 + pane_tint * 0.64) + blue_glass * (0.09 + fresnel * 0.17);
-		vec3 unlit = photographed * pane_tint * vec3(0.18, 0.25, 0.39);
-		vec3 room_light = photographed * (0.56 + 2.15 * floor_light) * window_lamp * activity;
-		vec3 occupied_rooms = mix(unlit, room_light, smoothstep(0.08, 0.53, floor_light));
-		vec3 pane_body = pane_tint * vec3(0.014, 0.022, 0.041);
-		glass = pane_body + mix(daylight, occupied_rooms, night_amount) * 0.85
-			+ blue_glass * (0.10 + fresnel * 0.14) + tint * vec3(0.014, 0.026, 0.054);
 	}
 	float frame = max(ribbon(across, pitch.x, kind == 12 ? 0.10 : 0.068),
 		ribbon(vertical, pitch.y, kind == 12 ? 0.20 : 0.15));
@@ -507,5 +528,7 @@ void fragment() {
 	vec4 neighbouring_light = vtx_city_light_at(vec2(site.x, -site.z));
 	vec3 local_temperature = mix(vec3(1.0), vec3(0.91) + neighbouring_light.rgb * 0.18,
 		smoothstep(0.04, 0.65, neighbouring_light.a) * 0.66);
-	ALBEDO = vtx_aerial_haze(surface * local_temperature, site, CAMERA_POSITION_WORLD, night_amount);
+	surface *= local_temperature;
+	ALBEDO = blue_hour ? vtx_twilight_haze(surface, site, CAMERA_POSITION_WORLD) :
+		vtx_aerial_haze(surface, site, CAMERA_POSITION_WORLD, night_amount);
 }

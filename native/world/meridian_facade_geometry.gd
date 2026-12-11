@@ -27,6 +27,7 @@ const DISTRICT_STYLES := {
 	"courtBark": [8, "644529"], "gardenBark": [8, "795635"], "gardenWood": [8, "866048"],
 	"gardenGlass": [20, "4d798a"], "officeglass": [20, "6c8c90"], "hallglass": [20, "385e75"],
 	"cabglass": [20, "7197a3"], "barrelglass": [20, "526d84"], "city17atrium": [21, "41515a"],
+	"gold": [22, "ffc566"],
 }
 
 
@@ -145,7 +146,7 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 		if authored:
 			var finish: Array = DISTRICT_STYLES[skin]
 			kind = finish[0]
-			tint = Color(finish[1])
+			tint = Color(finish[1]).srgb_to_linear()
 			tile_width = tile_metres
 			group = "authored"
 		else:

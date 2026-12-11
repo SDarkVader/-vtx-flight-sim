@@ -37,12 +37,14 @@ const FACADE_TEXTURES := {
 	"metal": preload("res://world/facade_textures/meridian-metal.webp"),
 	"slate": preload("res://world/facade_textures/slate-base.webp"),
 	"ceramic": preload("res://world/facade_textures/facade-base.webp"),
-	"sky_photo": preload("res://world/facade_textures/sky-day.webp"),
+	"survey_sky_day": preload("res://world/facade_textures/sky-day.webp"),
+	"survey_sky_night": preload("res://world/environment_textures/sky-night.webp"),
 	"reflection_day": preload("res://world/facade_textures/avenue-reflection-day.webp"),
 	"reflection_night": preload("res://world/facade_textures/avenue-reflection-night.webp"),
 	"city_light_density": preload("res://world/environment_textures/meridian-city-density.png"),
 }
 const Cathedral = preload("res://world/cathedral.gd")
+const STREET_LAMP_SHADER = preload("res://world/meridian_street_lamp.gdshader")
 const LAMP_POOL_SHADER = preload("res://world/lamp_pool.gdshader")
 const TRAFFIC_LIGHT_SHADER = preload("res://world/vaderland_traffic.gdshader")
 const TrafficVehicle = preload("res://world/vaderland_traffic_mesh.gd")
@@ -449,6 +451,7 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 	var finish := ShaderMaterial.new()
 	finish.shader = FACADE_SHADER
 	finish.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
+	finish.set_shader_parameter("blue_hour", _visual_environment.is_blue_hour())
 	finish.set_shader_parameter("sun_direction", _visual_environment.get_sun_direction())
 	_facade_material = finish
 	for sampler: String in FACADE_TEXTURES:
@@ -564,6 +567,8 @@ func set_lighting_mode(mode: StringName) -> void:
 	for material: ShaderMaterial in materials:
 		if material.get_shader_parameter("night_amount") != null:
 			material.set_shader_parameter("night_amount", night)
+		if material.get_shader_parameter("blue_hour") != null:
+			material.set_shader_parameter("blue_hour", _visual_environment.is_blue_hour())
 		if material.get_shader_parameter("sun_direction") != null:
 			material.set_shader_parameter("sun_direction", sunlight)
 
@@ -1237,6 +1242,8 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 								"inward": Vector3(-ortho.x, 0.0, ortho.y),
 								"yaw": atan2(b.x - a.x, a.y - b.y),
 								"level": level,
+								"cool": width >= 40.0 or kind == "boulevard",
+								"width": width,
 							}
 						_lamps.append(Vector3(pole.x, floor_height + 5.4, -pole.y))
 					next_lamp += 42.0
@@ -1614,22 +1621,15 @@ func _add_trees(positions: PackedVector3Array) -> void:
 
 func _build_city_lighting(layer: Node3D) -> void:
 	if not _lamps.is_empty():
-		var bulb := SphereMesh.new()
-		bulb.radius = 0.30
-		bulb.height = 0.60
-		bulb.radial_segments = 6
-		bulb.rings = 3
-		var glow := StandardMaterial3D.new()
-		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		glow.albedo_color = Color(1.0, 0.66, 0.28)
+		var bulb := QuadMesh.new()
+		bulb.size = Vector2(2.0, 2.0)
+		var glow := _street_light_material(STREET_LAMP_SHADER)
 		bulb.material = glow
-		var bulbs := _new_instances(bulb, _lamps.size(), "Street and runway bulbs", false, layer)
+		var bulbs := _new_instances(bulb, _lamps.size(), "Street lamp lenses and halos", true, layer)
 		var pool := PlaneMesh.new()
-		pool.size = Vector2(9.0, 13.0)
-		var lit := ShaderMaterial.new()
-		lit.shader = LAMP_POOL_SHADER
-		pool.material = lit
-		var pools := _new_instances(pool, _lamps.size(), "Oriented street light pools", false, layer)
+		pool.size = Vector2(1.0, 1.0)
+		pool.material = _street_light_material(LAMP_POOL_SHADER)
+		var pools := _new_instances(pool, _lamps.size(), "Oriented street light pools", true, layer)
 		var poles: MultiMesh = null
 		if not _street_lamps.is_empty():
 			var stem := CylinderMesh.new()
@@ -1650,18 +1650,33 @@ func _build_city_lighting(layer: Node3D) -> void:
 			var centre := p
 			var basis := Basis.IDENTITY
 			var level := INF
+			var cool := false
+			var width := 13.0
 			if _street_lamps.has(index):
 				var fixture: Dictionary = _street_lamps[index]
 				var base: Vector3 = fixture["base"]
-				centre += Vector3(fixture["inward"]) * 3.0
+				width = float(fixture["width"])
+				cool = fixture["cool"]
+				centre += Vector3(fixture["inward"]) * maxf(2.2, width * 0.22)
 				basis = Basis(Vector3.UP, float(fixture["yaw"]))
 				level = float(fixture["level"])
 				poles.set_instance_transform(pole_slot, Transform3D(Basis.IDENTITY, base + Vector3.UP * 2.6))
 				pole_slot += 1
-			centre.y = _height_at(Vector2(centre.x, -centre.z)) + 0.27 if is_inf(level) else level + 0.11
-			pools.set_instance_transform(index, Transform3D(basis, centre))
+			var pool_size := Vector3(clampf(width * 1.24, 10.0, 24.0), 1.0, 42.0)
+			centre.y = _height_at(Vector2(centre.x, -centre.z)) + 0.27 if is_inf(level) else level + 0.35
+			bulbs.set_instance_color(index, Color(0.76, 0.85, 1.0) if cool else Color(1.0, 0.56, 0.21))
+			pools.set_instance_transform(index, Transform3D(basis * Basis.from_scale(pool_size), centre))
+			pools.set_instance_color(index, Color(0.44, 0.50, 0.56) if cool else Color(0.74, 0.38, 0.12))
 		stats["lamp_count"] = _lamps.size()
 		stats["street_pole_count"] = pole_slot
+
+
+func _street_light_material(shader: Shader) -> ShaderMaterial:
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
+	material.set_shader_parameter("blue_hour", _visual_environment.is_blue_hour())
+	return material
 
 
 func _build_city_traffic() -> void:

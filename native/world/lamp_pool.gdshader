@@ -1,9 +1,21 @@
 shader_type spatial;
-render_mode unshaded, blend_add, cull_disabled, depth_draw_never;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;
+
+uniform float night_amount = 0.65;
+uniform bool blue_hour = true;
+
+varying vec3 ground_position;
+
+void vertex() {
+	ground_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
 	vec2 offset = UV * 2.0 - 1.0;
-	float falloff = 1.0 - smoothstep(0.12, 1.0, length(offset));
-	ALBEDO = vec3(0.51, 0.27, 0.075);
-	ALPHA = 0.25 * falloff * falloff;
+	float falloff = 1.0 - min(dot(offset, offset), 1.0);
+	vec3 to_viewer = CAMERA_POSITION_WORLD - ground_position;
+	float facing = smoothstep(0.05, 0.45, normalize(to_viewer).y);
+	float air = mix(0.18, 1.0, exp(-length(to_viewer) * 0.00007));
+	ALBEDO = COLOR.rgb;
+	ALPHA = falloff * falloff * 0.46 * facing * air * (blue_hour ? 0.85 : night_amount);
 }

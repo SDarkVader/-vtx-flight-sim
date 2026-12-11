@@ -88,10 +88,14 @@ func get_sun_direction() -> Vector3:
 	return SUN_DIRECTION.normalized()
 
 
+func is_blue_hour() -> bool:
+	return _lighting_mode == &"dusk"
+
+
 func _apply_lighting() -> void:
 	var night := get_night_amount()
 	_sky_material.set_shader_parameter("night_amount", night)
-	_sky_material.set_shader_parameter("blue_hour", _lighting_mode == &"dusk")
+	_sky_material.set_shader_parameter("blue_hour", is_blue_hour())
 	_sky_glow.visible = night > 0.0
 	_sky_glow_material.set_shader_parameter("night_amount", night)
 	_sun.basis = Basis.looking_at(-get_sun_direction())
