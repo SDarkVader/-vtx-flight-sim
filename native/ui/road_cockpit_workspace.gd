@@ -4,6 +4,8 @@ extends Control
 const NavigationMap = preload("road_navigation_map.gd")
 const FlightInstrument = preload("road_flight_instrument.gd")
 const MissionPanel = preload("road_mission_panel.gd")
+const CockpitLayout = preload("road_cockpit_layout.gd")
+const StudioProfile = preload("res://tools/studio_profile.gd")
 const MIN_SIDE := 220.0
 const GRIP_WIDTH := 7.0
 const PANEL_DARK := Color("#151b1b")
@@ -21,10 +23,14 @@ var vehicle_card := VBoxContainer.new()
 var mission_panel := MissionPanel.new()
 var look_controls := HBoxContainer.new()
 var viewport_tools := HFlowContainer.new()
-var compact_stack := HBoxContainer.new()
 var quick_controls := VBoxContainer.new()
 var footer_readings := Label.new()
 var scene_viewport := SubViewport.new()
+var _floating_panels := CockpitLayout.new()
+var _cockpit_profile: StudioProfile
+var is_arranging_cockpit: bool:
+	get:
+		return is_instance_valid(_cockpit_profile) and _cockpit_profile.is_arranging()
 var _scene_surface := TextureRect.new()
 var _instrument := FlightInstrument.new()
 var _left_width := 238.0
@@ -166,6 +172,30 @@ func set_instrument_opacity(amount: float) -> void:
 func show_flight_instrument(show_readings: bool) -> void:
 	_instrument.visible = show_readings
 	look_controls.visible = show_readings
+
+
+func bind_cockpit_profile(profile: StudioProfile) -> void:
+	_cockpit_profile = profile
+	_floating_panels.bind_profile(profile)
+
+
+func mount_cockpit_panel(id: StringName, content: Control) -> void:
+	_floating_panels.mount_panel(id, content)
+
+
+func begin_cockpit_layout() -> bool:
+	return is_instance_valid(_cockpit_profile) and _cockpit_profile.begin_arrange()
+
+
+func set_cockpit_layout(profile_name: String = "") -> Error:
+	if not is_instance_valid(_cockpit_profile):
+		return ERR_UNAVAILABLE
+	return _cockpit_profile.set_arrangement(profile_name)
+
+
+func cancel_cockpit_layout() -> void:
+	if is_instance_valid(_cockpit_profile):
+		_cockpit_profile.cancel_arrangement()
 
 
 func mount_camera(camera: Camera3D) -> void:
@@ -384,21 +414,22 @@ func _create_center_hud() -> void:
 	look_controls.offset_top = 44.0
 	look_controls.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	look_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_center.add_child(compact_stack)
-	compact_stack.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	compact_stack.offset_left = 11.0
-	compact_stack.offset_bottom = -10.0
-	compact_stack.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	compact_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	compact_stack.add_child(_instrument)
-	_instrument.size_flags_vertical = Control.SIZE_SHRINK_END
-	_center.add_child(quick_controls)
-	quick_controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	quick_controls.offset_right = -11.0
-	quick_controls.offset_bottom = -10.0
-	quick_controls.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	quick_controls.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	quick_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_center.add_child(_floating_panels)
+	_floating_panels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mount_cockpit_panel(&"pfd", _instrument)
+	mount_cockpit_panel(&"quick", quick_controls)
+	viewport_tools.resized.connect(_reserve_cockpit_tools)
+	look_controls.resized.connect(_reserve_cockpit_tools)
+	look_controls.visibility_changed.connect(_reserve_cockpit_tools)
+	_reserve_cockpit_tools.call_deferred()
+
+
+func _reserve_cockpit_tools() -> void:
+	var tool_end := viewport_tools.position.y + viewport_tools.size.y
+	look_controls.offset_top = maxf(44.0, tool_end + 6.0)
+	var control_end := look_controls.position.y + look_controls.size.y if look_controls.visible else 0.0
+	_floating_panels.set_top_clearance(maxf(tool_end, control_end) + 10.0)
 
 
 func _add_scene_surface() -> void:

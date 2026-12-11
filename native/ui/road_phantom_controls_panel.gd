@@ -20,6 +20,9 @@ var _chooser: OptionButton
 var _ecu := VBoxContainer.new()
 var _ecu_axes := GridContainer.new()
 var _ecu_header := BoxContainer.new()
+var _ecu_manual := VBoxContainer.new()
+var _ecu_speed := VBoxContainer.new()
+var _ecu_title: Label
 var _ecu_editable := true
 var _mode: OptionButton
 var _collective_name: Label
@@ -92,10 +95,10 @@ func _build_ecu() -> void:
 	add_child(_ecu)
 	_ecu_header.vertical = true
 	_ecu.add_child(_ecu_header)
-	var title := _label("ECU flight controls")
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_theme_color_override("font_color", Color("#d4f66a"))
-	_ecu_header.add_child(title)
+	_ecu_title = _label("ECU flight controls")
+	_ecu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_ecu_title.add_theme_color_override("font_color", Color("#d4f66a"))
+	_ecu_header.add_child(_ecu_title)
 	_mode = OptionButton.new()
 	_mode.focus_mode = Control.FOCUS_NONE
 	_mode.add_theme_font_size_override("font_size", 12)
@@ -105,26 +108,24 @@ func _build_ecu() -> void:
 	_mode.item_selected.connect(_select_mode)
 	_ecu_header.add_child(_mode)
 	_ecu.add_child(_ecu_axes)
-	var manual := VBoxContainer.new()
-	var speed := VBoxContainer.new()
-	for column: VBoxContainer in [manual, speed]:
+	for column: VBoxContainer in [_ecu_manual, _ecu_speed]:
 		column.add_theme_constant_override("separation", 0)
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_ecu_axes.add_child(column)
 	_collective_name = _label("Manual collective")
-	manual.add_child(_collective_name)
+	_ecu_manual.add_child(_collective_name)
 	_collective = _slider(0, 1, 0.01)
 	_collective.value_changed.connect(func(value: float) -> void:
 		if _enabled and _ecu_editable:
 			_send({"collective": value}))
-	manual.add_child(_collective)
-	_collective_feedback = _readout(manual)
-	speed.add_child(_label("FCC V/S target"))
+	_ecu_manual.add_child(_collective)
+	_collective_feedback = _readout(_ecu_manual)
+	_ecu_speed.add_child(_label("FCC V/S target"))
 	_vertical_speed = _slider(-3, 3, 0.1)
 	_vertical_speed.tooltip_text = "Command climb (+) or descent (−) in metres per second"
 	_vertical_speed.value_changed.connect(_set_vertical_speed)
-	speed.add_child(_vertical_speed)
-	_vs_feedback = _readout(speed)
+	_ecu_speed.add_child(_vertical_speed)
+	_vs_feedback = _readout(_ecu_speed)
 	_ecu_state = _readout(_ecu)
 
 
@@ -141,6 +142,28 @@ func mount_ecu(host: Container, editable: bool) -> void:
 		_ecu.reparent(destination, false)
 		_ecu_axes.columns = 1 if host == null else 2
 		_ecu_header.vertical = host == null
+		if host != null and host.has_method("mount_collective"):
+			host.call("mount_collective", _collective, _vertical_speed)
+			_ecu_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+			_ecu_title.add_theme_color_override("font_color", Color("#c9d7e1"))
+			_mode.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			_ecu_manual.hide()
+			_ecu_speed.reparent(_ecu_header, false)
+			_ecu_axes.hide()
+		elif _collective.get_parent() != _ecu_manual:
+			_collective.reparent(_ecu_manual, false)
+			_ecu_manual.move_child(_collective, 1)
+			_ecu_speed.reparent(_ecu_axes, false)
+			_ecu_manual.show()
+			_ecu_axes.show()
+			_mode.size_flags_vertical = Control.SIZE_FILL
+			_ecu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			_ecu_title.add_theme_color_override("font_color", Color("#d4f66a"))
+			for slider: HSlider in [_collective, _vertical_speed]:
+				for knob: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
+					slider.remove_theme_icon_override(knob)
+				for rail: String in ["slider", "grabber_area", "grabber_area_highlight"]:
+					slider.remove_theme_stylebox_override(rail)
 		if host == null:
 			move_child(_ecu, 0)
 	_ecu_editable = editable

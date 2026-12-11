@@ -327,6 +327,8 @@ func restore_saved_flight(record: Dictionary) -> bool:
 	_queue_session_command(path, {"run_id": record.run_id} if local else {})
 	_session_command.restore_run_id = record.run_id
 	_session_command.restore_variant = record.variant
+	_session_command.restore_source = record.get("source", "current")
+	_session_command.restore_time = record.get("t_s")
 	_snapshot_epoch += 1
 	_close_view_stream()
 	return true
@@ -372,6 +374,9 @@ func resolve_checkpoint_recovery(action: String, offer: Dictionary) -> bool:
 		payload.checkpoint_sha256 = offer.checkpoint_sha256
 	_queue_session_command("/api/native/" + endpoints[action], payload)
 	_session_command.recovery_action = action
+	_session_command.restore_source = source
+	_session_command.restore_time = offer.get("checkpoint_time_s")
+	_session_command.claim_id = offer.get("run_id", "recovery-" + str(offer.recovery_token))
 	_session_command.restore_variant = variant
 	_snapshot_epoch += 1
 	_close_view_stream()
@@ -431,6 +436,11 @@ func _check_snapshot_watchdog(now: int) -> bool:
 	# Finishing a flight can write evidence, and starting one builds its
 	# aircraft on the server's event loop. HTTP bounds the wait during those
 	# operations. The snapshot clock still ages, keeping pilot input fenced.
+	if _session_command.has("reconcile_started"):
+		if now - int(_session_command.reconcile_started) >= START_TIMEOUT_MSEC:
+			_fail("The recovery response was lost and the simulator could not confirm the outcome. Reopen the game to inspect the retained records.")
+			return false
+		return true
 	if _session_request_in_flight():
 		return true
 	var snapshot_age := now - maxi(_last_snapshot_msec, _snapshot_wait_started_msec)
@@ -461,7 +471,7 @@ func _resume_snapshot_polling(now: int) -> bool:
 
 
 func _process_session_command(now: int) -> void:
-	if _session_command.is_empty() or not _command_path.is_empty():
+	if _session_command.is_empty() or not _command_path.is_empty() or _session_command.has("reconcile_started"):
 		return
 	if _session_command.has("acknowledged_msec"):
 		var run_id: Variant = last_view.get("run_id")
@@ -639,7 +649,7 @@ func _readiness_check() -> void:
 
 
 func _poll_views(now: int) -> void:
-	if _session_command.has("restore_variant") and not _session_command.has("acknowledged_msec"):
+	if _session_command.has("restore_variant") and not _session_command.has("acknowledged_msec") and not _session_command.has("reconcile_started"):
 		return
 	if _socket == null or _socket.get_ready_state() == WebSocketPeer.STATE_CLOSED:
 		if _session_request_in_flight() or now < _next_connect_msec:
@@ -669,7 +679,7 @@ func _close_view_stream() -> void:
 
 
 func _poll_view_fallback(now: int, resumed := false) -> void:
-	if _session_command.has("restore_variant") and not _session_command.has("acknowledged_msec"):
+	if _session_command.has("restore_variant") and not _session_command.has("acknowledged_msec") and not _session_command.has("reconcile_started"):
 		return
 	if _view_request == null or _view_requested_msec >= 0 or now < _next_view_read_msec:
 		return
@@ -698,7 +708,10 @@ func _accept_snapshot(packet: PackedByteArray, sampled_msec: int, from_stream: b
 	if not value is Dictionary:
 		_fail("The VTX simulator sent an invalid cockpit snapshot.")
 		return
-	_accept_stock_snapshot(value, sampled_msec, from_stream)
+	if _session_command.has("reconcile_started"):
+		_reconcile_restore_view(value, sampled_msec, from_stream)
+	else:
+		_accept_stock_snapshot(value, sampled_msec, from_stream)
 
 
 func _on_stock_selected(family: String, view: Dictionary) -> void:
@@ -817,12 +830,20 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 	_command_path = ""
 	if _closing or _failed:
 		return
-	var value: Variant = JSON.parse_string(body.get_string_from_utf8())
+	var value: Variant = null if body.is_empty() else JSON.parse_string(body.get_string_from_utf8())
 	var succeeded := result == HTTPRequest.RESULT_SUCCESS and code >= 200 and code < 300
 	if path == _session_command.get("path"):
 		_snapshot_wait_started_msec = Time.get_ticks_msec()
 		_snapshot_reconnected = false
 		if not succeeded:
+			if _session_command.has("restore_variant") and result != HTTPRequest.RESULT_SUCCESS and code < 400:
+				# The server can commit after HTTP disconnects. Fence this mutation
+				# and start a new observation epoch; never send the POST again.
+				_session_command.reconcile_started = _snapshot_wait_started_msec
+				_snapshot_epoch += 1
+				_close_view_stream()
+				_next_connect_msec = _snapshot_wait_started_msec
+				return
 			if result == HTTPRequest.RESULT_TIMEOUT:
 				_finish_session_command("Flight command timed out. Check the current flight state before retrying.")
 				return
@@ -872,6 +893,86 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 	if value is Dictionary:
 		detail = str(value.get("detail", ""))
 	_fail("Simulator command %s failed (HTTP %d). %s" % [path, code, detail])
+
+
+func _reconcile_restore_view(view: Dictionary, sampled_msec: int, from_stream: bool) -> void:
+	var command := _session_command
+	var action: String = command.get("recovery_action", "saved")
+	var fresh := action == "fresh"
+	var run_id: Variant = view.get("run_id")
+	if view.get("recovery_blocked") != false or view.get("active") != (not fresh) \
+			or view.get("paused") != (not fresh) or view.get("inspection_selection_known") != (not fresh) \
+			or view.get("mode") != ("inspection" if fresh else "live") or not view.has("run_id"):
+		return
+	if fresh:
+		if run_id != null:
+			return
+	else:
+		if not run_id is String or run_id.is_empty() or not view.get("rendering_truth") is Dictionary:
+			return
+		if action != "fork" and run_id != command.get("restore_run_id", command.body.get("run_id")):
+			return
+		var time: Variant = command.restore_time
+		if (time is float or time is int) and view.rendering_truth.get("t_s") != time:
+			return
+	if not fresh and command.restore_variant == scenario.aircraft:
+		if not run_id.is_valid_filename():
+			return
+		var record_path := session_path.path_join("evidence/flights").path_join(run_id).path_join("aircraft_identity.json")
+		var identity := _read_json(record_path)
+		if identity.get("verified") != true or identity.get("variant") != command.restore_variant \
+				or not _hex_identity(identity.get("config_sha256"), 64) or view.rendering_truth.get("config_sha256") != identity.config_sha256:
+			return
+	if not _has_restore_receipt(command, run_id):
+		return
+	# The normal snapshot validator still requires the reviewed runtime,
+	# terrain, recorded selection and the exact R6 or Phantom aircraft.
+	_stock_unselected = fresh
+	_stock_variant = command.restore_variant
+	_accept_stock_snapshot(view, sampled_msec, from_stream)
+	if not _failed:
+		requires_recovery = false
+		_finish_session_command()
+
+
+func _has_restore_receipt(command: Dictionary, run_id: Variant) -> bool:
+	var source: String = command.restore_source
+	var action: String = command.get("recovery_action", "saved")
+	var request: Dictionary = command.body
+	if source != "current":
+		var claim_id: Variant = command.get("claim_id", command.get("restore_run_id"))
+		if not claim_id is String or not claim_id.is_valid_filename() or not _hex_identity(source, 32):
+			return false
+		var profiles := session_path.get_base_dir()
+		var claim := _read_json(profiles.path_join(".native-flight-ownership").path_join(claim_id + ".json"))
+		if claim.get("source") != source or claim.get("owner") != session_path.get_file() \
+				or claim.get("run_id") != claim_id or claim.get("phase") != "restored":
+			return false
+		if action == "resume" or action == "fork":
+			var original := profiles.path_join(source).path_join("pilot/live-flight-checkpoint.json")
+			if FileAccess.get_sha256(original) != request.checkpoint_sha256 \
+					or not _retained_token_matches(original.get_base_dir(), request.recovery_token):
+				return false
+	if action == "fork":
+		var path := session_path.path_join("pilot/fork-transactions").path_join(request.checkpoint_sha256 + ".json")
+		var txn := _read_json(path)
+		return txn.get("state") == "committed" and txn.get("checkpoint_sha256") == request.checkpoint_sha256 \
+			and txn.get("parent_run_id") == request.run_id and txn.get("child_run_id") == run_id and run_id != request.run_id
+	if action == "fresh":
+		# c3 archives the exact input set in a directory named for its token.
+		var archive := session_path.path_join("pilot/checkpoint-history").path_join("start-fresh-" + str(request.recovery_token))
+		return _retained_token_matches(archive, request.recovery_token)
+	return true
+
+
+func _retained_token_matches(directory: String, token: String) -> bool:
+	# Road hashes the Python JSON representation with sorted filenames.
+	var hashes := PackedStringArray()
+	for name: String in ["inspection-selection.json", "live-flight-checkpoint.json"]:
+		var path := directory.path_join(name)
+		if FileAccess.file_exists(path):
+			hashes.append('"%s": "%s"' % [name, FileAccess.get_sha256(path)])
+	return not hashes.is_empty() and ("{" + ", ".join(hashes) + "}").sha256_text() == token
 
 
 func _confirm_recovery_command(value: Variant) -> void:

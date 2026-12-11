@@ -53,6 +53,9 @@ static func from_json(file_name: String, data: PackedByteArray, tool: String) ->
 			var payload: Variant = project.get("project") if project.get("format") == "vtx-studio" else project
 			if payload is Dictionary and ((payload.get("tracks") is Array and payload.get("clips") is Array) 					or payload.get("app") in ["VTX Producer", "VTX Sound Studio"]):
 				return record(file_name, "Producer project", data, payload)
+			var pitch := _producer_pitch_preview(project)
+			if not pitch.is_empty():
+				return record(file_name, "pitch analysis", data, pitch)
 		"Engineering Inspection", "Component Workbench":
 			if project.get("schema") == BENCH_RECEIPT and project.get("load_trace") is Array and project.get("components") is Array:
 				return record(file_name, "bench receipt", data, project)
@@ -65,6 +68,44 @@ static func from_json(file_name: String, data: PackedByteArray, tool: String) ->
 			if tool == "Component Workbench" and not project.is_empty():
 				return record(file_name, "component export", data, project)
 	return {"error": "This JSON does not match the selected export format."}
+
+
+static func _producer_pitch_preview(report: Dictionary) -> String:
+	# Producer Studio v11 exports the unwrapped analyzePitch result as JSON.
+	var source: Variant = report.get("source")
+	var cadence: Variant = report.get("frame_seconds")
+	var frames: Variant = report.get("frames")
+	var notes: Variant = report.get("notes")
+	if not source is String or source not in ["file", "library", "audio"] \
+			or not _finite(cadence) or not is_equal_approx(float(cadence), 0.02) \
+			or not frames is Array or frames.size() > 6000 or not notes is Array or notes.size() > frames.size():
+		return ""
+	var previous := -1.0
+	for frame: Variant in frames:
+		if not frame is Dictionary or not _finite(frame.get("t")) or frame.t < 0.0 \
+				or frame.t <= previous or not _finite(frame.get("db")):
+			return ""
+		for key: String in ["hz", "midi", "confidence"]:
+			if not frame.has(key) or (frame[key] != null and not _finite(frame[key])):
+				return ""
+		previous = frame.t
+	var lines := PackedStringArray(["%d stable notes · %d analysed frames" % [notes.size(), frames.size()]])
+	for index in notes.size():
+		var note: Variant = notes[index]
+		if not note is Dictionary or not _finite(note.get("start_s")) or note.start_s < 0.0 \
+				or not _finite(note.get("end_s")) or note.end_s < note.start_s \
+				or not note.get("note") is String or note.note.is_empty() \
+				or not _finite(note.get("hz")) or note.hz <= 0.0:
+			return ""
+		if index < 130:
+			lines.append("%.3f s   %s   %.1f Hz" % [note.start_s, note.note, note.hz])
+	if notes.is_empty():
+		lines.append("No stable monophonic pitch was detected.")
+	return "\n".join(lines)
+
+
+static func _finite(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
 
 
 static func record(file_name: String, kind: String, data: PackedByteArray, details: Variant = null) -> Dictionary:

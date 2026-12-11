@@ -69,6 +69,14 @@ func run() -> void:
 	for _i in range(4): await process_frame
 	check(deck.is_visible_in_tree() and deck._section.button_pressed and deck._detail.is_visible_in_tree(), "Default cockpit shows Flight inputs and systems")
 	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and side._vertical_speed.is_visible_in_tree(), "Single original ECU lives in viewport without opening right dock")
+	check(deck._switch_grid.columns == 6 and deck._system_grid.columns == 6, "Six mechanical switches and six measured columns share their source rows")
+	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective.get_parent() == deck.ecu_host.collective_card, "Eight framed axes include the original ECU collective in the fourth position")
+	check(deck._collective_value.text == "24%" and deck._collective_output.text.ends_with("18%"), "The fourth card distinguishes collective demand from applied output")
+	check(deck._switch_faces.Wings.indicator.selected and deck._switch_faces.Wings.state.text == "locked" and deck._switch_faces.Wings.action.text == "Stow", "Each mechanical card shows lever, measured state and next action")
+	check(deck._switch_faces.Wings.state.get_theme_color("font_color") == deck.GREEN and deck._switch_faces["Air brake"].state.get_theme_color("font_color") == deck.MUTED, "Measured active and inactive states use the source colours")
+	for spec: Array in [[0, ["-100%", "-50%", "0%", "50%", "100%"]], [3, ["0%", "25%", "50%", "75%", "100%"]], [4, ["-20°", "-10°", "0°", "10°", "20°"]]]:
+		var scale: Control = deck._axis_grid.get_child(spec[0]).get_child(0).get_child(2)
+		check(scale.marks == PackedStringArray(spec[1]), "Graduated source axis " + str(spec[0]))
 	check(not deck.engaged and deck._take.text == "Take control" and not side._collective.editable, "Deck opens in readback mode")
 	deck._take.pressed.emit()
 	check(deck.engaged and deck._take.text == "Release control" and app.bridge.patches.is_empty() and side._collective.editable, "Explicit take enables cockpit widgets without sending a solver action")
@@ -110,7 +118,7 @@ func run() -> void:
 	side._collective.value = 0.32
 	check(app.bridge.patches.back() == {"collective":0.32}, "Collective-enable edit preserves existing V/S semantics")
 	app.toggle_road_quick_controls()
-	check(not deck.is_visible_in_tree() and side._ecu.get_parent() == side, "Closing overlay restores the same ECU to the dock")
+	check(not deck.is_visible_in_tree() and side._ecu.get_parent() == side and side._collective.get_parent() == side._ecu_manual, "Closing overlay restores the same ECU to the dock")
 	app.toggle_road_quick_controls()
 	app.bridge.fresh = false
 	app.sync_phantom_deck()
