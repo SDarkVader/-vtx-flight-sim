@@ -1,0 +1,24 @@
+# Vaderland native environment handoff
+
+## 11 December 2026 baseline
+
+- The owner accepted native Windows build `3e44a2376d721df2f6d015b746ad60df6d856325` as the working baseline. The authored Road Recovery reference is `c3f636406120fc5db025b087ddd32317f9bc8563`.
+- [PR #74](https://github.com/SDarkVader/-vtx-flight-sim/pull/74) merged that baseline into `main` at `de17c402f26d0a0a8b4bbbf0fa2c0b0c61fc970f`. The baseline includes direct Console Studio editing under Options, the restored side-panel switches, live startup, native orbit and belly views, graphics rollback, Road lighting and Phantom finishes.
+- The separate Windows review installer is `Vaderland-Road-Native-3e44a2376d72-win-x64-Setup.exe`. Its SHA-256 is `624b4357530b00d3e751b8f603d902a820a20271bc4c838e17680e4af478c9be`. Keep candidate builds on isolated data roots and preserve the original flight records.
+- The next implementation starts on `codex/vaderland-native-thrusters-20261211` from the exact native baseline. It is a clean development checkpoint. The Road reference is available from Git, and candidate tests can use an isolated data root while the Windows PC is offline.
+
+## Astra review and implementation order
+
+The retained Astra 6.3 batch contains seven specialist reviews and one completed xhigh integration review. Four specialist responses reached their output limits and their available findings were retained. It covers terrain materials, takeoff geometry, façades, hardscape, propulsion, lighting and performance, and vehicle finishes. The findings below are proposals for implementation and verification.
+
+1. **Phantom exhaust telemetry.** Begin in `native/flight/phantom_view.gd` and `native/flight/booster_exhaust.gd`. Refresh exhaust independently of accepted pose changes so a same-time correction takes effect. Bind rear readings by physical side, validate finite inputs, and clear only an unavailable or ambiguous station. Clear stale effects on run changes, rewinds and invalid truth, including restoring each liner's resting state. Keep pose, articulation and the existing shader stable at this checkpoint. Exercise same-time corrections, missing and duplicated station inputs, and replay transitions.
+2. **Original six exhaust stations and exterior materials.** Recover the four articulated pod jets and two rear jets from Road and bind them to measured thrust. Verify the pod joints, aft nozzle axes and the physical side to CAD object mapping against source and assets. Reintroduce cores and liner response before evaluating bounded wakes and secondary light. Compare the original finishes by surface and camera before changing material assignments.
+3. **Meridian street and court coverage.** Check Road and native survey equivalence, then restore the original court field to connect building footprints, pavements and street shoulders. Verify orientations against landmarks. Follow with the ground and paving material pass, then restore façade differentiation within the surveyed building volumes. Use external city maps as reference for connectivity and materials. Use the owner's authored plan for new destinations, routes and underground infrastructure.
+4. **Meridian Avenue ground-run audit.** The surveyed candidate is about 4,515 m long and 70 m wide. Establish the usable straight stretch from measured Phantom takeoff runs. Compare the render mesh, physical support and all four wheel tracks at joins so bumps and clipping can be traced to their source. Use the minimum alignment correction needed for a slightly straighter continuous run. There is no extra abort-distance requirement. Preserve normal collision and crash outcomes.
+5. **Integrated Windows verification.** On physical Vulkan hardware, check actual Low and Ultra settings and record sustained presented-frame pacing during representative live maneuvers. Verify visuals under motion and replay, the descent and orbit views, cockpit and side-panel control effects, and Options developer-tool behavior. Produce a versioned, isolated package after these checks.
+
+## Verification at the pause
+
+The reviewed installer, native probes and packaged Windows control smoke are baseline evidence. Ultra captures used an RTX 4070 Ti SUPER with Vulkan Forward+, 150% scale, 4× MSAA and 16× anisotropy. Sustained Ultra flight pacing, the exhaust changes, and the Avenue contact and takeoff audit remain open.
+
+The merged baseline workflow passed the frontend step. Python reported 674 passed, one failure and two setup errors at the reviewed Cathedral Speedway identity gate. Earlier Windows and Linux readback matched the generated terrain bytes and isolated a floating-point discrepancy in the generated tree-9 coordinate. Treat the cross-platform world identity investigation as separate work from the renderer changes. GitHub skipped the Vercel production job on the failed run. [Baseline workflow](https://github.com/SDarkVader/-vtx-flight-sim/actions/runs/48870934992)

@@ -1,4 +1,10 @@
-> Historical repository snapshot from 15 November 2026. The live continuity record is maintained in the owner's primary checkout.
+# VTX continuity
+
+## 11 December 2026 Vaderland native handoff
+
+Native Windows build `3e44a23` is the reviewed implementation baseline. Road Recovery `c3f6364` remains the authored reference. PR #74 integrated the baseline at `de17c40`. Resume isolated Phantom exhaust and Meridian environment work from the [native environment handoff](VADERLAND_NATIVE_ENVIRONMENT_HANDOFF.md). It records the Astra findings, the installer identity, the verification results and the open checks.
+
+The owner's primary checkout retains the live operational record. The older published project history follows.
 
 ## 26 November 2026 · Phase II integration receipt
 
