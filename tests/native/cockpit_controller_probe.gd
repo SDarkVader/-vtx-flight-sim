@@ -183,16 +183,30 @@ func run() -> void:
 	app.update_hud()
 	check(app.camera_mode == 1 and "Camera " + app.CAMERA_NAMES[1] in app.configuration.text, "Camera change is visible in the HUD")
 	app.handle_action("help")
+	check(app.options_pause_run_id == live.run_id and not app.developer_studio_open(),
+			"The Controls shortcut waits for confirmation that the current flight is paused")
+	app.on_session_command_finished("/api/operator", "")
+	var paused := live.duplicate(true)
+	paused.paused = true
+	app.on_view(paused)
 	await process_frame
 	await process_frame
 	var panel: Rect2 = app.help_panel.get_global_rect()
 	var bounds := viewport.get_visible_rect()
-	var fits := app.help_panel.visible and bounds.encloses(panel)
-	for label: Label in app.help_panel.find_children("*", "Label", true, false):
-		fits = fits and panel.encloses(label.get_global_rect()) and label.size.x >= label.get_minimum_size().x
-	check(fits and panel.end.y < app.footer_panel.get_global_rect().position.y, "Help text fits within the 1920×1080 viewport above the footer")
-	app.handle_action("help")
-	check(not app.help_panel.visible, "Help closes without interrupting controls")
+	check(app.developer_studio_open() and app.help_panel.is_visible_in_tree() and bounds.encloses(panel),
+			"The Controls page fits inside the full-screen Options view")
+	var escape := InputEventKey.new()
+	escape.pressed = true
+	escape.physical_keycode = KEY_ESCAPE
+	app._input(escape)
+	check(not app.developer_studio_open() and app.latest.paused,
+			"Escape closes Options and leaves the run paused")
+	app.on_view(live)
+	app.pilot.sample_state(true, 5, {}, {}, {})
+	app.handle_action("arm_pad")
+	app.pilot.sample_state(true, 5, {JOY_AXIS_LEFT_Y: -0.6}, {}, {})
+	app.update_controls(0.05)
+	check(app.bridge.patches.back().get("pitch", 0.0) != 0.0, "The pilot commands pitch before focus is lost")
 	app.on_focus_lost()
 	check(not app.pilot.pad_armed and app.bridge.patches.back().get("pitch") == 0.0, "Focus loss neutralizes pitch and disarms the pad")
 	print(JSON.stringify({"passed": failures.is_empty(), "window_focused": root.has_focus(), "checks": checks,

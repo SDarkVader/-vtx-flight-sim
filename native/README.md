@@ -16,7 +16,7 @@ The Start menu shortcut and **VTX Native Flight.exe** open at the main airfield 
 
 A fresh Playgrounds profile opens the surveyed world. Select **Vehicle** in **Mission** to choose Phantom A10-D, Argon R6, Harpie or Ricochet RC-01. Ricochet requires a berth and a nine-surface profile. The native cockpit displays measured vehicle state, with different controls for each vehicle.
 
-In the Phantom **ECU**, **Manual collective** commands lift directly. In **V/S**, collective above 5% enables the controller and the signed V/S target commands climb or descent. R/F and the Xbox triggers command vertical speed while in V/S. Release them to request zero vertical speed. Select **Down view** in an active Phantom cockpit for the terrain beneath the aircraft, live radar height and vertical speed.
+In the Phantom, **Collective** commands lift directly. A signed **V/S target** asks the flight computer for climb, descent, or zero vertical speed. In V/S, collective above 5% enables the controller. The airbrake also commands the transition and the cockpit displays the applied flight mode. R/F and the Xbox triggers command vertical speed while in V/S. Release them to request zero vertical speed. Select **Down view** in an active Phantom cockpit for the terrain beneath the aircraft, live radar height and vertical speed.
 
 **Flight records** opens recorded runs from the native profile. Restore a compatible saved flight paused, then resume explicitly. If a previous session retained an interrupted checkpoint, open **Saved flight recovery** to see the available actions. Road preserves the prior records when starting fresh or continuing from a fork.
 
