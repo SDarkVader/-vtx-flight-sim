@@ -2,6 +2,7 @@ extends SceneTree
 
 class MeasuredBridge extends "res://runtime/bridge.gd":
 	var fresh := true
+	var pause_requests: Array[bool] = []
 
 	func has_fresh_snapshot() -> bool:
 		return fresh
@@ -11,6 +12,10 @@ class MeasuredBridge extends "res://runtime/bridge.gd":
 
 	func can_manage_run() -> bool:
 		return last_view.get("active", false)
+
+	func pause(paused: bool) -> bool:
+		pause_requests.append(paused)
+		return true
 
 
 class Cockpit extends "res://main.gd":
@@ -53,23 +58,33 @@ func run() -> void:
 	viewport.add_child(app)
 	var options := app.find_child("OpenDeveloperTools", true, false) as Button
 	app.report(false)
-	check(options.disabled, "Running flight disables the Options button")
+	check(not options.disabled and options.tooltip_text == "Pause and open Options",
+		"Options explains the pause action during a manageable flight")
 	app.show_developer_studio()
 	check(not app.developer_studio_open(), "Direct Options action cannot take control away mid-flight")
 	check(app.can_send_controls() and app.can_manage_flight(), "Running flight still accepts operator and pause actions")
 	app.developer_studio.close_tool()
-	app.open_road_engineering()
+	app.show_developer_studio("Engineering Inspection")
 	check(not app.developer_studio_open(), "Engineering also respects the Options gate")
 	app.developer_studio.close_tool()
+	app.request_developer_options()
+	app.request_developer_options()
+	check(app.bridge.pause_requests == [true] and not app.developer_studio_open(),
+		"Repeated Options request sends one pause and leaves the menu closed until acknowledgement")
+	app.on_session_command_finished("/api/operator", "")
+	check(not app.developer_studio_open(), "An acknowledgement alone does not open Options")
 	app.report(true)
 	check(not options.disabled, "Confirmed pause enables Options")
-	app.show_developer_studio()
-	check(app.developer_studio_open(), "Options opens after the simulator confirms pause")
+	check(app.developer_studio_open(), "Options opens after the same simulator run confirms pause")
 	check(not app.can_send_controls() and not app.can_manage_flight(), "The paused simulator remains fenced during editing")
 	check(not app.developer_studio._snapshot.call().is_empty(), "Engineering can read a fresh paused snapshot")
 	app.bridge.fresh = false
 	check(app.developer_studio._snapshot.call().is_empty(), "Engineering never labels a stale snapshot as current")
 	app.bridge.fresh = true
+	app.request_developer_options()
+	check(not app.developer_studio_open() and app.latest.get("paused") and app.bridge.pause_requests == [true],
+		"Closing Options leaves the simulator paused and does not send Resume")
+	app.show_developer_studio()
 	app.report(false)
 	check(not app.developer_studio_open() and app.can_send_controls(), "An unpaused simulator update dismisses Options and returns input")
 	app.developer_studio.close_tool()
@@ -82,5 +97,11 @@ func run() -> void:
 	app.report(false, false)
 	app.show_developer_studio()
 	check(app.developer_studio_open(), "Options remains available in inspection")
-	print(JSON.stringify({"checks": 12, "failures": failures}))
+	var right_click := InputEventMouseButton.new()
+	right_click.button_index = MOUSE_BUTTON_RIGHT
+	check(app.unwanted_pointer_input(right_click), "Right click never reaches game UI or the camera")
+	var right_drag := InputEventMouseMotion.new()
+	right_drag.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	check(app.unwanted_pointer_input(right_drag), "Right drag never reaches game UI or the camera")
+	print(JSON.stringify({"checks": 17, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)

@@ -266,8 +266,33 @@ static func to_scene(xyz: Array) -> Vector3:
 
 
 func build(world: Dictionary, prepare_appearances := false, lighting_mode: StringName = &"dusk") -> bool:
+	var steps := _world_build_steps(world, prepare_appearances, lighting_mode)
+	for step: Callable in steps:
+		if not _run_build_step(step):
+			return false
+	return not steps.is_empty()
+
+
+func build_during_startup(world: Dictionary, prepare_appearances: bool, lighting_mode: StringName, cancelled: Callable) -> bool:
+	var steps := _world_build_steps(world, prepare_appearances, lighting_mode)
+	var next_frame_usec := Time.get_ticks_usec() + 16000
+	for step: Callable in steps:
+		if cancelled.call() or not _run_build_step(step):
+			return false
+		if Time.get_ticks_usec() >= next_frame_usec:
+			await get_tree().process_frame
+			next_frame_usec = Time.get_ticks_usec() + 16000
+	return not steps.is_empty() and not cancelled.call()
+
+
+func _run_build_step(step: Callable) -> bool:
+	var result: Variant = step.call()
+	return result == null or result == true
+
+
+func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_mode: StringName) -> Array[Callable]:
 	if not stats.is_empty():
-		return false
+		return []
 	var started := Time.get_ticks_msec()
 	_heights = world.get("heights_m", [])
 	_grid = _heights.size()
@@ -275,10 +300,10 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 	var streets: Dictionary = world.get("vaderland", {})
 	var world_sha := str(world.get("displayed_world_sha256", ""))
 	if _grid < 2 or _half <= 0.0 or streets.is_empty() or world_sha.length() != 64:
-		return false
+		return []
 	for row in _heights:
 		if not row is Array or row.size() != _grid:
-			return false
+			return []
 	_step = 2.0 * _half / float(_grid - 1)
 	_storefront_lights = streets.get("parallax_court", {}).get("storefronts", [])
 	for lamp: Dictionary in streets.get("frontage", {}).get("lights", []):
@@ -305,31 +330,35 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 	_add_environment(lighting_mode)
 	var speedway: Dictionary = streets.get("cathedral_speedway", {})
 	var cutout := CathedralSpeedway.terrain_bounds(speedway.get("terrain_grid", {}))
-	_build_terrain(world.get("runway", {}), cutout)
-	if not _build_cathedral_speedway(speedway):
-		return false
-	_add_water(world)
-	_build_alpine_scenery(world)
-	_build_falls_bridge(world)
-	_build_cirque_stage(world)
-	_build_airfield(world)
-	_build_terminal(world)
-	_build_terminal_concourse(world)
-	_build_airfield_services(world)
-	_build_iris(world)
-	_build_civic_plaza(world)
-	_build_lantern_course(world)
-	if streets.has("proving_loop") and not _build_proving_loop(streets, world.get("obstacles", [])):
-		return false
-	_build_surveyed_planting(world)
-	_build_market_life(world)
+	var steps := _terrain_steps(world.get("runway", {}), cutout)
+	steps.append_array([
+		_build_cathedral_speedway.bind(speedway),
+		_add_water.bind(world),
+		_build_alpine_scenery.bind(world),
+		_build_falls_bridge.bind(world),
+		_build_cirque_stage.bind(world),
+		_build_airfield.bind(world),
+		_build_terminal.bind(world),
+		_build_terminal_concourse.bind(world),
+		_build_airfield_services.bind(world),
+		_build_iris.bind(world),
+		_build_civic_plaza.bind(world),
+		_build_lantern_course.bind(world),
+	])
+	if streets.has("proving_loop"):
+		steps.append(_build_proving_loop.bind(streets, world.get("obstacles", [])))
+	steps.append(_build_surveyed_planting.bind(world))
+	steps.append(_build_market_life.bind(world))
 	if prepare_appearances:
-		if not _build_appearance_options(world, streets):
-			return false
+		steps.append(_build_appearance_options.bind(world, streets))
 	else:
-		if not _build_city_layer(world, streets, self, true):
-			return false
-	_build_market(streets.get("quarter", {}), stats["world_id"], world_sha)
+		steps.append(_build_city_layer.bind(world, streets, self, true))
+	steps.append(_build_market.bind(streets.get("quarter", {}), stats["world_id"], world_sha))
+	steps.append(_finish_world.bind(world, streets, started))
+	return steps
+
+
+func _finish_world(world: Dictionary, streets: Dictionary, started: int) -> void:
 	var public_realm := PublicRealm.new()
 	if public_realm.build(world, _visual_environment.get_night_amount()):
 		add_child(public_realm)
@@ -347,7 +376,6 @@ func build(world: Dictionary, prepare_appearances := false, lighting_mode: Strin
 				"roof_lighting", "traffic_count", "build_ms"]:
 			if stats.has(field):
 				appearance_stats[field] = stats[field]
-	return true
 
 
 func set_city_appearance(detail: bool) -> bool:
@@ -812,7 +840,8 @@ func _cirque_mark(batch: Triangles, bounds: Rect2, height: float) -> void:
 		Vector3(bounds.position.x, height, -bounds.end.y), Color(0.69, 0.37, 0.13))
 
 
-func _build_terrain(runway: Dictionary, course_cutout: Rect2) -> void:
+func _terrain_steps(runway: Dictionary, course_cutout: Rect2) -> Array[Callable]:
+	var steps: Array[Callable] = []
 	_terrain_cutout = course_cutout
 	_terrain = Node3D.new()
 	_terrain.name = "Surveyed terrain"
@@ -838,9 +867,13 @@ func _build_terrain(runway: Dictionary, course_cutout: Rect2) -> void:
 			var chosen: Material = runway_material if bounds.intersects(clip) else material
 			if course_material != null and bounds.intersects(course_cutout):
 				chosen = course_material
-			var tile := _terrain_tile(column, row, chosen)
-			_terrain.add_child(tile)
-			stats["terrain_tiles"] += 1
+			steps.append(_add_terrain_tile.bind(column, row, chosen))
+	return steps
+
+
+func _add_terrain_tile(column: int, row: int, material: Material) -> void:
+	_terrain.add_child(_terrain_tile(column, row, material))
+	stats["terrain_tiles"] += 1
 
 
 func _terrain_tile(first_column: int, first_row: int, material: Material) -> MeshInstance3D:

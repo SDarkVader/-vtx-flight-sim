@@ -14,10 +14,8 @@ const PROFILES := {"rc01-planing-3pt-v1": "RC01-P1-R1 · Planing skis", "rc01-hy
 
 var _current := OptionButton.new()
 var _dialog := ConfirmationDialog.new()
-var _choice := OptionButton.new()
 var _berth := OptionButton.new()
 var _profile := OptionButton.new()
-var _ricochet := VBoxContainer.new()
 var _message := Label.new()
 var _family := "phantom"
 var _boat_id := ""
@@ -30,34 +28,29 @@ func _ready() -> void:
 	_labeled(self, "Vehicle", _current, VEHICLES, "Choose a vehicle")
 	_current.name = "MainVehicle"
 	_current.fit_to_longest_item = false
+	# Selecting the already-loaded Ricochet opens its profile choices again.
+	_current.allow_reselect = true
 	_current.item_selected.connect(_choose_main)
 	_current.disabled = true
-	_dialog.title = "Choose vehicle"
-	_dialog.ok_button_text = "Load vehicle"
+	_dialog.title = "Ricochet RC-01"
+	_dialog.ok_button_text = "Load Ricochet"
 	_dialog.get_cancel_button().text = "Close"
 	_dialog.dialog_hide_on_ok = false
 	add_child(_dialog)
 	var content := VBoxContainer.new()
 	content.custom_minimum_size.x = 310.0
 	_dialog.add_child(content)
-	_labeled(content, "Vehicle", _choice, VEHICLES, "Choose a vehicle")
-	_choice.name = "VehicleChoice"
-	_choice.item_selected.connect(func(_index: int) -> void: _update_dialog())
-	content.add_child(_ricochet)
-	_labeled(_ricochet, "Ricochet berth", _berth, BERTHS)
+	_labeled(content, "Berth", _berth, BERTHS)
 	_berth.name = "RicochetBerth"
-	_labeled(_ricochet, "Ricochet nine-surface profile", _profile, PROFILES, "Choose a profile")
+	_labeled(content, "Nine-surface profile", _profile, PROFILES, "Choose a profile")
 	_profile.name = "RicochetProfile"
 	_profile.item_selected.connect(func(_index: int) -> void: _update_dialog())
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_message)
-	_dialog.confirmed.connect(_load_dialog_choice)
+	_dialog.confirmed.connect(_load_ricochet)
 
 
-func open(family := "") -> void:
-	if not _enabled:
-		return
-	_select(_choice, _family if family.is_empty() else family)
+func _open_ricochet() -> void:
 	_select(_berth, "ricochet-airport" if _boat_id.is_empty() else _boat_id)
 	_profile.select(0)
 	_message.text = "Changing aircraft saves the current flight in Flight records." if _active else ""
@@ -72,6 +65,8 @@ func update_view(family: String, boat_id: String, active: bool, enabled: bool) -
 	_enabled = enabled
 	_select(_current, family)
 	_current.disabled = not enabled
+	if _dialog.visible:
+		_update_dialog()
 
 
 func finish(error: String) -> void:
@@ -87,34 +82,27 @@ func finish(error: String) -> void:
 func _choose_main(index: int) -> void:
 	var family: String = _current.get_item_metadata(index)
 	_select(_current, _family)
+	if not _enabled or family.is_empty():
+		return
 	if family == "ricochet":
-		open(family)
+		_open_ricochet()
 	elif family != _family:
 		vehicle_requested.emit(family, "", "")
 
 
-func _load_dialog_choice() -> void:
-	var family: String = _choice.get_selected_metadata()
-	if not _enabled:
+func _load_ricochet() -> void:
+	if not _enabled or not _dialog.visible or _profile.selected <= 0:
 		return
-	if family == "ricochet":
-		var profile: String = _profile.get_selected_metadata()
-		if profile.is_empty():
-			return
-		vehicle_requested.emit(family, _berth.get_selected_metadata(), profile)
-	elif family == _family:
-		_dialog.hide()
-		return
-	else:
-		vehicle_requested.emit(family, "", "")
+	vehicle_requested.emit("ricochet", _berth.get_selected_metadata(), _profile.get_selected_metadata())
 	if not _enabled:
 		_message.text = "Loading vehicle…"
-		_dialog.get_ok_button().disabled = true
+		_update_dialog()
 
 
 func _update_dialog() -> void:
-	_ricochet.visible = _choice.get_selected_metadata() == "ricochet"
-	_dialog.get_ok_button().disabled = not _enabled or _choice.selected == 0 or (_ricochet.visible and _profile.selected == 0)
+	_berth.disabled = not _enabled
+	_profile.disabled = not _enabled
+	_dialog.get_ok_button().disabled = not _enabled or _profile.selected <= 0
 
 
 static func _labeled(parent: Control, title: String, control: OptionButton, items: Dictionary, placeholder := "") -> void:

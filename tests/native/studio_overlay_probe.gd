@@ -9,6 +9,8 @@ class ReadyBridge extends "res://runtime/bridge.gd":
 		return true
 
 class Cockpit extends "res://main.gd":
+	var exit_requested := false
+
 	func _ready() -> void:
 		bridge.free()
 		bridge = ReadyBridge.new()
@@ -20,6 +22,9 @@ class Cockpit extends "res://main.gd":
 		world_ready = true
 		flight_ready = true
 		set_process(false)
+
+	func request_close(_exit_code: int = 0) -> void:
+		exit_requested = true
 
 var failures: Array[String] = []
 
@@ -136,6 +141,7 @@ func run() -> void:
 	var options_height: float = dialog.size.y
 	check(dialog._tool_body.visible and dialog._picker.item_count == dialog.TOOLS.size(),
 		"Developer mode reveals the five existing tools in Options")
+	check(not dialog._preview.selection_enabled, "Read-only developer previews do not select text")
 	dialog._layout_arrange.pressed.emit()
 	await settle()
 	check(workspace.is_arranging_cockpit and dialog.size.y < options_height
@@ -197,10 +203,12 @@ func run() -> void:
 	check(not dialog.visible and not workspace.is_arranging_cockpit
 		and profile.get_document() == fixture, "Closing Options discards the unfinished draft")
 	dialog.set_developer_mode(false)
-	app.open_road_engineering()
+	menu.pressed.emit()
+	dialog._developer_toggle.button_pressed = true
+	dialog._picker.item_selected.emit(dialog.TOOLS.find(dialog.ENGINEERING_TOOL))
 	await settle()
 	check(dialog.visible and dialog._tool_body.visible and dialog._bench.visible,
-		"The direct Engineering shortcut opens its tool in Options")
+		"Engineering Inspection opens through the VTX Sites picker in Options")
 	dialog.close_tool()
 	check(profile.select_profile(Profile.DEFAULT_NAME) == OK, "Use the authored layout for pointer comparison")
 	await settle()
@@ -230,6 +238,13 @@ func run() -> void:
 		and transparent_draft.layers[Layout.LAYERS[&"quick"]].opacity == 0.0,
 		"The transparent deck can be repositioned in Arrange while retaining its opacity")
 	dialog.close_tool()
+	menu.pressed.emit()
+	await settle()
+	var exit := dialog.find_child("ExitVTX", true, false) as Button
+	check(exit != null, "Options exposes the native Exit VTX action")
+	if exit != null:
+		await click(surface, exit)
+		check(app.exit_requested and not dialog.visible, "Exit VTX dismisses Options and calls the graceful close path")
 	root.remove_child(surface)
 	surface.free()
 	print("Console Studio overlay, genuine mouse drag, lock and v2 import/export: ",

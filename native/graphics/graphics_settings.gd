@@ -29,10 +29,10 @@ const MSAA_NAMES := ["Off", "2×", "4×"]
 const ANISOTROPY_NAMES := ["Off", "2×", "4×", "8×", "16×"]
 
 
-static func load_settings() -> Dictionary:
+static func load_settings(path := PATH) -> Dictionary:
 	var config := ConfigFile.new()
 	var values := DEFAULTS.duplicate()
-	if config.load(PATH) != OK:
+	if config.load(path) != OK:
 		return values
 	for key in values:
 		values[key] = config.get_value("graphics", key, values[key])
@@ -72,15 +72,15 @@ static func validated(values: Dictionary) -> Dictionary:
 	return config
 
 
-static func save_settings(values: Dictionary) -> Error:
+static func save_settings(values: Dictionary, path := PATH) -> Error:
 	var config := ConfigFile.new()
 	var normalized := validated(values)
 	for key in normalized:
 		config.set_value("graphics", key, normalized[key])
-	var temporary := "%s.%d.tmp" % [PATH, OS.get_process_id()]
+	var temporary := "%s.%d.tmp" % [path, OS.get_process_id()]
 	var result := config.save(temporary)
 	if result == OK:
-		result = DirAccess.rename_absolute(temporary, PATH)
+		result = DirAccess.rename_absolute(temporary, path)
 	if result != OK and FileAccess.file_exists(temporary):
 		DirAccess.remove_absolute(temporary)
 	return result

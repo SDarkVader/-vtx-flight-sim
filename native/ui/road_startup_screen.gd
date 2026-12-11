@@ -45,7 +45,7 @@ func _ready() -> void:
 	artwork.offset_left = 24.0
 	artwork.offset_top = 18.0
 	artwork.offset_right = -24.0
-	artwork.offset_bottom = -92.0
+	artwork.offset_bottom = -124.0
 	if artwork.texture == null:
 		var brand := Label.new()
 		brand.text = "VTX"
@@ -63,7 +63,8 @@ func _ready() -> void:
 	messages.offset_left = 24.0
 	messages.offset_right = -24.0
 	messages.offset_bottom = -22.0
-	messages.offset_top = -70.0
+	messages.offset_top = -106.0
+	messages.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	_phase.add_theme_color_override("font_color", INK)
 	_phase.add_theme_font_size_override("font_size", 17)
 	_phase.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -81,10 +82,9 @@ func _ready() -> void:
 	_progress.add_theme_stylebox_override("background", track)
 	_progress.add_theme_stylebox_override("fill", fill)
 	messages.add_child(_progress)
-	_close.text = "Close VTX"
+	_close.text = "Cancel loading"
 	_close.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_close.pressed.connect(func() -> void: close_requested.emit())
-	_close.hide()
+	_close.pressed.connect(close_requested.emit)
 	messages.add_child(_close)
 
 
@@ -105,7 +105,7 @@ func show_failure(message: String) -> void:
 	_phase.add_theme_color_override("font_color", AMBER)
 	_phase.text = message
 	_progress.hide()
-	_close.show()
+	_close.text = "Close VTX"
 
 
 func stop_watching() -> void:
@@ -149,6 +149,9 @@ func _observe_draw() -> void:
 	stop_watching()
 	ready_to_reveal.emit({
 		"renderer": RenderingServer.get_current_rendering_method(),
+		"driver": RenderingServer.get_current_rendering_driver_name(),
+		"adapter": RenderingServer.get_video_adapter_name(),
+		"adapter_api_version": RenderingServer.get_video_adapter_api_version(),
 		"visible_3d_draw_calls": draw_calls,
 		"steady_draw_frames": _settled_draws,
 		"steady_frame_intervals_msec": _settled_frame_intervals_msec.duplicate(),

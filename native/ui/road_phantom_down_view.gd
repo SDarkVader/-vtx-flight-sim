@@ -2,6 +2,7 @@ extends PanelContainer
 ## Optical belly view rendered from the selected Phantom and its live world.
 
 const PhantomView = preload("res://flight/phantom_view.gd")
+const InstrumentStyle = preload("road_instrument_style.gd")
 const PANEL_SIZE := Vector2i(246, 150)
 # sensors.radar_position_m is the authored hull-belly datum. The virtual lens
 # sits 15 mm below that datum and leaves the sensor and physics model untouched.
@@ -23,22 +24,14 @@ func _ready() -> void:
 	name = "PhantomDownwardView"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	size_flags_horizontal = Control.SIZE_SHRINK_END
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = Color("#101d28")
-	frame.border_color = Color("#72a6b2")
-	frame.set_border_width_all(1)
-	frame.set_corner_radius_all(4)
-	frame.content_margin_left = 6.0
-	frame.content_margin_right = 6.0
-	frame.content_margin_top = 4.0
-	frame.content_margin_bottom = 4.0
-	add_theme_stylebox_override("panel", frame)
+	add_theme_stylebox_override("panel", InstrumentStyle.rule(Color("#101d28")))
 	var rows := VBoxContainer.new()
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.add_theme_constant_override("separation", 3)
 	add_child(rows)
 	var title := Label.new()
 	title.text = "Phantom belly view"
+	title.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	title.add_theme_font_size_override("font_size", 12)
 	rows.add_child(title)
 

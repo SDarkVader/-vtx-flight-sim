@@ -45,20 +45,21 @@ func move(camera: Camera3D, terrain_at: Callable, delta: float) -> void:
 	_apply_floor(camera, terrain_at)
 
 
-func pointer(camera: Camera3D, terrain_at: Callable, event: InputEvent) -> bool:
-	if event is InputEventMouseMotion:
-		if event.button_mask & (MOUSE_BUTTON_MASK_RIGHT | MOUSE_BUTTON_MASK_MIDDLE):
+func pointer(camera: Camera3D, terrain_at: Callable, event: InputEvent, live_bounds: Rect2) -> bool:
+	if not event is InputEventMouse or not live_bounds.has_point(event.position):
+		return false
+	if event is InputEventMouseMotion and event.button_mask == MOUSE_BUTTON_MASK_LEFT:
+		if event.shift_pressed:
 			var height := _height_above(camera, terrain_at)
 			var along := -camera.global_basis.z.slide(Vector3.UP).normalized()
 			var lateral := camera.global_basis.x
 			camera.global_position += (along * event.screen_relative.y - lateral * event.screen_relative.x) * (0.0016 * height + 0.03)
 			_apply_floor(camera, terrain_at)
-			return true
-		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		else:
 			_yaw = wrapf(_yaw - event.screen_relative.x * ROTATE_SPEED, -PI, PI)
 			_pitch = clampf(_pitch - event.screen_relative.y * ROTATE_SPEED, -PITCH_LIMIT, PITCH_LIMIT)
 			_align_camera(camera)
-			return true
+		return true
 	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		var notches := clampf(event.factor if event.factor > 0.0 else 1.0, 0.0, 5.0)
 		if event.button_index == MOUSE_BUTTON_WHEEL_DOWN:

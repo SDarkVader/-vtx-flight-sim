@@ -5,6 +5,8 @@ signal target_changed(field: String, value: Variant, index: Array)
 signal pilot_action(action: String)
 
 const InputTargets = preload("res://flight/road_vehicle_controls.gd")
+const InstrumentStyle = preload("road_instrument_style.gd")
+const PrecisionAxis = preload("road_precision_axis.gd")
 const FAN_NAMES := ["All fans", "F1 / East", "F2 / North", "F3 / West", "F4 / South"]
 const HELM_ROWS := [
 	["Throttle", "throttle", 0.01], ["Rudder", "rudder_deg", 0.5], ["Reverse bucket", "reverse_bucket", 0.05],
@@ -74,7 +76,7 @@ func _rebuild() -> void:
 				if spec[1] == "differential_thrust":
 					_action("Cut throttle", "cut_throttle")
 					_title("Surface trim")
-				_slider(spec[1], spec[0], 0, 1, spec[2], "°" if spec[1].ends_with("_deg") else "%")
+				_slider(spec[1], spec[0], 0, 1, spec[2], "°" if spec[1].ends_with("_deg") else "")
 	_feedback = _label("")
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feedback.add_theme_color_override("font_color", DIM)
@@ -83,7 +85,7 @@ func _rebuild() -> void:
 
 func _build_r6() -> void:
 	_title("Engine and fans")
-	_slider("engine", "Engine / shaft governor", 0, 1, 0.01, "%")
+	_slider("engine", "Engine / shaft governor", 0, 1, 0.01, "")
 	var selector := OptionButton.new()
 	selector.focus_mode = Control.FOCUS_NONE
 	selector.tooltip_text = "Select which fan targets to change"
@@ -116,7 +118,7 @@ func _build_r6() -> void:
 func _build_harpie() -> void:
 	_title("Harpie pilot")
 	for field: String in ["pitch", "roll", "yaw", "throttle"]:
-		_slider(field, field.capitalize(), 0 if field == "throttle" else -1, 1, 0.01, "%")
+		_slider(field, field.capitalize() + " input", 0 if field == "throttle" else -1, 1, 0.01, "")
 	add_child(_label("Body posture"))
 	_posture = OptionButton.new()
 	_posture.focus_mode = Control.FOCUS_NONE
@@ -138,6 +140,7 @@ func _label(title: String) -> Label:
 
 func _title(title: String) -> void:
 	var label := _label(title)
+	label.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	label.add_theme_color_override("font_color", Color("#d4f66a"))
 	add_child(label)
 
@@ -146,6 +149,7 @@ func _action(title: String, action: String) -> void:
 	var button := Button.new()
 	button.text = title
 	button.focus_mode = Control.FOCUS_NONE
+	InstrumentStyle.style_key(button)
 	button.pressed.connect(func() -> void:
 		if _enabled:
 			pilot_action.emit(action))
@@ -164,6 +168,7 @@ func _slider(key: String, title: String, lo: float, hi: float, step: float, unit
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	line.add_child(label)
 	var target := _label("—")
+	target.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	line.add_child(target)
 	var slider := HSlider.new()
 	slider.focus_mode = Control.FOCUS_NONE
@@ -173,8 +178,10 @@ func _slider(key: String, title: String, lo: float, hi: float, step: float, unit
 	slider.step = step
 	slider.tooltip_text = title
 	slider.value_changed.connect(_on_slider.bind(key))
-	container.add_child(slider)
-	_sliders[key] = {"control": slider, "row": container, "target": target, "unit": unit}
+	var precision := PrecisionAxis.new()
+	container.add_child(precision)
+	precision.configure(slider, title, 1.0 if unit == "°" else 0.1, unit)
+	_sliders[key] = {"control": slider, "row": container, "target": target, "unit": unit, "precision": precision}
 
 
 func _on_slider(value: float, key: String) -> void:
@@ -209,6 +216,7 @@ func _display(key: String, value: Variant, allow := true, mixed := false) -> voi
 		row.target.text = "Mixed" if mixed else _format(value, row.unit)
 	else:
 		row.target.text = "—"
+	row.precision.sync()
 
 
 func _update_r6() -> void:
@@ -268,6 +276,9 @@ func _update_harpie() -> void:
 	var obs: Dictionary = _view.get("observation", {})
 	var lines: Array[String] = []
 	_reading(lines, "Airspeed", obs.get("airspeed_mps"), " m/s")
+	var attitude: Variant = obs.get("roll_pitch_heading_deg")
+	_reading(lines, "Pitch", _at(attitude, 1), "°")
+	_reading(lines, "Bank", _at(attitude, 0), "°")
 	_reading(lines, "Clearance at centre of mass", details.get("clearance_m"), " m")
 	_reading(lines, "Total thrust", details.get("propulsion", {}).get("total_thrust_n"), " N")
 	_feedback.text = "\n".join(lines)
@@ -329,7 +340,7 @@ static func _mixed(values: Array[float]) -> bool:
 
 
 static func _format(value: float, unit: String) -> String:
-	return "%d%%" % roundi(value * 100.0) if unit == "%" else "%.1f%s" % [value, unit]
+	return "%.2f" % value if unit.is_empty() else "%.1f%s" % [value, unit]
 
 
 static func _reading(lines: Array[String], title: String, value: Variant, unit: String, saturated := false) -> void:

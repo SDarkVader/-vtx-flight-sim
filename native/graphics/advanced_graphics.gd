@@ -4,6 +4,7 @@ extends PanelContainer
 signal appearance_applied(detailed_city: bool, expanded_cockpit: bool)
 signal quality_applied(quality: String)
 
+const GPUTrial = preload("res://graphics/gpu_trial.gd")
 const Settings = preload("res://graphics/graphics_settings.gd")
 const RenderSizeProbe = preload("res://graphics/render_size_probe.gd")
 const INK := Color("#e8f0ee")
@@ -33,6 +34,11 @@ var _monitoring := false
 var _draft_gpu_index := -1
 var _saved_gpu_index := -1
 var _launch_gpu_index := -1
+var settings_path := Settings.PATH
+var _confirmed: Dictionary = {}
+var _trial: Dictionary = {}
+var _gpu_trial: Dictionary = {}
+var _deadline_msec := 0
 var _active_quality := "high"
 var _active_detailed_city: Variant = null
 var _active_expanded_cockpit: Variant = null
@@ -66,10 +72,11 @@ static func apply_saved_adapter() -> bool:
 func configure(viewport: Viewport, camera: Camera3D = null) -> void:
 	_target_viewport = viewport
 	_has_render_device = RenderingServer.get_rendering_device() != null
-	_gpu_index_supported = OS.get_name() == "Windows" and _has_render_device
+	_gpu_index_supported = OS.get_name() == "Windows" and not OS.has_feature("editor") and _has_render_device and RenderingServer.get_current_rendering_driver_name().to_lower() == "vulkan"
 	if camera != null and _has_render_device:
 		_attach_probe(camera)
-	var saved := Settings.load_settings()
+	var saved := Settings.load_settings(settings_path)
+	_confirmed = saved.duplicate()
 	_launch_gpu_index = saved.gpu_index
 	_saved_gpu_index = saved.gpu_index
 	Settings.apply(viewport, saved)
@@ -313,9 +320,9 @@ func _build_panel() -> void:
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	actions.add_child(_status)
-	defaults_button = _button("Defaults", _restore_defaults)
+	defaults_button = _button("Defaults", _defaults_or_revert)
 	actions.add_child(defaults_button)
-	apply_button = _button("Apply", _apply_controls)
+	apply_button = _button("Apply", _apply_or_keep)
 	actions.add_child(apply_button)
 	fit_height(INF)
 
@@ -416,6 +423,20 @@ func _update_gpu_note() -> void:
 		_gpu_note.text = "Saved GPU preference %s   ·   Applies on reopen" % preference
 
 
+func _defaults_or_revert() -> void:
+	if _trial.is_empty():
+		_restore_defaults()
+	else:
+		_revert("Previous graphics settings restored.")
+
+
+func _apply_or_keep() -> void:
+	if _trial.is_empty():
+		_apply_controls()
+	else:
+		_keep()
+
+
 func _restore_defaults() -> void:
 	_read_controls(Settings.DEFAULTS)
 	_apply_controls()
@@ -436,21 +457,116 @@ func _apply_controls() -> void:
 		"detailed_city": city_picker.selected == 1,
 		"expanded_cockpit": cockpit_picker.selected == 1,
 	}
+	if not _trial.is_empty():
+		return
+	_trial = Settings.validated(settings)
+	if _trial == _confirmed:
+		_trial.clear()
+		_status.text = "These settings are already saved."
+		return
+	_deadline_msec = Time.get_ticks_msec() + GPUTrial.SECONDS * 1000
+	if _trial.gpu_index != _confirmed.gpu_index:
+		if not _gpu_index_supported:
+			_revert("Vulkan GPU selection requires the Windows Vulkan renderer.")
+			return
+		_gpu_trial = GPUTrial.begin(_trial)
+		if _gpu_trial.is_empty():
+			_revert("Could not start the Vulkan GPU check.")
+			return
+	_apply_runtime(_trial)
+	_show_trial()
+	_poll_trial(Time.get_ticks_msec())
+
+
+func _apply_runtime(settings: Dictionary) -> void:
 	var previous_mode := _target_viewport.scaling_3d_mode
 	var previous_scale := _target_viewport.scaling_3d_scale
 	Settings.apply(_target_viewport, settings)
-	if _probe != null and (previous_mode != _target_viewport.scaling_3d_mode 			or not is_equal_approx(_target_viewport.scaling_3d_scale, previous_scale)):
+	if _probe != null and (previous_mode != _target_viewport.scaling_3d_mode or not is_equal_approx(_target_viewport.scaling_3d_scale, previous_scale)):
 		_probe.invalidate()
-	var result := Settings.save_settings(settings)
-	if result == OK:
-		_saved_gpu_index = settings.gpu_index
-		_update_gpu_note()
-	_status.text = "Applied for this session. Could not save." if result != OK else "Applied and saved."
-	_status.tooltip_text = _status.text
 	appearance_applied.emit(settings.detailed_city, settings.expanded_cockpit)
 	_active_quality = settings.quality
 	quality_applied.emit(settings.quality)
 	_update_effective_values()
+
+
+func _show_trial() -> void:
+	var pending := not _trial.is_empty()
+	_settings_scroll.visible = not pending
+	defaults_button.text = "Revert" if pending else "Defaults"
+	apply_button.text = "Keep" if pending else "Apply"
+	apply_button.disabled = pending and not _gpu_trial.is_empty()
+	if pending:
+		defaults_button.grab_focus()
+	_update_monitoring()
+
+
+func _poll_trial(now: int) -> void:
+	if _trial.is_empty():
+		return
+	if now >= _deadline_msec:
+		_revert("Confirmation expired. Previous settings restored.")
+		return
+	var left := ceili((_deadline_msec - now) / 1000.0)
+	if _gpu_trial.is_empty():
+		_status.text = "Keep graphics settings? Reverting in %d s" % left
+		return
+	if not _gpu_trial.has("verified_device"):
+		var state := ConfigFile.new()
+		var folder: String = _gpu_trial.directory
+		if state.load(folder.path_join("response.cfg")) == OK:
+			var device := str(state.get_value("trial", "device", ""))
+			if state.get_value("trial", "state", "") != "ready" or device.is_empty():
+				_revert("Vulkan GPU check failed. " + device)
+				return
+			_gpu_trial.verified_device = device
+			apply_button.disabled = false
+		elif not OS.is_process_running(_gpu_trial.pid):
+			_revert("Vulkan GPU check stopped. Previous settings restored.")
+			return
+		else:
+			_status.text = "Checking Vulkan GPU… %d s" % left
+			return
+	_status.text = "%s · Reverting in %d s" % [_gpu_trial.verified_device, left]
+	_status.tooltip_text = _status.text
+
+
+func _keep() -> void:
+	var verified_gpu := _gpu_trial.has("verified_device")
+	if _trial.is_empty() or (not _gpu_trial.is_empty() and not verified_gpu):
+		return
+	if Time.get_ticks_msec() >= _deadline_msec:
+		_revert("Confirmation expired. Previous settings restored.")
+		return
+	if Settings.load_settings(settings_path) != _confirmed:
+		_confirmed = Settings.load_settings(settings_path)
+		_revert("Graphics settings changed in another window. Loaded its confirmed settings.")
+		return
+	if Settings.save_settings(_trial, settings_path) != OK:
+		_revert("Could not save these settings. Previous settings restored.")
+		return
+	_confirmed = _trial.duplicate()
+	_saved_gpu_index = _confirmed.gpu_index
+	_finish_trial("Graphics settings saved. GPU choice applies on reopen." if verified_gpu else "Graphics settings saved.")
+
+
+func _revert(message: String) -> void:
+	if _trial.is_empty():
+		return
+	_apply_runtime(_confirmed)
+	_finish_trial(message)
+
+
+func _finish_trial(message: String) -> void:
+	_trial = {}
+	if not _gpu_trial.is_empty():
+		GPUTrial.cleanup(_gpu_trial.directory)
+		_gpu_trial = {}
+	_read_controls(_confirmed)
+	_show_trial()
+	_update_gpu_note()
+	_status.text = message
+	_status.tooltip_text = message
 
 
 func _copy_device_list_launch() -> void:
@@ -472,6 +588,8 @@ func _attach_probe(camera: Camera3D) -> void:
 
 
 func _update_monitoring() -> void:
+	if is_inside_tree() and not is_visible_in_tree() and not _trial.is_empty():
+		_revert("Graphics panel closed. Previous settings restored.")
 	var should_measure := is_visible_in_tree() and _has_render_device and is_instance_valid(_target_viewport)
 	if _monitoring != should_measure:
 		_monitoring = should_measure
@@ -479,13 +597,14 @@ func _update_monitoring() -> void:
 			RenderingServer.viewport_set_measure_render_time(_target_viewport.get_viewport_rid(), _monitoring)
 		if _probe != null:
 			_probe.enabled = _monitoring
-	set_process(_monitoring)
+	set_process(_monitoring or not _trial.is_empty())
 	if _monitoring:
 		_refresh_elapsed = 0.0
 		_update_effective_values()
 
 
 func _process(delta: float) -> void:
+	_poll_trial(Time.get_ticks_msec())
 	_refresh_elapsed += delta
 	if _refresh_elapsed >= 0.25:
 		_refresh_elapsed = 0.0
@@ -521,6 +640,8 @@ func _update_effective_values() -> void:
 
 
 func _exit_tree() -> void:
+	if not _gpu_trial.is_empty():
+		GPUTrial.cleanup(_gpu_trial.directory)
 	if _monitoring and is_instance_valid(_target_viewport):
 		RenderingServer.viewport_set_measure_render_time(_target_viewport.get_viewport_rid(), false)
 	if _probe != null:

@@ -60,7 +60,8 @@ func run() -> void:
 	var obs := {"attitude_deg":{"pitch":3.0,"roll":-2.0}, "aileron_deg":[5.0,-4.0], "wing_state":{"left":"locked","right":"locked"},
 		"canard_fold_deg":[90,90],"pod_tilt_deg":[0,0,0,0],"leg_extension_m":[0.12,0.12,0.12,0.12],"velocity_world_m_s":[1.,2.,-0.62]}
 	var truth := {"command":cmd, "phantom":{"transition_ecu":{"fitted":true,"airbrake":"off"}, "rudder_deg":-9.0, "wheel_rad_s":[TAU,-TAU,2*TAU,0]},
-		"boosters":[{"side":"right","spool":0.27},{"side":"left","spool":0.39}], "fcc":{"mode":"attitude","collective_applied":0.18}}
+		"boosters":[{"side":"right","spool":0.27},{"side":"left","spool":0.39}], "fcc":{"mode":"attitude","collective_applied":0.18,
+			"attitude_cmd_deg":[-2.3, 2.1], "yaw_rate_cmd_deg_s":7.5}}
 	var view := {"active":true,"paused":false,"mode":"live","authority":"manual","run_id":"pilot-test","vehicle_family":"phantom","observation":obs,"rendering_truth":truth}
 	app.bridge.last_view = view
 	app.bridge.held = cmd.duplicate(true)
@@ -70,14 +71,12 @@ func run() -> void:
 	check(deck.is_visible_in_tree() and deck._section.button_pressed and deck._detail.is_visible_in_tree(), "Default cockpit shows Flight inputs and systems")
 	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and side._vertical_speed.is_visible_in_tree(), "Single original ECU lives in viewport without opening right dock")
 	check(deck._switch_grid.columns == 6 and deck._system_grid.columns == 6, "Six mechanical switches and six measured columns share their source rows")
-	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective.get_parent() == deck.ecu_host.collective_card, "Eight framed axes include the original ECU collective in the fourth position")
-	check(deck._collective_value.text == "24%" and deck._collective_output.text.ends_with("18%"), "The fourth card distinguishes collective demand from applied output")
+	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective_input.get_parent() == deck.ecu_host.collective_card, "Eight axes include the original ECU collective and its precision entry")
+	check(deck._collective_value.text == "0.24" and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
 	check(deck._switch_faces.Wings.indicator.selected and deck._switch_faces.Wings.state.text == "locked" and deck._switch_faces.Wings.action.text == "Stow", "Each mechanical card shows lever, measured state and next action")
 	check(deck._switch_faces.Wings.state.get_theme_color("font_color") == deck.GREEN and deck._switch_faces["Air brake"].state.get_theme_color("font_color") == deck.MUTED, "Measured active and inactive states use the source colours")
-	for spec: Array in [[0, ["-100%", "-50%", "0%", "50%", "100%"]], [3, ["0%", "25%", "50%", "75%", "100%"]], [4, ["-20°", "-10°", "0°", "10°", "20°"]]]:
-		var scale: Control = deck._axis_grid.get_child(spec[0]).get_child(0).get_child(2)
-		check(scale.marks == PackedStringArray(spec[1]), "Graduated source axis " + str(spec[0]))
-	check(not deck.engaged and deck._take.text == "Take control" and not side._collective.editable, "Deck opens in readback mode")
+	check(not deck.engaged and deck._take.text == "Take control" and not side._collective.editable
+		and not side._collective_input.exact.editable and side._collective_input.zero.disabled, "Deck opens with all collective input paths locked")
 	deck._take.pressed.emit()
 	check(deck.engaged and deck._take.text == "Release control" and app.bridge.patches.is_empty() and side._collective.editable, "Explicit take enables cockpit widgets without sending a solver action")
 	var rows := {}
@@ -85,10 +84,10 @@ func run() -> void:
 		rows[row.spec[0]] = row
 	check(rows.size() == 7 and deck._switches.size() == 6, "Seven separate inputs, original ECU collective, and six group switches")
 	check(rows["Boost both"].value.text == "Mixed" and rows["Wheel drive all"].value.text == "Mixed", "Unequal grouped targets retain mixed indication")
-	check(deck._measurements["Front RPM L/R"].text == "60 / 60" and deck._measurements["Rear RPM L/R"].text == "120 / 0", "Absolute wheel angular velocity converted to actual RPM by axle")
-	check(deck._measurements["Boost spool L/R"].text == "39% / 27%" and deck._measurements["Rudder"].text == "-9°", "Named engine sides and measured rudder")
-	check(deck._measurements["Ailerons L/R"].text == "5° / -4°" and deck._measurements["Stick P/R/Y"].text == "20% / -10% / 30%", "Measured ailerons and held stick are distinct")
-	check(rows.Pitch.actual.text.contains("3°") and rows.Roll.actual.text.contains("-2°") and rows["Left aileron trim"].actual.text.ends_with("5°"), "Actual attitude and trim feedback")
+	check(deck._measurements["Front wheel RPM"].text == "60 / 60" and deck._measurements["Rear wheel RPM"].text == "120 / 0", "Absolute wheel angular velocity converted to actual RPM by axle")
+	check(deck._measurements["Boost spool L/R"].text == "0.39 / 0.27" and deck._measurements["Rudder"].text == "-9.0°", "Named engine sides and measured rudder")
+	check(deck._measurements["Ailerons L/R"].text == "5.0° / -4.0°" and deck._measurements["Yaw rate target"].text == "7.5°/s", "Physical aileron and yaw units")
+	check(rows.Pitch.value.text == "3.0°" and rows.Pitch.actual.text.ends_with("2.1°") and rows.Roll.value.text == "-2.0°" and rows["Left aileron trim"].actual.text.ends_with("5.0°"), "Measured attitude is separate from the controller target")
 	rows["Boost both"].slider.value = 0.64
 	check(app.bridge.patches.back() == {"booster_throttle":[0.64,0.64]}, "Boost both goes through normal native command route")
 	rows["Wheel drive all"].slider.value = -0.6
@@ -96,6 +95,13 @@ func run() -> void:
 	rows["Left aileron trim"].slider.value = 9
 	rows["Right aileron trim"].slider.value = -6
 	check(app.bridge.patches.back() == {"aileron_trim_deg":[9.,-6.]}, "Consecutive sides preserve the pending sibling")
+	var trim_input: Control = rows["Left aileron trim"].slider.get_parent()
+	trim_input.zero.pressed.emit()
+	check(app.bridge.patches.back() == {"aileron_trim_deg":[0.,-6.]}, "Zero sets the exact axis without disturbing its sibling")
+	trim_input.exact.get_line_edit().text = "12"
+	trim_input.exact.get_line_edit().text_submitted.emit("12")
+	await process_frame
+	check(app.bridge.patches.back() == {"aileron_trim_deg":[12.,-6.]}, "Typed degrees use the same trim route")
 	for axis: String in ["Pitch","Roll","Yaw / steer"]:
 		rows[axis].slider.value = -0.4
 		var field: String = rows[axis].spec[1]
@@ -118,7 +124,15 @@ func run() -> void:
 	side._collective.value = 0.32
 	check(app.bridge.patches.back() == {"collective":0.32}, "Collective-enable edit preserves existing V/S semantics")
 	app.toggle_road_quick_controls()
-	check(not deck.is_visible_in_tree() and side._ecu.get_parent() == side and side._collective.get_parent() == side._ecu_manual, "Closing overlay restores the same ECU to the dock")
+	check(not deck.is_visible_in_tree() and side._ecu.get_parent() == side and side._collective_input.get_parent() == side._ecu_manual, "Closing overlay restores the same ECU and precise input to the dock")
+	side._chooser.select(3)
+	side._chooser.item_selected.emit(3)
+	var pod_input: Control = side._rows.filter(func(row: Dictionary) -> bool: return row.field == "pod_tilt_deg" and row.index == 0)[0].slider.get_parent()
+	pod_input.zero.pressed.emit()
+	pod_input.exact.get_line_edit().text = "90"
+	pod_input.exact.get_line_edit().text_submitted.emit("90")
+	await process_frame
+	check(app.bridge.patches.back().get("pod_tilt_deg", [null])[0] == 90.0, "The existing pod command accepts exactly 90 degrees by numeric entry")
 	app.toggle_road_quick_controls()
 	app.bridge.fresh = false
 	app.sync_phantom_deck()

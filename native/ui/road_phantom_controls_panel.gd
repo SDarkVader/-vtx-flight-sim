@@ -4,6 +4,8 @@ extends VBoxContainer
 signal command_changed(patch: Dictionary)
 
 const FlightActions = preload("res://flight/flight_actions.gd")
+const InstrumentStyle = preload("road_instrument_style.gd")
+const PrecisionAxis = preload("road_precision_axis.gd")
 const BANKS := ["Flight", "Surfaces", "Wheels and brakes", "Pods and legs", "Boosters"]
 const MODES := ["attitude", "rate_damping", "attitude_vs", "off"]
 const MODE_NAMES := ["Manual collective", "Rate damping", "FCC V/S", "Stability off"]
@@ -27,6 +29,7 @@ var _ecu_editable := true
 var _mode: OptionButton
 var _collective_name: Label
 var _collective: HSlider
+var _collective_input: PrecisionAxis
 var _vertical_speed: HSlider
 var _collective_feedback: Label
 var _vs_feedback: Label
@@ -118,13 +121,13 @@ func _build_ecu() -> void:
 	_collective.value_changed.connect(func(value: float) -> void:
 		if _enabled and _ecu_editable:
 			_send({"collective": value}))
-	_ecu_manual.add_child(_collective)
+	_collective_input = _precision(_ecu_manual, _collective, "Collective", 0.1)
 	_collective_feedback = _readout(_ecu_manual)
 	_ecu_speed.add_child(_label("FCC V/S target"))
 	_vertical_speed = _slider(-3, 3, 0.1)
 	_vertical_speed.tooltip_text = "Command climb (+) or descent (−) in metres per second"
 	_vertical_speed.value_changed.connect(_set_vertical_speed)
-	_ecu_speed.add_child(_vertical_speed)
+	_precision(_ecu_speed, _vertical_speed, "Vertical speed", 0.5, "m/s")
 	_vs_feedback = _readout(_ecu_speed)
 	_ecu_state = _readout(_ecu)
 
@@ -138,32 +141,27 @@ func mount_ecu(host: Container, editable: bool) -> void:
 	if _ecu.get_parent() != destination:
 		for row: Dictionary in _rows:
 			if row.field in ["pitch", "roll", "yaw"]:
-				row.slider.get_parent().visible = host == null
+				row.container.visible = host == null
 		_ecu.reparent(destination, false)
 		_ecu_axes.columns = 1 if host == null else 2
 		_ecu_header.vertical = host == null
 		if host != null and host.has_method("mount_collective"):
-			host.call("mount_collective", _collective, _vertical_speed)
+			host.call("mount_collective", _collective_input)
 			_ecu_title.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			_ecu_title.add_theme_color_override("font_color", Color("#c9d7e1"))
 			_mode.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			_ecu_manual.hide()
 			_ecu_speed.reparent(_ecu_header, false)
 			_ecu_axes.hide()
-		elif _collective.get_parent() != _ecu_manual:
-			_collective.reparent(_ecu_manual, false)
-			_ecu_manual.move_child(_collective, 1)
+		elif _collective_input.get_parent() != _ecu_manual:
+			_collective_input.reparent(_ecu_manual, false)
+			_ecu_manual.move_child(_collective_input, 1)
 			_ecu_speed.reparent(_ecu_axes, false)
 			_ecu_manual.show()
 			_ecu_axes.show()
 			_mode.size_flags_vertical = Control.SIZE_FILL
 			_ecu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_ecu_title.add_theme_color_override("font_color", Color("#d4f66a"))
-			for slider: HSlider in [_collective, _vertical_speed]:
-				for knob: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
-					slider.remove_theme_icon_override(knob)
-				for rail: String in ["slider", "grabber_area", "grabber_area_highlight"]:
-					slider.remove_theme_stylebox_override(rail)
 		if host == null:
 			move_child(_ecu, 0)
 	_ecu_editable = editable
@@ -199,7 +197,7 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	_mode.select(selected)
 	_mode.disabled = not _enabled or not _ecu_editable or selected < 0
 	_collective_name.text = "Collective enable" if vs else "Manual collective"
-	_collective.tooltip_text = "Above 5% enables FCC lift; 5% or below inhibits it" if vs else "Direct collective demand"
+	_collective.tooltip_text = "Above 0.05 enables FCC lift" if vs else "Direct collective demand"
 	var collective: Variant = _held.get("collective")
 	var target: Variant = _held.get("vertical_speed_m_s")
 	_collective.editable = _enabled and _ecu_editable and _number(collective)
@@ -208,10 +206,12 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 		_collective.set_value_no_signal(float(collective))
 	if _number(target):
 		_vertical_speed.set_value_no_signal(float(target))
+	_collective_input.sync()
+	(_vertical_speed.get_parent() as PrecisionAxis).sync()
 	var fcc: Dictionary = truth.fcc if truth.get("fcc") is Dictionary else {}
 	var ecu: Dictionary = truth.get("phantom", {}).get("transition_ecu", {})
 	var applied: Variant = fcc.get("collective_applied", ecu.get("collective_applied"))
-	_collective_feedback.text = "Command %s   ·   FCC output %s" % [_percent(collective), _percent(applied)]
+	_collective_feedback.text = "Command %s   ·   FCC output %s" % [_fmt(collective), _fmt(applied)]
 	_vs_feedback.text = "Target %s   ·   Measured %s" % [_fmt(target, " m/s", 1),
 		_fmt(_at(observation.get("velocity_world_m_s"), 2), " m/s")]
 	var actual_mode := MODES.find(fcc.get("mode", observation.get("stability_mode")))
@@ -219,13 +219,9 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	if actual_mode != selected:
 		state.append("Applied mode  " + (MODE_NAMES[actual_mode] if actual_mode >= 0 else "—"))
 	if vs and _number(collective) and float(collective) <= VS_COLLECTIVE_GATE:
-		state.append("V/S inhibited · collective ≤ 5%")
+		state.append("V/S inhibited · collective ≤ 0.05")
 	_ecu_state.text = "\n".join(state)
 	_ecu_state.visible = not state.is_empty()
-
-
-static func _percent(value: Variant) -> String:
-	return _fmt(float(value) * 100.0, "%", 1) if _number(value) else "—"
 
 
 func _label(caption: String) -> Label:
@@ -244,9 +240,17 @@ func _add_row(bank: int, caption: String, field: String, low: float, high: float
 	var slider := _slider(low, high, step_size)
 	slider.tooltip_text = caption + " command"
 	slider.value_changed.connect(_edit.bind(field, index, count))
-	row.add_child(slider)
+	var unit := "°" if field.ends_with("_deg") else ("m" if field.ends_with("_m") else "")
+	_precision(row, slider, caption, 1.0 if unit == "°" else (0.05 if unit == "m" else 0.1), unit)
 	var output := _readout(row)
-	_rows.append({"bank": bank, "field": field, "index": index, "count": count, "slider": slider, "output": output})
+	_rows.append({"bank": bank, "field": field, "index": index, "count": count, "slider": slider, "output": output, "container": row})
+
+
+func _precision(parent: Container, slider: HSlider, title: String, increment: float, unit := "") -> PrecisionAxis:
+	var input := PrecisionAxis.new()
+	parent.add_child(input)
+	input.configure(slider, title, increment, unit)
+	return input
 
 
 func _slider(low: float, high: float, step_size: float) -> HSlider:
@@ -306,6 +310,7 @@ func _refresh_bank() -> void:
 		slider.editable = _enabled and (_valid_array(raw, row.count) if index >= 0 else _number(target))
 		if _number(target):
 			slider.set_value_no_signal(float(target))
+		(slider.get_parent() as PrecisionAxis).sync()
 		var unit := "°" if field.ends_with("_deg") else ""
 		if field == "leg_extension_m":
 			unit = " m"
@@ -390,4 +395,4 @@ static func _pair(values: Variant, unit: String = "", offset: int = 0) -> String
 
 
 static func _travel(angle: Variant, folded: float) -> String:
-	return _fmt(100.0 * (1.0 - minf(1.0, absf(float(angle)) / folded)), "%", 0) if _number(angle) else "—"
+	return _fmt(rad_to_deg(maxf(0.0, folded - absf(float(angle)))), "°", 1) if _number(angle) else "—"

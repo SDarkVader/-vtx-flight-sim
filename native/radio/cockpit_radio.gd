@@ -3,6 +3,7 @@ extends PanelContainer
 ## It reads no flight data and sends no commands.
 
 const Exchange = preload("res://tools/exchange_file.gd")
+const InstrumentStyle = preload("res://ui/road_instrument_style.gd")
 const FORWARD_CAMERA := 1
 const OUTSIDE_LEVEL := 0.5
 const DEGREES_PER_SONG := 30.0
@@ -11,7 +12,7 @@ const EXTENSIONS := ["mp3", "mpeg", "ogg", "wav"]
 const INK := Color("#e8f0ee")
 const SUBDUED := Color("#a5bab8")
 const ACCENT := Color("#94ebd1")
-const AMBER := Color("#ffbf80")
+const AMBER := Color("#ffc173")
 
 var settings_path := "user://cockpit_radio.cfg"
 var folder := ""
@@ -56,9 +57,9 @@ class Knob extends Control:
 		for tick in range(12):
 			var direction := Vector2.from_angle(tick * TAU / 12.0)
 			draw_line(centre + direction * (radius - 3.0), centre + direction * radius, SUBDUED, 1.0, true)
-		draw_circle(centre, radius - 6.0, Color("#24404a"), true, -1.0, true)
-		draw_arc(centre, radius - 6.0, 0.0, TAU, 48, Color("#4f747a"), 1.0, true)
-		draw_circle(centre, radius - 11.0, Color("#152a33"), true, -1.0, true)
+		draw_circle(centre, radius - 5.0, Color("#252626"), true, -1.0, true)
+		draw_arc(centre, radius - 5.0, 0.0, TAU, 48, Color("#7d7161"), 1.0, true)
+		draw_circle(centre, radius - 9.0, Color("#141515"), true, -1.0, true)
 		var angle := deg_to_rad(position_index * DEGREES_PER_SONG - 90.0)
 		draw_line(centre + Vector2.from_angle(angle) * radius * 0.32,
 			centre + Vector2.from_angle(angle) * radius * 0.63, AMBER, 2.5, true)
@@ -169,19 +170,6 @@ func _make_bus() -> void:
 	AudioServer.add_bus_effect(bus, AudioEffectHardLimiter.new())
 
 
-func _plate(fill: Color, border: Color, radius: int, margin: int) -> StyleBoxFlat:
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = fill
-	plate.border_color = border
-	plate.set_border_width_all(1)
-	plate.set_corner_radius_all(radius)
-	plate.content_margin_left = margin
-	plate.content_margin_right = margin
-	plate.content_margin_top = margin
-	plate.content_margin_bottom = margin
-	return plate
-
-
 func _label(text: String, font_size: int, tint: Color) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -197,35 +185,35 @@ func _button(text: String, action: Callable) -> Button:
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.custom_minimum_size.y = 23 if use_compact_console else 29
 	button.add_theme_font_size_override("font_size", 12 if use_compact_console else 14)
-	button.add_theme_color_override("font_color", INK)
-	button.add_theme_stylebox_override("normal", _plate(Color("#142832"), Color("#3c555d"), 4, 5))
-	button.add_theme_stylebox_override("hover", _plate(Color("#223c46"), Color("#597b7c"), 4, 5))
-	button.add_theme_stylebox_override("pressed", _plate(Color("#24464b"), ACCENT, 4, 5))
+	InstrumentStyle.style_key(button)
 	button.pressed.connect(action)
 	return button
 
 
 func _make_panel() -> void:
+	theme = InstrumentStyle.cockpit_theme()
 	custom_minimum_size = Vector2(228 if use_compact_console else 338, 0)
-	add_theme_stylebox_override("panel", _plate(Color("#101e27"), Color("#425e65"), 5 if use_compact_console else 8, 6 if use_compact_console else 10))
+	add_theme_stylebox_override("panel", InstrumentStyle.rule(Color("#121515"), AMBER))
 	body = VBoxContainer.new()
 	body.add_theme_constant_override("separation", 4 if use_compact_console else 6)
 	add_child(body)
 	var heading := HBoxContainer.new()
 	body.add_child(heading)
-	var title := _label("Cockpit radio", 12 if use_compact_console else 16, INK)
+	var title := _label("VTX RADIO", 13 if use_compact_console else 16, INK)
+	title.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	heading.add_child(title)
 	status = _label("", 13, SUBDUED)
 	heading.add_child(status)
 
 	var display := PanelContainer.new()
-	display.add_theme_stylebox_override("panel", _plate(Color("#08161d"), Color("#385258"), 4, 6))
+	display.add_theme_stylebox_override("panel", InstrumentStyle.rule(Color("#090d0d"), Color("#54473b")))
 	body.add_child(display)
 	var tuning_display := HBoxContainer.new()
 	tuning_display.add_theme_constant_override("separation", 10)
 	display.add_child(tuning_display)
 	station = _label("", 13 if use_compact_console else 17, AMBER)
+	station.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	station.name = "Station"
 	station.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	station.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -258,7 +246,9 @@ func _make_panel() -> void:
 	volume_control.step = 0.05
 	volume_control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	volume_control.focus_mode = Control.FOCUS_NONE
+	volume_control.scrollable = false
 	volume_control.tooltip_text = "Radio volume"
+	InstrumentStyle.style_axis(volume_control)
 	volume_control.value_changed.connect(func(value: float) -> void:
 		volume = value
 		_apply_level()

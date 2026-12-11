@@ -5,6 +5,8 @@ signal command_changed(patch: Dictionary)
 signal engagement_changed
 signal opacity_changed(amount: float)
 
+const InstrumentStyle = preload("road_instrument_style.gd")
+const PrecisionAxis = preload("road_precision_axis.gd")
 const AXES := [
 	["Pitch", "pitch", -1, 1, 0.02, -1, "Pitch"], ["Roll", "roll", -1, 1, 0.02, -1, "Bank"],
 	["Yaw / steer", "yaw", -1, 1, 0.02, -1, "Rudder"], ["Collective", "collective", 0, 1, 0.01, -1, "FCC output"],
@@ -13,7 +15,7 @@ const AXES := [
 ]
 const SWITCHES := {"Brakes":"brake", "Pods":"pod_tilt_deg", "Legs":"leg_extension_m", "Wings":"wing", "Canards":"canard_fold", "Air brake":"airbrake"}
 const OPEN_WINGS := ["hatch_opening", "sliding_out", "pinning", "locked"]
-const FEEDBACK := ["Front RPM L/R", "Rear RPM L/R", "Boost spool L/R", "Rudder", "Ailerons L/R", "Stick P/R/Y"]
+const FEEDBACK := ["Front wheel RPM", "Rear wheel RPM", "Boost spool L/R", "Rudder", "Ailerons L/R", "Yaw rate target"]
 const PREFS := "user://phantom_cockpit_hud.cfg"
 
 const MUTED := Color("#c9d7e1")
@@ -25,51 +27,16 @@ const BORDER := Color("#344857")
 
 class DeckECUHost extends VBoxContainer:
 	var collective_card: VBoxContainer
-	var style_slider: Callable
 
-	func mount_collective(slider: HSlider, vertical_speed: HSlider) -> void:
-		slider.reparent(collective_card, false)
-		collective_card.move_child(slider, 1)
-		style_slider.call(slider)
-		style_slider.call(vertical_speed)
-
-class SliderScale extends Control:
-	var marks: PackedStringArray
-	var typeface: Font
-
-	func _draw() -> void:
-		var ink := Color("#acbfbd")
-		var label_size := 9
-		var total_width := typeface.get_string_size("".join(marks), HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
-		if total_width > 0:
-			label_size = clampi(floori(label_size * (size.x - 20.0) / total_width), 7, 9)
-		var next_left := 6.0
-		var last_left := size.x - 6 - typeface.get_string_size(marks[-1], HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
-		for i in range(marks.size()):
-			var x := roundf(6.0 + (size.x - 12.0) * i / (marks.size() - 1))
-			draw_line(Vector2(x, 0), Vector2(x, 3), ink)
-			var width := typeface.get_string_size(marks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, label_size).x
-			var left := clampf(x - width / 2, next_left, last_left - width - 2)
-			if i == 0:
-				left = x
-			elif i == marks.size() - 1:
-				left = last_left
-			next_left = left + width + 2
-			draw_string(typeface, Vector2(roundf(left), 12), marks[i], HORIZONTAL_ALIGNMENT_LEFT, -1, label_size, ink)
+	func mount_collective(input: Control) -> void:
+		input.reparent(collective_card, false)
+		collective_card.move_child(input, 1)
 
 class SwitchIndicator extends Control:
 	var selected := false
-	var track: StyleBoxFlat
-	var knob: StyleBoxFlat
 
 	func _draw() -> void:
-		track.border_color = Color("#a3c6de") if selected else Color("#587186")
-		draw_style_box(track, Rect2(0, 0, 27, 13))
-		var x := 13 if selected else 2
-		knob.bg_color = Color("#90afc4") if selected else Color("#6c8295")
-		draw_style_box(knob, Rect2(x, 2, 10, 9))
-		var highlight := Color("#e3f1fb") if selected else Color("#ccd8e1")
-		draw_rect(Rect2(x + 1, 2, 8, 4), highlight)
+		draw_rect(Rect2(0, 4, 14, 3), Color("#8df0af") if selected else Color("#6c8295"))
 
 var ecu_host := DeckECUHost.new()
 var _switch_faces := {}
@@ -78,9 +45,7 @@ var _collective_value: Label
 var _collective_output: Label
 var _mono := SystemFont.new()
 var _mono_bold := SystemFont.new()
-var _heading := SystemFont.new()
-var _thumb := GradientTexture2D.new()
-var _readout_style: StyleBoxFlat
+var _heading := FontVariation.new()
 var engaged := false
 var _available := false
 var _take: Button
@@ -111,23 +76,13 @@ var _replay := false
 
 func _ready() -> void:
 	name = "PhantomCockpitDeck"
+	theme = InstrumentStyle.cockpit_theme()
 	_mono.font_names = PackedStringArray(["Consolas", "DejaVu Sans Mono", "monospace"])
 	_mono_bold.font_names = _mono.font_names
 	_mono_bold.font_weight = 700
-	_heading.font_names = PackedStringArray(["Segoe UI", "DejaVu Sans", "sans-serif"])
-	_heading.font_weight = 650
-	var gradient := Gradient.new()
-	gradient.offsets = PackedFloat32Array([0, 0.80, 1])
-	gradient.colors = PackedColorArray([Color("#daefff"), Color("#daefff"), Color("#daefff00")])
-	_thumb.width = 12
-	_thumb.height = 12
-	_thumb.fill = GradientTexture2D.FILL_RADIAL
-	_thumb.fill_from = Vector2(0.5, 0.5)
-	_thumb.fill_to = Vector2(1, 0.5)
-	_thumb.gradient = gradient
-	ecu_host.style_slider = style_axis_slider.bind(_thumb)
-	_surface = _box(Color("#09121b"), BORDER, 5, 4, 4)
-	_readout_style = _box(Color("#162938"), Color("#405464"), 4, 4, 3)
+	_heading.base_font = InstrumentStyle.DISPLAY
+	_heading.variation_opentype = {"wght": 600}
+	_surface = InstrumentStyle.rule(Color("#09121b"))
 	add_theme_stylebox_override("panel", _surface)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_scroll)
@@ -139,7 +94,8 @@ func _ready() -> void:
 	top.custom_minimum_size.y = 26
 	top.add_theme_constant_override("separation", 8)
 	body.add_child(top)
-	_status = _label(top, "Waiting for telemetry", 13)
+	_status = _label(top, "Waiting for telemetry", 14)
+	_status.add_theme_font_override("font", _heading)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_status.clip_text = true
 	var opacity_row := HBoxContainer.new()
@@ -153,7 +109,6 @@ func _ready() -> void:
 	_opacity_value.custom_minimum_size.x = 28
 	_take = _button(top, "Take control")
 	_take.add_theme_font_override("font", _heading)
-	_take.add_theme_stylebox_override("normal", _box(Color("#243847"), Color("#526879"), 4, 7, 2))
 	_take.pressed.connect(_toggle_control)
 	_alerts = _label(body, "")
 	_alerts.add_theme_color_override("font_color", AMBER)
@@ -198,7 +153,7 @@ func _ready() -> void:
 	_detail.add_child(_system_grid)
 	for caption: String in FEEDBACK:
 		var cell := _framed_cell(_system_grid, _top_rule())
-		_label(cell, caption, 10)
+		_label(cell, caption, 11)
 		_measurements[caption] = _numeric(cell, "—", 12)
 	_axis_grid.columns = 4
 	_axis_grid.add_theme_constant_override("h_separation", 10)
@@ -216,21 +171,10 @@ func _ready() -> void:
 	_fit.call_deferred()
 
 
-static func _box(bg: Color, edge: Color, radius: int, horizontal: float, vertical: float) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = bg
-	style.border_color = edge
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
-	for side: Side in [SIDE_LEFT, SIDE_RIGHT]: style.set_content_margin(side, horizontal)
-	for side: Side in [SIDE_TOP, SIDE_BOTTOM]: style.set_content_margin(side, vertical)
-	return style
-
-
 func _top_rule() -> StyleBoxFlat:
-	var edge := _box(Color.TRANSPARENT, BORDER, 0, 3, 1)
-	edge.set_border_width_all(0)
-	edge.border_width_top = 1
+	var edge := InstrumentStyle.rule(Color.TRANSPARENT, BORDER)
+	edge.content_margin_top = 3.0
+	edge.content_margin_bottom = 2.0
 	return edge
 
 
@@ -248,11 +192,6 @@ func _build_switch(caption: String) -> void:
 	button.custom_minimum_size.y = 51
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.toggle_mode = true
-	for state: String in ["normal", "pressed", "disabled"]:
-		button.add_theme_stylebox_override(state, _readout_style)
-	var hover := _box(Color("#284354"), Color("#84acc4"), 4, 4, 3)
-	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("hover_pressed", hover)
 	var face := _cell(button)
 	face.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	face.offset_left = 4
@@ -262,16 +201,13 @@ func _build_switch(caption: String) -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 3)
 	face.add_child(header)
-	var title := _label(header, caption, 11)
+	var title := _label(header, caption, 12)
 	title.add_theme_font_override("font", _heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	var indicator := SwitchIndicator.new()
-	indicator.custom_minimum_size = Vector2(27, 13)
+	indicator.custom_minimum_size = Vector2(14, 11)
 	indicator.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	indicator.track = _box(Color("#0a1823"), Color("#587186"), 3, 0, 0)
-	indicator.knob = _box(Color("#6c8295"), Color.TRANSPARENT, 2, 0, 0)
-	indicator.knob.set_border_width_all(0)
 	header.add_child(indicator)
 	var state := _numeric(face, "—", 12, true)
 	state.clip_text = true
@@ -289,27 +225,23 @@ func _build_switch(caption: String) -> void:
 
 
 func _build_axis(spec: Array) -> void:
-	var cell := _framed_cell(_axis_grid, _box(Color.TRANSPARENT, BORDER, 4, 6, 4))
+	var cell := _framed_cell(_axis_grid, _top_rule())
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 4)
 	cell.add_child(header)
 	var title := _label(header, spec[0], 12)
+	title.add_theme_font_override("font", _heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var value := _numeric(header, "—", 12, true)
 	var slider: HSlider
 	if spec[1] != "collective":
-		slider = _slider(cell, spec[2], spec[3], spec[4], spec[0])
+		var input := PrecisionAxis.new()
+		cell.add_child(input)
+		slider = new_slider(spec[2], spec[3], spec[4], spec[0])
+		input.configure(slider, spec[0], 1.0 if spec[5] >= 0 else 0.1, "°" if spec[5] >= 0 else "")
 		slider.value_changed.connect(_edit.bind(spec[1], spec[5]))
-	var scale := SliderScale.new()
-	scale.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scale.custom_minimum_size.y = 14
-	scale.typeface = _mono
-	for i in range(5):
-		var v := lerpf(float(spec[2]), float(spec[3]), i * 0.25)
-		scale.marks.append(_format(v, "°" if spec[5] >= 0 else "%"))
-	cell.add_child(scale)
-	var actual := _label(cell, "—", 10)
+	var actual := _label(cell, "—", 11)
 	actual.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if spec[1] == "collective":
 		ecu_host.collective_card = cell
@@ -348,33 +280,29 @@ func _button(parent: Control, caption: String) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.focus_mode = Control.FOCUS_NONE
-	button.add_theme_font_size_override("font_size", 11)
+	button.add_theme_font_size_override("font_size", 12)
+	InstrumentStyle.style_key(button)
 	parent.add_child(button)
 	return button
 
 
 func _slider(parent: Control, lo: float, hi: float, step_size: float, caption: String) -> HSlider:
+	var slider := new_slider(lo, hi, step_size, caption)
+	InstrumentStyle.style_axis(slider)
+	parent.add_child(slider)
+	return slider
+
+
+func new_slider(lo: float, hi: float, step_size: float, caption: String) -> HSlider:
 	var slider := HSlider.new()
 	slider.min_value = lo
 	slider.max_value = hi
 	slider.step = step_size
 	slider.focus_mode = Control.FOCUS_NONE
 	slider.scrollable = false
-	style_axis_slider(slider, _thumb)
 	slider.tooltip_text = caption
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(slider)
 	return slider
-
-
-static func style_axis_slider(slider: HSlider, thumb: Texture2D) -> void:
-	var rail := _box(Color("#6191aa"), Color.TRANSPARENT, 1, 0, 1.5)
-	rail.set_border_width_all(0)
-	slider.add_theme_stylebox_override("slider", rail)
-	for state: String in ["grabber_area", "grabber_area_highlight"]:
-		slider.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	for state: String in ["grabber", "grabber_highlight", "grabber_disabled"]:
-		slider.add_theme_icon_override(state, thumb)
 
 
 func _fit() -> void:
@@ -383,16 +311,15 @@ func _fit() -> void:
 	var available := _live_bounds.size if is_instance_valid(_live_bounds) else get_viewport_rect().size
 	var width := minf(610.0, maxf(maxf(218, available.x * 0.60), available.x - 271.0))
 	_switch_grid.columns = 6 if width >= 475 else 3
-	_axis_grid.columns = 4 if width >= 460 else 2
+	_axis_grid.columns = 4 if width >= 551 else 2
 	_system_grid.columns = 6 if width >= 475 else (3 if width >= 310 else 2)
 	var height := (_scroll.get_child(0) as Control).get_combined_minimum_size().y + 10
 	custom_minimum_size = Vector2(width, minf(height, maxf(130, available.y * 0.54)))
 
 
 func _apply_opacity(amount: float) -> void:
-	_opacity_value.text = "%d%%" % roundi(amount)
+	_opacity_value.text = "%.2f" % (amount / 100.0)
 	_surface.bg_color.a = amount / 100.0
-	_readout_style.bg_color.a = amount / 100.0
 	opacity_changed.emit(amount / 100.0)
 
 
@@ -471,20 +398,20 @@ func _refresh() -> void:
 	var ailerons: Variant = obs.get("aileron_deg")
 	var front := _pair(wheels, "rpm", 0)
 	var rear := _pair(wheels, "rpm", 2)
-	var boost := _pair(spool, "%")
+	var boost := _pair(spool, "")
 	var rudder := _format(ph.get("rudder_deg"), "°")
-	var stick: Array = []
-	for field: String in ["pitch", "roll", "yaw"]:
-		stick.append(_format(applied.get(field), "%"))
-	var readings := [front, rear, boost, rudder, _pair(ailerons, "°"), " / ".join(stick) if applied.has("pitch") else "—"]
+	var fcc: Dictionary = truth.get("fcc", {}) if truth.get("fcc") is Dictionary else {}
+	var yaw_target := _format(fcc.get("yaw_rate_cmd_deg_s"), "°/s")
+	var readings := [front, rear, boost, rudder, _pair(ailerons, "°"), yaw_target]
 	for i in range(FEEDBACK.size()):
 		_measurements[FEEDBACK[i]].text = readings[i]
 	_collective_title.text = "Collective enable" if _held.get("stability_mode") == "attitude_vs" else "Collective"
-	_collective_value.text = _format(_held.get("collective") if _fresh else null, "%")
-	var fcc: Dictionary = truth.fcc if truth.get("fcc") is Dictionary else {}
-	_collective_output.text = "FCC output  " + _format(fcc.get("collective_applied", ecu.get("collective_applied")), "%")
+	_collective_value.text = _format(_held.get("collective") if _fresh else null, "")
+	_collective_output.text = "FCC output  " + _format(fcc.get("collective_applied", ecu.get("collective_applied")), "")
 	var feedback := {"pitch":_format(attitude.get("pitch"), "°"), "roll":_format(attitude.get("roll"), "°"), "yaw":rudder,
 		"booster_throttle":boost, "wheel_drive":front + " · " + rear if front != "—" or rear != "—" else "—"}
+	var attitude_target: Variant = fcc.get("attitude_cmd_deg")
+	var targets := {"pitch": _format(_at(attitude_target, 1), "°"), "roll": _format(_at(attitude_target, 0), "°"), "yaw": yaw_target}
 	for row: Dictionary in _axes:
 		var s: Array = row.spec
 		var field: String = s[1]
@@ -500,9 +427,16 @@ func _refresh() -> void:
 		row.slider.editable = _available and engaged and _number(value)
 		if _number(value):
 			row.slider.set_value_no_signal(value)
-		row.value.text = "Mixed" if mixed else _format(value, "°" if s[5] >= 0 else "%")
+		(row.slider.get_parent() as PrecisionAxis).sync()
+		var command := "Mixed" if mixed else _format(value, "°" if s[5] >= 0 else "")
 		var actual: String = _format(_at(ailerons, s[5]), "°") if s[5] >= 0 else feedback[field]
-		row.actual.text = s[6] + "  " + actual
+		if targets.has(field):
+			var target: String = targets[field]
+			row.value.text = actual
+			row.actual.text = "Target  " + target if target != "—" else "Input  " + command
+		else:
+			row.value.text = command
+			row.actual.text = s[6] + "  " + actual
 	_update_switches(obs, ph, ecu, applied)
 	_take.disabled = not _available
 	_take.text = "Release control" if engaged else "Take control"
@@ -538,7 +472,7 @@ func _update_switches(obs: Dictionary, ph: Dictionary, ecu: Dictionary, command:
 	if _numbers(brakes, 4):
 		var on: bool = brakes.max() > 0
 		_choices.Brakes = ["Release" if on else "Apply", _four(0 if on else 1), on]
-		state.Brakes = "Released" if not on else ("Full" if brakes.min() >= 1 else _range_text(brakes, "%"))
+		state.Brakes = "Released" if not on else ("Full" if brakes.min() >= 1 else _range_text(brakes, ""))
 	for caption: String in ["Pods", "Legs"]:
 		var pods := caption == "Pods"
 		var field: String = SWITCHES[caption]
@@ -621,10 +555,10 @@ static func _format(v: Variant, unit: String) -> String:
 	if not _number(v):
 		return "—"
 	match unit:
-		"%": return "<1%" if v > 0 and v < 0.005 else "%d%%" % roundi(100.0 * v)
+		"": return "%.2f" % v
 		"rpm": return str(roundi(absf(v) * 60.0 / TAU))
 		" m": return "%.2f m" % v
-	return "%d%s" % [roundi(v), unit]
+	return "%.1f%s" % [v, unit]
 
 
 static func _pair(values: Variant, unit: String, offset := 0) -> String:

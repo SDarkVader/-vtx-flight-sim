@@ -6,6 +6,7 @@ const FlightInstrument = preload("road_flight_instrument.gd")
 const MissionPanel = preload("road_mission_panel.gd")
 const CockpitLayout = preload("road_cockpit_layout.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
+const InstrumentStyle = preload("road_instrument_style.gd")
 const MIN_SIDE := 220.0
 const GRIP_WIDTH := 7.0
 const PANEL_DARK := Color("#151b1b")
@@ -54,6 +55,7 @@ var _pages: Dictionary[String, ScrollContainer] = {}
 var _reading_values: Dictionary[String, Label] = {}
 var _next_readout_ms := 0
 var _map_pick := ""
+var _map_run: Variant = null
 var _set_a: Button
 var _set_b: Button
 var _runway_start_button: Button
@@ -65,6 +67,7 @@ var _map_dock_index := 0
 
 
 func _ready() -> void:
+	theme = InstrumentStyle.cockpit_theme()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -87,19 +90,26 @@ func _ready() -> void:
 	_add_page(_right_dock, "Airport views", airport_content)
 	_add_page(_right_dock, "Physics experiments", experiments_content)
 	mission_content.add_child(vehicle_card)
-	mission_content.add_child(_text("Mission map", 13, HEADING))
+	mission_content.add_child(_text("Mission map", 15, HEADING))
 	_runway_start_button = _map_button(mission_content, "Set A: runway west start", func() -> void: mission_panel.set_map_point(true, _runway_start))
 	_runway_start_button.disabled = true
 	mission_content.add_child(_map_content)
 	_map_content.add_child(_nav)
-	var map_tools := HFlowContainer.new()
+	var map_tools := HBoxContainer.new()
 	_map_content.add_child(map_tools)
 	_set_a = _make_map_pick(map_tools, "A")
 	_set_b = _make_map_pick(map_tools, "B")
-	_map_button(map_tools, "Area", _nav.toggle_region)
-	_map_button(map_tools, "Expand", _expand_map)
-	_map_button(map_tools, "+", func() -> void: _nav.zoom_at(0.8, _nav.size * 0.5))
-	_map_button(map_tools, "−", func() -> void: _nav.zoom_at(1.25, _nav.size * 0.5))
+	var region := _map_button(map_tools, "Airport", _nav.toggle_region)
+	_nav.region_changed.connect(func(regional: bool) -> void: region.text = "Airport" if regional else "World")
+	_map_button(map_tools, "Expand", _expand_map).tooltip_text = "Expand map"
+	var map_zoom := HBoxContainer.new()
+	_map_content.add_child(map_zoom)
+	var zoom_in := _map_button(map_zoom, "+", func() -> void: _nav.zoom_at(1.0 / 1.4, _nav.size * 0.5))
+	var zoom_out := _map_button(map_zoom, "−", func() -> void: _nav.zoom_at(1.4, _nav.size * 0.5))
+	zoom_in.tooltip_text = "Zoom map in"
+	zoom_out.tooltip_text = "Zoom map out"
+	for control: Control in map_zoom.get_children():
+		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_nav.mission_point_selected.connect(func(point: Vector2) -> void:
 		mission_panel.set_map_point(_map_pick == "A", point))
 	mission_panel.locations_changed.connect(_nav.show_mission_points)
@@ -234,7 +244,9 @@ func update_recorded_view(frame: Dictionary, verified_terrain: bool) -> void:
 		return
 	var observation: Variant = frame.get("observation", {})
 	var recorded: Dictionary = observation if observation is Dictionary else {}
-	_nav.show_observation(recorded if verified_terrain else {})
+	_map_run = null
+	_nav.set_chart_available(verified_terrain)
+	_nav.show_observation(recorded if verified_terrain else {}, false)
 	_read_telemetry(recorded)
 	_instrument.present(recorded)
 	_live_state.text = "Flight replay"
@@ -265,9 +277,13 @@ func update_view(view: Dictionary, fresh: bool) -> void:
 		label_text += "\nWaiting for current telemetry"
 	_mission_label.text = label_text
 	var obs: Dictionary = view.get("observation", {}) if fresh and not unselected else {}
+	_nav.set_chart_available(true)
+	if view.get("run_id") != _map_run:
+		_map_run = view.get("run_id")
+		_nav.clear_track()
 	_nav.show_observation(obs if view.get("active", false) else {})
 	_read_telemetry(obs)
-	_instrument.present(obs)
+	_instrument.present(obs, view if fresh else {})
 	var life := "Live view" if view.get("active", false) else "Aircraft inspection"
 	if unselected:
 		life = str(environment.get("label", "Vaderland Playgrounds"))
@@ -290,7 +306,7 @@ func _read_telemetry(obs: Dictionary) -> void:
 	var pitch: Variant = null
 	var roll: Variant = null
 	var native_attitude: Variant = obs.get("attitude_deg")
-	var attitude_xyz: Variant = obs.get("attitude_xyz_deg")
+	var attitude_xyz: Variant = obs.get("roll_pitch_heading_deg", obs.get("attitude_xyz_deg"))
 	if native_attitude is Dictionary:
 		pitch = native_attitude.get("pitch")
 		roll = native_attitude.get("roll")
@@ -388,7 +404,7 @@ func _expand_map() -> void:
 	_map_content.reparent(_map_popup_content)
 	_map_content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_nav.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_map_popup.popup_centered_clamped(Vector2i(760, 560), 0.9)
+	_map_popup.popup_centered_clamped(Vector2i(900, 700), 0.9)
 
 
 func _set_map_pick(marker: String) -> void:

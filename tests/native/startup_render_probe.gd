@@ -61,6 +61,12 @@ func draw_frames(count: int) -> void:
 		await process_frame
 
 
+func cancel_is_available(game: FixtureGame) -> bool:
+	var button := game.startup_screen._close
+	return button.is_visible_in_tree() and not button.disabled and button.text == "Cancel loading" \
+		and root.get_visible_rect().encloses(button.get_global_rect())
+
+
 func run() -> void:
 	if DisplayServer.get_name() == "headless":
 		printerr("The startup probe needs a rendering display.")
@@ -72,6 +78,7 @@ func run() -> void:
 	check(game.startup_load_active() and not game.bridge.started, "Loading cover exists before simulator startup")
 	await draw_frames(4)
 	check(game.bridge.started, "Simulator startup follows initial display frames")
+	check(cancel_is_available(game), "Cancel loading is visible and reachable during simulator startup")
 	check(game.startup_load_active(), "An engine frame alone cannot uncover the game")
 	check(game.startup_screen.get_node("LoadingBackdrop/VTXLoadingArtwork").texture != null, "The supplied VTX artwork is loaded")
 	var initial_image := root.get_texture().get_image()
@@ -82,8 +89,10 @@ func run() -> void:
 
 	game.bridge.ready_to_fly.emit({"id": "startup_fixture"})
 	check(game.world_builds == 0 and game.startup_load_active(), "World construction defers behind the loading screen")
+	check(cancel_is_available(game), "Cancel remains available when world building begins")
 	await draw_frames(4)
 	check(game.world_builds == 1 and game.startup_load_active(), "Construction alone does not reveal the cockpit")
+	check(cancel_is_available(game), "Cancel remains available while waiting for verified flight data")
 	game.bridge.view_received.emit({"mode": "inspection", "vehicle_family": "unselected", "active": false,
 		"inspection_selection_known": false, "recovery_blocked": true})
 	await draw_frames(12)
@@ -97,6 +106,7 @@ func run() -> void:
 		"inspection_selection_known": false, "recovery_blocked": true})
 	await draw_frames(4)
 	check(game.startup_load_active() and not game.flight_render_viewport().disable_3d, "The actual 3D scene renders unseen during warmup")
+	check(cancel_is_available(game), "Cancel remains available while the renderer warms up")
 	game.bridge.fresh = false
 	await draw_frames(12)
 	check(game.startup_load_active(), "Freshness lost mid-warmup prevents reveal")
@@ -124,10 +134,36 @@ func run() -> void:
 	await draw_frames(10)
 	check(failure.startup_load_active() and failure.startup_screen._phase.text == "Fixture simulator failed",
 		"A startup failure stays on the cover and displays the actual error")
-	check(failure.startup_screen._close.visible and not failure.startup_screen._progress.visible,
+	check(failure.startup_screen._close.visible and failure.startup_screen._close.text == "Close VTX" and not failure.startup_screen._progress.visible,
 		"The failure screen replaces loading activity with a close action")
 	check(failure.startup_receipt.is_empty(), "A failed startup never records a reveal")
-	print(JSON.stringify({"checks": checks, "failures": failures, "startup_graphics": receipt}))
 	failure.queue_free()
-	await process_frame
-	quit(0 if failures.is_empty() else 1)
+	await draw_frames(1)
+
+	var cancelled := FixtureGame.new()
+	root.add_child(cancelled)
+	await draw_frames(3)
+	var session := OS.get_temp_dir().path_join("VTX-loading-cancel-%s" % OS.get_process_id())
+	check(DirAccess.make_dir_absolute(session) == OK, "An isolated bridge session is available for shutdown")
+	cancelled.bridge.session_path = session
+	var position := cancelled.startup_screen._close.get_global_rect().get_center()
+	var stop_marker := session.path_join("stop-server.flag")
+	var pressed_msec := Time.get_ticks_msec()
+	for pressed: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.position = position
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = pressed
+		root.push_input(click, true)
+	var dispatch_msec := Time.get_ticks_msec() - pressed_msec
+	check(cancelled.closing and cancelled.bridge._closing, "Clicking Cancel enters Main and bridge shutdown")
+	check(FileAccess.file_exists(stop_marker), "The normal bridge shutdown wrote the simulator stop marker")
+	check(cancelled.startup_receipt.is_empty() and cancelled.world_builds == 0, "Cancellation did not reveal or build the flight scene")
+	check(dispatch_msec < 15000, "The responsive loading fixture handled the click within fifteen seconds")
+	print(JSON.stringify({"checks": checks, "failures": failures, "startup_graphics": receipt, "cancel_dispatch_msec": dispatch_msec}))
+	cancelled.bridge.session_path = ""
+	DirAccess.remove_absolute(stop_marker)
+	DirAccess.remove_absolute(session)
+	if not failures.is_empty():
+		quit(1)
+	# A successful run exits via Main.request_close on the next frame.

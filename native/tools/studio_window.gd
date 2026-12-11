@@ -119,6 +119,8 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 		_button(_settings, "Controls", _open_option.bind("controls")).name = "OpenNativeControls"
 	if (_workspace_controls.get("graphics", Callable()) as Callable).is_valid():
 		_button(_settings, "Advanced graphics", _open_option.bind("graphics")).name = "OpenAdvancedGraphics"
+	if (_workspace_controls.get("exit", Callable()) as Callable).is_valid():
+		_button(_settings, "Exit VTX", _open_option.bind("exit")).name = "ExitVTX"
 	_developer_toggle = CheckButton.new()
 	_developer_toggle.text = "Developer mode"
 	_developer_toggle.toggled.connect(set_developer_mode)
@@ -163,7 +165,7 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_tool_body.add_child(_notice)
 	_preview = RichTextLabel.new()
 	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_preview.selection_enabled = true
+	_preview.selection_enabled = false
 	_preview.scroll_active = true
 	_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_tool_body.add_child(_preview)
