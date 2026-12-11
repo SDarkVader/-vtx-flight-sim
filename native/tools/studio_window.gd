@@ -80,7 +80,6 @@ var _layout_from := ""
 var _profile_picker: OptionButton
 var _layout_name: LineEdit
 var _layout_apply: Button
-var _layout_arrange: Button
 var _layout_set: Button
 var _layout_cancel: Button
 var _layout_export: Button
@@ -145,13 +144,16 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_header_panel.add_child(header)
 	var brand := Label.new()
 	brand.text = "VTX"
-	brand.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	var title_font := FontVariation.new()
+	title_font.base_font = InstrumentStyle.DISPLAY
+	title_font.variation_opentype = {"wght": 700}
+	brand.add_theme_font_override("font", title_font)
 	brand.add_theme_font_size_override("font_size", 23)
 	brand.add_theme_color_override("font_color", INSPECTION_ACCENT)
 	header.add_child(brand)
 	_heading = Label.new()
 	_heading.text = "Options"
-	_heading.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	_heading.add_theme_font_override("font", title_font)
 	_heading.add_theme_font_size_override("font_size", 23)
 	_heading.add_theme_color_override("font_color", INSPECTION_ACCENT)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -214,8 +216,12 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_picker.name = "VTXToolPicker"
 	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_picker.fit_to_longest_item = false
+	_picker.allow_reselect = true
 	for tool: String in TOOLS:
 		_picker.add_item(tool)
+	_picker.add_item("Choose a developer tool")
+	_picker.set_item_disabled(TOOLS.size(), true)
+	_picker.select(TOOLS.size())
 	_picker.item_selected.connect(_select)
 	_tool_selector.add_child(_picker)
 
@@ -281,13 +287,14 @@ func open_tool(application_name: String = "", page_name: String = "") -> void:
 		return
 	var index := TOOLS.find(application_name)
 	if index >= 0:
-		_select(index)
 		set_developer_mode(true)
 	elif not page_name.is_empty():
 		_select_page(page_name)
 	else:
 		_select_page(_current_page)
 	show()
+	if index >= 0:
+		_select(index)
 	_fit_overlay()
 
 
@@ -354,6 +361,7 @@ static func _inspection_theme() -> Theme:
 	var result := Theme.new()
 	var family := SystemFont.new()
 	family.font_names = PackedStringArray(["Inter", "Segoe UI", "sans-serif"])
+	family.font_weight = 600
 	result.default_font = family
 	result.default_font_size = 14
 	result.set_color("font_color", "Label", INSPECTION_TEXT)
@@ -425,10 +433,12 @@ func _build_layout_controls(body: Control) -> void:
 	_layout_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	controls.add_child(_layout_name)
 	_layout_apply = _button(controls, "Apply import", _apply_layout)
-	_layout_arrange = _button(controls, "Arrange", _arrange)
 	_layout_set = _button(controls, "Set", _set_layout)
+	_layout_set.add_theme_stylebox_override("normal", _inspection_surface(Color("#26331a"), InstrumentStyle.SELECTED, 7, 11, 6))
+	_layout_set.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
 	_layout_name.text_changed.connect(func(_value: String) -> void: _refresh_set_availability())
 	_layout_cancel = _button(controls, "Cancel", _cancel_layout)
+	_layout_cancel.add_theme_color_override("font_color", Color("#ffcc75"))
 	_layout_status = Label.new()
 	_layout_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_layout.add_child(_layout_status)
@@ -505,10 +515,14 @@ func _button(parent: Control, caption: String, action: Callable) -> Button:
 
 
 func _select(index: int) -> void:
+	if index < 0 or index >= TOOLS.size():
+		return
 	_picker.select(index)
 	_selected = index
 	_notice.text = ""
 	_show_entry()
+	if _layout_import.is_empty() and TOOLS[index] == "Console Studio":
+		_arrange()
 
 
 func _choose_import() -> void:
@@ -653,7 +667,6 @@ func _refresh_layout() -> void:
 	_layout_export.disabled = working
 	_layout_name.visible = working or not _layout_import.is_empty()
 	_layout_apply.visible = not working and not _layout_import.is_empty()
-	_layout_arrange.visible = not working and _layout_import.is_empty()
 	_layout_set.visible = working
 	_refresh_set_availability()
 	_layout_cancel.visible = working or not _layout_import.is_empty()
@@ -731,8 +744,10 @@ func _bench_finished(receipt: Dictionary, message: String) -> void:
 func _show_entry() -> void:
 	var selection: String = TOOLS[_selected]
 	var entry: Dictionary = _entries.get(selection, {})
+	var tool_chosen := _picker.selected >= 0 and _picker.selected < TOOLS.size()
 	var working := _developer_mode and _profile.is_arranging()
 	_heading.text = "Arrange cockpit layout" if working else "Options"
+	_heading.add_theme_color_override("font_color", InstrumentStyle.SELECTED if working else INSPECTION_ACCENT)
 	if _exit_button != null:
 		_exit_button.visible = not working
 	_settings.visible = not working
@@ -740,16 +755,16 @@ func _show_entry() -> void:
 	_page_host.visible = not working and _current_page in _pages
 	_tool_body.visible = _developer_mode and _current_page == "developer"
 	_tool_selector.visible = not working
-	_files.visible = not working
-	_preview.visible = not working
+	_files.visible = tool_chosen and not working
+	_preview.visible = tool_chosen and not working
 	_file_import.text = {"Console Studio": "Import JSON", "Engineering Inspection": "Import model or data", "Blendstra": "Import model"}.get(selection, "Import file")
 	_file_import.disabled = false
 	_copy.visible = selection != "Console Studio"
 	_copy.disabled = entry.is_empty()
 	_copy.text = "Export model" if entry.get("kind") == "GLB asset" else "Save copy"
 	_radio.visible = entry.get("kind") == "audio"
-	_bench.visible = selection == ENGINEERING_TOOL and not working
-	_layout.visible = selection == "Console Studio"
+	_bench.visible = tool_chosen and selection == ENGINEERING_TOOL and not working
+	_layout.visible = tool_chosen and selection == "Console Studio"
 	_run.disabled = _assembly.is_empty() or _running
 	_plot.hide()
 	_preview.clear()

@@ -151,14 +151,15 @@ func run() -> void:
 
 	await click(surface, dialog._developer_toggle)
 	var options_height: float = dialog.size.y
-	check(dialog._tool_body.visible and dialog._picker.item_count == dialog.TOOLS.size(),
-		"Developer mode reveals the five existing tools in Options")
+	check(dialog._tool_body.visible and dialog._picker.item_count == dialog.TOOLS.size() + 1
+		and dialog._picker.selected == dialog.TOOLS.size() and not workspace.is_arranging_cockpit,
+		"Developer tools offers the five tools while the cockpit stays locked until a tool is chosen")
 	check(not dialog._preview.selection_enabled, "Read-only developer previews do not select text")
-	dialog._layout_arrange.pressed.emit()
+	dialog._picker.get_popup().index_pressed.emit(dialog.TOOLS.find("Console Studio"))
 	await settle()
 	check(workspace.is_arranging_cockpit and dialog.size.y < options_height
 		and displays.grip.visible and flight_controls.grip.visible and flight_controls.shield.visible,
-		"Arrange leaves the game visible and equips both panels for shielded dragging")
+		"Selecting Console Studio opens the live editor and equips both panels for shielded dragging")
 	check(dialog._layout_name.text.is_empty() and dialog._layout_set.disabled,
 		"The authored layout requires a new name before Set is available")
 	await drag(surface, displays.grip, Vector2(85, 115))
@@ -174,7 +175,7 @@ func run() -> void:
 		and (flight_controls.position - flight_controls.home).is_equal_approx(default_controls_offset)
 		and profile.get_document().layers.is_empty(),
 		"Cancel restores both authored anchors without persisting the draft")
-	dialog._layout_arrange.pressed.emit()
+	dialog._picker.get_popup().index_pressed.emit(dialog.TOOLS.find("Console Studio"))
 	await settle()
 	await drag(surface, displays.grip, Vector2(130, 140))
 	await drag(surface, flight_controls.grip, Vector2(-140, -125))
@@ -225,7 +226,7 @@ func run() -> void:
 	dialog._save.hide()
 	check(Profile.decode_document(FileAccess.get_file_as_bytes(export_path)) == fixture,
 		"Export preserves source theme and unmapped fields")
-	dialog._layout_arrange.pressed.emit()
+	dialog._picker.get_popup().index_pressed.emit(dialog.TOOLS.find("Console Studio"))
 	await settle()
 	dialog.close_tool()
 	await settle()
@@ -270,7 +271,6 @@ func run() -> void:
 	await click(surface, deck_section)
 	check(deck_section.button_pressed == section_was_open, "A fully transparent aircraft deck cannot consume a mouse click")
 	dialog.open_tool("Console Studio")
-	dialog._layout_arrange.pressed.emit()
 	await settle()
 	check(flight_controls.grip.visible and flight_controls.outline.visible,
 		"Arrange exposes the fully transparent flight deck's placeholder and drag grip")

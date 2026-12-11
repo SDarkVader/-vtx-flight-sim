@@ -536,7 +536,7 @@ func create_hud() -> void:
 		graphics_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 		graphics_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 		graphics_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-		if not verify_only:
+		if not verify_only or not screenshot_path.is_empty():
 			graphics_panel.configure(flight_render_viewport(), camera)
 		graphics_panel.appearance_applied.connect(on_graphics_appearance_applied)
 		graphics_panel.quality_applied.connect(apply_scene_quality)
@@ -2729,6 +2729,7 @@ func write_receipt(passed: bool, detail: String) -> void:
 	var viewport_size := get_viewport().get_visible_rect().size
 	var eye := camera.global_position
 	var orientation := camera.global_basis.get_rotation_quaternion()
+	var rendered := flight_render_viewport()
 	var output := {
 		"passed": passed,
 		"detail": detail,
@@ -2740,7 +2741,8 @@ func write_receipt(passed: bool, detail: String) -> void:
 		"viewport": [int(viewport_size.x), int(viewport_size.y)],
 		"camera": {"view": CAMERA_NAMES[camera_mode], "coordinates": "godot-y-up", "eye_m": [eye.x, eye.y, eye.z],
 			"rotation_wxyz": [orientation.w, orientation.x, orientation.y, orientation.z], "vertical_fov_deg": camera.fov},
-		"graphics": {"preset": "Prototype High", "scale": 1.0, "frame_cap": Engine.max_fps},
+		"graphics": {"preset": scene_quality, "scale": rendered.scaling_3d_scale, "msaa": rendered.msaa_3d,
+			"anisotropy": rendered.anisotropic_filtering_level, "frame_cap": Engine.max_fps},
 		"scenario": bridge.scenario_key,
 		"world_id": world_data.get("id"),
 		"world_sha256": world_data.get("displayed_world_sha256"),
