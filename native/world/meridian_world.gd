@@ -1674,6 +1674,7 @@ func _build_city_lighting(layer: Node3D) -> void:
 func _street_light_material(shader: Shader) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = shader
+	material.set_shader_parameter("city_light_density", FACADE_TEXTURES.city_light_density)
 	material.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
 	material.set_shader_parameter("blue_hour", _visual_environment.is_blue_hour())
 	return material

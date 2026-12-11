@@ -8,3 +8,7 @@ vec4 vtx_city_light_at(vec2 east_north) {
 	float coverage = clamp(edge.x + 0.5, 0.0, 1.0) * clamp(edge.y + 0.5, 0.0, 1.0);
 	return texture(city_light_density, uv) * coverage;
 }
+
+float vtx_street_light_level(float density) {
+	return step(0.035, density) * (0.30 + 0.70 * smoothstep(0.05, 0.85, density));
+}
