@@ -1,6 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "res://world/vtx_palette.gdshaderinc"
+#include "res://world/vtx_aggregate.gdshaderinc"
+#include "res://world/vaderland_cloud_light.gdshaderinc"
+uniform vec3 sun_direction = vec3(-.873,.186,-.451);
+
 uniform sampler2D asphalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_normal : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D asphalt_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -59,30 +64,37 @@ void fragment() {
 		float grain = texture(asphalt, texture_uv).r;
 		float rough = texture(asphalt_roughness, texture_uv).r;
 		float weather = grain_at(survey * 0.055);
+		vec2 wear_uv = vec2(chain*.051,lateral*.35);
+		float broad = texture(asphalt_roughness,wear_uv).r;
+		float path = abs(abs(lateral)-road_width*.25)-.96;
+		float resolved = vtx_resolve(survey);
+		vec4 scan = vtx_aggregate(site.xz,1.,rough,broad,exp(-5.*path*path),.88,resolved);
 		float route = step(0.0, chain) * step(site.x, route_datum.y);
 		float road = route * (1.0 - smoothstep(road_width * 0.5 - 0.08, road_width * 0.5 + 0.02, abs(lateral)));
 		vec3 binder = mix(vec3(0.047, 0.054, 0.061), vec3(0.098, 0.105, 0.113), weather)
 			* (0.77 + 0.43 * grain);
 		vec3 shoulder = COLOR.rgb * (0.64 + 0.46 * grain);
 		vec2 bump = texture(asphalt_normal, texture_uv).rg * 2.0 - 1.0;
-		vec3 surface_normal = normalize(vec3(bump.x * 0.07, 1.0, -bump.y * 0.07));
+		float scale = vtx_micro_normal(survey,scan,resolved);
+		vec3 surface_normal = normalize(vec3(bump.x * scale, 1., -bump.y * scale));
 		NORMAL = normalize((VIEW_MATRIX * vec4(surface_normal, 0.0)).xyz);
 		float edge = route * line_coverage(abs(lateral) - (road_width * 0.5 - 0.65), 0.525);
 		// The native roadway already had 4.7 m dashes every 14 m.
-		float dash = abs(mod(chain + 4.65, 14.0) - 7.0);
-		float dash_pixel = clamp(fwidth(chain) * 0.5, 0.003, 2.3);
-		float centre = route * line_coverage(lateral, 0.125)
-			* (1.0 - smoothstep(2.35 - dash_pixel, 2.35 + dash_pixel, dash));
-		vec3 marked = mix(mix(shoulder, binder, road), vec3(0.76, 0.40, 0.13) * (0.82 + grain * 0.26), edge);
-		ALBEDO = mix(marked, vec3(0.73, 0.66, 0.49) * (0.78 + grain * 0.27), centre);
-		ROUGHNESS = mix(0.64 + rough * 0.12, 0.76, max(edge, centre));
+		float centre = route * line_coverage(lateral,.125) * vtx_dash(chain,14.,4.7);
+		float pigment = vtx_pigment(grain,rough,resolved);
+		binder *= (.78+.96*grain)*scan.w;
+		vec3 marked = mix(mix(shoulder, binder,road), VTX_AMBER * .81 * pigment,edge);
+		ALBEDO = mix(marked,vec3(.73,.66,.49)*pigment,centre);
+		ALBEDO *= 1.-.25*vtx_cloud_path(site,sun_direction)*(1.-night_amount);
+		ROUGHNESS = scan.x;
+		SPECULAR = mix(.45,.68,scan.y);
 		METALLIC = 0.02;
 		float lamps = (pool(chain, lateral, -1.0) + pool(chain, lateral, 1.0)) * road * night_amount;
 		float guide_station = clamp(round(chain / 19.0), 0.0, floor((route_datum.y-route_datum.x) / 19.0)) * 19.0;
 		float guide = exp(-abs(chain-guide_station)*0.80 - abs(abs(lateral)-(road_width*0.5-0.85))*2.8)
 			* road * night_amount;
-		vec3 guide_hue = lateral > 0.0 ? vec3(0.47, 0.31, 0.83) : vec3(0.95, 0.54, 0.19);
-		EMISSION = vec3(0.50, 0.27, 0.084) * lamps * 0.37 + guide_hue * guide * 0.10;
+		vec3 guide_hue = lateral > 0.0 ? VTX_LANE_VIOLET : VTX_AMBER;
+		EMISSION = VTX_WORK_LIGHT * lamps * .19 + guide_hue * guide * 0.10;
 	} else {
 		bool shaft = part < 0.5;
 		bool rail = part > 2.5;

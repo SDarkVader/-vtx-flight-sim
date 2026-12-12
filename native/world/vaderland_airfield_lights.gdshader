@@ -7,8 +7,13 @@ varying vec3 tint;
 void vertex() {
 	vec4 centre = MODELVIEW_MATRIX * vec4(0.0,0.0,0.0,1.0);
 	float diameter = INSTANCE_CUSTOM.x;
-	float scale = clamp(diameter * 1.6 + max(0.0,-centre.z) * 0.00063,0.18,2.8);
-	POSITION = PROJECTION_MATRIX * (centre + vec4(VERTEX.xy * scale,0.0,0.0));
+	// Road's point sprites have a visible minimum and a capped close halo.
+	// Apply the diameter in screen space, keeping the same spread at UHD.
+	float pixels = clamp(1.6 + diameter * 530.0 / max(1.0, -centre.z), 1.6, 19.0);
+	pixels *= max(1.0, VIEWPORT_SIZE.y / 1080.0);
+	vec4 clip = PROJECTION_MATRIX * centre;
+	clip.xy += VERTEX.xy * (2.0 * pixels / VIEWPORT_SIZE) * clip.w;
+	POSITION = clip;
 	tint = COLOR.rgb;
 }
 
@@ -17,7 +22,7 @@ void fragment() {
 	if (radius > 1.0) {
 		discard;
 	}
-	float lens = 0.24 * exp(-radius * radius * 4.5) + 0.91 * exp(-radius * radius * 24.0);
-	ALBEDO = tint * mix(0.62,2.7,night_amount);
-	ALPHA = lens;
+	float square_radius = radius * radius;
+	ALBEDO = tint * (1.15 + exp(-square_radius * 24.0)) * mix(1.0, 1.26, night_amount);
+	ALPHA = exp(-square_radius * 4.1);
 }

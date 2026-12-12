@@ -17,7 +17,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "117168863cd5dd8c0ab3f063ffed828ded43bd03bb744ac468acdf8c2cdc8457"
+const ROAD_RUNTIME_SHA256 := "51bd55907ca122211938b5821f4c0db2ac3a14f818d05bc34b62e0908db2c13b"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -38,6 +38,7 @@ var _snapshot_wait_started_msec := 0
 var _last_snapshot_msec := 0
 var _last_stream_snapshot_msec := 0
 var _snapshot_epoch := 0
+var _placement_epoch := -1
 var _last_snapshot_poll_msec := 0
 var _snapshot_recovering_from_stall := false
 var _next_connect_msec := 0
@@ -53,6 +54,12 @@ var _view_requested_msec := -1
 var _view_request_epoch := 0
 var _next_view_read_msec := 0
 var _command_request: HTTPRequest
+var _pilot_request: HTTPRequest
+var _pilot_run := ""
+var _pilot_started_msec := -1
+var _pilot_requested_msec := -1
+var _pilot_sampled_msec := -1
+var _pilot_assigned := false
 var _command_path := ""
 var _pending_controls: Dictionary = {}
 var _submitted_controls: Dictionary = {}
@@ -63,6 +70,7 @@ var _session_command: Dictionary = {}
 var _vehicles: VehicleTransport
 var _vehicle_operation: Callable
 var _vehicle_operation_path := ""
+var _vehicle_pilot_fence: Array = []
 var _stock_variant := ""
 var _stock_unselected := false
 var _r6_held: Dictionary = {}
@@ -116,6 +124,8 @@ func start() -> void:
 	_pid = OS.create_process(python, arguments, false)
 	if _pid == -1:
 		_fail("Windows could not start the bundled VTX simulator.")
+	elif scenario_key == "meridian" and not diagnostic_preview:
+		add_child(preload("res://runtime/ovb_operator.gd").new())
 
 
 func select_scenario(key: String) -> void:
@@ -147,12 +157,42 @@ func vehicle_family() -> String:
 	return "harpy" if inspection_only() else ("r6" if _stock_variant == "r6" else "phantom")
 
 
-func select_vehicle(family: String, boat_id := "", profile := "", weather := "calm", preview := {}) -> bool:
+func can_place_vehicle(family: String) -> bool:
+	return has_fresh_snapshot() and _parked_selection_matches(family)
+
+
+func placement_in_progress(family: String) -> bool:
+	# A rebuild pauses streaming and may take longer than the control window.
+	# Accept only its matching inspection result, never an intervening session.
+	return _placement_epoch == _snapshot_epoch and _ready and not _closing and not _failed \
+		and _parked_selection_matches(family)
+
+
+func _parked_selection_matches(family: String) -> bool:
+	if not supports_vehicle_selection() or vehicle_family() != family or last_view.get("vehicle_family") != family \
+			or last_view.get("mode") != "inspection" or last_view.get("active") != false \
+			or last_view.get("paused") != false or not last_view.has("run_id") or last_view.run_id != null \
+			or requires_recovery or startup_status == "busy":
+		return false
+	if family in ["harpie", "ricochet"]:
+		return _vehicles != null and _vehicles.can_place(family)
+	return family in ["phantom", "r6"] and last_view.get("inspection_selection_known") == true
+
+
+func _dispatch_placement(family: String, options: Dictionary) -> void:
+	if not can_place_vehicle(family):
+		_on_vehicle_finished("vehicle/place", "The vehicle changed before placement.")
+		return
+	_placement_epoch = _snapshot_epoch
+	_vehicles.place(family, options, placement_in_progress.bind(family))
+
+
+func select_vehicle(family: String, boat_id := "", profile := "", weather := "calm", preview := {}, placement_only := false) -> bool:
 	if not supports_vehicle_selection() or _vehicles == null or not _session_available():
 		return false
 	if family not in ["phantom", "r6", "ricochet", "harpie"]:
 		return false
-	if family == "ricochet" and (boat_id not in VehicleTransport.BOATS or profile not in VehicleTransport.PROFILES):
+	if not placement_only and family == "ricochet" and (boat_id not in VehicleTransport.BOATS or profile not in VehicleTransport.PROFILES):
 		return false
 	if family == "harpie" and weather not in VehicleTransport.WEATHER:
 		return false
@@ -160,8 +200,18 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 		"environment": scenario.environment, "start_configuration": preview.get("start_configuration", scenario.start_configuration)}
 	if preview.has("start"):
 		options.departure = preview.start
-	if family == "phantom" and preview.has("heading_deg"):
+	if preview.has("heading_deg"):
 		options.departure_heading_deg = preview.heading_deg
+	if placement_only:
+		# A map edit must never become a switch, a save or a launch.
+		if not can_place_vehicle(family) or not options.has("departure") or not options.has("departure_heading_deg"):
+			return false
+		if family in ["harpie", "ricochet"]:
+			options = {"departure": options.departure, "departure_heading_deg": options.departure_heading_deg}
+			if family == "harpie":
+				options.weather = weather
+		_queue_vehicle(_dispatch_placement.bind(family, options), "vehicle/place")
+		return true
 	if last_view.get("active") and vehicle_family() in ["phantom", "r6"]:
 		if not last_view.get("run_id") is String:
 			return false
@@ -177,9 +227,10 @@ func start_flight(route: Dictionary = {}, configuration := "") -> bool:
 		return false
 	if vehicle_family() in ["harpie", "ricochet"]:
 		var weather: String = route.get("weather", last_view.get("harpie", {}).get("weather", "calm"))
-		if weather not in VehicleTransport.WEATHER:
+		var authority: String = route.get("authority", "manual")
+		if weather not in VehicleTransport.WEATHER or authority not in ["manual", "colin"]:
 			return false
-		_queue_vehicle(_vehicles.start.bind(weather), "/api/mission")
+		_queue_vehicle(_vehicles.start.bind(weather, authority), "/api/mission")
 		return true
 	var departure: Array = route.get("start", scenario.get("departure", _world.get("default_departure", [])))
 	var destination: Array = route.get("destination", scenario.get("destination", _world.get("default_destination", [])))
@@ -202,7 +253,11 @@ func start_flight(route: Dictionary = {}, configuration := "") -> bool:
 	for field: String in ["authority", "time_scale", "ignore_scenery_collisions", "landing_precision_m"]:
 		if route.has(field):
 			body[field] = route[field]
+	if body.authority not in ["manual", "colin"]:
+		return false
 	if family == "r6":
+		if route.has("heading_deg"):
+			body.departure_heading_deg = float(route.heading_deg)
 		for field: String in ["stability_assist", "reference_rpm", "gear_variant", "fuel_kg", "engine_power_limit_kw",
 				"atmosphere_model", "wind_world_mps"]:
 			if route.has(field):
@@ -267,9 +322,9 @@ func pause(paused: bool) -> bool:
 	if vehicle_family() == "ricochet":
 		return false
 	if vehicle_family() == "harpie":
-		_queue_vehicle(_vehicles.pause.bind(paused), "/api/operator")
+		_queue_vehicle(_vehicles.pause.bind(paused, last_view.run_id, last_view.authority), "/api/operator")
 		return true
-	_queue_session_command("/api/operator", {"paused": paused})
+	_queue_session_command("/api/operator", {"paused": paused, "run_id": last_view.run_id})
 	return true
 
 
@@ -334,17 +389,21 @@ func restore_saved_flight(record: Dictionary) -> bool:
 	return true
 
 
-func can_take_paused_control() -> bool:
-	return _session_available() and vehicle_family() in ["phantom", "r6"] \
-		and last_view.get("mode") == "live" and last_view.get("active") == true \
-		and last_view.get("paused") == true and last_view.get("authority") != "manual" \
-		and last_view.get("run_id") is String
-
-
-func take_paused_control() -> bool:
-	if not can_take_paused_control():
+func can_change_pilot() -> bool:
+	if not can_manage_run() or not last_view.get("run_id") is String or last_view.run_id.is_empty():
 		return false
-	_queue_session_command("/api/operator", {"authority": "manual"})
+	if vehicle_family() in ["harpie", "ricochet"]:
+		return _vehicles.can_change_pilot(last_view.run_id, last_view.authority)
+	return vehicle_family() in ["phantom", "r6"]
+
+
+func change_pilot(authority: String) -> bool:
+	if not can_change_pilot() or authority not in ["manual", "colin"] or authority == last_view.authority:
+		return false
+	if vehicle_family() in ["harpie", "ricochet"]:
+		_queue_vehicle(_vehicles.change_pilot.bind(last_view.run_id, authority), "/api/operator")
+		return true
+	_queue_session_command("/api/operator", {"run_id": last_view.run_id, "authority": authority, "paused": true})
 	return true
 
 
@@ -389,10 +448,9 @@ static func _hex_identity(value: Variant, length: int) -> bool:
 
 func can_manage_run() -> bool:
 	var authority: Variant = last_view.get("authority")
-	var manual_or_stock: bool = authority == "manual" or (authority == "colin" and vehicle_family() in ["phantom", "r6"])
 	return _session_available() and last_view.get("active", false) \
 		and (last_view.get("run_id") is String or vehicle_family() == "ricochet") \
-		and manual_or_stock and last_view.get("mode") == "live"
+		and authority in ["manual", "colin"] and last_view.get("mode") == "live"
 
 
 func _session_available(allow_recovery := false) -> bool:
@@ -404,6 +462,7 @@ func _session_available(allow_recovery := false) -> bool:
 func _queue_vehicle(operation: Callable, path: String) -> void:
 	_vehicle_operation = operation
 	_vehicle_operation_path = path
+	_vehicle_pilot_fence = _session_fence(last_view) if path in ["/api/operator", "/api/stop"] else []
 	_pending_controls.clear()
 
 
@@ -419,7 +478,7 @@ func _queue_session_command(path: String, body: Dictionary) -> void:
 
 func _session_fence(view: Dictionary) -> Array:
 	return [view.get("run_id"), view.get("authority"), view.get("pilot_epoch"), view.get("mode"),
-		view.get("active", false), view.get("paused", false)]
+		view.get("active", false), view.get("paused", false), view.get("authority_revision")]
 
 
 func _finish_session_command(error := "") -> void:
@@ -485,7 +544,8 @@ func _process_session_command(now: int) -> void:
 		match _session_command.path:
 			"/api/mission":
 				if active and run_id == _session_command.new_run_id:
-					_finish_session_command()
+					var matched: bool = last_view.get("authority") == _session_command.body.authority
+					_finish_session_command("" if matched else "The active pilot differs from the one requested.")
 					return
 			"/api/operator":
 				if active and run_id == _session_command.fence[0] \
@@ -512,6 +572,8 @@ func _process_session_command(now: int) -> void:
 func quit() -> void:
 	_closing = true
 	_close_view_stream()
+	if _pilot_request != null:
+		_pilot_request.cancel_request()
 	if _vehicles != null:
 		_vehicles.close()
 	_pending_controls.clear()
@@ -541,11 +603,12 @@ func _process(_delta: float) -> void:
 			_readiness_check()
 		return
 	if _vehicles != null:
+		_poll_pilot(now)
 		if _vehicle_operation.is_valid():
 			if not _vehicles.busy and _command_path.is_empty():
 				var operation := _vehicle_operation
 				_vehicle_operation = Callable()
-				if has_fresh_snapshot():
+				if has_fresh_snapshot() and (_vehicle_pilot_fence.is_empty() or _session_fence(last_view) == _vehicle_pilot_fence):
 					_snapshot_epoch += 1
 					_close_view_stream()
 					operation.call()
@@ -596,6 +659,58 @@ func _process(_delta: float) -> void:
 			if not _send("/api/action", patch):
 				_fail("The cockpit could not send a simulator command.")
 		_pending_controls.clear()
+
+
+func pilot_assignment() -> String:
+	if not last_view.get("active", false) or last_view.get("authority") != "colin":
+		return ""
+	# The regular airframe snapshot already carries the current pilot owner.
+	if last_view.has("pilot_owner"):
+		if last_view.pilot_owner == "r6-deterministic-hold":
+			var fallback: Variant = last_view.get("fallback")
+			return "Fallback hold" if fallback is Dictionary and fallback.get("state") == "active" else "Hold unavailable"
+		return "Pilot assigned" if last_view.pilot_owner else "Awaiting pilot"
+	if _pilot_run != last_view.get("run_id") or (_pilot_sampled_msec == -1 \
+			and Time.get_ticks_msec() - _pilot_started_msec <= CONTROL_FRESHNESS_MSEC):
+		return "Checking pilot"
+	if Time.get_ticks_msec() - _pilot_sampled_msec > CONTROL_FRESHNESS_MSEC:
+		return "Pilot status delayed"
+	return "Pilot assigned" if _pilot_assigned else "Awaiting pilot"
+
+
+func _poll_pilot(now: int) -> void:
+	# A slow status read must never hold up manual controls or takeover.
+	var run := ""
+	if last_view.get("active") == true and last_view.get("authority") == "colin" \
+			and not last_view.has("pilot_owner") and last_view.get("run_id") is String:
+		run = last_view.run_id
+	if _pilot_run != run:
+		_pilot_run = run
+		_pilot_started_msec = now
+		_pilot_sampled_msec = -1
+		_pilot_requested_msec = -1
+		if _pilot_request != null:
+			_pilot_request.cancel_request()
+	if run.is_empty() or not has_fresh_snapshot() or (_pilot_requested_msec >= 0 and now - _pilot_requested_msec < 500):
+		return
+	if _pilot_request == null:
+		_pilot_request = _new_request()
+		_pilot_request.timeout = 1.5
+		_pilot_request.request_completed.connect(_on_pilot_status)
+	if _pilot_request.get_http_client_status() == HTTPClient.STATUS_DISCONNECTED:
+		_pilot_requested_msec = now
+		_pilot_request.request(_url("/api/pilot/status"), _headers(), HTTPClient.METHOD_GET)
+
+
+func _on_pilot_status(result: int, code: int, _headers_received: PackedStringArray, body: PackedByteArray) -> void:
+	if _closing or _failed or result != HTTPRequest.RESULT_SUCCESS or code != 200 or _pilot_run.is_empty():
+		return
+	var info: Variant = JSON.parse_string(body.get_string_from_utf8())
+	if info is Dictionary and info.get("run_id") == _pilot_run and _pilot_run == last_view.get("run_id") \
+			and info.get("vehicle_family") == vehicle_family() and info.get("active") == true \
+			and info.get("authority") == "colin" and last_view.get("authority") == "colin" and info.has("pilot_owner"):
+		_pilot_sampled_msec = _pilot_requested_msec
+		_pilot_assigned = info.pilot_owner is String and not info.pilot_owner.is_empty()
 
 
 func _readiness_check() -> void:
@@ -724,12 +839,14 @@ func _on_stock_selected(family: String, view: Dictionary) -> void:
 func _on_vehicle_snapshot(view: Dictionary) -> void:
 	if _closing or _failed:
 		return
+	_snapshot_epoch += 1
 	_last_snapshot_msec = Time.get_ticks_msec()
 	last_view = view.duplicate()
 	view_received.emit(last_view)
 
 
 func _on_vehicle_finished(path: String, error: String) -> void:
+	_placement_epoch = -1
 	_snapshot_wait_started_msec = Time.get_ticks_msec()
 	_last_snapshot_poll_msec = _snapshot_wait_started_msec
 	_next_connect_msec = _snapshot_wait_started_msec
@@ -797,8 +914,15 @@ func _accept_stock_snapshot(value: Dictionary, sampled_msec: int, from_stream: b
 		_r6_last_command_msec = 0
 	value.vehicle_family = vehicle_family()
 	if expected == "r6":
-		if _r6_held.is_empty():
+		if _r6_held.is_empty() or value.get("authority") != "manual":
 			_r6_held = truth.get("command", {}).duplicate(true)
+		# Resume the accepted targets on a manual handover. Otherwise the
+		# R6's five-second lease can expire before the first stick movement.
+		if value.get("run_id") == last_view.get("run_id") and value.get("active") == true \
+				and value.get("authority") == "manual" and value.get("paused") == false \
+				and (last_view.get("paused") == true or last_view.get("authority") == "colin") \
+				and _r6_held.has_all(["engine", "collective_deg", "tilt_deg"]):
+			_r6_last_command_msec = maxi(1, sampled_msec - 250)
 		value.held = _r6_held.duplicate(true)
 	last_view = value
 	if not _ready:

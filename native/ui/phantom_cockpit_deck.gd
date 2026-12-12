@@ -15,6 +15,8 @@ const AXES := [
 	["Boost both", "booster_throttle", 0, 1, 0.01, -1, "Spool L/R"], ["Wheel drive all", "wheel_drive", -1, 1, 0.01, -1, "Wheel RPM"],
 ]
 const SWITCHES := {"Brakes":"brake", "Pods":"pod_tilt_deg", "Legs":"leg_extension_m", "Wings":"wing", "Canards":"canard_fold", "Air brake":"airbrake"}
+const NARROW_AXES := {"Left aileron trim":"Trim L", "Right aileron trim":"Trim R",
+	"Wheel drive all":"Drive", "Boost both":"Boost", "Yaw / steer":"Yaw"}
 const OPEN_WINGS := ["hatch_opening", "sliding_out", "pinning", "locked"]
 const FEEDBACK := ["Front RPM L/R", "Rear RPM L/R", "Boost spool L/R", "Rudder", "Ailerons L/R", "Stick P/R/Y"]
 const PREFS := "user://phantom_cockpit_hud.cfg"
@@ -38,9 +40,24 @@ class DeckECUHost extends VBoxContainer:
 
 class SwitchIndicator extends Control:
 	var selected := false
+	var slot := StyleBoxFlat.new()
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(27, 13)
+		slot.bg_color = Color("#0a1823")
+		slot.set_border_width_all(1)
+		slot.set_corner_radius_all(3)
 
 	func _draw() -> void:
-		draw_rect(Rect2(0, 4, 14, 3), Color("#8df0af") if selected else Color("#6c8295"))
+		slot.border_color = Color("#a3c6de") if selected else Color("#587186")
+		draw_style_box(slot, Rect2(Vector2.ZERO, size))
+		var x := 14 if selected else 3
+		var top := Color("#e3f1fb") if selected else Color("#ccd8e1")
+		var bottom := Color("#90afc4") if selected else Color("#6c8295")
+		draw_rect(Rect2(x + 1, 3, 10, 9), Color("#00000088"))
+		for y: int in 9:
+			var inset := 1 if y == 0 or y == 8 else 0
+			draw_rect(Rect2(x + inset, 2 + y, 10 - inset * 2, 1), top.lerp(bottom, y / 8.0))
 
 var ecu_host := DeckECUHost.new()
 var _switch_faces := {}
@@ -73,6 +90,7 @@ var _section: Button
 var _scroll := ScrollContainer.new()
 var _live_bounds: Control
 var _surface := StyleBoxFlat.new()
+var _switch_surface := StyleBoxFlat.new()
 var _view: Dictionary = {}
 var _fresh := false
 var _replay := false
@@ -85,37 +103,57 @@ func _ready() -> void:
 	_mono_bold.font_names = _mono.font_names
 	_mono_bold.font_weight = 700
 	_heading.base_font = theme.default_font
-	_heading.variation_opentype = {"wght": 600}
-	_surface = InstrumentStyle.rule(Color("#09121b"))
+	_heading.variation_opentype = {"weight": 700}
+	_surface = InstrumentStyle.rule(Color("#09121b"), BORDER)
+	_surface.set_content_margin_all(5)
+	_surface.set_border_width_all(1)
+	_surface.set_corner_radius_all(5)
+	_switch_surface = InstrumentStyle.rule(Color("#162938"), Color("#405464"))
+	_switch_surface.set_border_width_all(1)
+	_switch_surface.set_corner_radius_all(3)
 	add_theme_stylebox_override("panel", _surface)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_scroll)
 	var body := VBoxContainer.new()
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_theme_constant_override("separation", 4)
+	body.add_theme_constant_override("separation", 2)
 	_scroll.add_child(body)
 	var top := HBoxContainer.new()
 	top.custom_minimum_size.y = 26
-	top.add_theme_constant_override("separation", 8)
+	top.add_theme_constant_override("separation", 12)
 	body.add_child(top)
-	_status = _label(top, "Waiting for telemetry", 14)
+	_status = _label(top, "Waiting for telemetry", 13)
+	_status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_status.add_theme_font_override("font", _heading)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_status.clip_text = true
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var opacity_row := HBoxContainer.new()
 	opacity_row.add_theme_constant_override("separation", 4)
 	top.add_child(opacity_row)
-	_label(opacity_row, "HUD opacity", 11)
+	_label(opacity_row, "HUD opacity", 11).vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_opacity = _slider(opacity_row, 30, 100, 1, "HUD opacity")
 	_opacity.custom_minimum_size.x = 54
 	_opacity.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_opacity_value = _label(opacity_row, "", 11)
+	_opacity_value = _numeric(opacity_row, "", 11)
+	_opacity_value.add_theme_color_override("font_color", MUTED)
 	_opacity_value.custom_minimum_size.x = 28
+	_opacity_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_take = _button(top, "Enable inputs")
 	_take.tooltip_text = "Enable or lock this panel's flight inputs"
 	_take.add_theme_font_override("font", _heading)
+	_take.add_theme_font_size_override("font_size", 11)
+	_take.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var key := InstrumentStyle.rule(Color("#243847"), Color("#526879"))
+	key.set_content_margin_all(3)
+	key.content_margin_left = 7
+	key.content_margin_right = 7
+	key.set_border_width_all(1)
+	key.set_corner_radius_all(3)
+	_take.add_theme_stylebox_override("normal", key)
+	_take.add_theme_stylebox_override("disabled", key)
 	_take.pressed.connect(_toggle_control)
 	_alerts = _label(body, "")
+	_alerts.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_alerts.add_theme_color_override("font_color", AMBER)
 	_alerts.hide()
 	var prefs := ConfigFile.new()
@@ -137,31 +175,34 @@ func _ready() -> void:
 	_switch_deck.add_child(_switch_grid)
 	for caption: String in SWITCHES:
 		_build_switch(caption)
-	_section = _button(body, "− Flight inputs and systems")
+	_section = _button(body, "▼ Flight inputs and systems")
 	_section.flat = true
 	_section.add_theme_font_override("font", _heading)
 	_section.add_theme_stylebox_override("normal", _top_rule())
 	_section.add_theme_stylebox_override("pressed", _top_rule())
 	_section.add_theme_color_override("font_color", Color("#d4ebfc"))
-	_section.add_theme_font_size_override("font_size", 12)
+	_section.add_theme_color_override("font_pressed_color", Color("#d4ebfc"))
+	_section.add_theme_font_size_override("font_size", 13)
 	_section.toggle_mode = true
 	_section.button_pressed = true
 	_section.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_section.toggled.connect(func(open: bool) -> void:
-		_section.text = ("− " if open else "+ ") + "Flight inputs and systems"
+		_section.text = ("▼ " if open else "▶ ") + "Flight inputs and systems"
 		_detail.visible = open
 		input_section_changed.emit()
 		_fit.call_deferred())
 	body.add_child(_detail)
-	_detail.add_theme_constant_override("separation", 5)
+	_detail.add_theme_constant_override("separation", 2)
 	_system_grid.columns = 6
 	_system_grid.add_theme_constant_override("h_separation", 5)
 	_system_grid.add_theme_constant_override("v_separation", 2)
 	_detail.add_child(_system_grid)
 	for caption: String in FEEDBACK:
 		var cell := _framed_cell(_system_grid, _top_rule())
-		_label(cell, caption, 11)
-		_measurements[caption] = _numeric(cell, "—", 12)
+		_label(cell, caption, 10).clip_text = true
+		var reading := _numeric(cell, "—", 12)
+		reading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_measurements[caption] = reading
 	_axis_grid.columns = 4
 	_axis_grid.add_theme_constant_override("h_separation", 10)
 	_axis_grid.add_theme_constant_override("v_separation", 5)
@@ -185,8 +226,7 @@ func use_layout_font(selected: Theme) -> void:
 
 func _top_rule() -> StyleBoxFlat:
 	var edge := InstrumentStyle.rule(Color.TRANSPARENT, BORDER)
-	edge.content_margin_top = 3.0
-	edge.content_margin_bottom = 2.0
+	edge.set_content_margin_all(2.0)
 	return edge
 
 
@@ -200,20 +240,15 @@ func _framed_cell(parent: Control, style: StyleBoxFlat) -> VBoxContainer:
 
 func _build_switch(caption: String) -> void:
 	var button := _button(_switch_grid, "")
-	var resting := InstrumentStyle.rule(Color("#162938"), Color("#405464"))
-	resting.set_border_width_all(1)
-	var hover := resting.duplicate() as StyleBoxFlat
+	var hover := _switch_surface.duplicate() as StyleBoxFlat
 	hover.bg_color = Color("#284354")
 	hover.border_color = Color("#84acc4")
-	var selected := resting.duplicate() as StyleBoxFlat
-	selected.border_color = GREEN
-	button.add_theme_stylebox_override("normal", resting)
-	button.add_theme_stylebox_override("disabled", resting)
+	for mode: String in ["normal", "disabled", "pressed"]:
+		button.add_theme_stylebox_override(mode, _switch_surface)
 	button.add_theme_stylebox_override("hover", hover)
-	button.add_theme_stylebox_override("pressed", selected)
-	button.add_theme_stylebox_override("hover_pressed", selected)
+	button.add_theme_stylebox_override("hover_pressed", hover)
 	button.accessibility_name = caption
-	button.custom_minimum_size.y = 51
+	button.custom_minimum_size.y = 48
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.toggle_mode = true
 	var face := _cell(button)
@@ -225,17 +260,20 @@ func _build_switch(caption: String) -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 3)
 	face.add_child(header)
-	var title := _label(header, caption, 12)
+	var title := _label(header, caption, 11)
 	title.add_theme_font_override("font", _heading)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.clip_text = true
 	var indicator := SwitchIndicator.new()
-	indicator.custom_minimum_size = Vector2(14, 11)
 	indicator.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(indicator)
 	var state := _numeric(face, "—", 12, true)
 	state.clip_text = true
 	var action := _label(face, "", 10)
+	action.clip_text = true
+	# Labels sit over a full-card button. A custom Studio font may be taller.
+	face.minimum_size_changed.connect(func() -> void:
+		button.custom_minimum_size.y = maxf(46.0, face.get_combined_minimum_size().y + 6.0))
 	for child: Control in face.find_children("*", "Control", true, false):
 		child.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -249,32 +287,55 @@ func _build_switch(caption: String) -> void:
 
 
 func _build_axis(spec: Array) -> void:
-	var cell := _framed_cell(_axis_grid, _top_rule())
+	var outline := InstrumentStyle.rule(Color.TRANSPARENT, BORDER)
+	outline.set_border_width_all(1)
+	outline.set_corner_radius_all(4)
+	outline.content_margin_top = 3
+	outline.content_margin_bottom = 3
+	var cell := _framed_cell(_axis_grid, outline)
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 4)
 	cell.add_child(header)
-	var title := _label(header, spec[0], 11)
-	title.add_theme_font_override("font", _heading)
+	var title := _label(header, spec[0], 12)
+	title.tooltip_text = spec[0]
+	title.mouse_filter = Control.MOUSE_FILTER_PASS
+	title.add_theme_color_override("font_color", BRIGHT)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.clip_text = true
 	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var slider: HSlider
+	var output: Label
 	if spec[1] != "collective":
+		var value_box := Control.new()
+		value_box.custom_minimum_size = Vector2(28 if spec[5] >= 0 else 35, 16)
+		header.add_child(value_box)
+		output = _numeric(value_box, "—", 12, true)
+		output.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		output.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		output.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		output.mouse_filter = Control.MOUSE_FILTER_PASS
+		output.tooltip_text = "Enter degrees" if spec[5] >= 0 else "Enter a fraction (1 = 100%)"
 		var input := PrecisionAxis.new()
 		cell.add_child(input)
 		slider = new_slider(spec[2], spec[3], spec[4], spec[0])
 		input.configure(slider, spec[0], 1.0 if spec[5] >= 0 else 0.1, "°" if spec[5] >= 0 else "", true)
-		input.set_readout_host(header)
+		input.compact_bank(output, true)
+		if NARROW_AXES.has(spec[0]):
+			title.resized.connect(func() -> void:
+				var needed := title.get_theme_font("font").get_string_size(spec[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+				title.text = spec[0] if title.size.x >= needed else NARROW_AXES[spec[0]])
 		slider.value_changed.connect(_edit.bind(spec[1], spec[5]))
-	var actual := _label(cell, "—", 11)
-	actual.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var actual := _label(cell, "—", 10)
+	actual.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	actual.add_theme_font_override("font", InstrumentStyle.READOUT)
+	actual.mouse_filter = Control.MOUSE_FILTER_PASS
 	if spec[1] == "collective":
 		ecu_host.collective_card = cell
 		ecu_host.collective_readout = header
 		_collective_title = title
 		_collective_output = actual
 	else:
-		_axes.append({"spec":spec,"slider":slider,"actual":actual})
+		_axes.append({"spec":spec,"slider":slider,"actual":actual,"output":output})
 
 
 func _numeric(parent: Control, caption: String, font_size: int, bold := false) -> Label:
@@ -313,7 +374,7 @@ func _button(parent: Control, caption: String) -> Button:
 
 func _slider(parent: Control, lo: float, hi: float, step_size: float, caption: String) -> HSlider:
 	var slider := new_slider(lo, hi, step_size, caption)
-	InstrumentStyle.style_axis(slider)
+	InstrumentStyle.style_axis(slider, true)
 	parent.add_child(slider)
 	return slider
 
@@ -334,7 +395,7 @@ func _fit() -> void:
 	if not is_inside_tree() or _scroll.get_child_count() == 0:
 		return
 	var available := _live_bounds.size if is_instance_valid(_live_bounds) else get_viewport_rect().size
-	var width := minf(610.0, maxf(maxf(218, available.x * 0.60), available.x - 271.0))
+	var width := minf(578.0, maxf(maxf(218, available.x * 0.60), available.x - 271.0))
 	if _switch_grid.get_parent() == _switch_deck:
 		_switch_grid.columns = 6 if width >= 475 else 3
 	_axis_grid.columns = 4 if width >= 460 else 2
@@ -344,8 +405,9 @@ func _fit() -> void:
 
 
 func _apply_opacity(amount: float) -> void:
-	_opacity_value.text = "%.2f" % (amount / 100.0)
+	_opacity_value.text = "%d%%" % roundi(amount)
 	_surface.bg_color.a = amount / 100.0
+	_switch_surface.bg_color.a = amount / 100.0
 	opacity_changed.emit(amount / 100.0)
 
 
@@ -452,10 +514,11 @@ func _refresh() -> void:
 	var readings := [front, rear, boost, rudder, _pair(ailerons, "°"), " / ".join(stick) if applied.has("pitch") else "—"]
 	for i in range(FEEDBACK.size()):
 		_measurements[FEEDBACK[i]].text = readings[i]
-	_collective_title.text = "Collective enable" if _held.get("stability_mode") == "attitude_vs" else "Collective"
-	_collective_output.text = "FCC output  " + _format(fcc.get("collective_applied", ecu.get("collective_applied")), "")
+	var vs_hold: bool = _held.get("stability_mode") == "attitude_vs"
+	_collective_title.tooltip_text = "Collective enable" if vs_hold else "Collective"
+	_collective_output.text = ("V/S · FCC  " if vs_hold else "FCC output  ") + _format(fcc.get("collective_applied", ecu.get("collective_applied")), "")
 	var feedback := {"pitch":_format(attitude.get("pitch"), "°"), "roll":_format(attitude.get("roll"), "°"), "yaw":rudder,
-		"booster_throttle":boost, "wheel_drive":front + " · " + rear if front != "—" or rear != "—" else "—"}
+		"booster_throttle":_pair(spool, "%"), "wheel_drive":front + " · " + rear if front != "—" or rear != "—" else "—"}
 	var attitude_target: Variant = fcc.get("attitude_cmd_deg")
 	var targets := {"pitch": _format(_at(attitude_target, 1), "°"), "roll": _format(_at(attitude_target, 0), "°"), "yaw": yaw_target}
 	for row: Dictionary in _axes:
@@ -475,7 +538,11 @@ func _refresh() -> void:
 			row.slider.set_value_no_signal(value)
 		var precision := row.slider.get_parent() as PrecisionAxis
 		precision.sync()
-		precision.exact.visible = _number(value)
+		precision.set_target_available(_number(value))
+		if _number(value):
+			row.output.text = "%d°" % roundi(value) if s[5] >= 0 else _format(value, "%")
+		else:
+			row.output.text = "—"
 		var actual: String = _format(_at(ailerons, s[5]), "°") if s[5] >= 0 else feedback[field]
 		row.actual.text = ("Mixed · " if mixed else "") + s[6] + "  " + actual
 		var target: String = targets.get(field, "—")
@@ -488,7 +555,8 @@ func _refresh() -> void:
 	elif not _fresh: status = "Telemetry stale · controls locked"
 	elif not _view.get("active", false): status = "No active flight"
 	elif _view.get("paused", false): status = "Flight paused · controls locked"
-	elif _view.get("authority") != "manual": status = "Colin has control" if _view.get("authority") == "colin" else "External pilot has control"
+	elif _view.get("authority") == "colin": status = "Colin · Pilot assigned" if _view.get("pilot_owner") else "Colin · Awaiting pilot"
+	elif _view.get("authority") != "manual": status = "External pilot has control"
 	elif not _available: status = "Aircraft controls unavailable"
 	elif engaged and "COMMAND_LEASE_EXPIRED" in obs.get("warning_lamps", []): status = "Manual engaged · command lease expired"
 	elif engaged and not _busy.is_empty(): status = "Manual engaged · command pending"
@@ -599,6 +667,7 @@ static func _format(v: Variant, unit: String) -> String:
 		return "—"
 	match unit:
 		"": return "%.2f" % v
+		"%": return "%d%%" % roundi(v * 100.0)
 		"rpm": return str(roundi(absf(v) * 60.0 / TAU))
 		" m": return "%.2f m" % v
 	return "%.1f%s" % [v, unit]

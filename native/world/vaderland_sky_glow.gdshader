@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
+uniform float haze = 1.0;
 uniform float night_amount : hint_range(0.0, 1.0) = 0.65;
 varying vec3 world_ray;
 
@@ -21,10 +22,17 @@ void fragment() {
 	float distance_to_glow = max(0.0, -dot(origin, direction) / dot(direction, direction));
 	vec3 closest = origin + direction * distance_to_glow;
 	float horizon = smoothstep(-0.18, 0.04, ray.y) * exp(-max(0.0, ray.y - 0.02) * 3.8);
-	float glow = exp(-dot(closest, closest)) * smoothstep(0.0, 160.0, distance_to_glow) * horizon;
+	// Haze remains visible from inside the city. Sample a second parcel in
+	// front of the camera, so looking down different streets picks up their light.
 	vec3 source = CAMERA_POSITION_WORLD + ray * distance_to_glow;
 	vec4 district = vtx_city_light_at(vec2(source.x, -source.z));
-	// Keep the original sky-only lobe. Districts contribute gently within that envelope.
-	ALBEDO = vec3(0.075, 0.041, 0.019) + district.rgb * vec3(0.033, 0.042, 0.048);
-	ALPHA = glow * night_amount * mix(0.55, 1.0, district.a);
+	vec3 near_site = CAMERA_POSITION_WORLD + ray * 520.0;
+	vec4 local_light = vtx_city_light_at(vec2(near_site.x, -near_site.z));
+	float far_air = exp(-dot(closest, closest)) * smoothstep(0.0, 360.0, distance_to_glow);
+	float low_air = exp(-abs(near_site.y - 70.0) * 0.0046) * local_light.a;
+	vec3 sodium = vec3(0.093, 0.047, 0.025);
+	vec3 veil = sodium + vec3(0.035, 0.050, 0.076) * district.rgb;
+	ALBEDO = veil * far_air * mix(0.48, 1.0, district.a)
+		+ (vec3(0.033, 0.024, 0.039) + local_light.rgb * vec3(0.068, 0.054, 0.058)) * low_air;
+	ALPHA = horizon * night_amount * (0.55 + 0.45 * haze);
 }

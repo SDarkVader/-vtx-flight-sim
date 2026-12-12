@@ -1,5 +1,5 @@
 extends Control
-## Maps native flight panels to Vaderland Console Studio v2 visual layers.
+## Maps native flight panels to VTX Studio v2 visual layers.
 
 const StudioProfile = preload("res://tools/studio_profile.gd")
 const InstrumentStyle = preload("road_instrument_style.gd")
@@ -14,7 +14,7 @@ const CAPTIONS := {&"radio": "Cockpit radio", &"pfd": "Flight instruments", &"qu
 const MARGIN := 11.0
 const GAP := 6.0
 const GRIP_HEIGHT := 16.0
-const DEFAULT_SCALE := {&"pfd": 75.0, &"quick": 79.0}
+const DEFAULT_SCALE := {&"pfd": 72.0, &"quick": 74.0}
 
 class FloatingPanel extends Control:
 	var content: Control
@@ -159,6 +159,7 @@ func _layout() -> void:
 	var desired_height := 0.0
 	var canvas_scale := _canvas_scale()
 	var forward_display: FloatingPanel
+	var instrument: FloatingPanel
 	for id: StringName in LAYERS:
 		if not _panels.has(id):
 			continue
@@ -179,6 +180,9 @@ func _layout() -> void:
 		var explicit_size := Vector2(float(layer.get("w", 0.0)), float(layer.get("h", 0.0))) * canvas_scale
 		panel.natural = panel.content.get_combined_minimum_size().ceil().max(explicit_size.min(area.size))
 		panel.preferred_scale = float(layer.get("native_scale_percent", DEFAULT_SCALE.get(id, 100.0))) / 100.0
+		if id == &"pfd" and takes_bottom_anchor(layer):
+			instrument = panel
+			continue
 		if id == &"pfd" and takes_forward_anchor(layer):
 			forward_display = panel
 			continue
@@ -190,6 +194,14 @@ func _layout() -> void:
 		ordered.append(id)
 	if not area.has_area():
 		return
+	# The user's flight display is anchored to the view itself. Optional controls
+	# can use either side, but never displace or rescale the instrument.
+	var reserved := Rect2()
+	if instrument != null:
+		_size_panel(instrument, _contained_scale(instrument, area))
+		var home := Vector2(area.get_center().x - instrument.visual.x * 0.5, area.end.y - instrument.visual.y)
+		_place_panel(&"pfd", instrument, home, area)
+		reserved = Rect2(instrument.position, instrument.visual).grow(GAP)
 	ordered.sort_custom(_comes_before)
 	var available_width := maxf(1.0, area.size.x - GAP * maxi(0, ordered.size() - 1))
 	var scale_factor := minf(1.0, minf(available_width / maxf(1.0, desired_width), area.size.y / maxf(1.0, desired_height)))
@@ -199,14 +211,23 @@ func _layout() -> void:
 		_size_panel(panel, scale_factor * panel.preferred_scale)
 		var align_right: bool = id == ordered.back() and (&"quick" in ordered)
 		var home_x := area.end.x - panel.visual.x if align_right else x
-		_place_panel(id, panel, Vector2(home_x, area.end.y - panel.visual.y), area)
+		var home := Vector2(home_x, area.end.y - panel.visual.y)
+		if instrument != null and reserved.intersects(Rect2(home, panel.visual)):
+			home.y = maxf(area.position.y, reserved.position.y - panel.visual.y)
+		_place_panel(id, panel, home, area)
 		x += panel.visual.x + GAP
 	if forward_display != null:
 		_place_forward_display(forward_display, area, ordered)
 
 
 static func takes_forward_anchor(layer: Dictionary) -> bool:
-	return layer.get("native_forward_anchor") == true or (not layer.has("x") and not layer.has("y"))
+	return layer.get("native_forward_anchor") == true
+
+
+static func takes_bottom_anchor(layer: Dictionary) -> bool:
+	# Existing hand-placed Studio profiles retain their previous reference point.
+	return not takes_forward_anchor(layer) and (layer.get("native_bottom_anchor") == true \
+		or (not layer.has("x") and not layer.has("y")))
 
 
 func _place_forward_display(panel: FloatingPanel, area: Rect2, lower_panels: Array[StringName]) -> void:
@@ -232,6 +253,11 @@ func _contained_scale(panel: FloatingPanel, area: Rect2) -> float:
 
 
 func _place_panel(id: StringName, panel: FloatingPanel, home: Vector2, area: Rect2) -> void:
+	# The editor can push a top-anchored panel down to clear its toolbar.
+	# The grip and the inverse drag transform must use that same temporary
+	# origin. Otherwise even a horizontal drag saves the clearance into Y.
+	if _editing and _arrangement_clearance > maxf(MARGIN, _top):
+		home.y = maxf(home.y, area.position.y)
 	panel.home = home
 	var layer := _layer(id)
 	var offset := Vector2(float(layer.get("x", 0.0)), float(layer.get("y", 0.0))) * _canvas_scale()
@@ -279,7 +305,7 @@ func _drag_input(event: InputEvent, id: StringName) -> void:
 		if _dragged:
 			var position_target := _clamp_position(pointer - _drag_offset, panel, _draw_area())
 			_profile.set_layer_offset(LAYERS[id], (position_target - panel.home) / _canvas_scale(),
-				id == &"pfd" and takes_forward_anchor(_layer(id)))
+				id == &"pfd" and takes_forward_anchor(_layer(id)), id == &"pfd" and takes_bottom_anchor(_layer(id)))
 		panel.grip.accept_event()
 
 
@@ -319,5 +345,4 @@ static func _style(background: Color, border: Color) -> StyleBoxFlat:
 	box.bg_color = background
 	box.border_color = border
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(3)
 	return box

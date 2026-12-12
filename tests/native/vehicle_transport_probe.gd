@@ -45,6 +45,7 @@ func harpie(world: Dictionary, weather: String, stage := "ready", sequence := 0)
 		hinges[str(index)] = 0.0
 	return {
 		"engaged": true, "stage": stage, "authority": "manual", "active": active, "paused": false,
+		"mode": "live" if active else "inspection", "inspection_selection_known": true,
 		"run_id": "harpie-live" if active else null, "environment": world,
 		"harpie": {"weather": weather, "control_sequence": sequence},
 		"rendering_truth": {"variant": Transport.HARPIE_VARIANT, "joint_rad": hinges, "provenance": {
@@ -84,6 +85,23 @@ func run() -> void:
 		"Confirmed stock parking opens Harpie with the exact requested weather")
 	check(outcomes.back().is_empty(), "Valid selection completes")
 
+	var site := {"departure": [236.62, 2769.27], "departure_heading_deg": 90.0, "weather": "headwind"}
+	var released := harpie(world, "headwind")
+	released.merge(site)
+	side.replies = [ok(released)]
+	await side.place("harpie", site, func() -> bool: return true)
+	check(side.sent.back().path == "/api/harpie/place" and side.sent.back().body == site \
+			and side._state.get("departure") == site.departure and not side._state.active, "Ready launch point without release")
+	var missed := site.duplicate()
+	missed.departure = [-200.0, 410.0]
+	side.replies = [ok(released)]
+	await side.place("harpie", missed, func() -> bool: return true)
+	check(not outcomes.back().is_empty(), "Wrong release ledge cannot replace the requested one")
+	var fence := [true, false]
+	side.replies = [ok(released)]
+	await side.place("harpie", site, func() -> bool: return fence.pop_front())
+	check(not outcomes.back().is_empty() and fence.is_empty(), "Late Harpie response fenced")
+
 	side.sent.clear()
 	side.replies = [ok({"engaged": false}), ok(harpie(world, "crosswind-gust")), ok(harpie(world, "crosswind-gust", "flying"))]
 	await side.start("crosswind-gust")
@@ -97,6 +115,71 @@ func run() -> void:
 	check(command.run_id == "harpie-live" and command.sequence == 1 and is_equal_approx(command.pitch, -0.1)
 		and is_equal_approx(command.roll, 0.3) and is_equal_approx(command.throttle, 0.18),
 		"Harpie sends a named, monotonically sequenced, full target")
+	var assist := harpie(world, "crosswind-gust", "flying", 1)
+	assist.harpie.launch_assist = true
+	side._adopt_harpie(assist)
+	var climbing := assist.duplicate(true)
+	climbing.harpie.control_sequence = 2
+	climbing.harpie.controls = {"pitch": 0.12, "throttle": 0.54}
+	side.replies = [ok(climbing)]
+	await side.poll(1500, true)
+	check(side.sent.back().body == {"run_id": "harpie-live", "sequence": 2} and side.held.throttle == 0.54,
+		"Launch guidance receives a heartbeat with no pilot targets")
+	side.send_controls({"roll": -0.15})
+	var pilot := harpie(world, "crosswind-gust", "flying", 3)
+	pilot.harpie.controls = {"roll": -0.15, "throttle": 0.57}
+	side.replies = [ok(pilot)]
+	await side.poll(2000, true)
+	check(side.sent.back().body == {"run_id": "harpie-live", "sequence": 3, "roll": -0.15} and side.held.throttle == 0.57,
+		"Only an explicit control overrides assist, preserving measured trim")
+	var delegated := harpie(world, "headwind", "flying")
+	delegated.authority = "colin"
+	side._adopt_harpie(released)
+	side.replies = [ok(delegated)]
+	await side.start("headwind", "colin")
+	check(side.sent.back().body == {"authority": "colin"} and side._state.authority == "colin",
+		"Harpie release preserves chosen external authority")
+	var paused := delegated.duplicate(true)
+	paused.paused = true
+	side._adopt_harpie(paused)
+	var manual := paused.duplicate(true)
+	manual.authority = "manual"
+	manual.harpie.controls = {"throttle": 0.41}
+	side.replies = [ok(manual)]
+	await side.change_pilot("other", "manual")
+	check(side.replies.size() == 1 and side._state.authority == "colin", "Wrong Harpie run cannot take control")
+	await side.change_pilot(paused.run_id, "manual")
+	check(side.sent.back().body == {"run_id": paused.run_id, "authority": "manual", "paused": true}
+		and side._state.paused and side._state.authority == "manual" and side.held.throttle == 0.41,
+		"Harpie handover remains paused and uses measured input")
+	side.replies = [ok(paused)]
+	await side.change_pilot(paused.run_id, "colin")
+	check(side.sent.back().body == {"run_id": paused.run_id, "authority": "colin", "paused": true}
+		and side._state.paused and side._state.authority == "colin", "Paused Harpie returns to Colin on the same run")
+	side.replies = [ok(delegated)]
+	await side.pause(false, paused.run_id, "colin")
+	check(not side._state.paused and side._state.authority == "colin", "Resume retains the external pilot")
+	side.replies = [ok(delegated)]
+	side.send_controls({"roll": 0.95})
+	await side.poll(2300, true)
+	check(side.sent.back().body == null and side._pending.is_empty(), "Colin has exclusive Harpie controls")
+	side.replies = [ok(manual)]
+	await side.change_pilot(paused.run_id, "manual")
+	check(side._state.paused and side._state.authority == "manual", "A running Harpie can be interrupted directly")
+	manual.authority_revision = 3
+	side._adopt_harpie(manual)
+	var resumed := manual.duplicate(true)
+	resumed.paused = false
+	side.replies = [ok(resumed)]
+	await side.pause(false, manual.run_id, "manual")
+	check(side.sent.back().body.authority_revision == 3, "Harpie resumes only for the same authority revision")
+	side.replies = [ok(resumed)]
+	await side.poll(2500, true)
+	side.send_controls({"pitch":0.15})
+	side.replies = [ok(resumed)]
+	await side.poll(2600, true)
+	check(side.sent.back().body.authority_revision == 3 and side.sent.back().body.pitch == 0.15,
+		"Explicit Harpie input uses the next read slot without waiting for the idle heartbeat")
 
 	var out := {"boat": {"id": "ricochet-airport", "variant": "ricochet-concept-a",
 		"profile_id": "rc01-planing-3pt-v1", "dockedAt": "airport-landing-ricochet", "command": {"throttle": 0.0},
@@ -112,16 +195,82 @@ func run() -> void:
 	stale["generation"] = "fleet-two"
 	check(not side._adopt_boat(stale).is_empty(), "An unrelated fleet generation cannot refresh current controls")
 	check(not side._state.active, "Selecting a moored boat does not grant an underway helm")
-	out.boat.dockedAt = null
+	var water := {"departure": [157.0, -675.0], "departure_heading_deg": 180.0}
+	out.boat.merge(water)
+	side.replies = [ok(stale)]
+	await side.place("ricochet", water, func() -> bool: return true)
+	check(not outcomes.back().is_empty(), "Stale generation cannot confirm a boat placement")
 	side.replies = [ok(fleet)]
+	await side.place("ricochet", water, func() -> bool: return true)
+	var posted: Dictionary = side.sent.back().body
+	check(side.sent.back().path == "/api/native/harbour/action" and posted.action == "place"
+		and posted.generation == "fleet-one" and posted.profile == out.boat.profile_id and posted.boatId == out.boat.id
+		and posted.departure == water.departure and posted.departure_heading_deg == 180.0
+		and not side._state.active and outcomes.back().is_empty(), "Placed only the selected hull without acquiring its helm")
+	out.boat.dockedAt = null
+	out.boat.active = false
+	fleet.saved = true
+	var helm := fleet.duplicate(true)
+	helm.boats[0].merge({"active": true, "run_id": "helm-one", "authority": "manual", "control_sequence": -1}, true)
+	side.replies = [ok(helm)]
 	await side.start("calm")
-	check(side._state.active, "A confirmed undock enables the local helm")
+	check(side._state.active and side._state.run_id == "helm-one", "A confirmed undock enables the local helm")
 	side.send_controls({"throttle": 0.4})
 	check(is_equal_approx(side.held.throttle, 0.4), "Helm reports desired controls between posts")
-	side.replies = [ok(fleet), ok(fleet)]
+	side.replies = [ok(helm)]
+	await side.poll(3000, true)
+	check(side.sent.back().body.command.throttle == 0.4 and side.sent.back().body.sequence == 0
+		and side.sent.back().body.run_id == "helm-one", "Manual control fenced by run and sequence")
+	side.replies = [ok(fleet)]
 	await side.end()
-	check(not side._state.active and side.sent[-2].body.command.throttle == 0.0 and side.sent[-1].body.action == "save",
-		"Ending helm cuts throttle before saving the fleet")
+	check(not side._state.active and side.sent[-1].body.action == "end" and side.sent[-1].body.run_id == "helm-one",
+		"Ending the named helm requires a neutral, saved fleet")
+	var colin_fleet := helm.duplicate(true)
+	colin_fleet.boats[0].run_id = "helm-two"
+	colin_fleet.boats[0].authority = "colin"
+	side.replies = [ok(colin_fleet)]
+	await side.start("calm", "colin")
+	check(side.sent.back().body.action == "start" and side.sent.back().body.authority == "colin"
+		and side.can_change_pilot("helm-two", "colin"), "Ricochet accepts acknowledged external authority")
+	var operator_fleet := colin_fleet.duplicate(true)
+	operator_fleet.boats[0].authority = "manual"
+	operator_fleet.boats[0].authority_revision = 1
+	side.replies = [ok(operator_fleet)]
+	await side.change_pilot("helm-one", "manual")
+	check(side.replies.size() == 1 and side.can_change_pilot("helm-two", "colin"), "Old run cannot change the current helm")
+	await side.change_pilot("helm-two", "manual")
+	check(side.sent.back().body.action == "authority" and side.sent.back().body.authority == "manual"
+		and side._state.authority == "manual" and not side.can_change_pilot("helm-two", "colin"), "Manual Ricochet helm requires acknowledgement")
+	side.send_controls({"throttle": 0.8})
+	side.replies = [ok(colin_fleet)]
+	await side.change_pilot("helm-two", "colin")
+	check(side.sent.back().body == {"action":"authority", "authority":"colin", "generation":"fleet-one",
+			"profile":out.boat.profile_id, "boatId":out.boat.id, "run_id":"helm-two", "authority_revision":1}
+		and side._state.authority == "colin" and side._pending.is_empty() and not side._state.paused,
+		"Ricochet delegates the same moving hull and cancels pending manual input")
+	side.replies = [ok(colin_fleet)]
+	await side.poll(3600, true)
+	check(side.sent.back().body == null, "A pending manual command cannot cross a helm handover")
+	var monitor := StockBridge.new()
+	root.add_child(monitor)
+	monitor._ready = true
+	monitor._vehicles = side
+	monitor._on_vehicle_snapshot(side._state)
+	monitor._pilot_run = "helm-two"
+	monitor._pilot_requested_msec = Time.get_ticks_msec()
+	monitor._pilot_started_msec = monitor._pilot_requested_msec
+	var seat := {"active":true,"authority":"colin","vehicle_family":"ricochet","run_id":"helm-one","pilot_owner":"external"}
+	monitor._on_pilot_status(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(seat).to_utf8_buffer())
+	check(monitor.pilot_assignment() == "Checking pilot", "A previous helm cannot confirm the assigned pilot")
+	seat.run_id = "helm-two"
+	monitor._on_pilot_status(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), JSON.stringify(seat).to_utf8_buffer())
+	check(monitor.pilot_assignment() == "Pilot assigned", "The current helm confirms assignment")
+	monitor._pilot_sampled_msec -= monitor.CONTROL_FRESHNESS_MSEC + 1
+	monitor._pilot_started_msec = monitor._pilot_sampled_msec
+	check(monitor.pilot_assignment() == "Pilot status delayed" and monitor.can_change_pilot(),
+		"A slow status reply never obstructs manual takeover")
+	monitor._vehicles = null
+	monitor.queue_free()
 	side.queue_free()
 
 	var bridge := StockBridge.new()
@@ -151,6 +300,24 @@ func run() -> void:
 	bridge._on_command(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(),
 		JSON.stringify({"door": "west", "open": true, "iris": {"west": {"target": 1.0}}}).to_utf8_buffer())
 	check(bridge.last_view.iris.has("west") and bridge._session_command.is_empty(), "Iris acknowledgement updates the visible physical state")
+	var external := bridge.last_view.duplicate(true)
+	external.authority = "colin"
+	bridge._accept_stock_snapshot(external, Time.get_ticks_msec(), true)
+	external.rendering_truth.command.collective_deg = [5, 6, 7, 8]
+	bridge._accept_stock_snapshot(external, Time.get_ticks_msec(), true)
+	check(bridge.held_controls().collective_deg == [5,6,7,8] and not bridge.accepts_controls(),
+		"R6 externally commanded targets track each live snapshot")
+	var resumed_r6 := external.duplicate(true)
+	resumed_r6.authority = "manual"
+	resumed_r6.paused = true
+	resumed_r6.rendering_truth.command.tilt_deg = [[0,0],[0,0],[0,0],[0,0]]
+	bridge._accept_stock_snapshot(resumed_r6, Time.get_ticks_msec(), true)
+	check(bridge._r6_last_command_msec == 0 and not bridge.accepts_controls(), "Paused R6 handover sends no manual commands")
+	var flying := resumed_r6.duplicate(true)
+	flying.paused = false
+	bridge._accept_stock_snapshot(flying, Time.get_ticks_msec(), true)
+	check(bridge._r6_last_command_msec > 0 and bridge.held_controls().collective_deg == [5,6,7,8],
+		"R6 resume renews the measured controls before the bench lease can expire")
 	bridge.queue_free()
 	if failures == 0:
 		print("PASS Road vehicle transport: named parking, Harpie weather, Ricochet helm, R6 targets, and iris serialization")

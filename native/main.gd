@@ -7,9 +7,12 @@ const FlightInput = preload("res://flight/flight_input.gd")
 const FlightActions = preload("res://flight/flight_actions.gd")
 const HarpyView = preload("res://flight/harpy_view.gd")
 const SpeedwayRouteMap = preload("res://world/speedway_route_map.gd")
+const NvidiaPresentation = preload("res://graphics/nvidia_presentation.gd")
+var nvidia: NvidiaPresentation
 const AdvancedGraphics = preload("res://graphics/advanced_graphics.gd")
 const GraphicsSettings = preload("res://graphics/graphics_settings.gd")
 const CockpitRadio = preload("res://radio/cockpit_radio.gd")
+const InterfaceDesign = preload("res://tools/interface_design.gd")
 const DeveloperStudio = preload("res://tools/studio_window.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
 const FlightRecords = preload("res://ui/flight_records.gd")
@@ -20,6 +23,9 @@ const InstrumentStyle = preload("res://ui/road_instrument_style.gd")
 const RoadFreeCamera = preload("res://ui/road_free_camera.gd")
 const RoadAirVehicle = preload("res://flight/road_air_vehicle.gd")
 const RoadRicochetView = preload("res://flight/road_ricochet_view.gd")
+const MissionTourLink = preload("res://runtime/mission_tour_link.gd")
+const MissionTours = preload("res://flight/mission_tours.gd")
+const MissionToursPanel = preload("res://ui/mission_tours_panel.gd")
 const RoadVehicleControls = preload("res://flight/road_vehicle_controls.gd")
 const RoadVehicleSelector = preload("res://ui/road_vehicle_selector.gd")
 const RoadVehicleControlsPanel = preload("res://ui/road_vehicle_controls_panel.gd")
@@ -43,7 +49,7 @@ const PHANTOM_PARKED_CAMERA_OFFSET := Vector3(8.5, 4.2, 9.5)
 const ORBIT_START_DISTANCE := 20.0
 const ORBIT_MIN_DISTANCE := 12.0
 const ORBIT_MAX_DISTANCE := 60.0
-const ORBIT_PITCH_LIMIT := PI * 75.0 / 180.0
+const ORBIT_PITCH_LIMIT := PI * 89.8 / 180.0
 const GUIDE_KEYBOARD := 0
 const GUIDE_XBOX := 1
 const SHORTCUTS := [
@@ -63,13 +69,13 @@ const SHORTCUTS := [
 const PRESETS := [["Default", "default"], ["Arrow keys", "arrows"], ["Custom", "custom"]]
 const GUIDE_SECTIONS := [
 	["Flight", [
-		["Lift up / down", ["collective_up", "collective_down"], "RT / LT", "Adjust collective in direct mode. Command climb or descent in V/S and release for zero rate."],
+		["Lift up / down", ["collective_up", "collective_down"], "RT / LT", "Adjust collective directly or hold for climb and descent in V/S mode."],
 		["Boost up / down", ["boost_up", "boost_down"], "RB / LB", "Adjust both forward boosters"],
 		["Wheel drive", ["wheel_drive"], "", "Hold to drive the wheels on the runway"],
 		["Pitch up / down", ["pitch_up", "pitch_down"], "Left stick back / forward", "Take over pitch up or down"],
 		["Runway rotate", ["runway_rotate"], "", "Hold for +0.70. Release airborne to hold pitch angle"],
 		["Roll left / right", ["roll_left", "roll_right"], "Left stick left / right", "Bank left or right"],
-		["Yaw / heading trim", ["yaw_left", "yaw_right"], "Right stick left / right", "Q/E trim heading in flight, steer on the ground"],
+		["Yaw / heading trim", ["yaw_left", "yaw_right"], "Right stick left / right", "Trim heading in flight or steer on the ground"],
 	]],
 	["Aircraft", [
 		["Landing legs", ["legs"], "A", "Retract or extend all four legs"],
@@ -102,6 +108,11 @@ const RICOCHET_BANNER_MODELS := {
 }
 
 var bridge = BackendBridge.new()
+var link: MissionTourLink
+var mission_tours: MissionTours
+var tour_panel: MissionToursPanel
+var _tour_return := {}
+var _tour_role := ""
 var world = WorldView.new()
 var aircraft = AircraftView.new()
 var live_vehicle_family := "phantom"
@@ -127,11 +138,19 @@ var world_ready := false
 var flight_ready := false
 var flight_command := ""
 var flight_command_error := ""
+var _placement_family := ""
+var _air_departure: Dictionary = {}
+var _placement_due_ms := 0
+var _parked_origin := Vector3.INF
+var _parked_aim := Vector3.INF
 var closing := false
 var camera_mode := 0
 var camera_override := -1
 var camera_picker: OptionButton
 var cockpit_look := Vector2.ZERO
+var shown_look := Vector2.ZERO
+var shown_orbit := Vector3.ZERO
+var world_seconds := 0.0
 var cockpit_workspace: RoadCockpitWorkspace
 var road_toolbar: HFlowContainer
 var road_header: PanelContainer
@@ -142,8 +161,16 @@ var road_free_button: Button
 var road_page_buttons: Dictionary[String, Button] = {}
 var road_cockpit_deck: PhantomCockpitDeck
 var cockpit_hud_opacity := 0.76
+var player_motion := preload("res://flight/pose_playback.gd").new()
 var road_lighting := &"dusk"
 var road_light_button: Button
+var _follow_arthur := false
+const OuterSurvey = preload("res://world/outer_survey.gd")
+var _survey_preview: Node3D
+var _district_views: OptionButton
+var sky_button: Button
+var sky_index := 0
+const SKY_CYCLE := [&"Scattered", &"Overcast", &"Mist", &"Clear"]
 var road_place_picker: OptionButton
 var road_iris_picker: OptionButton
 var road_iris_status: Label
@@ -154,6 +181,7 @@ var chase_initialised := false
 var chase_run_id: Variant = null
 var chase_anchor := Vector3.ZERO
 var chase_heading := 0.0
+var _harpie_dive := 0.0
 var orbit_initialised := false
 var orbit_dragging := false
 var orbit_anchor := Vector3.INF
@@ -187,6 +215,7 @@ var status: Label
 var instruments: Label
 var start_button: Button
 var pause_button: Button
+var pilot_button: Button
 var end_button: Button
 var departure_picker: OptionButton
 var pad_status: Label
@@ -231,6 +260,8 @@ var shortcut_keys: Array[Label] = []
 var preset_row: HBoxContainer
 var preset_picker: OptionButton
 var binding_status: Label
+var guide_search: LineEdit
+var guide_sections: Array[Dictionary] = []
 var capture_action := ""
 var help_device := GUIDE_KEYBOARD
 var expanded_cockpit := false
@@ -282,7 +313,7 @@ func _ready() -> void:
 		elif arg.begins_with("--graphics-receipt="):
 			benchmark_receipt_path = arg.trim_prefix("--graphics-receipt=")
 	if scenario.is_empty():
-		scenario = "standard" if verify_only else "playgrounds"
+		scenario = "standard" if verify_only else "meridian"
 	bridge.select_scenario("standard" if benchmark_requested else scenario)
 	bridge.diagnostic_preview = verify_only
 	if bridge.inspection_only():
@@ -298,6 +329,8 @@ func _ready() -> void:
 			return
 		pilot.load_key_bindings()
 	var appearance := GraphicsSettings.load_settings()
+	if not benchmark_requested and not verify_only:
+		GraphicsSettings.DisplayOutput.startup(get_window(), appearance.output)
 	world.detailed_city = appearance.detailed_city
 	expanded_cockpit = appearance.expanded_cockpit
 	scene_quality = appearance.quality
@@ -394,16 +427,24 @@ func start_meridian_benchmark() -> void:
 
 func create_hud() -> void:
 	var hud := CanvasLayer.new()
-	add_child(hud)
 	var road_layout := not benchmark_requested and (not verify_only or not screenshot_path.is_empty())
+	if road_layout and NvidiaPresentation.available():
+		nvidia = NvidiaPresentation.new()
+		add_child(nvidia)
+		nvidia.hud_view.add_child(hud)
+	else:
+		add_child(hud)
 	if road_layout:
 		cockpit_workspace = RoadCockpitWorkspace.new()
 		hud.add_child(cockpit_workspace)
 		cockpit_workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		cockpit_workspace.offset_top = 48.0
 		cockpit_workspace.offset_bottom = -29.0
-		get_viewport().disable_3d = true
-		cockpit_workspace.mount_camera(camera)
+		if nvidia:
+			cockpit_workspace.use_root_camera(get_viewport().find_world_3d())
+		else:
+			get_viewport().disable_3d = true
+			cockpit_workspace.mount_camera(camera)
 
 	var header := PanelContainer.new()
 	hud.add_child(header)
@@ -416,8 +457,9 @@ func create_hud() -> void:
 	header_row.add_theme_constant_override("separation", 20)
 	header.add_child(header_row)
 	var scenario: Dictionary = bridge.scenario
-	var identity := "VTX  /  " + str(scenario.get("title", "Vaderland 33.1")).to_upper()
-	var brand := make_label(identity, 15 if road_layout else 25, RoadCockpitWorkspace.HEADING if road_layout else ACCENT)
+	var brand := Label.new()
+	InstrumentStyle.style_wordmark(brand, 18 if road_layout else 25)
+	brand.tooltip_text = str(scenario.get("title", "Vaderland 33.1"))
 	header_row.add_child(brand)
 	var initial_aircraft := "No aircraft selected" if bridge.supports_vehicle_selection() \
 		else str(scenario.get("aircraft_name", "Phantom A10-D"))
@@ -429,13 +471,13 @@ func create_hud() -> void:
 	header_row.add_child(status)
 	if road_layout:
 		header.theme = InstrumentStyle.workspace_theme()
-		brand.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 		road_vehicle_identity.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 		road_header = header
 		header.offset_left = 0.0
 		header.offset_right = 0.0
 		header.offset_top = 0.0
 		header.add_theme_stylebox_override("panel", road_bar_style())
+		header.draw.connect(InstrumentStyle.edge_light.bind(header))
 		header_row.add_theme_constant_override("separation", 8)
 		road_toolbar = HFlowContainer.new()
 		road_toolbar.name = "CockpitToolbar"
@@ -466,14 +508,13 @@ func create_hud() -> void:
 		var primary := road_bar_style()
 		primary.bg_color = InstrumentStyle.SELECTED
 		primary.border_color = InstrumentStyle.SELECTED
-		primary.set_corner_radius_all(3)
 		var primary_hover := primary.duplicate() as StyleBoxFlat
-		primary_hover.bg_color = Color("#e2fa9a")
+		primary_hover.bg_color = InstrumentStyle.HOVER
 		start_button.add_theme_stylebox_override("normal", primary)
 		start_button.add_theme_stylebox_override("hover", primary_hover)
 		start_button.add_theme_stylebox_override("pressed", primary_hover)
 		for color: String in ["font_color", "font_hover_color", "font_pressed_color"]:
-			start_button.add_theme_color_override(color, Color("#13190c"))
+			start_button.add_theme_color_override(color, InstrumentStyle.PAGE)
 	launch_tools.add_child(start_button)
 	pause_button = Button.new()
 	pause_button.name = "FlightPauseResume"
@@ -482,6 +523,12 @@ func create_hud() -> void:
 	pause_button.disabled = true
 	pause_button.pressed.connect(toggle_pause)
 	(road_toolbar if road_layout else launch_tools).add_child(pause_button)
+	pilot_button = Button.new()
+	pilot_button.name = "FlightPilot"
+	pilot_button.focus_mode = Control.FOCUS_NONE
+	pilot_button.hide()
+	pilot_button.pressed.connect(change_pilot)
+	(road_toolbar if road_layout else launch_tools).add_child(pilot_button)
 	end_button = Button.new()
 	end_button.focus_mode = Control.FOCUS_NONE
 	end_button.text = "End run"
@@ -512,9 +559,6 @@ func create_hud() -> void:
 		footer_panel.offset_right = 0.0
 		footer_panel.offset_bottom = 0.0
 		footer_panel.add_theme_stylebox_override("panel", road_bar_style())
-		controls.add_child(cockpit_workspace.footer_readings)
-		cockpit_workspace.footer_readings.add_theme_font_size_override("font_size", 13)
-		cockpit_workspace.footer_readings.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		footer_panel.hide()
 	instruments = make_label("ALT  —     AIRSPEED  —     V/S  —", 20, INK)
 	controls.add_child(instruments)
@@ -544,6 +588,7 @@ func create_hud() -> void:
 		camera_picker.item_selected.connect(set_camera_mode)
 		(cockpit_workspace.airport_content if road_layout else shortcut_row).add_child(camera_picker)
 		graphics_panel = AdvancedGraphics.new()
+		graphics_panel.nvidia = nvidia
 		hud.add_child(graphics_panel)
 		graphics_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 		graphics_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -573,6 +618,10 @@ func create_hud() -> void:
 			setup_road_vehicles()
 		if not bridge.inspection_only():
 			create_flight_records(hud, road_toolbar if road_layout else header_row)
+		var design := InterfaceDesign.new()
+		hud.add_child(design)
+		design.setup(self, hud, developer_studio._profile)
+		developer_studio.catalog = design.catalog
 	if benchmark_requested or verify_only:
 		start_button.hide()
 		pause_button.hide()
@@ -600,6 +649,8 @@ func setup_road_vehicles() -> void:
 	road_vehicle_selector = RoadVehicleSelector.new()
 	cockpit_workspace.vehicle_card.add_child(road_vehicle_selector)
 	road_vehicle_selector.vehicle_requested.connect(select_road_vehicle)
+	cockpit_workspace.mission_panel.departure_edited.connect(_queue_placement)
+	departure_picker.item_selected.connect(_queue_placement)
 	road_harpie_conditions = VBoxContainer.new()
 	road_harpie_conditions.add_child(make_label("Conditions", 12, SUBDUED))
 	road_weather_picker = OptionButton.new()
@@ -618,10 +669,74 @@ func setup_road_vehicles() -> void:
 	cockpit_workspace.systems_content.add_child(road_vehicle_panel)
 
 
-func select_road_vehicle(family: String, berth: String, profile: String) -> void:
+func _departure_preview() -> Dictionary:
 	var preview: Dictionary = cockpit_workspace.mission_panel.departure_draft()
 	preview.start_configuration = departure_picker.get_selected_metadata()
-	if not bridge.select_vehicle(family, berth, profile, road_harpie_weather, preview):
+	return preview
+
+
+func _can_edit_placement() -> bool:
+	return not verify_only and _mission_setup_open() and flight_command in ["", "vehicle/place"] \
+		and (bridge.can_place_vehicle(live_vehicle_family) or bridge.placement_in_progress(live_vehicle_family))
+
+
+func _queue_placement(_index := -1) -> void:
+	if _can_edit_placement():
+		cockpit_workspace.mission_panel.show_placement_error("")
+		_placement_family = live_vehicle_family
+		_placement_due_ms = Time.get_ticks_msec() + 110
+
+
+func _flush_placement() -> void:
+	if _placement_family.is_empty():
+		return
+	if _placement_family != live_vehicle_family or not _can_edit_placement():
+		_placement_family = ""
+		return
+	if not flight_command.is_empty() or cockpit_workspace.map_pick_pending() or Time.get_ticks_msec() < _placement_due_ms:
+		return
+	# Read the final pair of coordinates and heading together. A later edit
+	# during the asynchronous rebuild schedules just one further preview.
+	_placement_family = ""
+	var preview := _departure_preview()
+	if live_vehicle_family == "ricochet" and not cockpit_workspace.on_harbour_water(Vector2(preview.start[0], preview.start[1])):
+		flight_command_error = "Choose open harbour water for Ricochet."
+		cockpit_workspace.mission_panel.show_placement_error(flight_command_error)
+		_restore_parked_departure(latest)
+	elif bridge.select_vehicle(live_vehicle_family, "", "", road_harpie_weather, preview, true):
+		begin_flight_command("vehicle/place")
+	else:
+		flight_command_error = "The simulator could not accept the new departure."
+		_restore_parked_departure(latest)
+
+
+func _restore_parked_departure(view: Dictionary) -> void:
+	if not is_instance_valid(cockpit_workspace) or not bridge.can_place_vehicle(live_vehicle_family):
+		return
+	var panel := cockpit_workspace.mission_panel
+	panel.set_family(live_vehicle_family)
+	if live_vehicle_family == "harpie":
+		panel.set_release_sites(view.get("release_sites", []))
+	var source: Dictionary = view.get("boat", view)
+	var position: Array = view.get("rendering_truth", {}).get("body_poses", {}).get("airframe", {}).get("position", [])
+	if source.get("departure") is Array and source.departure.size() == 2:
+		position = source.departure
+	var heading: Variant = source.get("departure_heading_deg")
+	if heading == null and source.has("heading_rad"):
+		heading = fposmod(90.0 - rad_to_deg(source.heading_rad), 360.0)
+	if position.size() >= 2:
+		panel.restore_departure(position, heading)
+		if view.get("start_configuration") in ["road", "vtol"]:
+			departure_picker.select(1 if view.start_configuration == "road" else 0)
+
+
+func select_road_vehicle(family: String, berth: String, profile: String) -> void:
+	if _tour_locked():
+		return
+	# Never carry a water or cliff location across to an aircraft preview.
+	if live_vehicle_family in ["phantom", "r6", "unselected"]:
+		_air_departure = _departure_preview()
+	if not bridge.select_vehicle(family, berth, profile, road_harpie_weather, _air_departure):
 		flight_command_error = "The current simulator state does not allow this vehicle change."
 		road_vehicle_selector.finish(flight_command_error)
 		return
@@ -630,7 +745,12 @@ func select_road_vehicle(family: String, berth: String, profile: String) -> void
 
 func select_harpie_weather(index: int) -> void:
 	var weather: String = ["calm", "headwind", "crosswind-gust"][index]
-	if live_vehicle_family == "harpie" and can_start_flight() and bridge.select_vehicle("harpie", "", "", weather):
+	if live_vehicle_family != "harpie" or not can_start_flight():
+		return
+	if bridge.can_place_vehicle("harpie"):
+		if bridge.select_vehicle("harpie", "", "", weather, _departure_preview(), true):
+			begin_flight_command("vehicle/place")
+	elif bridge.select_vehicle("harpie", "", "", weather):
 		begin_flight_command("vehicle/select")
 
 
@@ -668,7 +788,7 @@ func on_road_recovery_lookup(result: int, code: int, _headers: PackedStringArray
 
 
 func resolve_road_recovery(action: String) -> void:
-	if replay_active() or not bridge.resolve_checkpoint_recovery(action, road_recovery_offer):
+	if _tour_locked() or replay_active() or not bridge.resolve_checkpoint_recovery(action, road_recovery_offer):
 		road_recovery.finish_action("Refresh the recovery choices before trying again.")
 		return
 	var path: String = {"fresh": "checkpoint-start-fresh", "fork": "fork-checkpoint", "resume": "resume-checkpoint"}[action]
@@ -677,8 +797,8 @@ func resolve_road_recovery(action: String) -> void:
 
 func road_bar_style() -> StyleBoxFlat:
 	var bar := StyleBoxFlat.new()
-	bar.bg_color = Color("#101515")
-	bar.border_color = Color("#293131")
+	bar.bg_color = InstrumentStyle.HEADER
+	bar.border_color = InstrumentStyle.BORDER
 	bar.set_border_width_all(1)
 	bar.content_margin_left = 8
 	bar.content_margin_right = 8
@@ -688,7 +808,11 @@ func road_bar_style() -> StyleBoxFlat:
 
 
 func flight_render_viewport() -> Viewport:
-	return cockpit_workspace.scene_viewport if is_instance_valid(cockpit_workspace) else get_viewport()
+	return cockpit_workspace.scene_viewport if not nvidia and is_instance_valid(cockpit_workspace) else get_viewport()
+
+
+func interface_viewport() -> Viewport:
+	return nvidia.hud_view if nvidia else get_viewport()
 
 
 func make_road_button(host: Control, caption: String, action: Callable) -> Button:
@@ -697,19 +821,20 @@ func make_road_button(host: Control, caption: String, action: Callable) -> Butto
 	button.text = caption
 	button.add_theme_font_size_override("font_size", 12)
 	var base := road_bar_style()
-	base.bg_color = Color("#192020")
-	base.border_color = Color("#35403a")
-	base.set_corner_radius_all(3)
+	base.bg_color = InstrumentStyle.RAISED
+	base.border_color = Color("#425462")
 	var selected := base.duplicate() as StyleBoxFlat
-	selected.bg_color = Color("#232f1e")
+	selected.bg_color = Color("#273626")
 	selected.border_color = RoadCockpitWorkspace.HEADING
 	var hover := base.duplicate() as StyleBoxFlat
-	hover.bg_color = Color("#29352a")
+	hover.bg_color = InstrumentStyle.PANEL
 	button.add_theme_stylebox_override("normal", base)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", selected)
 	button.add_theme_stylebox_override("hover_pressed", selected)
 	button.add_theme_color_override("font_pressed_color", RoadCockpitWorkspace.HEADING)
+	button.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+	button.draw.connect(InstrumentStyle.edge_light.bind(button))
 	button.pressed.connect(action)
 	host.add_child(button)
 	return button
@@ -724,6 +849,9 @@ func build_road_toolbar() -> void:
 	make_road_button(view_tools, "−", zoom_road_view.bind(1.18)).tooltip_text = "Zoom out"
 	make_road_button(view_tools, "+", zoom_road_view.bind(0.85)).tooltip_text = "Zoom in"
 	road_light_button = make_road_button(view_tools, "Night", toggle_road_lighting)
+	sky_button = make_road_button(view_tools, "Scattered", cycle_sky)
+	sky_button.tooltip_text = "Sky conditions"
+	sky_button.custom_minimum_size.x = 88
 	radio_button.reparent(view_tools)
 	make_road_button(cockpit_workspace.look_controls, "‹ Look", nudge_cockpit.bind(PI / 12.0))
 	make_road_button(cockpit_workspace.look_controls, "Center", reset_cockpit_look)
@@ -768,8 +896,12 @@ func build_road_pages() -> void:
 	views.focus_mode = Control.FOCUS_NONE
 	views.fit_to_longest_item = false
 	views.add_item("Choose a viewpoint")
-	for label: String in ["Raymond’s control tower", "Arthur’s compliance office", "Engineering and model design", "West iris approach", "Civic plaza"]:
+	for label: String in ["Raymond’s control tower", "Arthur’s compliance office", "Engineering and model design", "West iris approach", "Civic plaza", "Arthur in the spinning Iris"]:
 		views.add_item(label)
+	_district_views = views
+	if OuterSurvey.supported(bridge.scenario.get("world_hash", "")):
+		views.add_item("Outer West · site preview")
+		views.add_item("Outer East · site preview")
 	views.item_selected.connect(func(index: int) -> void:
 		show_road_district(index)
 		views.select(0))
@@ -917,6 +1049,8 @@ func show_developer_studio(tool: String = "", page: String = "") -> void:
 
 
 func developer_options_blocker() -> String:
+	if _tour_locked():
+		return "Leave the mission before opening Options."
 	if startup_load_active():
 		return "Options is available after VTX finishes loading."
 	if not flight_command.is_empty():
@@ -928,7 +1062,7 @@ func developer_options_blocker() -> String:
 
 
 func current_engineering_snapshot() -> Dictionary:
-	if replay_active() or latest.is_empty() or not bridge.has_fresh_snapshot():
+	if _tour_locked() or replay_active() or not latest.get("active", false) or not bridge.has_fresh_snapshot():
 		return {}
 	return latest.duplicate(true)
 
@@ -962,6 +1096,15 @@ func show_top_view() -> void:
 	orbit_azimuth = PI * 0.5
 	orbit_elevation = deg_to_rad(89.8)
 	orbit_distance = 60.0
+	reset_camera_motion()
+
+
+func cycle_sky() -> void:
+	if not world_ready:
+		return
+	sky_index = (sky_index + 1) % SKY_CYCLE.size()
+	world.set_conditions(SKY_CYCLE[sky_index])
+	sky_button.text = SKY_CYCLE[sky_index]
 
 
 func toggle_road_lighting() -> void:
@@ -973,15 +1116,47 @@ func toggle_road_lighting() -> void:
 
 
 func set_road_iris(open: bool) -> void:
-	if world_ready and bridge.has_fresh_snapshot() and not verify_only and not replay_active():
+	if world_ready and bridge.has_fresh_snapshot() and not verify_only and not replay_active() and not _tour_locked():
 		var door := "west" if road_iris_picker.selected == 0 else "east"
 		if not bridge.request_iris(door, open):
 			road_iris_status.text = "Iris control is busy or unavailable."
 
 
+func _clear_survey() -> void:
+	if is_instance_valid(_survey_preview):
+		_survey_preview.free()
+	_survey_preview = null
+
+
+func _survey_allowed() -> bool:
+	return world_ready and not latest.get("active", false) and not latest.get("paused", false) \
+		and flight_command.is_empty() and not replay_active() and not _tour_locked() \
+		and OuterSurvey.supported(world_data.get("displayed_world_sha256", ""))
+
+
 func show_road_district(index: int) -> void:
 	if not world_ready or index == 0:
 		return
+	if index in [7, 8]:
+		if not _survey_allowed():
+			return
+		var survey := OuterSurvey.preview(world, "west" if index == 7 else "east")
+		if survey.is_empty():
+			cockpit_workspace.mission_panel.show_placement_error("Site preview unavailable for this survey.")
+			return
+		var centre: Vector3 = survey.centre
+		teleport_road_camera(centre + Vector3(99, 79, 131), centre + Vector3.UP * 6.0)
+		_survey_preview = survey.root
+		return
+	if index in [2, 6]:
+		world.set_arthur_tumbling(index == 6)
+		var office: Dictionary = world.arthur_view()
+		if not office.is_empty():
+			teleport_road_camera(office.eye, office.aim)
+			_follow_arthur = true
+			return
+		if index == 6:
+			return
 	# Exact district camera positions in the Road cockpit's app.js.
 	var views := [
 		[[116.78, -231.08, 91.67], [116.0, -232.63, 91.37]],
@@ -1006,6 +1181,8 @@ func show_road_place(index: int) -> void:
 
 
 func teleport_road_camera(eye: Vector3, aim: Vector3) -> void:
+	_clear_survey()
+	_follow_arthur = false
 	set_camera_mode(FREE_CAMERA)
 	camera.global_position = eye
 	camera.look_at(aim, Vector3.UP)
@@ -1016,16 +1193,17 @@ func update_road_camera_ui() -> void:
 	if not is_instance_valid(cockpit_workspace) or not is_instance_valid(road_camera_button):
 		return
 	var in_cockpit := camera_mode == COCKPIT_CAMERA
-	var flight_view := in_cockpit or camera_mode == ORBIT_CAMERA
+	var flight_view := camera_mode in [0, COCKPIT_CAMERA, ORBIT_CAMERA] # Chase, cockpit and 360°
 	road_camera_button.text = "Exit cockpit · C" if in_cockpit else "Cockpit · C"
 	road_free_button.text = "Exit free roam" if camera_mode == FREE_CAMERA else "Free roam camera"
-	cockpit_workspace.show_flight_instrument(flight_view, in_cockpit)
+	var readings: bool = latest.get("active", false) or replay_active() or developer_studio_open()
+	cockpit_workspace.show_flight_instrument(flight_view and readings, in_cockpit)
 	var phantom := live_vehicle_family == "phantom"
 	sync_phantom_deck()
 	if is_instance_valid(road_down_view):
-		var eligible: bool = world_ready and flight_ready and phantom and in_cockpit and not replay_active()
+		var eligible: bool = world_ready and flight_ready and phantom and latest.get("active", false) and in_cockpit and not replay_active()
 		road_down_button.visible = eligible
-		road_down_view.present(aircraft, latest, eligible, bridge.has_fresh_snapshot())
+		road_down_view.present(aircraft, latest, eligible, _cockpit_fresh())
 
 
 func sync_phantom_deck() -> void:
@@ -1034,7 +1212,7 @@ func sync_phantom_deck() -> void:
 	var replay := replay_active()
 	var view := latest
 	var phantom := live_vehicle_family == "phantom"
-	var fresh: bool = bridge.has_fresh_snapshot()
+	var fresh: bool = _cockpit_fresh()
 	var allowed := not replay and not verify_only and can_send_controls()
 	var held: Dictionary = {}
 	var pending := {}
@@ -1045,34 +1223,49 @@ func sync_phantom_deck() -> void:
 		fresh = true
 		held = frame.get("command", {})
 	elif phantom and fresh:
-		held = bridge.held_controls()
+		held = _cockpit_held()
 		for field: String in PhantomCockpitDeck.SWITCHES.values():
-			if bridge.field_in_transit(field):
+			if _cockpit_in_transit(field):
 				pending[field] = true
 	var cockpit_controls := camera_mode in [COCKPIT_CAMERA, ORBIT_CAMERA] and phantom
-	var shown := cockpit_controls and road_quick_enabled
+	var mission: bool = latest.get("active", false) or replay
+	var shown: bool = cockpit_controls and road_quick_enabled and (mission or developer_studio_open())
 	road_quick_button.visible = cockpit_controls
 	cockpit_workspace.quick_controls.visible = shown
 	road_cockpit_deck.visible = shown and phantom
 	cockpit_workspace.set_instrument_opacity(cockpit_hud_opacity if phantom else 1.0)
-	road_phantom_panel.visible = phantom and not replay
-	road_cockpit_deck.present(view, held, fresh, allowed and phantom, replay, pending)
+	road_phantom_panel.visible = phantom and not replay and mission
+	road_cockpit_deck.present(view if mission else {}, held if mission else {}, fresh and mission, allowed and phantom, replay, pending)
 	var cockpit_inputs := road_cockpit_deck.is_visible_in_tree() and road_cockpit_deck.inputs_open()
 	road_phantom_panel.mount_ecu(road_cockpit_deck.ecu_host if cockpit_inputs else null,
 		not cockpit_inputs or road_cockpit_deck.engaged)
-	road_cockpit_deck.mount_switches(road_phantom_panel.switch_host if road_phantom_panel.is_visible_in_tree() else null)
+	# Use the original six switches in the flight deck. Only hand them to the dock
+	# when the flight deck itself has been put away.
+	road_cockpit_deck.mount_switches(road_phantom_panel.switch_host if not road_cockpit_deck.is_visible_in_tree() and road_phantom_panel.is_visible_in_tree() else null)
 	if phantom:
-		road_phantom_panel.update_view(view if fresh else {}, held, allowed)
+		road_phantom_panel.update_view(view if fresh and mission else {}, held if mission else {}, allowed)
+		road_phantom_panel.sync_actions(road_cockpit_deck)
 
 
 func update_road_hud() -> void:
-	var fresh: bool = bridge.has_fresh_snapshot()
+	if is_instance_valid(_district_views) and _district_views.item_count >= 9:
+		var blocked := not _survey_allowed()
+		for i in [7, 8]:
+			if _district_views.is_item_disabled(i) != blocked:
+				_district_views.set_item_disabled(i, blocked)
+	var fresh: bool = _cockpit_fresh()
 	cockpit_workspace.update_view(latest, fresh)
-	var editable := can_start_flight() or (live_vehicle_family == "unselected" and fresh and flight_command.is_empty())
-	cockpit_workspace.set_mission_editable(editable and not verify_only and live_vehicle_family in ["unselected", "phantom", "r6"])
-	cockpit_workspace.mission_panel.set_family(live_vehicle_family)
+	cockpit_workspace.set_mission_family(live_vehicle_family)
+	var editable := fresh and _mission_setup_open() and flight_command.is_empty()
+	if bridge.supports_vehicle_selection():
+		editable = _can_edit_placement() or (live_vehicle_family == "unselected" and fresh and flight_command.is_empty() \
+			and not bridge.requires_recovery and not latest.get("active", false) and not latest.get("paused", false))
+	cockpit_workspace.set_mission_editable(editable and not verify_only and not _tour_locked())
+	cockpit_workspace.mission_panel.show_pilot(latest, can_start_flight() and not verify_only)
+	cockpit_workspace.show_placement_hint(live_vehicle_family == "unselected" or not bridge.supports_vehicle_selection(),
+		not _placement_family.is_empty() or flight_command == "vehicle/place")
 	if is_instance_valid(road_portal_box):
-		road_portal_box.visible = world_data.get("vaderland", {}).has("operations")
+		road_portal_box.visible = world_data.get("vaderland", {}).has("operations") and not _tour_locked()
 	if is_instance_valid(road_iris_status):
 		var iris: Dictionary = latest.get("iris", {})
 		var side := "west" if road_iris_picker.selected == 0 else "east"
@@ -1296,9 +1489,17 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	help_header = HBoxContainer.new()
 	help_header.add_theme_constant_override("separation", 5)
 	rows.add_child(help_header)
-	var title := make_label("Controls", 21, INK)
+	var title := make_label("Controls", 30, InstrumentStyle.INK)
+	title.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	help_header.add_child(title)
+	guide_search = LineEdit.new()
+	guide_search.name = "FilterControls"
+	guide_search.placeholder_text = "Find a control or key"
+	guide_search.clear_button_enabled = true
+	guide_search.custom_minimum_size.x = 214
+	guide_search.text_changed.connect(_filter_controls)
+	help_header.add_child(guide_search)
 	var devices := ButtonGroup.new()
 	for device in ["Keyboard", "Xbox"]:
 		var tab := Button.new()
@@ -1339,30 +1540,42 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	help_body.add_theme_constant_override("separation", 3)
 	help_scroll.add_child(help_body)
 	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.add_theme_constant_override("h_separation", 14)
-	grid.add_theme_constant_override("v_separation", -1)
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 24)
+	grid.add_theme_constant_override("v_separation", 4)
 	help_body.add_child(grid)
-	for title_text in ["Control", "Binding", "What it does"]:
-		grid.add_child(make_label(title_text, 14, SUBDUED))
+	for title_text in ["Control", "Binding"]:
+		var column := make_label(title_text, 14, DeveloperStudio.INSPECTION_MUTED)
+		column.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+		column.custom_minimum_size.y = 34
+		column.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		column.add_theme_stylebox_override("normal", preload("res://ui/road_instrument_style.gd").rule(Color.TRANSPARENT, DeveloperStudio.INSPECTION_BORDER))
+		grid.add_child(column)
 	var key_style := {}
 	for state in ["normal", "hover", "pressed", "focus"]:
-		var style := help_button.get_theme_stylebox(state).duplicate() as StyleBox
-		style.set_content_margin(SIDE_TOP, 0.0)
-		style.set_content_margin(SIDE_BOTTOM, 0.0)
+		var fill := InstrumentStyle.FIELD if state == "normal" else InstrumentStyle.ACTIVE
+		var edge := DeveloperStudio.INSPECTION_BORDER if state == "normal" else DeveloperStudio.INSPECTION_ACCENT
+		var style := DeveloperStudio._inspection_surface(fill, edge, 7, 1)
+		style.set_border_width_all(0)
+		style.border_width_bottom = 1
 		key_style[state] = style
 	for section in GUIDE_SECTIONS:
-		var heading := make_label(section[0].to_upper(), 13, ACCENT)
-		heading.custom_minimum_size.y = 20
-		grid.add_child(heading)
-		grid.add_child(Control.new())
-		grid.add_child(Control.new())
+		var heading := make_label(section[0].to_upper(), 13, DeveloperStudio.INSPECTION_ACCENT)
+		heading.custom_minimum_size.y = 34
+		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		heading.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+		var group := {"header":[heading, HSeparator.new()], "rows":[]}
+		guide_sections.append(group)
+		for node: Control in group.header:
+			grid.add_child(node)
 		for row in section[1]:
-			var action := make_label(row[0], 14, SUBDUED)
-			action.custom_minimum_size.x = 165
+			var action := make_label(row[0], 16, DeveloperStudio.INSPECTION_TEXT)
+			action.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			action.custom_minimum_size.x = 260
 			grid.add_child(action)
 			var binding_cell := Control.new()
-			binding_cell.custom_minimum_size = Vector2(170, 20)
+			binding_cell.custom_minimum_size = Vector2(280, 24)
 			grid.add_child(binding_cell)
 			var key_box := HBoxContainer.new()
 			binding_cell.add_child(key_box)
@@ -1371,10 +1584,11 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 				key_box.add_child(make_label(row[4], 14, INK))
 			for key_action: String in row[1]:
 				var key_button := Button.new()
-				key_button.custom_minimum_size.x = 76
+				key_button.custom_minimum_size.x = 96
 				key_button.clip_text = true
 				key_button.focus_mode = Control.FOCUS_NONE
-				key_button.add_theme_font_size_override("font_size", 14)
+				key_button.add_theme_font_override("font", InstrumentStyle.READOUT)
+				key_button.add_theme_font_size_override("font_size", 15)
 				for state in key_style:
 					key_button.add_theme_stylebox_override(state, key_style[state])
 				key_button.pressed.connect(begin_key_capture.bind(key_action))
@@ -1387,12 +1601,33 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 			help_pad_cells.append(pad_key)
 			if row[2].is_empty():
 				help_pad_keyboard[pad_key] = row[1][0]
-			grid.add_child(make_label(row[3], 14, SUBDUED))
+			action.tooltip_text = row[3]
+			action.mouse_filter = Control.MOUSE_FILTER_PASS
+			group.rows.append({"nodes":[action, binding_cell], "actions":row[1], "pad":pad_key})
 	# Horizontal overflow on very narrow windows is handled by the scroll container.
 	help_scroll.custom_minimum_size.x = minf(640.0, help_body.get_combined_minimum_size().x)
 	get_viewport().size_changed.connect(fit_controls_panel)
 	select_help_device(GUIDE_KEYBOARD)
 	help_panel.hide()
+
+
+func _filter_controls(query: String) -> void:
+	var match_text := query.strip_edges().to_lower()
+	for group: Dictionary in guide_sections:
+		var any_match := false
+		for row: Dictionary in group.rows:
+			var parts := PackedStringArray([group.header[0].text, row.nodes[0].text, row.nodes[0].tooltip_text])
+			if help_device == GUIDE_XBOX or row.actions.is_empty():
+				parts.append(row.pad.text)
+			else:
+				for action: String in row.actions:
+					parts.append(pilot.key_name(action))
+			var show_row := match_text.is_empty() or " ".join(parts).to_lower().contains(match_text)
+			for node: Control in row.nodes:
+				node.visible = show_row
+			any_match = any_match or show_row
+		for node: Control in group.header:
+			node.visible = any_match
 
 
 func select_help_device(device: int) -> void:
@@ -1407,7 +1642,7 @@ func select_help_device(device: int) -> void:
 		help_key_cells[i].visible = not show_pad
 		help_pad_cells[i].visible = show_pad
 	refresh_key_labels()
-	binding_status.text = "Click a key to change it."
+	binding_status.text = ""
 	fit_controls_panel.call_deferred()
 
 
@@ -1424,6 +1659,7 @@ func refresh_key_labels() -> void:
 			preset_picker.select(i)
 			break
 	update_control_hints()
+	_filter_controls(guide_search.text)
 	fit_controls_panel.call_deferred()
 
 
@@ -1575,7 +1811,7 @@ func create_flight_records(hud: CanvasLayer, toolbar: Control) -> void:
 
 
 func toggle_flight_records() -> void:
-	if not is_instance_valid(flight_records):
+	if not is_instance_valid(flight_records) or _tour_locked():
 		return
 	if flight_records.visible:
 		flight_records.close()
@@ -1589,7 +1825,7 @@ func replay_active() -> bool:
 
 
 func can_open_replay() -> bool:
-	return world_ready and (flight_ready or live_vehicle_family == "unselected") and not closing and flight_command.is_empty() \
+	return not _tour_locked() and world_ready and (flight_ready or live_vehicle_family == "unselected") and not closing and flight_command.is_empty() \
 		and not latest.get("active", false) and bridge.has_fresh_snapshot()
 
 
@@ -1605,6 +1841,9 @@ func restore_saved_flight(record: Dictionary) -> bool:
 
 
 func _enter_replay() -> void:
+	if is_instance_valid(mission_tours):
+		mission_tours.hide()
+		tour_panel.present({}, "", "", false, false, "Close replay to join a mission.")
 	if is_instance_valid(road_down_view):
 		road_down_view.present(aircraft, latest, false, false)
 		road_down_button.hide()
@@ -1613,7 +1852,6 @@ func _enter_replay() -> void:
 	pilot.disarm_pad()
 	pilot.resample_owned_axes()
 	_pre_replay_world_visible = world.visible
-	world.set_replay_mode(true)
 	_pre_replay_aircraft_visible = aircraft.visible
 	aircraft.hide()
 	chase_initialised = false
@@ -1624,6 +1862,8 @@ func _enter_replay() -> void:
 
 
 func _leave_replay() -> void:
+	if is_instance_valid(mission_tours):
+		mission_tours.show()
 	if is_instance_valid(road_recovery):
 		road_recovery.set_replay_suppressed(false)
 	if is_instance_valid(replay_aircraft):
@@ -1632,7 +1872,6 @@ func _leave_replay() -> void:
 		_replay_track.queue_free()
 		_replay_track = null
 	world.visible = _pre_replay_world_visible
-	world.set_replay_mode(false)
 	aircraft.visible = _pre_replay_aircraft_visible
 	chase_initialised = false
 	orbit_initialised = false
@@ -1739,11 +1978,16 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 	help_scroll.custom_minimum_size = Vector2.ZERO
 	help_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	help_panel.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	(help_header.get_child(0) as Label).add_theme_color_override("font_color", DeveloperStudio.INSPECTION_ACCENT)
+	for button: Button in help_device_buttons:
+		DeveloperStudio._tab_style(button)
+		button.add_theme_color_override("font_pressed_color", InstrumentStyle.SELECTED)
+		button.add_theme_color_override("font_hover_pressed_color", InstrumentStyle.SELECTED)
+	help_scroll.add_theme_stylebox_override("panel", DeveloperStudio._inspection_surface(InstrumentStyle.PANEL, InstrumentStyle.BORDER, 18, 8))
+	help_header.get_parent().add_theme_constant_override("separation", 12)
 	help_panel.visibility_changed.connect(func() -> void:
 		if not help_panel.is_visible_in_tree():
 			end_key_capture())
-	graphics_panel.mount_in_options(DeveloperStudio.INSPECTION_ACCENT)
+	graphics_panel.mount_in_options(DeveloperStudio.INSPECTION_TEXT)
 	var actions := {"controls_page": help_panel, "graphics_page": graphics_panel, "exit": request_close}
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.bind_cockpit_profile(profile)
@@ -1761,7 +2005,7 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 	developer_studio.return_requested.connect(return_from_options)
 	developer_studio.visibility_changed.connect(on_graphics_visibility_changed)
 	if profile_error != OK and profile_error != ERR_FILE_NOT_FOUND:
-		push_warning("Could not load the Console Studio layout: " + error_string(profile_error))
+		push_warning("Could not load the VTX Studio layout: " + error_string(profile_error))
 	var host: Control = road_toolbar if is_instance_valid(road_toolbar) else shortcut_row
 	developer_options_button = make_road_button(host, "Options · Esc", request_developer_options)
 	developer_options_button.name = "OpenDeveloperTools"
@@ -1802,7 +2046,6 @@ func tray_style() -> StyleBoxFlat:
 	box.bg_color = Color(0.025, 0.058, 0.075, 0.90)
 	box.border_color = Color(0.30, 0.47, 0.50, 0.55)
 	box.set_border_width_all(1)
-	box.set_corner_radius_all(8)
 	box.content_margin_left = 18
 	box.content_margin_right = 18
 	box.content_margin_top = 11
@@ -1866,11 +2109,173 @@ func build_world() -> void:
 				road_place_picker.set_item_metadata(road_place_picker.item_count - 1, point)
 	apply_scene_quality(scene_quality)
 	load_speedway_routes()
+	if bridge.supports_vehicle_selection() and not verify_only and not benchmark_requested:
+		_setup_mission_tours()
 	status.text = "Waiting for the first aircraft pose"
+
+
+func _setup_mission_tours() -> void:
+	if is_instance_valid(link) or not is_instance_valid(cockpit_workspace):
+		return
+	mission_tours = MissionTours.new()
+	add_child(mission_tours)
+	mission_tours.setup(road_asset_root())
+	tour_panel = MissionToursPanel.new()
+	var host := cockpit_workspace.mission_content
+	host.add_child(tour_panel)
+	host.move_child(tour_panel, 1)
+	tour_panel.requested.connect(_request_tour)
+	link = MissionTourLink.new()
+	add_child(link)
+	link.setup(bridge)
+
+
+func _tour_locked() -> bool:
+	return not _tour_return.is_empty() or (is_instance_valid(link) and (link.pending or not link.family.is_empty()))
+
+
+func _cockpit_fresh() -> bool:
+	return bridge.has_fresh_snapshot() and (_tour_return.is_empty() or (link.has_fresh_snapshot() \
+		and link.family == live_vehicle_family and mission_tours.actor_for(link.family) == aircraft))
+
+
+func _cockpit_held() -> Dictionary:
+	return bridge.held_controls() if _tour_return.is_empty() else link.held_controls()
+
+
+func _cockpit_in_transit(field: String) -> bool:
+	return bridge.field_in_transit(field) if _tour_return.is_empty() else link.field_in_transit(field)
+
+
+func _tour_player_idle() -> bool:
+	var player: Dictionary = _tour_return.get("view", latest)
+	return world_ready and not startup_load_active() and not closing and not verify_only and not benchmark_requested \
+		and not replay_active() and not developer_studio_open() and not flight_records.visible \
+		and not bridge.requires_recovery and bridge.startup_status != "busy" and bridge.has_fresh_snapshot() \
+		and not player.is_empty() and not player.get("active", false) and not player.get("paused", false) \
+		and flight_command.is_empty() and _placement_family.is_empty() and not cockpit_workspace.map_pick_pending()
+
+
+func _request_tour(family: String, mode: String) -> void:
+	if not is_instance_valid(link) or link.pending or closing:
+		return
+	if mode == "leave":
+		if family != link.family or family.is_empty():
+			return
+	else:
+		if mode not in ["ride", "control"] or not _tour_player_idle() or not link.has_fresh_snapshot() \
+				or mission_tours.actor_for(family) == null or not link.views.get(family, {}).get("can_" + mode, true):
+			return
+		if _tour_locked() and not (link.family == family and _tour_role == "ride" and mode == "control"):
+			return
+	link.join(family, mode)
+	refresh_flight_controls()
+
+
+func _reset_tour_input() -> void:
+	# A held key or controller deflection must not cross a handover.
+	pilot.set_keyboard_capture(true)
+	pilot.disarm_pad()
+	pilot.reset_demands()
+	pilot.set_vehicle_family(live_vehicle_family)
+	road_vehicle_controls.reset_axes()
+	rebase_after_airbrake = false
+
+
+func _board_tour(actor: Node3D) -> void:
+	_tour_return = {
+		"actor": aircraft, "family": live_vehicle_family, "view": latest,
+		"camera": camera.global_transform, "mode": camera_mode, "fov": camera.fov,
+		"look": cockpit_look, "orbit": Vector3(orbit_azimuth, orbit_elevation, orbit_distance),
+		"orbited": orbit_initialised, "quick": road_quick_enabled, "error": flight_command_error,
+	}
+	aircraft.set_cockpit_cutaway(false)
+	aircraft = actor
+	live_vehicle_family = link.family
+	flight_command_error = ""
+	flight_ready = true
+	cockpit_look = Vector2.ZERO
+	reset_camera_motion()
+	set_camera_mode(COCKPIT_CAMERA)
+	# Switching seats while already in cockpit mode leaves the mode unchanged.
+	aircraft.set_cockpit_cutaway(true)
+
+
+func _return_to_player() -> void:
+	var saved := _tour_return
+	if is_instance_valid(aircraft):
+		aircraft.set_cockpit_cutaway(false)
+	aircraft = saved.actor
+	live_vehicle_family = saved.family
+	_tour_return = {}
+	_tour_role = ""
+	_reset_tour_input()
+	flight_command_error = saved.error
+	road_quick_enabled = saved.quick
+	road_quick_button.set_pressed_no_signal(road_quick_enabled)
+	cockpit_look = saved.look
+	set_camera_mode(saved.mode)
+	aircraft.set_cockpit_cutaway(camera_mode == COCKPIT_CAMERA)
+	camera.global_transform = saved.camera
+	camera.fov = saved.fov
+	if camera_mode == FREE_CAMERA:
+		road_view.enter(camera)
+	orbit_initialised = saved.orbited
+	orbit_azimuth = saved.orbit.x
+	orbit_elevation = saved.orbit.y
+	orbit_distance = saved.orbit.z
+	orbit_anchor = Vector3.INF
+	chase_initialised = false
+	reset_camera_motion()
+	on_measured_view(saved.view)
+
+
+func _update_tours(delta: float) -> void:
+	var fresh := link.has_fresh_snapshot()
+	mission_tours.update_fleet(link.views if fresh else {}, delta)
+	var available := mission_tours.available_views()
+	var actor := mission_tours.actor_for(link.family)
+	var idle := _tour_player_idle()
+	if not _tour_return.is_empty() and (link.family != live_vehicle_family or actor != aircraft or not idle):
+		_return_to_player()
+	if not link.family.is_empty() and (not idle or actor == null):
+		if not link.pending:
+			link.join(link.family, "leave")
+	elif actor != null and link.mode in ["ride", "control"]:
+		if _tour_return.is_empty():
+			_board_tour(actor)
+		var view: Dictionary = available[link.family]
+		var changed := _tour_role != link.mode
+		if changed:
+			_tour_role = link.mode
+			_reset_tour_input()
+		if changed or not is_same(view, latest):
+			update_confirmed_vehicle_banner(link.family, view)
+			on_view(view)
+	# The marina tour and the selectable marina helm represent the same hull.
+	# Keep the parked hull while selected, the moving one when aboard.
+	var marina := mission_tours.actor_for("ricochet")
+	var parked: Dictionary = _tour_return.get("view", latest)
+	if marina != null and parked.get("boat", {}).get("id") == "ricochet-marina":
+		marina.visible = aircraft == marina
+		if marina.visible:
+			_tour_return.actor.hide()
+	var reason := link.reason
+	if link.pending:
+		reason = "Waiting for confirmation…"
+	elif not idle and parked.get("active", false):
+		reason = "End your current run before joining."
+	tour_panel.present(available, link.family, link.mode, idle and fresh and not link.pending,
+		not link.pending, reason)
 
 
 func on_measured_view(view: Dictionary) -> void:
 	if startup_load_active() and not world_ready:
+		return
+	if not _tour_return.is_empty():
+		# The bridge continues to own and refresh the parked player's state.
+		# Never pass a tour rig to ensure_live_vehicle(), which can free actors.
+		_tour_return.view = view
 		return
 	if is_instance_valid(road_recovery) and bridge.requires_recovery != road_recovery_was_blocked:
 		road_recovery_was_blocked = bridge.requires_recovery
@@ -1889,7 +2294,7 @@ func on_measured_view(view: Dictionary) -> void:
 				set_camera_mode(CITY_CAMERA)
 	elif ensure_live_vehicle(family, view):
 		if not replay_active():
-			aircraft.update_from_view(view, 0.0)
+			_present_live_vehicle(view, 0.0)
 		flight_ready = world_ready and aircraft.pose_ready and aircraft.articulation_ready
 	if flight_ready and family in ["phantom", "harpy"]:
 		var truth: Dictionary = view.get("rendering_truth", {})
@@ -1897,6 +2302,20 @@ func on_measured_view(view: Dictionary) -> void:
 		if truth.get("variant") != bridge.scenario.aircraft or truth.get("config_sha256") != config:
 			flight_ready = false
 			on_fault("The current native pose differs from the reviewed aircraft")
+	if flight_ready and not replay_active() and bridge.can_place_vehicle(family):
+		if latest.is_empty() or (not _parked_origin.is_finite() and flight_command.is_empty() and _placement_family.is_empty()):
+			_restore_parked_departure(view)
+		# A new heading can turn an offset centre of mass around the origin
+		# and refit wheel heights. Hold both world anchors until A moves.
+		var origin: Vector3 = aircraft.global_position
+		var moved := origin.x != _parked_origin.x or origin.z != _parked_origin.z
+		if moved or latest.get("vehicle_family") != family or latest.get("start_configuration") != view.get("start_configuration"):
+			if moved and _parked_origin.is_finite() and camera_mode in [CITY_CAMERA, FREE_CAMERA]:
+				show_road_aircraft()
+			_parked_origin = origin
+			_parked_aim = aircraft.camera_tracking_point()
+	else:
+		_parked_origin = Vector3.INF
 	update_confirmed_vehicle_banner(family, view)
 	on_view(view)
 
@@ -1984,11 +2403,13 @@ func on_view(view: Dictionary) -> void:
 		options_owned_pause_run_id = ""
 	if developer_studio_open() and options_needs_pause():
 		developer_studio.close_tool()
-	if live_vehicle_family == "harpie":
+	if live_vehicle_family == "harpie" and _tour_return.is_empty():
 		road_harpie_weather = view.get("harpie", {}).get("weather", road_harpie_weather)
 	snapshot_usec = Time.get_ticks_usec()
 	var is_active: bool = latest.get("active", false)
 	var command: Dictionary = latest.get("rendering_truth", {}).get("command", {})
+	if changed_run or changed_family or changed_activity:
+		player_motion.reset()
 	if changed_run or changed_authority or changed_family or changed_activity:
 		pilot.reset_demands()
 		road_vehicle_controls.reset_axes()
@@ -1998,7 +2419,7 @@ func on_view(view: Dictionary) -> void:
 	if changed_pilot:
 		pilot.release_vertical_speed_lever()
 	if live_vehicle_family == "phantom" and is_active and view.get("authority") == "manual" and view.get("mode") == "live":
-		pilot.observe_vertical_speed(command, view.get("paused", false) or bridge.field_in_transit("vertical_speed_m_s"))
+		pilot.observe_vertical_speed(command, view.get("paused", false) or _cockpit_in_transit("vertical_speed_m_s"))
 	pilot.set_pitch_feedback(view)
 	pilot.set_yaw_feedback(view)
 	if live_vehicle_family == "phantom" and FlightActions.manual_flight(view):
@@ -2016,45 +2437,65 @@ func sync_power(command: Dictionary, changed_run: bool) -> void:
 	var pair: Array = command.get("booster_throttle", [])
 	if pair.size() != 2 or not command.has("collective"):
 		return
-	if changed_run or (rebase_after_airbrake and not bridge.field_in_transit("airbrake")):
+	if changed_run or (rebase_after_airbrake and not _cockpit_in_transit("airbrake")):
 		pilot.set_power_targets(float(command.collective), (float(pair[0]) + float(pair[1])) * 0.5)
 		rebase_after_airbrake = false
 	elif not rebase_after_airbrake:
 		var settled := {}
 		for field in ["collective", "booster_throttle"]:
-			if not bridge.field_in_transit(field):
+			if not _cockpit_in_transit(field):
 				settled[field] = command[field]
 		pilot.sync_demands(settled)
+
+
+# The bridge can emit after _process has aimed the camera. Deliver packets
+# through the same playback clock with zero elapsed time in that case.
+func _present_live_vehicle(view: Dictionary, delta: float) -> void:
+	aircraft.update_from_view(view, delta)
+	if live_vehicle_family != "phantom":
+		if aircraft.pose_ready:
+			player_motion.present(aircraft, view, delta)
+		else:
+			player_motion.reset()
 
 
 func _process(delta: float) -> void:
 	if benchmark_requested:
 		return
 	if not verify_only and not startup_load_active():
-		var focused := get_viewport().gui_get_focus_owner()
+		var focused := interface_viewport().gui_get_focus_owner()
 		var editing := focused is LineEdit or focused is TextEdit
 		pilot.set_keyboard_capture(editing or not capture_action.is_empty() or developer_studio_open() \
 			or (is_instance_valid(graphics_panel) and graphics_panel.is_visible_in_tree()))
 		if editing or developer_studio_open():
 			road_view.clear_keys()
 		pilot.poll(get_window().has_focus() and not developer_studio_open())
-	if latest.is_empty() or closing:
+	if closing:
 		return
+	if is_instance_valid(_survey_preview) and not _survey_allowed():
+		_clear_survey()
+	_flush_placement()
 	if replay_active():
 		if is_instance_valid(road_portal_box):
 			road_portal_box.hide()
+		world.clear_ground_forces()
 		_update_replay(delta)
 		return
-	if live_vehicle_family != "unselected" and latest.get("vehicle_family", live_vehicle_family) == live_vehicle_family:
-		aircraft.update_from_view(latest, delta)
+	# Ambient presentation continues through selection, preflight, stale snapshots
+	# and Options. Recorded replay still owns its exact clock. No change to physics.
+	if world_ready:
+		if is_instance_valid(link):
+			_update_tours(delta)
+		advance_world_clock(delta)
+		world.set_simulation_time(world_seconds, _tour_return.get("view", latest).get("iris", {}))
+	if latest.is_empty():
+		return
+	if _tour_return.is_empty() and live_vehicle_family != "unselected" and latest.get("vehicle_family", live_vehicle_family) == live_vehicle_family:
+		_present_live_vehicle(latest, delta)
+	if world_ready:
+		world.apply_ground_forces(latest, aircraft, delta)
 	if is_instance_valid(speedway_map) and aircraft.pose_ready:
 		speedway_map.track_player(aircraft.global_position, aircraft.global_basis.x)
-	if world_ready:
-		var scenery_time := float(latest.get("scenery_time_s", 0.0))
-		if live_vehicle_family == "unselected" and not latest.get("active", false):
-			# Flyover scenery is live even when the parked physics state has no clock.
-			scenery_time = (Time.get_ticks_usec() - launched_usec) / 1000000.0
-		world.set_simulation_time(scenery_time, latest.get("iris", {}))
 	update_camera(delta)
 	var flight_viewport := flight_render_viewport()
 	if world_ready and (flight_ready or live_vehicle_family == "unselected") \
@@ -2081,10 +2522,37 @@ func _process(delta: float) -> void:
 			pilot.resample_owned_axes()
 
 
+func advance_world_clock(delta: float) -> void:
+	world_seconds += maxf(delta, 0.0)
+
+
+func reset_camera_motion() -> void:
+	if nvidia:
+		nvidia.api.reset_dlss_history()
+	shown_orbit = Vector3(orbit_azimuth, orbit_elevation, orbit_distance)
+	shown_look = cockpit_look
+
+
+func smooth_camera_motion(delta: float) -> void:
+	var alpha := 1.0 - exp(-maxf(delta, 0.0) / 0.06)
+	shown_orbit.x = lerp_angle(shown_orbit.x, orbit_azimuth, alpha)
+	shown_orbit.y = lerpf(shown_orbit.y, orbit_elevation, alpha)
+	shown_orbit.z = lerpf(shown_orbit.z, orbit_distance, alpha)
+	shown_look = shown_look.lerp(cockpit_look, alpha)
+
+
 func update_camera(delta: float, replay_actor: Node3D = null) -> void:
 	if camera_mode == CITY_CAMERA:
 		return
 	if camera_mode == FREE_CAMERA:
+		if world_ready and _follow_arthur:
+			var office: Dictionary = world.arthur_view()
+			if not office.is_empty():
+				camera.global_position = office.eye
+				camera.look_at(office.aim, Vector3.UP)
+				road_view.enter(camera)
+				return
+			_follow_arthur = false
 		if world_ready:
 			road_view.move(camera, world.terrain_height_at, delta)
 		return
@@ -2092,7 +2560,11 @@ func update_camera(delta: float, replay_actor: Node3D = null) -> void:
 	if not camera_actor.pose_ready:
 		chase_initialised = false
 		return
+	smooth_camera_motion(delta)
 	var target: Vector3 = camera_actor.global_position
+	var parked: bool = replay_actor == null and _tour_return.is_empty() and _parked_origin.is_finite() and not latest.get("active", false)
+	if parked:
+		target = _parked_origin
 	if camera_mode == ORBIT_CAMERA and orbit_initialised:
 		track_orbit_actor(camera_actor, target, delta, replay_actor != null)
 		return
@@ -2104,11 +2576,12 @@ func update_camera(delta: float, replay_actor: Node3D = null) -> void:
 		orbit_elevation = deg_to_rad(16.0)
 		orbit_distance = 4.8 if bridge.inspection_only() else ORBIT_START_DISTANCE
 		orbit_initialised = true
+		reset_camera_motion()
 		track_orbit_actor(camera_actor, target, delta, replay_actor != null)
 		return
 	if camera_mode == COCKPIT_CAMERA:
 		chase_initialised = false
-		if bridge.inspection_only() or not camera_actor.aim_cockpit(camera, cockpit_look.x, cockpit_look.y):
+		if bridge.inspection_only() or not camera_actor.aim_cockpit(camera, shown_look.x, shown_look.y):
 			camera.position = target + forward * (0.28 if bridge.inspection_only() else 2.4) + Vector3.UP * (0.62 if bridge.inspection_only() else 2.1)
 			camera.look_at(camera.position + forward * 60.0, Vector3.UP)
 		if is_instance_valid(cockpit_workspace):
@@ -2119,14 +2592,15 @@ func update_camera(delta: float, replay_actor: Node3D = null) -> void:
 		camera.look_at(camera_actor.camera_tracking_point(), Vector3.UP)
 		return
 	if replay_actor == null and live_vehicle_family == "harpie":
-		camera.global_position = target + Vector3(7.0, 4.0, 9.0)
-		camera.look_at(target, Vector3.UP)
+		_track_harpie_chase(target, delta)
 		return
 
 	if not bridge.inspection_only():
 		target = camera_actor.camera_tracking_point()
-	if replay_actor == null and parked_phantom():
+	if parked or (replay_actor == null and parked_phantom()):
 		chase_initialised = false
+		if parked:
+			target = _parked_aim
 		camera.global_position = target + PHANTOM_PARKED_CAMERA_OFFSET
 		camera.look_at(target, Vector3.UP)
 		return
@@ -2154,6 +2628,66 @@ func update_camera(delta: float, replay_actor: Node3D = null) -> void:
 		camera.look_at(chase_anchor + chase_forward * 13.0 + Vector3.UP * 1.1, Vector3.UP)
 
 
+func _track_harpie_chase(target: Vector3, delta: float) -> void:
+	# Harpie's torso X axis can point backwards as the rider tips into a
+	# dive. The study reports its own flight heading clockwise from north.
+	var obs: Dictionary = latest.get("observation", {})
+	var angles: Array = obs.get("roll_pitch_heading_deg", [])
+	var velocity: Array = obs.get("gnss_velocity_mps", [])
+	var speed := Vector3.ZERO
+	if velocity.size() == 3:
+		speed = Vector3(velocity[0], velocity[2], -velocity[1])
+	var horizontal := speed.slide(Vector3.UP)
+	var launch := deg_to_rad(float(latest.get("departure_heading_deg", 0.0)))
+	var outbound := Vector3(sin(launch), 0.0, -cos(launch))
+	var following: bool = chase_initialised and chase_run_id == latest.get("run_id") \
+		and chase_anchor.distance_to(target) < 80.0
+	var heading := chase_heading if following else launch
+	if angles.size() == 3 and absf(angles[1]) < 78.0 and is_finite(angles[2]):
+		heading = deg_to_rad(angles[2])
+	elif horizontal.length() > 2.0:
+		heading = atan2(horizontal.x, -horizontal.z)
+	var dive := clampf(atan2(-speed.y, maxf(horizontal.length(), 5.0)), 0.0, 1.3)
+	if following:
+		var blend := 1.0 - exp(-maxf(delta, 0.0) * 8.0)
+		chase_heading = lerp_angle(chase_heading, heading, blend)
+		_harpie_dive = lerpf(_harpie_dive, dive, blend)
+		chase_anchor = chase_anchor.lerp(target, 1.0 - exp(-maxf(delta, 0.0) * 16.0))
+	else:
+		chase_heading = heading
+		chase_anchor = target
+		_harpie_dive = dive
+		chase_run_id = latest.get("run_id")
+		chase_initialised = true
+
+	var direction := Vector3(sin(chase_heading), 0.0, -cos(chase_heading))
+	var elevation := deg_to_rad(19.0) + 0.74 * _harpie_dive
+	var eye := chase_anchor + (Vector3.UP * sin(elevation) - direction * cos(elevation)) * 9.5
+	var aim := target + Vector3.UP * 0.42
+	# A roof or ledge can be much higher than the terrain. Keep the ray
+	# from the rider to the chase eye above the surveyed lip during launch.
+	var ledge: Dictionary = latest.get("harpie", {}).get("proof", {}).get("launch_surface", {})
+	if ledge.has("center") and ledge.has("half"):
+		var c: Array = ledge.center
+		var h: Array = ledge.half
+		var lip := Vector3(c[0], c[2] + h[2], -c[1])
+		var edge: float = lip.dot(outbound) + absf(outbound.x) * h[0] + absf(outbound.z) * h[1]
+		var beyond := aim.dot(outbound) - edge
+		var retreat := edge - eye.dot(outbound)
+		var lateral := outbound.cross(Vector3.UP)
+		var width: float = absf(lateral.x) * h[0] + absf(lateral.z) * h[1]
+		if retreat > 0.0 and beyond > -2.0 and absf((aim - lip).dot(lateral)) <= width:
+			var drop := maxf(0.0, lip.y + 0.3 - aim.y)
+			var slope := drop / maxf(beyond, 0.1)
+			if slope * retreat > 8.0:
+				eye += outbound * (retreat - 8.0 / slope)
+			eye.y = maxf(eye.y, lip.y + 0.3 + minf(8.0, slope * retreat))
+	if world_ready:
+		eye.y = maxf(eye.y, world.terrain_height_at(eye) + 0.55)
+	camera.global_position = eye
+	camera.look_at(aim, Vector3.UP)
+
+
 func active_road_run() -> bool:
 	return latest.get("active", false) and latest.get("start_configuration", bridge.scenario.get("start_configuration")) == "road"
 
@@ -2170,12 +2704,12 @@ func frame_live_city() -> void:
 
 func track_orbit_actor(actor: Node3D, target: Vector3, delta: float, replay: bool) -> void:
 	var run_id: Variant = flight_records.recording.run_id if replay else latest.get("run_id")
-	if replay or actor != orbit_actor or run_id != orbit_run or not orbit_anchor.is_finite() \
+	if replay or (_tour_return.is_empty() and _parked_origin.is_finite()) or actor != orbit_actor or run_id != orbit_run or not orbit_anchor.is_finite() \
 			or orbit_anchor.distance_to(target) > 100.0 or latest.get("paused", false):
 		orbit_anchor = target
 	else:
 		var follow := orbit_anchor.lerp(target, 1.0 - exp(-18.0 * delta))
-		orbit_anchor = target + (follow - target).limit_length(orbit_distance * 0.18)
+		orbit_anchor = target + (follow - target).limit_length(shown_orbit.z * 0.18)
 	orbit_actor = actor
 	orbit_run = run_id
 	update_orbit_camera(orbit_anchor)
@@ -2183,11 +2717,11 @@ func track_orbit_actor(actor: Node3D, target: Vector3, delta: float, replay: boo
 
 func update_orbit_camera(target: Vector3) -> void:
 	var focus := target + Vector3.UP * 0.6
-	var horizontal_distance := cos(orbit_elevation) * orbit_distance
+	var horizontal_distance := cos(shown_orbit.y) * shown_orbit.z
 	var eye := focus + Vector3(
-		cos(orbit_azimuth) * horizontal_distance,
-		sin(orbit_elevation) * orbit_distance,
-		sin(orbit_azimuth) * horizontal_distance,
+		cos(shown_orbit.x) * horizontal_distance,
+		sin(shown_orbit.y) * shown_orbit.z,
+		sin(shown_orbit.x) * horizontal_distance,
 	)
 	if world_ready:
 		eye.y = maxf(eye.y, world.terrain_height_at(eye) + 0.55)
@@ -2198,8 +2732,11 @@ func update_orbit_camera(target: Vector3) -> void:
 func set_camera_mode(mode: int) -> void:
 	if mode < 0 or mode >= CAMERA_NAMES.size() or camera_mode == mode:
 		return
+	_clear_survey()
 	finish_orbit_drag()
 	camera_mode = mode
+	_follow_arthur = false
+	reset_camera_motion()
 	camera.fov = 48.0
 	if mode == CITY_CAMERA:
 		frame_live_city()
@@ -2227,7 +2764,7 @@ func update_hud() -> void:
 	if not world_ready:
 		return
 	if is_instance_valid(road_recovery) and (bridge.requires_recovery or bridge.startup_status == "busy"):
-		status.text = "Saved flight recovery" if bridge.requires_recovery else "Another native Vaderland session is open"
+		status.text = "Saved flight recovery" if bridge.requires_recovery else "Another native VTX session is open"
 		status.modulate = WARNING
 		return
 	if road_recovery_notice_until > Time.get_ticks_msec():
@@ -2239,7 +2776,7 @@ func update_hud() -> void:
 			status.text = flight_command_error
 			status.modulate = WARNING
 		else:
-			status.text = "LIVE · Choose a vehicle" if flight_command.is_empty() else "Loading vehicle…"
+			status.text = "Choose a vehicle" if flight_command.is_empty() else "Loading vehicle…"
 			status.modulate = ACCENT if bridge.has_fresh_snapshot() else SUBDUED
 		return
 	if bridge.inspection_only():
@@ -2250,6 +2787,8 @@ func update_hud() -> void:
 		instruments.text = "Northwest Cirque  ·  %.1f m" % float(latest.get("observation", {}).get("baro_m", 0.0))
 		configuration.text = "Supported on the ledge" if truth.get("supported", false) else "Waiting for supported pose"
 		return
+	instruments.visible = latest.get("active", false) and not is_instance_valid(cockpit_workspace)
+	configuration.visible = instruments.visible
 	update_pitch_slider()
 	update_yaw_trim()
 	var obs: Dictionary = latest.get("observation", {})
@@ -2310,13 +2849,20 @@ func update_hud() -> void:
 		pad_status.text = "%s   ·   Centre sticks and press Menu to start" % pilot.pad_name
 	if not flight_ready:
 		return
+	if not _tour_return.is_empty():
+		status.text = "In control" if _tour_role == "control" else "Passenger"
+		if latest.get("harpie", {}).get("launch_assist", false):
+			status.text += " · Launch assist"
+		status.modulate = ACCENT
+		status.tooltip_text = "Open Mission to leave or change control."
+		return
 	status.tooltip_text = flight_command_error
 	if not flight_command_error.is_empty():
 		status.text = flight_command_error
 		status.modulate = WARNING
 		return
 	if not flight_command.is_empty():
-		status.text = {"/api/mission": "Starting flight…", "/api/operator": "Changing pause state…",
+		status.text = {"vehicle/place": "Placing vehicle…", "/api/mission": "Starting flight…", "/api/operator": "Updating flight…",
 			"/api/stop": "Ending flight…", "/api/restore-flight": "Restoring flight paused…"}.get(flight_command,
 			"Restoring flight paused…" if flight_command.ends_with("/restore") else "Waiting for the simulator…")
 		status.modulate = SUBDUED
@@ -2328,7 +2874,16 @@ func update_hud() -> void:
 	elif latest.get("active", false):
 		var paused: bool = latest.get("paused", false)
 		status.text = "PAUSED" if paused else "LIVE  ·  %.2f s" % float(obs.get("t_s", 0.0))
-		if not paused and obs.get("weight_on_wheels", false) and lift < 0.01 and pods.size() == 4 and float(pods.min()) >= 80.0:
+		if not paused and latest.get("harpie", {}).get("launch_assist", false):
+			status.text = "Launch assist"
+		if latest.get("authority") == "colin":
+			var assignment: String = bridge.pilot_assignment()
+			var state := "Paused" if paused else ("Launch assist" if latest.get("harpie", {}).get("launch_assist", false) else "Colin")
+			if paused and latest.get("harpie", {}).get("pause_reason") == "control_link_expired":
+				state = "Paused · Link expired"
+			status.text = state + " · " + assignment
+			status.tooltip_text = status.text + ". Take control to fly manually."
+		elif not paused and obs.get("weight_on_wheels", false) and lift < 0.01 and pods.size() == 4 and float(pods.min()) >= 80.0:
 			status.text += "  ·  Hold %s for VTOL lift" % ("RT" if help_device == GUIDE_XBOX else pilot.key_name("collective_up"))
 		status.modulate = WARNING if paused else Color("#8df0af")
 	else:
@@ -2338,19 +2893,28 @@ func update_hud() -> void:
 		status.modulate = ACCENT
 
 
-func can_start_flight() -> bool:
-	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
-		and flight_command.is_empty() and not bridge.inspection_only() \
+func _mission_setup_open() -> bool:
+	return not _tour_locked() and not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
+		and not bridge.inspection_only() \
 		and not bridge.requires_recovery \
-		and not latest.get("active", false) and bridge.has_fresh_snapshot()
+		and not latest.get("active", false)
+
+
+func can_start_flight() -> bool:
+	return _mission_setup_open() and bridge.has_fresh_snapshot() and flight_command.is_empty() and _placement_family.is_empty() \
+		and not (is_instance_valid(cockpit_workspace) and cockpit_workspace.map_pick_pending())
 
 
 func can_manage_flight() -> bool:
-	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
+	return not _tour_locked() and not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
 		and flight_command.is_empty() and bridge.can_manage_run()
 
 
 func can_send_controls() -> bool:
+	if _tour_locked():
+		return not _tour_return.is_empty() and _tour_role == "control" and link.mode == "control" and not link.pending \
+			and _tour_player_idle() and _cockpit_fresh() and flight_ready and latest.get("active", false) \
+			and not latest.get("paused", false) and latest.get("vehicle_family") == link.family and latest.get("authority") == "manual"
 	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
 		and flight_command.is_empty() and bridge.accepts_controls()
 
@@ -2359,7 +2923,7 @@ func refresh_flight_controls() -> void:
 	var active: bool = latest.get("active", false)
 	var can_start := can_start_flight()
 	var can_manage := can_manage_flight()
-	var can_take_control := can_take_paused_control()
+	var locked := _tour_locked()
 	if is_instance_valid(developer_options_button):
 		var blocker := developer_options_blocker()
 		var pause_available := can_pause_for_options()
@@ -2367,20 +2931,27 @@ func refresh_flight_controls() -> void:
 		developer_options_button.tooltip_text = "Pause and open Options" if pause_available else blocker
 	start_button.disabled = not can_start or verify_only
 	if is_instance_valid(cockpit_workspace):
-		start_button.visible = not active and live_vehicle_family not in ["unselected", "harpy"] and not verify_only
+		start_button.visible = not locked and not active and live_vehicle_family not in ["unselected", "harpy"] and not verify_only
 	match live_vehicle_family:
 		"unselected": start_button.text = "Choose a vehicle to start"
 		"r6": start_button.text = "New Argon R6 mission"
-		"harpie": start_button.text = "Prepare another release" if latest.get("stage") == "ended" else "Free release"
+		"harpie": start_button.text = "Prepare another launch" if latest.get("stage") == "ended" else "Ground launch"
 		"ricochet": start_button.text = "Release mooring" if latest.get("boat", {}).get("dockedAt") != null else "Take helm"
 		_: start_button.text = str(bridge.scenario.get("action", "Start flight"))
 	departure_picker.disabled = not can_start or verify_only
-	departure_picker.visible = not active and live_vehicle_family == "phantom" and not benchmark_requested and not verify_only
-	pause_button.disabled = not (can_manage or can_take_control) or verify_only
-	pause_button.visible = not verify_only and not bridge.inspection_only() and live_vehicle_family != "ricochet" \
+	departure_picker.visible = not locked and not active and live_vehicle_family == "phantom" and not benchmark_requested and not verify_only
+	pause_button.disabled = not can_manage or verify_only
+	pause_button.visible = not locked and not verify_only and not bridge.inspection_only() and live_vehicle_family != "ricochet" \
 		and (active or not is_instance_valid(cockpit_workspace))
-	pause_button.text = "Take control" if can_take_control else ("Resume" if latest.get("paused", false) else "Pause")
-	end_button.visible = active and not verify_only
+	pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
+	var external: bool = latest.get("authority") == "colin"
+	pilot_button.visible = active and not locked and not verify_only and not bridge.inspection_only() and not replay_active()
+	pilot_button.disabled = not can_manage or not bridge.can_change_pilot()
+	pilot_button.text = "Take control" if external else "Hand to Colin"
+	pilot_button.tooltip_text = "Transfer the helm immediately. The boat stays underway." if live_vehicle_family == "ricochet" \
+		else "Change pilot and pause this flight. Press Resume when ready."
+	status.custom_minimum_size.x = 166.0 if external and pilot_button.visible else 0.0
+	end_button.visible = active and not verify_only and not locked
 	end_button.disabled = not can_manage or verify_only
 	if is_instance_valid(speedway_picker):
 		speedway_picker.disabled = not can_start
@@ -2389,21 +2960,25 @@ func refresh_flight_controls() -> void:
 	var phantom := live_vehicle_family == "phantom"
 	sync_phantom_deck()
 	if is_instance_valid(road_vehicle_selector):
-		var enabled: bool = not verify_only and not startup_load_active() and not replay_active() \
+		var enabled: bool = not locked and not verify_only and not startup_load_active() and not replay_active() \
 			and not developer_studio_open() and not closing and flight_command.is_empty() \
 			and not bridge.requires_recovery and bridge.startup_status != "busy" and bridge.has_fresh_snapshot()
-		road_vehicle_selector.update_view(live_vehicle_family, latest.get("boat", {}).get("id", ""), active, enabled)
+		road_vehicle_selector.visible = _tour_return.is_empty()
+		if _tour_return.is_empty():
+			road_vehicle_selector.update_view(live_vehicle_family, latest.get("boat", {}).get("id", ""), active, enabled)
 		if not phantom:
 			pitch_hold_readout.hide()
 			yaw_trim_readout.hide()
 			yaw_trim_button.hide()
-		road_harpie_conditions.visible = live_vehicle_family == "harpie"
+		road_harpie_conditions.visible = live_vehicle_family == "harpie" and not locked
 		road_weather_picker.disabled = not can_start or verify_only
 		road_weather_picker.select(["calm", "headwind", "crosswind-gust"].find(road_harpie_weather))
-		road_vehicle_panel.update_view(live_vehicle_family, latest, bridge.held_controls(), can_send_controls() and not verify_only)
+		road_vehicle_panel.update_view(live_vehicle_family if active else "unselected", latest, _cockpit_held(), can_send_controls() and not verify_only)
 
 
 func begin_flight_command(path: String) -> void:
+	if path != "vehicle/place":
+		_placement_family = ""
 	flight_command = path
 	flight_command_error = ""
 	refresh_flight_controls()
@@ -2414,6 +2989,16 @@ func on_session_command_finished(path: String, error: String) -> void:
 		return
 	flight_command = ""
 	flight_command_error = error
+	if is_instance_valid(cockpit_workspace) and _placement_family.is_empty():
+		cockpit_workspace.mission_panel.show_placement_error(error if path == "vehicle/place" else "")
+	if path in ["vehicle/place", "vehicle/select", "/api/mission"] and error.is_empty() and _placement_family.is_empty():
+		_restore_parked_departure(latest)
+	if path == "vehicle/place" and not error.is_empty() and _placement_family.is_empty():
+		if bridge.has_fresh_snapshot():
+			_restore_parked_departure(latest)
+		else:
+			# Resynchronise the draft on the next verified pose.
+			_parked_origin = Vector3.INF
 	if path == "/api/mission":
 		if not (error.is_empty() and start_pad_id >= 0 and start_pad_id == pilot.pad_id \
 				and get_window().has_focus() and bridge.accepts_controls() and pilot.arm_pad()):
@@ -2457,17 +3042,19 @@ func start_flight(from_pad := false) -> void:
 	begin_flight_command("/api/mission")
 
 
-func can_take_paused_control() -> bool:
-	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready \
-		and not closing and flight_command.is_empty() \
-		and bridge.can_take_paused_control()
+func change_pilot() -> void:
+	if not can_manage_flight() or verify_only or latest.get("run_id") != bridge.last_view.get("run_id") \
+			or latest.get("authority") != bridge.last_view.get("authority"):
+		return
+	var requested := "manual" if latest.authority == "colin" else "colin"
+	if bridge.change_pilot(requested):
+		pilot.disarm_pad()
+		road_vehicle_controls.reset_axes()
+		begin_flight_command("/api/operator")
 
 
 func toggle_pause() -> void:
-	if can_take_paused_control():
-		if bridge.take_paused_control():
-			begin_flight_command("/api/operator")
-	elif can_manage_flight() and bridge.pause(not latest.get("paused", false)):
+	if can_manage_flight() and bridge.pause(not latest.get("paused", false)):
 		begin_flight_command("/api/operator")
 
 
@@ -2482,11 +3069,11 @@ func update_controls(delta: float) -> void:
 	if live_vehicle_family != "phantom":
 		var heading: Variant = latest.get("observation", {}).get("cabin_heading_body_deg") if camera_mode == COCKPIT_CAMERA else null
 		submit_flight_controls(road_vehicle_controls.step(live_vehicle_family, pilot.road_axes(),
-			bridge.held_controls(), delta, heading, road_vehicle_limits()))
+			_cockpit_held(), delta, heading, road_vehicle_limits()))
 		return
 	var command: Dictionary = latest.get("rendering_truth", {}).get("command", {})
 	var speed_mode: bool = command.get("stability_mode") == "attitude_vs"
-	var lift_locked: bool = rebase_after_airbrake or bridge.field_in_transit("stability_mode") or bridge.field_in_transit("airbrake")
+	var lift_locked: bool = rebase_after_airbrake or _cockpit_in_transit("stability_mode") or _cockpit_in_transit("airbrake")
 	var patch := pilot.get_axis_patch(delta, FlightActions.wheel_drive_allowed(latest), FlightActions.runway_pitch_allowed(latest),
 		speed_mode, lift_locked)
 	if rebase_after_airbrake:
@@ -2499,7 +3086,10 @@ func update_controls(delta: float) -> void:
 
 func submit_flight_controls(patch: Dictionary) -> void:
 	if not patch.is_empty() and can_send_controls():
-		bridge.send_controls(patch)
+		if not _tour_return.is_empty():
+			link.submit(patch)
+		else:
+			bridge.send_controls(patch)
 
 
 func road_vehicle_limits() -> Dictionary:
@@ -2508,7 +3098,7 @@ func road_vehicle_limits() -> Dictionary:
 
 func edit_road_vehicle_target(field: String, value: Variant, index: Array) -> void:
 	submit_flight_controls(RoadVehicleControls.edit_patch(live_vehicle_family, field, value,
-		bridge.held_controls(), road_vehicle_limits(), index))
+		_cockpit_held(), road_vehicle_limits(), index))
 
 
 func edit_phantom_target(patch: Dictionary) -> void:
@@ -2526,6 +3116,9 @@ func edit_phantom_target(patch: Dictionary) -> void:
 	if patch.has("collective") or patch.has("booster_throttle"):
 		pilot.sync_demands(patch)
 	submit_flight_controls(patch)
+	# Both panels must see pending edits before a second input in this frame,
+	# especially when opposite sides share an array command.
+	sync_phantom_deck()
 
 
 func _input(event: InputEvent) -> void:
@@ -2566,10 +3159,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if event is InputEventKey:
-		var focused := get_viewport().gui_get_focus_owner()
+		var focused := interface_viewport().gui_get_focus_owner()
 		if focused is LineEdit or focused is TextEdit:
 			return
 		if camera_mode == FREE_CAMERA and road_view.record_key(event):
+			_follow_arthur = false
 			pilot.suppress_key(event.physical_keycode)
 			get_viewport().set_input_as_handled()
 			return
@@ -2598,7 +3192,7 @@ func unwanted_pointer_input(event: InputEvent) -> bool:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
 			return true
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			var hovered := get_viewport().gui_get_hovered_control()
+			var hovered := interface_viewport().gui_get_hovered_control()
 			text_pointer_down = event.pressed and (hovered is LineEdit or hovered is TextEdit)
 			return text_pointer_down and event.double_click
 	if event is InputEventMouseMotion:
@@ -2621,6 +3215,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if camera_mode == FREE_CAMERA and world_ready:
 		if road_view.pointer(camera, world.terrain_height_at, event, pointer_bounds):
+			_follow_arthur = false
 			get_viewport().set_input_as_handled()
 		return
 	if camera_mode == COCKPIT_CAMERA and not bridge.inspection_only():
@@ -2682,14 +3277,14 @@ func handle_action(action: String) -> void:
 				return
 			if live_vehicle_family != "phantom":
 				submit_flight_controls(RoadVehicleControls.action_patch(live_vehicle_family, action,
-					bridge.held_controls(), latest.get("observation", {})))
+					_cockpit_held(), latest.get("observation", {})))
 				return
 			var patch := FlightActions.configuration_patch(action, latest)
 			if patch.is_empty():
 				return
 			# Read the authoritative toggle state again after the previous press is applied.
 			for field in ["leg_extension_m", "brake", "airbrake"]:
-				if patch.has(field) and bridge.field_in_transit(field):
+				if patch.has(field) and _cockpit_in_transit(field):
 					return
 			edit_phantom_target(patch)
 

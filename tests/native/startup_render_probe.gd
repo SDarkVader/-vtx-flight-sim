@@ -34,7 +34,8 @@ class FixtureGame extends "res://main.gd":
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.albedo_color = Color("#4cbb83")
 		geometry.material_override = material
-		world.add_child(geometry)
+		camera.add_child(geometry)
+		geometry.position = Vector3(0,0,-20) # Keep the draw fixture in frame at the city and runway cameras.
 		world_ready = true
 
 	func lookup_road_recovery() -> void:

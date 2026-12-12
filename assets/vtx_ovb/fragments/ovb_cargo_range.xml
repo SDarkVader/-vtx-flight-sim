@@ -1,0 +1,446 @@
+<mujocoinclude>
+  <asset>
+    <material name="ovb_cargo_range__mat_ais1018_plate" rgba="0.592 0.635 0.682 1.000" specular="0.694" shininess="0.760" metallic="0.880" roughness="0.240" emission="0.000" />
+    <material name="ovb_cargo_range__mat_cargo_ochre" rgba="0.776 0.471 0.129 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_cargo_range__mat_cargo_gray" rgba="0.318 0.365 0.424 1.000" specular="0.582" shininess="0.620" metallic="0.800" roughness="0.380" emission="0.000" />
+    <material name="ovb_cargo_range__mat_cargo_blue" rgba="0.141 0.357 0.545 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_cargo_range__mat_cargo_green" rgba="0.267 0.435 0.290 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_cargo_range__mat_cargo_red" rgba="0.631 0.239 0.169 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_cargo_range__mat_int_spine" rgba="0.922 0.678 0.122 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000" />
+    <material name="ovb_cargo_range__mat_int_strut" rgba="0.851 0.278 0.149 1.000" specular="0.491" shininess="0.620" metallic="0.450" roughness="0.380" emission="0.000" />
+    <material name="ovb_cargo_range__mat_int_core" rgba="0.220 0.251 0.302 1.000" specular="0.533" shininess="0.580" metallic="0.700" roughness="0.420" emission="0.000" />
+    <material name="ovb_cargo_range__mat_int_rib" rgba="0.180 0.627 0.690 1.000" specular="0.527" shininess="0.640" metallic="0.550" roughness="0.360" emission="0.000" />
+    <material name="ovb_cargo_range__mat_concrete" rgba="0.278 0.333 0.412 1.000" specular="0.248" shininess="0.150" metallic="0.100" roughness="0.850" emission="0.000" />
+    <material name="ovb_cargo_range__mat_steel_anvil" rgba="0.392 0.455 0.541 1.000" specular="0.595" shininess="0.650" metallic="0.780" roughness="0.350" emission="0.000" />
+    <material name="ovb_cargo_range__mat_hazard_yellow" rgba="0.850 0.620 0.080 1.000" specular="0.337" shininess="0.400" metallic="0.150" roughness="0.600" emission="0.000" />
+  </asset>
+  <worldbody>
+    <geom type="box" condim="4" friction="0.800 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__solid_impact_wall" pos="11.4000 0.0000 1.6000" size="0.4000 2.7000 1.6000" material="ovb_cargo_range__mat_concrete" />
+    <geom type="box" condim="4" friction="0.750 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__impact_steel_faceplate" pos="10.9800 0.0000 1.5500" size="0.0400 2.4500 1.3750" material="ovb_cargo_range__mat_steel_anvil" />
+    <geom type="box" condim="4" friction="0.800 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__solid_impact_curb" pos="10.6500 0.0000 0.2400" size="0.3500 2.5000 0.2400" material="ovb_cargo_range__mat_hazard_yellow" />
+    <body name="ovb_cargo_range__c01_MAGNETIC_PICKUP_PLATE" pos="-1.800000 0.850000 0.246000">
+      <freejoint name="ovb_cargo_range__fj_c01_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_cargo_range__mat_ais1018_plate" />
+      <site name="ovb_cargo_range__epm_pickup_c01" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_cargo_range__c01_spine_core" pos="-1.800000 0.850000 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_spine_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_spine_core_0" pos="0.000000 0.000000 0.000000" size="0.016632 0.117800 0.097800" mass="3.846540" material="ovb_cargo_range__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_spine_core_1" pos="0.000000 0.000000 0.000000" size="0.167800 0.016632 0.016632" mass="0.931800" material="ovb_cargo_range__mat_int_spine" />
+    </body>
+    <body name="ovb_cargo_range__c01_strut_frame_L" pos="-1.892716 0.850000 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_strut_frame_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_strut_frame_L_0" pos="0.000000 0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="-0.148168 0.000000 0.164336" mass="0.868790" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_strut_frame_L_1" pos="0.000000 -0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="0.148168 0.000000 0.164336" mass="0.868790" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c01_strut_frame_R" pos="-1.707284 0.850000 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_strut_frame_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_strut_frame_R_0" pos="0.000000 0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="0.148168 0.000000 0.164336" mass="0.868790" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_strut_frame_R_1" pos="0.000000 -0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="-0.148168 0.000000 0.164336" mass="0.868790" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c01_payload_core_L" pos="-1.892716 0.850000 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_payload_core_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_payload_core_L_0" pos="0.000000 0.000000 0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_cargo_range__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_payload_core_L_1" pos="0.000000 0.000000 -0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c01_payload_core_R" pos="-1.707284 0.850000 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_payload_core_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_payload_core_R_0" pos="0.000000 0.000000 0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_cargo_range__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_payload_core_R_1" pos="0.000000 0.000000 -0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c01_panel_bot" pos="-1.800000 0.850000 0.009600">
+      <freejoint name="ovb_cargo_range__fj_c01_panel_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_panel_bot_0" pos="0.000000 0.000000 0.000000" size="0.190000 0.140000 0.009600" mass="1.954770" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c01_panel_top" pos="-1.800000 0.850000 0.230400">
+      <freejoint name="ovb_cargo_range__fj_c01_panel_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_panel_top_0" pos="0.000000 0.000000 0.000000" size="0.190000 0.140000 0.009600" mass="1.954770" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c01_panel_L" pos="-1.980400 0.850000 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_panel_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_panel_L_0" pos="0.000000 0.000000 0.000000" size="0.009600 0.140000 0.098800" mass="1.085980" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c01_panel_R" pos="-1.619600 0.850000 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_panel_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_panel_R_0" pos="0.000000 0.000000 0.000000" size="0.009600 0.140000 0.098800" mass="1.085980" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c01_panel_F" pos="-1.800000 0.980400 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_panel_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_panel_F_0" pos="0.000000 0.000000 0.000000" size="0.168800 0.009600 0.098800" mass="1.085980" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c01_panel_B" pos="-1.800000 0.719600 0.120000">
+      <freejoint name="ovb_cargo_range__fj_c01_panel_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c01_panel_B_0" pos="0.000000 0.000000 0.000000" size="0.168800 0.009600 0.098800" mass="1.085980" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c02_MAGNETIC_PICKUP_PLATE" pos="0.000000 0.850000 0.127245">
+      <freejoint name="ovb_cargo_range__fj_c02_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_cargo_range__mat_ais1018_plate" />
+      <site name="ovb_cargo_range__epm_pickup_c02" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_cargo_range__c02_shear_spine" pos="0.000000 0.850000 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_shear_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_shear_spine_0" pos="0.000000 0.000000 0.000000" size="0.108000 0.011000 0.043623" mass="4.220979" material="ovb_cargo_range__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_shear_spine_1" pos="0.000000 0.000000 0.000000" size="0.011000 0.083000 0.043623" mass="3.243901" material="ovb_cargo_range__mat_int_spine" />
+    </body>
+    <body name="ovb_cargo_range__c02_billet_q1" pos="0.060500 0.898000 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_billet_q1" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_billet_q1_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c02_billet_q2" pos="-0.060500 0.898000 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_billet_q2" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_billet_q2_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c02_billet_q3" pos="-0.060500 0.802000 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_billet_q3" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_billet_q3_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c02_billet_q4" pos="0.060500 0.802000 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_billet_q4" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_billet_q4_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c02_armor_bot" pos="0.000000 0.850000 0.007500">
+      <freejoint name="ovb_cargo_range__fj_c02_armor_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_armor_bot_0" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" material="ovb_cargo_range__mat_cargo_gray" />
+    </body>
+    <body name="ovb_cargo_range__c02_armor_top" pos="0.000000 0.850000 0.113745">
+      <freejoint name="ovb_cargo_range__fj_c02_armor_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_armor_top_0" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" material="ovb_cargo_range__mat_cargo_gray" />
+    </body>
+    <body name="ovb_cargo_range__c02_armor_L" pos="-0.117500 0.850000 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_armor_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_armor_L_0" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" material="ovb_cargo_range__mat_cargo_gray" />
+    </body>
+    <body name="ovb_cargo_range__c02_armor_R" pos="0.117500 0.850000 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_armor_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_armor_R_0" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" material="ovb_cargo_range__mat_cargo_gray" />
+    </body>
+    <body name="ovb_cargo_range__c02_armor_F" pos="0.000000 0.942500 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_armor_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_armor_F_0" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" material="ovb_cargo_range__mat_cargo_gray" />
+    </body>
+    <body name="ovb_cargo_range__c02_armor_B" pos="0.000000 0.757500 0.060622">
+      <freejoint name="ovb_cargo_range__fj_c02_armor_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c02_armor_B_0" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" material="ovb_cargo_range__mat_cargo_gray" />
+    </body>
+    <body name="ovb_cargo_range__c03_MAGNETIC_PICKUP_PLATE" pos="1.800000 0.850000 0.416000">
+      <freejoint name="ovb_cargo_range__fj_c03_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_cargo_range__mat_ais1018_plate" />
+      <site name="ovb_cargo_range__epm_pickup_c03" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_cargo_range__c03_saddle" pos="1.800000 0.850000 0.382000">
+      <freejoint name="ovb_cargo_range__fj_c03_saddle" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_saddle_0" pos="0.000000 0.000000 0.000000" size="0.090000 0.090000 0.028000" mass="1.660060" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_impeller_shaft" pos="1.800000 0.850000 0.220000">
+      <freejoint name="ovb_cargo_range__fj_c03_impeller_shaft" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_impeller_shaft_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.040000 0.040000" mass="6.514962" material="ovb_cargo_range__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_impeller_shaft_1" pos="-0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" material="ovb_cargo_range__mat_int_rib" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_impeller_shaft_2" pos="0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" material="ovb_cargo_range__mat_int_rib" />
+    </body>
+    <body name="ovb_cargo_range__c03_tierod_upper" pos="1.800000 0.850000 0.315000">
+      <freejoint name="ovb_cargo_range__fj_c03_tierod_upper" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_tierod_upper_0" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_tierod_upper_1" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c03_tierod_lower" pos="1.800000 0.850000 0.125000">
+      <freejoint name="ovb_cargo_range__fj_c03_tierod_lower" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_tierod_lower_0" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_tierod_lower_1" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c03_endcap_L" pos="1.505000 0.850000 0.220000">
+      <freejoint name="ovb_cargo_range__fj_c03_endcap_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_endcap_L_0" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_endcap_R" pos="2.095000 0.850000 0.220000">
+      <freejoint name="ovb_cargo_range__fj_c03_endcap_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_endcap_R_0" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_casing_F" pos="1.800000 0.988000 0.220000">
+      <freejoint name="ovb_cargo_range__fj_c03_casing_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_casing_F_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_casing_B" pos="1.800000 0.712000 0.220000">
+      <freejoint name="ovb_cargo_range__fj_c03_casing_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_casing_B_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_casing_T" pos="1.800000 0.850000 0.358000">
+      <freejoint name="ovb_cargo_range__fj_c03_casing_T" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_casing_T_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_casing_D" pos="1.800000 0.850000 0.082000">
+      <freejoint name="ovb_cargo_range__fj_c03_casing_D" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_casing_D_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_skid_L" pos="1.580000 0.850000 0.030000">
+      <freejoint name="ovb_cargo_range__fj_c03_skid_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_skid_L_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c03_skid_R" pos="2.020000 0.850000 0.030000">
+      <freejoint name="ovb_cargo_range__fj_c03_skid_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c03_skid_R_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" material="ovb_cargo_range__mat_cargo_blue" />
+    </body>
+    <body name="ovb_cargo_range__c04_MAGNETIC_PICKUP_PLATE" pos="-1.800000 -0.650000 0.226000">
+      <freejoint name="ovb_cargo_range__fj_c04_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_cargo_range__mat_ais1018_plate" />
+      <site name="ovb_cargo_range__epm_pickup_c04" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_cargo_range__c04_center_bulkhead" pos="-1.800000 -0.650000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c04_center_bulkhead" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_center_bulkhead_0" pos="0.000000 0.000000 0.000000" size="0.200000 0.024000 0.085000" mass="11.965558" material="ovb_cargo_range__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_center_bulkhead_1" pos="-0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" material="ovb_cargo_range__mat_int_rib" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_center_bulkhead_2" pos="0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" material="ovb_cargo_range__mat_int_rib" />
+    </body>
+    <body name="ovb_cargo_range__c04_truss_L" pos="-2.240000 -0.650000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c04_truss_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_truss_L_0" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" material="ovb_cargo_range__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_truss_L_1" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_truss_L_2" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c04_truss_R" pos="-1.360000 -0.650000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c04_truss_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_truss_R_0" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" material="ovb_cargo_range__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_truss_R_1" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_truss_R_2" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c04_flange_T_L" pos="-2.265000 -0.650000 0.209000">
+      <freejoint name="ovb_cargo_range__fj_c04_flange_T_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_flange_T_L_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_flange_B_L" pos="-2.265000 -0.650000 0.011000">
+      <freejoint name="ovb_cargo_range__fj_c04_flange_B_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_flange_B_L_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_flange_T_C" pos="-1.800000 -0.650000 0.209000">
+      <freejoint name="ovb_cargo_range__fj_c04_flange_T_C" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_flange_T_C_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_flange_B_C" pos="-1.800000 -0.650000 0.011000">
+      <freejoint name="ovb_cargo_range__fj_c04_flange_B_C" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_flange_B_C_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_flange_T_R" pos="-1.335000 -0.650000 0.209000">
+      <freejoint name="ovb_cargo_range__fj_c04_flange_T_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_flange_T_R_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_flange_B_R" pos="-1.335000 -0.650000 0.011000">
+      <freejoint name="ovb_cargo_range__fj_c04_flange_B_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_flange_B_R_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_skin_F_L" pos="-2.150000 -0.541000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c04_skin_F_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_skin_F_L_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_skin_B_L" pos="-2.150000 -0.759000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c04_skin_B_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_skin_B_L_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_skin_F_R" pos="-1.450000 -0.541000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c04_skin_F_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_skin_F_R_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c04_skin_B_R" pos="-1.450000 -0.759000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c04_skin_B_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c04_skin_B_R_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_cargo_range__mat_cargo_green" />
+    </body>
+    <body name="ovb_cargo_range__c05_MAGNETIC_PICKUP_PLATE" pos="-0.210000 -0.650000 0.506000">
+      <freejoint name="ovb_cargo_range__fj_c05_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_cargo_range__mat_ais1018_plate" />
+      <site name="ovb_cargo_range__epm_pickup_c05" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_cargo_range__c05_tower_spine" pos="-0.210000 -0.650000 0.350000">
+      <freejoint name="ovb_cargo_range__fj_c05_tower_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_tower_spine_0" pos="0.000000 0.000000 0.000000" size="0.045000 0.135000 0.125000" mass="15.459560" material="ovb_cargo_range__mat_int_spine" />
+    </body>
+    <body name="ovb_cargo_range__c05_base_spine" pos="0.000000 -0.650000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c05_base_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_base_spine_0" pos="0.000000 0.000000 0.000000" size="0.310000 0.055000 0.080000" mass="21.256900" material="ovb_cargo_range__mat_int_spine" />
+    </body>
+    <body name="ovb_cargo_range__c05_knee_strut" pos="-0.020000 -0.650000 0.180000">
+      <freejoint name="ovb_cargo_range__fj_c05_knee_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_knee_strut_0" pos="0.000000 0.095000 0.000000" size="0.014000 0.014000 0.140000" zaxis="-0.180000 0.000000 0.180000" mass="3.864890" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_knee_strut_1" pos="0.000000 -0.095000 0.000000" size="0.014000 0.014000 0.140000" zaxis="-0.180000 0.000000 0.180000" mass="3.864890" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c05_toe_ballast" pos="0.160000 -0.650000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c05_toe_ballast" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_toe_ballast_0" pos="0.000000 0.105000 0.000000" size="0.125000 0.045000 0.075000" mass="8.696005" material="ovb_cargo_range__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_toe_ballast_1" pos="0.000000 -0.105000 0.000000" size="0.125000 0.045000 0.075000" mass="8.696005" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c05_base_bot" pos="0.000000 -0.650000 0.011000">
+      <freejoint name="ovb_cargo_range__fj_c05_base_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_base_bot_0" pos="0.000000 0.000000 0.000000" size="0.340000 0.180000 0.011000" mass="8.696000" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c05_base_toe" pos="0.130000 -0.650000 0.209000">
+      <freejoint name="ovb_cargo_range__fj_c05_base_toe" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_base_toe_0" pos="0.000000 0.000000 0.000000" size="0.205000 0.180000 0.011000" mass="4.831110" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c05_base_F" pos="0.000000 -0.481000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c05_base_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_base_F_0" pos="0.000000 0.000000 0.000000" size="0.315000 0.011000 0.085000" mass="4.831110" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c05_base_B" pos="0.000000 -0.819000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c05_base_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_base_B_0" pos="0.000000 0.000000 0.000000" size="0.315000 0.011000 0.085000" mass="4.831110" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c05_base_endR" pos="0.329000 -0.650000 0.110000">
+      <freejoint name="ovb_cargo_range__fj_c05_base_endR" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_base_endR_0" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.085000" mass="2.898670" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c05_up_top" pos="-0.210000 -0.650000 0.489000">
+      <freejoint name="ovb_cargo_range__fj_c05_up_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_up_top_0" pos="0.000000 0.000000 0.000000" size="0.130000 0.180000 0.011000" mass="3.864890" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c05_up_L" pos="-0.329000 -0.650000 0.350000">
+      <freejoint name="ovb_cargo_range__fj_c05_up_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_up_L_0" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.125000" mass="2.898670" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c05_up_R" pos="-0.091000 -0.650000 0.350000">
+      <freejoint name="ovb_cargo_range__fj_c05_up_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c05_up_R_0" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.125000" mass="2.898670" material="ovb_cargo_range__mat_cargo_red" />
+    </body>
+    <body name="ovb_cargo_range__c06_MAGNETIC_PICKUP_PLATE" pos="1.800000 -0.650000 0.506000">
+      <freejoint name="ovb_cargo_range__fj_c06_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_cargo_range__mat_ais1018_plate" />
+      <site name="ovb_cargo_range__epm_pickup_c06" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_cargo_range__c06_spine_core" pos="1.800000 -0.650000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_spine_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_spine_core_0" pos="0.000000 0.000000 0.000000" size="0.024000 0.261000 0.211000" mass="36.115689" material="ovb_cargo_range__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_spine_core_1" pos="0.000000 0.000000 0.000000" size="0.361000 0.024000 0.024000" mass="5.681871" material="ovb_cargo_range__mat_int_spine" />
+    </body>
+    <body name="ovb_cargo_range__c06_strut_frame_L" pos="1.607000 -0.650000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_strut_frame_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_strut_frame_L_0" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_strut_frame_L_1" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c06_strut_frame_R" pos="1.993000 -0.650000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_strut_frame_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_strut_frame_R_0" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" material="ovb_cargo_range__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_strut_frame_R_1" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" material="ovb_cargo_range__mat_int_strut" />
+    </body>
+    <body name="ovb_cargo_range__c06_payload_core_L" pos="1.607000 -0.650000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_payload_core_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_payload_core_L_0" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_cargo_range__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_payload_core_L_1" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c06_payload_core_R" pos="1.993000 -0.650000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_payload_core_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_payload_core_R_0" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_cargo_range__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_payload_core_R_1" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_cargo_range__mat_int_core" />
+    </body>
+    <body name="ovb_cargo_range__c06_panel_bot" pos="1.800000 -0.650000 0.018000">
+      <freejoint name="ovb_cargo_range__fj_c06_panel_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_panel_bot_0" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c06_panel_top" pos="1.800000 -0.650000 0.482000">
+      <freejoint name="ovb_cargo_range__fj_c06_panel_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_panel_top_0" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c06_panel_L" pos="1.418000 -0.650000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_panel_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_panel_L_0" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c06_panel_R" pos="2.182000 -0.650000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_panel_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_panel_R_0" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c06_panel_F" pos="1.800000 -0.368000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_panel_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_panel_F_0" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_cargo_range__c06_panel_B" pos="1.800000 -0.932000 0.250000">
+      <freejoint name="ovb_cargo_range__fj_c06_panel_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="ovb_cargo_range__g_c06_panel_B_0" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" material="ovb_cargo_range__mat_cargo_ochre" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude name="ovb_cargo_range__ex_c03_casing_T_c03_saddle" body1="ovb_cargo_range__c03_casing_T" body2="ovb_cargo_range__c03_saddle" />
+    <exclude name="ovb_cargo_range__ex_c03_impeller_shaft_c03_tierod_lower" body1="ovb_cargo_range__c03_impeller_shaft" body2="ovb_cargo_range__c03_tierod_lower" />
+    <exclude name="ovb_cargo_range__ex_c03_impeller_shaft_c03_tierod_upper" body1="ovb_cargo_range__c03_impeller_shaft" body2="ovb_cargo_range__c03_tierod_upper" />
+    <exclude name="ovb_cargo_range__ex_c04_flange_B_L_c04_truss_L" body1="ovb_cargo_range__c04_flange_B_L" body2="ovb_cargo_range__c04_truss_L" />
+    <exclude name="ovb_cargo_range__ex_c04_flange_B_R_c04_truss_R" body1="ovb_cargo_range__c04_flange_B_R" body2="ovb_cargo_range__c04_truss_R" />
+    <exclude name="ovb_cargo_range__ex_c04_flange_T_L_c04_truss_L" body1="ovb_cargo_range__c04_flange_T_L" body2="ovb_cargo_range__c04_truss_L" />
+    <exclude name="ovb_cargo_range__ex_c04_flange_T_R_c04_truss_R" body1="ovb_cargo_range__c04_flange_T_R" body2="ovb_cargo_range__c04_truss_R" />
+    <exclude name="ovb_cargo_range__ex_c05_base_toe_c05_knee_strut" body1="ovb_cargo_range__c05_base_toe" body2="ovb_cargo_range__c05_knee_strut" />
+    <exclude name="ovb_cargo_range__ex_c05_knee_strut_c05_toe_ballast" body1="ovb_cargo_range__c05_knee_strut" body2="ovb_cargo_range__c05_toe_ballast" />
+    <exclude name="ovb_cargo_range__ex_c05_knee_strut_c05_up_R" body1="ovb_cargo_range__c05_knee_strut" body2="ovb_cargo_range__c05_up_R" />
+  </contact>
+  <equality>
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_strut_L_spine" body1="ovb_cargo_range__c01_strut_frame_L" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_core_L_spine" body1="ovb_cargo_range__c01_payload_core_L" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_strut_R_spine" body1="ovb_cargo_range__c01_strut_frame_R" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_core_R_spine" body1="ovb_cargo_range__c01_payload_core_R" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_bot_anc" body1="ovb_cargo_range__c01_panel_bot" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_top_anc" body1="ovb_cargo_range__c01_panel_top" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_L_anc" body1="ovb_cargo_range__c01_panel_L" body2="ovb_cargo_range__c01_strut_frame_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_R_anc" body1="ovb_cargo_range__c01_panel_R" body2="ovb_cargo_range__c01_strut_frame_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_F_anc" body1="ovb_cargo_range__c01_panel_F" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_B_anc" body1="ovb_cargo_range__c01_panel_B" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_plate_top" body1="ovb_cargo_range__c01_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c01_panel_top" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c01_w_plate_spine" body1="ovb_cargo_range__c01_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c01_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_q1_spine" body1="ovb_cargo_range__c02_billet_q1" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_q2_spine" body1="ovb_cargo_range__c02_billet_q2" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_q3_spine" body1="ovb_cargo_range__c02_billet_q3" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_q4_spine" body1="ovb_cargo_range__c02_billet_q4" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_bot_sp" body1="ovb_cargo_range__c02_armor_bot" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_top_sp" body1="ovb_cargo_range__c02_armor_top" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_L_sp" body1="ovb_cargo_range__c02_armor_L" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_R_sp" body1="ovb_cargo_range__c02_armor_R" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_F_sp" body1="ovb_cargo_range__c02_armor_F" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_B_sp" body1="ovb_cargo_range__c02_armor_B" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_plate_top" body1="ovb_cargo_range__c02_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c02_armor_top" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c02_w_plate_spine" body1="ovb_cargo_range__c02_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c02_shear_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_endcap_L_anc" body1="ovb_cargo_range__c03_endcap_L" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_endcap_R_anc" body1="ovb_cargo_range__c03_endcap_R" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_casing_F_anc" body1="ovb_cargo_range__c03_casing_F" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_casing_B_anc" body1="ovb_cargo_range__c03_casing_B" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_casing_T_anc" body1="ovb_cargo_range__c03_casing_T" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_casing_D_anc" body1="ovb_cargo_range__c03_casing_D" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_skid_L_anc" body1="ovb_cargo_range__c03_skid_L" body2="ovb_cargo_range__c03_tierod_lower" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_skid_R_anc" body1="ovb_cargo_range__c03_skid_R" body2="ovb_cargo_range__c03_tierod_lower" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_plate_sad" body1="ovb_cargo_range__c03_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c03_saddle" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_plate_shf" body1="ovb_cargo_range__c03_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_sad_shf" body1="ovb_cargo_range__c03_saddle" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_tieu_shf" body1="ovb_cargo_range__c03_tierod_upper" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c03_w_tied_shf" body1="ovb_cargo_range__c03_tierod_lower" body2="ovb_cargo_range__c03_impeller_shaft" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_truss_L_ctr" body1="ovb_cargo_range__c04_truss_L" body2="ovb_cargo_range__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_truss_R_ctr" body1="ovb_cargo_range__c04_truss_R" body2="ovb_cargo_range__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_fT_L" body1="ovb_cargo_range__c04_flange_T_L" body2="ovb_cargo_range__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_fB_L" body1="ovb_cargo_range__c04_flange_B_L" body2="ovb_cargo_range__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_fT_C" body1="ovb_cargo_range__c04_flange_T_C" body2="ovb_cargo_range__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_fB_C" body1="ovb_cargo_range__c04_flange_B_C" body2="ovb_cargo_range__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_fT_R" body1="ovb_cargo_range__c04_flange_T_R" body2="ovb_cargo_range__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_fB_R" body1="ovb_cargo_range__c04_flange_B_R" body2="ovb_cargo_range__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_sF_L" body1="ovb_cargo_range__c04_skin_F_L" body2="ovb_cargo_range__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_sB_L" body1="ovb_cargo_range__c04_skin_B_L" body2="ovb_cargo_range__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_sF_R" body1="ovb_cargo_range__c04_skin_F_R" body2="ovb_cargo_range__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_sB_R" body1="ovb_cargo_range__c04_skin_B_R" body2="ovb_cargo_range__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_plate_fTC" body1="ovb_cargo_range__c04_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c04_flange_T_C" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c04_w_plate_ctr" body1="ovb_cargo_range__c04_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_base_bot_anc" body1="ovb_cargo_range__c05_base_bot" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_base_toe_anc" body1="ovb_cargo_range__c05_base_toe" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_base_F_anc" body1="ovb_cargo_range__c05_base_F" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_base_B_anc" body1="ovb_cargo_range__c05_base_B" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_base_endR_anc" body1="ovb_cargo_range__c05_base_endR" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_up_top_anc" body1="ovb_cargo_range__c05_up_top" body2="ovb_cargo_range__c05_tower_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_up_L_anc" body1="ovb_cargo_range__c05_up_L" body2="ovb_cargo_range__c05_tower_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_up_R_anc" body1="ovb_cargo_range__c05_up_R" body2="ovb_cargo_range__c05_tower_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_plate_utop" body1="ovb_cargo_range__c05_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c05_up_top" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_plate_tsp" body1="ovb_cargo_range__c05_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c05_tower_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_tsp_bsp" body1="ovb_cargo_range__c05_tower_spine" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_knee_tsp" body1="ovb_cargo_range__c05_knee_strut" body2="ovb_cargo_range__c05_tower_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_knee_bsp" body1="ovb_cargo_range__c05_knee_strut" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c05_w_core_bsp" body1="ovb_cargo_range__c05_toe_ballast" body2="ovb_cargo_range__c05_base_spine" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_strut_L_spine" body1="ovb_cargo_range__c06_strut_frame_L" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_core_L_spine" body1="ovb_cargo_range__c06_payload_core_L" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_strut_R_spine" body1="ovb_cargo_range__c06_strut_frame_R" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_core_R_spine" body1="ovb_cargo_range__c06_payload_core_R" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_bot_anc" body1="ovb_cargo_range__c06_panel_bot" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_top_anc" body1="ovb_cargo_range__c06_panel_top" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_L_anc" body1="ovb_cargo_range__c06_panel_L" body2="ovb_cargo_range__c06_strut_frame_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_R_anc" body1="ovb_cargo_range__c06_panel_R" body2="ovb_cargo_range__c06_strut_frame_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_F_anc" body1="ovb_cargo_range__c06_panel_F" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_B_anc" body1="ovb_cargo_range__c06_panel_B" body2="ovb_cargo_range__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_plate_top" body1="ovb_cargo_range__c06_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c06_panel_top" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="ovb_cargo_range__c06_w_plate_spine" body1="ovb_cargo_range__c06_MAGNETIC_PICKUP_PLATE" body2="ovb_cargo_range__c06_spine_core" />
+  </equality>
+</mujocoinclude>

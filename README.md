@@ -17,6 +17,16 @@ Take a Phantom off the runway, skim the towers of Meridian, or see if you can ma
 
 The posters open the existing 720p videos without another encode. [Playback and replay provenance](docs/VADERLAND_MEDIA.md).
 
+## Try a freight pickup in Meridian
+
+[![Meridian freight loads on the F01 inspection deck](docs/media/meridian/freight-deck.jpg)](docs/VADERLAND_CITY_AND_FREIGHT.md)
+
+Meridian has **27 loads at seven locations** in the current native Windows source. Fly a Phantom A10-D manually to the freight apron. Look for the long beam at **E −100, N 82**, hover over its pickup plate and press **V** when **Lift** appears. Press **V** again to drop it. The [freight guide](docs/VADERLAND_CITY_AND_FREIGHT.md) covers alignment, dock and rooftop locations, and how the separate city kit fits in.
+
+| [Watch by day](docs/media/meridian/day.mp4?raw=true) | [Watch at dusk](docs/media/meridian/dusk.mp4?raw=true) |
+| --- | --- |
+| [![Meridian in daylight](docs/media/meridian/city-day.jpg)](docs/media/meridian/day.mp4?raw=true) | [![Meridian at dusk](docs/media/meridian/city-dusk.jpg)](docs/media/meridian/dusk.mp4?raw=true) |
+
 ## Pick your trouble
 
 | | |
@@ -36,7 +46,7 @@ The posters open the existing 720p videos without another encode. [Playback and 
 
 | Build or workstream | What’s in it |
 | --- | --- |
-| **GitHub `main`** | The Vaderland Road baseline includes the native Windows cockpit and the browser cockpit source. The native build opens in Vaderland Playgrounds and includes Phantom A10-D, Argon R6, Harpie and Ricochet. |
+| **GitHub `main`** | The Vaderland Road baseline includes the native Windows cockpit and the browser cockpit source. The current Windows source opens [Meridian](docs/VADERLAND_CITY_AND_FREIGHT.md) by default and includes Phantom A10-D, Argon R6, Harpie and Ricochet. **Run Vaderland Playgrounds.cmd** opens the original Playgrounds survey. |
 | **Browser cockpit** | The production alias is deployed from a [separate V33 production commit](https://github.com/SDarkVader/-vtx-flight-sim/commit/760698508c7f00865553ac4d81eb1da6900d39c5), not from `main` or the V33 review snapshot below. A ready deployment is not live flight acceptance. |
 | **Vaderland 32** | [Reviewed environment snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/codex/vaderland-v32) and [field report](docs/VADERLAND_32_VERIFICATION.md). Includes a manual A10-D sortie, Shore Link drive and Islet Trial evidence. |
 | **Vaderland 33** | [Pinned test snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/3603f1927568ebcbc236c328a292f8fb3ce150e9): Meridian rooftops, the Brake Line air course, Lantern Race, Falls Gorge and alpine routes. [PR #70](https://github.com/SDarkVader/-vtx-flight-sim/pull/70) closed without merging to `main`. |
@@ -60,7 +70,7 @@ The [vehicle test checklist](docs/MAIN_VEHICLE_TESTING.md) covers the Phantom, A
 
 ### Native Windows
 
-Use the [native Windows build and cockpit guide](native/README.md). The approved Windows review build came from [`3e44a23`](https://github.com/SDarkVader/-vtx-flight-sim/commit/3e44a2376d721df2f6d015b746ad60df6d856325). The installer uses a versioned application directory and a separate flight-data profile.
+Use the [native Windows build and cockpit guide](native/README.md). The earlier approved Windows review build came from [`3e44a23`](https://github.com/SDarkVader/-vtx-flight-sim/commit/3e44a2376d721df2f6d015b746ad60df6d856325). The installer uses a versioned application directory and a separate flight-data profile.
 
 ### Browser cockpit
 

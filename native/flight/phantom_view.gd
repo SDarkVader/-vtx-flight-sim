@@ -56,13 +56,13 @@ var pose_ready := false
 var _joints: Dictionary[String, Joint] = {}
 var _wheels: Dictionary[String, Wheel] = {}
 var _booster_exhausts: Dictionary[String, BoosterExhaust] = {}
+var _wheel_wash := preload("res://flight/wheel_wash.gd").new()
+@onready var _trails := preload("res://flight/phantom_trails.gd").new()
 var _drs: Joint
 var _run_id := ""
 var _snapshot_time := -1.0
-var _from := Transform3D.IDENTITY
+var _playback := preload("res://flight/pose_playback.gd").new()
 var _target := Transform3D.IDENTITY
-var _elapsed := 0.0
-var _duration := 0.0
 var _cabin_from_airframe: Variant = null
 var _center_of_mass_from_airframe: Variant = null
 var _cockpit_surfaces: Dictionary[MeshInstance3D, Dictionary] = {}
@@ -72,6 +72,7 @@ var _in_cockpit := false
 
 func _ready() -> void:
 	visible = false
+	add_child(_trails)
 	var model := VISUAL.instantiate() as Node3D
 	add_child(model)
 	_apply_exterior_finish(model)
@@ -100,6 +101,9 @@ func _ready() -> void:
 		return
 	_bind_booster_exhaust(model, "left", "R")
 	_bind_booster_exhaust(model, "right", "L")
+	if not _wheel_wash.setup(model):
+		push_error("Missing Phantom pod outlets")
+	_trails.setup(model)
 	# The belly camera sees through its own vehicle while all other cameras see it.
 	for visual: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
 		visual.set_layer_mask_value(1, false)
@@ -138,7 +142,8 @@ func _apply_exterior_finish(model: Node3D) -> void:
 
 
 func update_from_view(view: Dictionary, delta: float) -> void:
-	var truth: Dictionary = view.get("rendering_truth", {})
+	var payload: Variant = view.get("rendering_truth")
+	var truth: Dictionary = payload if payload is Dictionary else {}
 	var provenance: Variant = truth.get("provenance")
 	var bodies: Variant = truth.get("body_poses")
 	var airframe_world: Variant = _body_pose(bodies.get("airframe")) if bodies is Dictionary else null
@@ -146,19 +151,19 @@ func update_from_view(view: Dictionary, delta: float) -> void:
 			or truth.get("config_sha256") != CONFIG_SHA256 \
 			or not provenance is Dictionary or provenance.get("render_asset") != VISUAL_URI or airframe_world == null:
 		visible = false
+		_update_booster_exhausts({})
+		_wheel_wash.clear()
+		if _trails != null:
+			_trails.clear()
 		pose_ready = false
 		return
 	var target: Transform3D = Transform3D(WORLD_FROM_VTX, Vector3.ZERO) * airframe_world
 	var simulated_time: float = truth.get("t_s", 0.0)
 	var run_id := str(view.get("run_id", ""))
-	var snap: bool = not pose_ready or run_id != _run_id or simulated_time < _snapshot_time \
-			or view.get("paused", false) or not view.get("active", false)
+	if not pose_ready:
+		_playback.reset()
 	if not pose_ready or run_id != _run_id or simulated_time != _snapshot_time or not target.is_equal_approx(_target):
-		var motion_scale := maxf(0.01, float(view.get("time_scale", 1.0)))
-		_from = global_transform
 		_target = target
-		_elapsed = 0.0
-		_duration = 0.0 if snap else clampf((simulated_time - _snapshot_time) / motion_scale, 0.025, 0.14)
 		_run_id = run_id
 		_snapshot_time = simulated_time
 		var airframe: Transform3D = airframe_world
@@ -169,23 +174,22 @@ func update_from_view(view: Dictionary, delta: float) -> void:
 		var center := _vector(mass) if mass.size() == 3 else Vector3.INF
 		_center_of_mass_from_airframe = world_to_airframe * center if center.is_finite() else null
 		_apply_joints(truth, bodies)
-		_update_booster_exhausts(truth)
-	if snap:
-		_duration = 0.0
-	_elapsed += maxf(0.0, delta)
-	if _duration <= 0.0:
-		global_transform = _target
-	else:
-		global_transform = _from.interpolate_with(_target, clampf(_elapsed / _duration, 0.0, 1.0))
+	# An accepted propulsion correction can have the same timestamp and pose.
+	var mount: Transform3D = _cabin_from_airframe if _cabin_from_airframe != null else Transform3D.IDENTITY
+	global_transform = _playback.sample(_target, view, delta, false, mount)
+	var flow := _relative_air(view, truth, airframe_world.basis)
+	_update_booster_exhausts(truth, flow, _playback.display_time(simulated_time, view))
+	_wheel_wash.update(truth, flow)
 	pose_ready = true
 	visible = true
+	_trails.sample(truth, run_id, _wheel_wash.stations, _booster_exhausts)
 
 
 func aim_cockpit(camera: Camera3D, yaw: float, pitch: float) -> bool:
 	if _cabin_from_airframe == null:
 		return false
 	# Match the Road view's seat and lean while following the rendered airframe.
-	var cabin: Transform3D = global_transform * _cabin_from_airframe
+	var cabin: Transform3D = global_transform * _playback.displayed_mount
 	var side := sin(yaw)
 	var pitch_cos := cos(pitch)
 	var eye := Vector3(0.30, 0.15 + 0.24 * side, 0.62 + 0.26 * side * side)
@@ -258,27 +262,69 @@ func _bind_booster_exhaust(model: Node3D, side: String, cad_tag: String) -> void
 	var exhaust := BoosterExhaust.new()
 	exhaust.name = "BoosterExhaust_%s" % side
 	liner.get_parent().add_child(exhaust)
-	exhaust.configure(liner)
+	exhaust.configure(liner, model, side)
 	_booster_exhausts[side] = exhaust
 
 
-func _update_booster_exhausts(truth: Dictionary) -> void:
-	var phantom: Dictionary = truth.get("phantom", {})
-	var maximum := float(phantom.get("booster_thrust_max_n", 0.0))
-	var pitch := deg_to_rad(float(phantom.get("booster_vector_deg", 0.0)))
-	var yaw := deg_to_rad(float(phantom.get("booster_vector_yaw_deg", 0.0)))
-	var fractions := {"left": 0.0, "right": 0.0}
+static func _measurement(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value))
+
+
+static func _reading(v: Variant) -> Vector3:
+	if v is Array and v.size() == 3 and _measurement(v[0]) and _measurement(v[1]) and _measurement(v[2]):
+		return _vector(v)
+	return Vector3.INF
+
+
+static func _relative_air(view: Dictionary, truth: Dictionary, attitude: Basis) -> Vector3:
+	# MuJoCo and the pinned rig both use forward, left, up. This already
+	# includes pitch and roll. Applying a second pitch would double the bend.
+	var direct := _reading(truth.get("airflow_body_m_s"))
+	if direct.is_finite():
+		return direct
+	var obs: Dictionary = view.observation if view.get("observation") is Dictionary else {}
+	var velocity := _reading(obs.get("velocity_body_m_s"))
+	if not velocity.is_finite():
+		var world_speed := _reading(obs.get("velocity_world_m_s"))
+		if not world_speed.is_finite():
+			return Vector3.ZERO
+		velocity = attitude.transposed() * world_speed
+	for source in [view.get("mission"), view.get("request")]:
+		if source is Dictionary:
+			var wind := _reading(source.get("wind_world_mps"))
+			if wind.is_finite():
+				return attitude.transposed() * wind - velocity
+	# Older observations only have a scalar airspeed and ground velocity.
+	# Keep their measured direction. A scalar alone cannot imply crosswind.
+	var speed: Variant = obs.get("airspeed_m_s")
+	if _measurement(speed) and speed >= 0.0:
+		return -velocity.normalized() * float(speed) if velocity.length() > 0.15 else Vector3.ZERO
+	return -velocity
+
+
+func _update_booster_exhausts(truth: Dictionary, flow := Vector3.ZERO, seconds := 0.0) -> void:
+	var phantom: Dictionary = truth.phantom if truth.get("phantom") is Dictionary else {}
+	var maximum: Variant = phantom.get("booster_thrust_max_n")
+	var pitch: Variant = phantom.get("booster_vector_deg", 0.0)
+	var yaw: Variant = phantom.get("booster_vector_yaw_deg", 0.0)
 	var stations: Variant = truth.get("boosters")
-	if maximum > 0.0 and is_finite(maximum) and stations is Array:
+	var measured := {}
+	if _measurement(maximum) and maximum > 0 and _measurement(pitch) and _measurement(yaw) and stations is Array:
 		for station in stations:
 			if not station is Dictionary:
 				continue
-			var side: String = station.get("side", "")
-			var thrust := float(station.get("thrust_n", 0.0))
-			if fractions.has(side) and is_finite(thrust):
-				fractions[side] = clampf(thrust / maximum, 0.0, 1.0)
+			var side: Variant = station.get("side")
+			if not side is String or not _booster_exhausts.has(side):
+				continue
+			var thrust: Variant = station.get("thrust_n")
+			# An ambiguous duplicate stays unavailable, even if the later value is valid.
+			measured[side] = null if measured.has(side) or not _measurement(thrust) else clampf(float(thrust) / maximum, 0.0, 1.0)
 	for side in _booster_exhausts:
-		_booster_exhausts[side].update_exhaust(fractions[side], pitch, yaw)
+		var fraction: Variant = measured.get(side)
+		if fraction == null:
+			_booster_exhausts[side].clear_measurement()
+		else:
+			_booster_exhausts[side].update_exhaust(fraction, deg_to_rad(pitch), deg_to_rad(yaw), flow, seconds)
 
 
 func _bind_joint(node: Node3D, extras: Dictionary) -> Joint:
@@ -324,7 +370,7 @@ func _bind_wheel(pod: Node3D, key: String) -> Wheel:
 
 
 func _apply_joints(truth: Dictionary, bodies: Dictionary) -> void:
-	var phantom: Dictionary = truth.get("phantom", {})
+	var phantom: Dictionary = truth.phantom if truth.get("phantom") is Dictionary else {}
 	var values: Dictionary = phantom.get("joints", {})
 	for key in _joints:
 		if not values.has(key):

@@ -34,6 +34,8 @@ from .world import world_fingerprint
 VARIANT = "harpie-zipline-concept"
 LABEL = "Harpie · Cirque manual prototype"
 WORLD_SHA256 = "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c"
+WORLD_PINS = {WORLD_ID: WORLD_SHA256,
+              "vaderland-33-loop-approaches": "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"}
 STUDY_REVISION = "8d04aa11346af4c8400b67574584490e479e4146"
 STUDY_SOURCE_SHA256 = "dc86c7c02e0c4671f40cae1040be23a976b8bc8c09a0afe7b52639e9f8e26bf1"
 ASSET_XML_SHA256 = "7645f07a785e7130190a0af0abfd413a01753655299a31bc7be2ae5c89a508e4"
@@ -93,7 +95,7 @@ def _study_source_sha256():
 
 def prepare_flight(world, weather: WEATHER):
     """Prove local parity, then build on the actual displayed world."""
-    if world.id != WORLD_ID or world_fingerprint(world) != WORLD_SHA256:
+    if world.id not in WORLD_PINS or world_fingerprint(world) != WORLD_PINS[world.id]:
         raise ValueError("Harpie requires the pinned Vaderland Playgrounds world.")
     if mujoco.__version__ != EXPECTED_MUJOCO_VERSION:
         raise ValueError(f"Harpie requires MuJoCo {EXPECTED_MUJOCO_VERSION}.")
@@ -137,7 +139,7 @@ def prepare_flight(world, weather: WEATHER):
     simulator = HarpieMuJoCoSimulator(environment, config, release_speed_m_s=RELEASE_SPEED_MPS)
     proof = dict(
         source_study_sha256=STUDY_SOURCE_SHA256, source_study_world_sha256=STAGE_FINGERPRINT,
-        displayed_world_sha256=WORLD_SHA256,
+        displayed_world_sha256=WORLD_PINS[world.id],
         terrain_samples_shape=list(local.shape), terrain_sha256=sha256(local.tobytes()).hexdigest(),
         obstacle_count=len(obstacles), obstacles_sha256=_hash_json(obstacles),
         physics_scene_sha256=sha256(simulator.scene_spec.to_xml().encode()).hexdigest(),
@@ -335,7 +337,7 @@ class HarpieSession:
         attitude_deg = [math.degrees(attitude[key]) for key in ("roll_rad", "pitch_rad", "yaw_rad")]
         attitude_deg[2] = (90.0 + attitude_deg[2]) % 360.0
         env = dict(key=self.world.id, id=self.world.id, version=self.world.version, seed=self.world.seed,
-                   half_m=self.world.half, displayed_world_sha256=WORLD_SHA256, label=self.world.label,
+                   half_m=self.world.half, displayed_world_sha256=WORLD_PINS[self.world.id], label=self.world.label,
                    default_departure=self.world.default_departure, default_destination=self.world.default_destination)
         truth = dict(variant=VARIANT, t_s=float(data.time), position_enu_m=position,
                      quaternion_wxyz=quat, velocity_enu_m_s=velocity, joint_rad=joints,

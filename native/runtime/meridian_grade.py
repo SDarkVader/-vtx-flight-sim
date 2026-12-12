@@ -1,0 +1,173 @@
+"""Versioned Meridian grading on top of the unchanged Grand Loop survey."""
+import re
+import numpy as np
+
+ENVIRONMENT = "vaderland-33-meridian"
+VERSION = "33.1-meridian-r1"
+PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
+
+
+PIN = "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9"
+
+
+def register_pin():
+    # Bind only the new survey. Keep historical hashes and Python plant
+    # sources byte-identical for the original checkpoint readers.
+    from vtx.harpie_live import WORLD_PINS
+    WORLD_PINS[ENVIRONMENT] = PIN
+
+
+def _ramp(x):
+    u = np.clip(x, 0., 1.)
+    return u*u*u*(10. + u*(6.*u - 15.))
+
+
+def grade(world):
+    """Apply the same plane to the physical hfield and its public mesh samples."""
+    land = world.vaderland
+    avenue = next(r for r in land["routes"] if r["name"] == "Meridian Avenue")
+    path = np.asarray(avenue["points"])
+    north0, north1 = path[[0,-1],1]
+    z0, z1 = (world.terrain_z(*p) for p in path[[0,-1]])
+    slope = (z1-z0)/(north1-north0)
+    step = 2.*world.half/(world.n-1)
+    axis = np.linspace(-world.half,world.half,world.n)
+    east = np.interp(axis, path[:,1], path[:,0])
+    lateral = np.abs(axis[None,:]-east[:,None])
+    # Include whole terrain triangles under the verges, even on a bend and
+    # at oblique end caps. Blend the residual, not the original relief, into
+    # adjacent streets. Keep the airport and both southern approaches intact.
+    shoulder = avenue["width_m"]*.5 + step*1.8
+    plane = z0 + (axis - north0)*slope
+    reference = np.array([np.interp(x,axis,row) for x,row in zip(east,world.heights)])
+    end_weight = _ramp((axis-500.)/(north0-step-500.))*_ramp((north1+810.-axis)/790.)
+    correction = (plane-reference)*end_weight
+    smooth = np.convolve(correction, np.array([1.,4.,6.,4.,1.])/16.,mode="same")
+    transition = 220. + 17.*np.abs(smooth)
+    blend = _ramp((lateral-shoulder)/90.)
+    outer = _ramp((lateral-shoulder-60.)/transition[:,None])
+    delta = (1.-blend)*(plane[:,None]-world.heights)*end_weight[:,None] + blend*smooth[:,None]*(1.-outer)
+    delta[axis<=500.,:] = 0.
+    if not np.isfinite(delta).all() or np.min(world.heights+delta) < -1e-8:
+        raise ValueError("Invalid Meridian elevation field")
+    world.heights += delta
+
+    def shift(xy):
+        x, y = xy[:2]
+        i = (x+world.half)/step
+        j = (y+world.half)/step
+        if not 0<=i<world.n-1 or not 0<=j<world.n-1:
+            return 0.
+        a,b = i-int(i),j-int(j)
+        c,r = int(i),int(j)
+        return float((1-max(a,b))*delta[r,c] + max(0.,a-b)*delta[r,c+1] +
+                     max(0.,b-a)*delta[r+1,c] + min(a,b)*delta[r+1,c+1])
+
+    # Solid hulls use centre-relative vertices and contact planes. Translate
+    # groups rigidly so storeys, roof pads and moving parts keep their pivots.
+    seen = set()
+    def move(xyz,offset=None):
+        if not isinstance(xyz,list) or len(xyz)!=3 or id(xyz) in seen:
+            return
+        seen.add(id(xyz))
+        dz = shift(xyz) if offset is None else offset
+        if dz:
+            xyz[2] += dz
+
+    quarter = land["quarter"]
+    blocks = {}
+    for lot in quarter["lots"]:
+        dz = shift(lot["xy"])
+        blocks[lot["id"].removesuffix("-shops")] = dz
+        lot["datum"] += dz
+    civic = land["civic_district"]
+    plaza_dz = shift(civic["plaza"])
+    move(civic["plaza"],plaza_dz)
+    move(civic["monument"]["center"],plaza_dz)
+    for gate in civic["course"]["gates"]:
+        move(gate["center"])
+    def support(name,position):
+        match = re.match(r"market-block-\d+",name)
+        return blocks.get(match[0] if match else "",shift(position))
+    groups = {}
+    for data in land["city_lights"]["buildings"]:
+        dz = support(data["support"],data["point"])
+        data["roof_m"] += dz
+        groups[data["name"].lower().split()[-1] if data["name"].startswith("Exchange") else data["name"].lower().split()[0]] = dz
+    landmark = land["parallax"]
+    tower_dz = support(landmark["foundation"],landmark["point"])
+    groups.update(parallax=tower_dz,instrument=tower_dz,court=tower_dz)
+    move(landmark["point"],tower_dz)
+    landmark["passage_height_m"] += tower_dz
+    move(land["instrument_room"]["origin"],tower_dz)
+    court = land["parallax_court"]
+    court["datum"] += tower_dz
+    for p in court["storefronts"]+court["lamps"]:
+        move(p)
+    for bed in court["beds"]:
+        move(bed["point"])
+    for trial in land.get("air_trials",[]):
+        if trial["name"] in ("Parallax Thread","Meridian High Line"):
+            for gate in trial["gates"]:
+                move(gate["center"],tower_dz)
+            for p in trial["clear_bounds"]:
+                move(p,tower_dz)
+    for p in quarter["trees"]+quarter["stalls"]:
+        p["z"] += shift(p["xy"])
+    for sign in quarter["signs"]:
+        sign["height_m"] += shift(sign["xy"])
+    for person in quarter["people"]:
+        move(person["origin"])
+        if person.get("heights"):
+            for i in range(len(person["heights"])):
+                t = i*2.*np.pi/len(person["heights"])
+                point = np.asarray(person["center"]) + np.asarray(person["a"])*np.cos(t)+np.asarray(person["b"])*np.sin(t)
+                person["heights"][i] += shift(point)
+    park = land["crest_gardens"]
+    for item in park["trees"]+park["lamps"]:
+        move(item["position"])
+    for item in [park["fountain"],*park["fog"]]:
+        move(item["center"])
+    for p in land["frontage"]["lights"]:
+        move(p["xyz"])
+    offsets = {}
+    for obj in world.obstacles:
+        key = obj["id"]
+        xyz = obj["center"]
+        root = key.split("-")[0]
+        if key.startswith(("civic-dais-","civic-monument","civic-turntable","plaza-compass")) or obj.get("motion",{}).get("name") == "vaderland-crest":
+            dz = plaza_dz
+        elif root in groups:
+            dz = groups[root]
+        else:
+            group = re.match(r"(?:ward-\d+-\d+-\d+|meridian-[a-z]+-\d+|market-block-\d+)(?:-|$)",key)
+            base = group[0].rstrip("-") if group else key
+            dz = offsets.setdefault(base, support(base,xyz))
+        offsets[key] = dz
+        if dz:
+            move(xyz,dz)
+            move(obj.get("motion",{}).get("origin"),dz)
+    for pad in land["neighbourhoods"]["pads"]:
+        move(pad["center"],offsets.get(pad.get("roof")))
+    # Physical launch shelves at surveyed summits. Both renderer and solver
+    # read these obstacles, with exactly the same edge and support surface.
+    for name, center in (("north", [-1140.,7080.,1146.65]),
+                         ("east", [3480.,6900.,1070.95]),
+                         ("rim", [6940.,4360.,1280.35])):
+        world.obstacles.append(dict(id=f"harpie-{name}-ledge", kind="box",
+                                    center=center, half=[1.8,1.5,.65],
+                                    color="#615d56", landable=True))
+    land["meridian_grade"] = dict(endpoints_m=[float(z0),float(z1)],slope=float(slope),
+                                    width_m=avenue["width_m"],parent_sha256=PARENT_PIN)
+
+
+def make_meridian_world(seed=41031):
+    from proving_access import make_approaches_world, survey
+    world = make_approaches_world(seed)
+    if survey.world_fingerprint(world)!=PARENT_PIN:
+        raise ValueError("Meridian requires the verified Loop Approaches survey")
+    grade(world)
+    world.id = world.environment_key = ENVIRONMENT
+    world.version = VERSION
+    world.label = "VTX Meridian · continuous avenue"
+    return world

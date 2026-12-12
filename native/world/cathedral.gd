@@ -1,6 +1,8 @@
 extends Node3D
 ## Native finish and marking meshes over the pinned Cathedral survey.
 
+const Frames := preload("res://world/vertical_loops.gd")
+const Surfaces = preload("res://world/vaderland_surfaces.gd")
 const VAULT_FINISH := preload("res://world/cathedral_finish.gdshader")
 const VAULT_PAVEMENT := preload("res://world/cathedral_pavement.gdshader")
 const FINISHES := {
@@ -78,9 +80,14 @@ func build(world: Dictionary) -> bool:
 	var count := _build_vault(world.get("obstacles", []), finish, extent, half_width, clear_height)
 	if count == 0:
 		return false
+	_add_portals(data, extent, half_width, clear_height)
 	_build_pavement(extent, half_width, clear_height,
 		float(bore.get("median_m", 1.0)) * 0.5, float(bore.get("lane_width_m", 4.5)))
-	var trim := _build_loop_trim(survey.get("vertical_loops", []), finish)
+	# The common loop renderer owns both detail modes. Count the same measured
+	# sections here for the existing cathedral audit, without double drawing them.
+	var trim := 0
+	for track: Dictionary in survey.get("vertical_loops", []):
+		trim += maxi(0, track.get("cross_sections", []).size() - 17)
 	stats = {"vault_meshes": count, "loop_sections": trim, "bore_length_m": extent.y - extent.x,
 		"bore_liner_surfaces": 3, "bore_light_interval_m": 16.0}
 	return true
@@ -128,12 +135,15 @@ func _add_bore_liner(batch: Batch, bore: Vector4, half_width: float, clear_heigh
 func _build_pavement(bore: Vector4, half_width: float, clear_height: float, median: float, lane: float) -> void:
 	var surface := ShaderMaterial.new()
 	surface.shader = VAULT_PAVEMENT
+	surface.set_shader_parameter("asphalt", Surfaces.PAVING_MAPS["asphalt"])
+	surface.set_shader_parameter("asphalt_normal", Surfaces.PAVING_MAPS["asphalt_normal"])
+	surface.set_shader_parameter("asphalt_roughness", Surfaces.PAVING_MAPS["asphalt_roughness"])
 	surface.set_shader_parameter("bore", bore)
 	surface.set_shader_parameter("clear_height", clear_height)
 	surface.set_shader_parameter("half_width", half_width)
 	surface.set_shader_parameter("median_half", median)
 	surface.set_shader_parameter("divider", median + lane)
-	var y := bore.w + 0.035
+	var y := bore.w + 0.004 # Same visual offset as the exterior approaches.
 	# The pinned terrain banks rise into the outer 0.76 m of the surveyed bore.
 	var road_edge := half_width - 0.76
 	var z0 := bore.z - road_edge
@@ -150,42 +160,6 @@ func _build_pavement(bore: Vector4, half_width: float, clear_height: float, medi
 	_attach(batch, "Cathedral surveyed bore pavement", surface)
 
 
-func _build_loop_trim(loops: Array, material: ShaderMaterial) -> int:
-	var trim := Batch.new()
-	var count := 0
-	for track: Dictionary in loops:
-		var sections: Array = track.get("cross_sections", [])
-		var normals: Array = track.get("normals", [])
-		if sections.size() < 20 or sections.size() != normals.size():
-			continue
-		var amber: bool = track.get("id") == "full"
-		var trim_color := Color(0.0, 0.0, 0.0, 0.72 if amber else 0.88)
-		var lane_color := Color(0.73, 0.74, 0.75, 0.99)
-		var distance := 0.0
-		for i in range(9, sections.size() - 8):
-			var a: Array = sections[i - 1].map(_to_scene)
-			var b: Array = sections[i].map(_to_scene)
-			var na := _to_scene(normals[i - 1]).normalized()
-			var nb := _to_scene(normals[i]).normalized()
-			distance += a[1].distance_to(b[1])
-			for index in [0, 3]:
-				var edge: int = index
-				var outset: Vector3 = (a[edge] - a[3 - edge]).normalized() * 0.15
-				var out_b: Vector3 = (b[edge] - b[3 - edge]).normalized() * 0.15
-				var left: Vector3 = a[edge] + outset
-				var right: Vector3 = b[edge] + out_b
-				trim.quad(left - na * 0.13, left - na * 0.40,
-					right - nb * 0.40, right - nb * 0.13, trim_color)
-				trim.quad(left + na * 0.036, left - outset * 2.0 + na * 0.036,
-					right - out_b * 2.0 + nb * 0.036, right + nb * 0.036, trim_color)
-			if fposmod(distance, 12.0) < 4.0:
-				trim.quad(a[1].lerp(a[2], 0.49) + na * 0.036, a[1].lerp(a[2], 0.51) + na * 0.036,
-					b[1].lerp(b[2], 0.51) + nb * 0.036, b[1].lerp(b[2], 0.49) + nb * 0.036, lane_color)
-			count += 1
-	_attach(trim, "Surveyed Grand Loop and Switchback light bands", material)
-	return count
-
-
 func _attach(batch: Batch, title: String, material: Material) -> void:
 	if batch.vertices.is_empty():
 		return
@@ -194,3 +168,41 @@ func _attach(batch: Batch, title: String, material: Material) -> void:
 	instance.mesh = batch.mesh(material)
 	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(instance)
+
+
+func _add_portals(data: Dictionary, bore: Vector4, half_width: float, height: float) -> void:
+	var batch := Frames.Batch.new()
+	var metal := Frames.tint(Frames.Part.STEEL)
+	var beam := Vector3.RIGHT * 0.095
+	# The collars follow the authored 16 m lighting bays. Keep the physical
+	# depth behind the existing 25 mm liner inset, clear of the running space.
+	for i in range(1, ceili((bore.y - bore.x) / 16.0)):
+		var center := Vector3(bore.x + i * 16.0, bore.w, bore.z)
+		for side: float in [-1.0, 1.0]:
+			var axis := center + Vector3.BACK * (half_width - 0.012) * side
+			var light := Frames.tint(Frames.Part.LIGHT, Frames.VIOLET if side < 0.0 else Frames.GOLD)
+			batch.box(axis + Vector3.UP * (height * 0.5), beam * 2.8, Vector3.UP * (height * 0.5), Vector3.BACK * 0.04, metal)
+			batch.box(axis + Vector3.UP * (height - 0.90), beam, Vector3.UP * 0.78, Vector3.BACK * 0.062, light)
+			batch.box(axis + Vector3.UP * 1.18, beam, Vector3.UP * 0.32, Vector3.BACK * 0.062, light)
+			var roof := center + Vector3.UP * (height - 0.019) + Vector3.BACK * side * half_width * 0.50
+			batch.box(roof + Vector3.RIGHT * 0.38, beam * 1.4, Vector3.UP * 0.046, Vector3.BACK * half_width * 0.5, metal)
+	for face: float in [-1.0, 1.0]:
+		var entrance := Vector3(bore.x if face < 0 else bore.y, bore.w, bore.z)
+		var plaque := entrance + Vector3.UP * (height + 1.06) + Vector3.RIGHT * face * 0.32
+		var width := Vector3.BACK * half_width
+		var rise := Vector3.UP * 1.0
+		var ink := Frames.GOLD if face < 0 else Frames.VIOLET
+		batch.box(plaque, Vector3.RIGHT * 0.20, rise, width, metal)
+		var sign := plaque + Vector3.RIGHT * face * 0.22
+		batch.quad(sign + rise - width, sign - rise - width, sign + rise + width, sign - rise + width,
+			Frames.tint(Frames.Part.PANEL, ink))
+		Frames.lettering(self, sign, face, "CATHEDRAL OF VELOCITY", "WEST APPROACH" if face < 0 else "EAST APPROACH", ink, 1.96)
+		for side: float in [-1.0, 1.0]:
+			var post := entrance + Vector3.BACK * side * (half_width + 0.34) + Vector3.UP * (height * 0.5)
+			batch.box(post, Vector3.RIGHT * 0.47, Vector3.UP * (height * 0.5 + 0.1), Vector3.BACK * 0.34, metal)
+			batch.box(post + Vector3.RIGHT * face * 0.49, Vector3.RIGHT * 0.04,
+				Vector3.UP * (height * 0.5 - 0.2), Vector3.BACK * 0.16,
+				Frames.tint(Frames.Part.LIGHT, Frames.CYAN if side < 0.0 else Frames.GOLD))
+	if data.get("sign", []).size() == 3:
+		Frames.lettering(self, _to_scene(data.sign), -1.0, "CATHEDRAL", "OF VELOCITY", Frames.GOLD, 2.40)
+	batch.attach(self, "Portal lintels and gallery light bays", Frames.material(0.8))

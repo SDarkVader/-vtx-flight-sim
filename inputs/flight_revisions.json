@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "117168863cd5dd8c0ab3f063ffed828ded43bd03bb744ac468acdf8c2cdc8457",
+  "integrated_runtime_sha256": "51bd55907ca122211938b5821f4c0db2ac3a14f818d05bc34b62e0908db2c13b",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "117168863cd5dd8c0ab3f063ffed828ded43bd03bb744ac468acdf8c2cdc8457",
+      "commit": "abba6142c73f70f71e782a522e90885eed639290",
+      "superseded": "2026-12-12",
+      "reason": "Allow the separate surveyed Grand Loop approach world alongside original Playgrounds.",
+      "previous_model": "Retain the original runtime and world for their own checkpoints."
+    },
     {
       "sha256": "6798d7c64842fa29ddbc71667587c6fa2851f1217ab0d5dffa727b5b51717748",
       "commit": "8ae1eb2a1c763aca2e5f291e2a8b0749940ece56",

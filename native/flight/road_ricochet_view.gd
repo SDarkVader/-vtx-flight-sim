@@ -1,6 +1,7 @@
 extends Node3D
 ## The Road harbour model response contains the selected hull and measured body names.
 
+const Wake := preload("res://flight/ricochet_wake.gd")
 const WORLD_FROM_VTX := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)
 const PILOT_EYE := Vector3(1.18, 0.0, 1.28)
 const PROFILES := ["rc01-planing-3pt-v1", "rc01-hydrofoil-ski-v1"]
@@ -15,6 +16,7 @@ var _bodies: Dictionary[String, Node3D] = {}
 var _canopies: Array[StandardMaterial3D] = []
 var _outside_cockpit: Array[MeshInstance3D] = []
 var _cockpit := false
+var _wake: Wake
 
 
 func setup(boat: Dictionary, geometry: Dictionary) -> bool:
@@ -41,6 +43,8 @@ func setup(boat: Dictionary, geometry: Dictionary) -> bool:
 	_profile_id = profile
 	_model_sha256 = model_hash
 	asset_sha256 = hull_hash
+	_wake = Wake.new()
+	add_child(_wake)
 	articulation_ready = true
 	visible = false
 	return true
@@ -57,14 +61,18 @@ func update_from_view(view: Dictionary, _delta: float) -> void:
 	pose_ready = false
 	visible = false
 	if not boat is Dictionary or not matches_boat(boat):
+		if _wake != null:
+			_wake.clear()
 		return
 	var poses: Variant = boat.get("body_poses")
 	if not poses is Dictionary:
+		_wake.clear()
 		return
 	var measured: Dictionary[String, Transform3D] = {}
 	for name: String in _bodies:
 		var current: Variant = _body_pose(poses.get(name))
 		if current == null:
+			_wake.clear()
 			return
 		measured[name] = current
 	var base: Transform3D = measured.airframe
@@ -74,6 +82,7 @@ func update_from_view(view: Dictionary, _delta: float) -> void:
 		var node := _bodies[name]
 		node.visible = true
 		node.transform = inverse * measured[name]
+	_wake.sample(view, boat, base)
 	pose_ready = true
 	visible = true
 

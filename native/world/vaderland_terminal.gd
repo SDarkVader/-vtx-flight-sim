@@ -52,6 +52,81 @@ var stats: Dictionary = {}
 var _materials: Array[ShaderMaterial] = []
 
 
+# Recess only the infill. All landing surfaces, roof edges and passage
+# widths stay at their original coordinates. The new structural flange
+# follows the inner chord of the 96-sided survey, not its bounding box.
+static func _recess(vertices: PackedVector3Array, shaft: bool) -> PackedVector3Array:
+	var origin := Vector3(116,0,235) if shaft else Vector3(0,0,300)
+	for i in vertices.size():
+		var p := vertices[i]
+		var radial := (p-origin) * Vector3(1,0,1)
+		if radial.length() > 1.0:
+			vertices[i] = p - radial.normalized() * (.285 if shaft else .54)
+	return vertices
+
+
+static func _frames(batches: Dictionary) -> void:
+	var shaft: Batch = batches.Shaft
+	shaft.positions = _recess(shaft.positions, true)
+	# Use the concourse beam builder so all frames batch into the nine
+	# authored surfaces without an extra material or a per-rib scene node.
+	var metal := VaderlandTerminalConcourse.Batch.new()
+	var bronze := VaderlandTerminalConcourse.Batch.new()
+	var lamp := VaderlandTerminalConcourse.Batch.new()
+	var centre := Vector3(0,0,300)
+	for i in 96:
+		var theta := TAU * i / 96.
+		var radial := Vector3(sin(theta),0,cos(theta))
+		var next := Vector3(sin(theta+TAU/96.),0,cos(theta+TAU/96.))
+		var tangent := Vector3(radial.z,0,-radial.x)
+		var base := centre + radial*83.38 + Vector3.UP*16.55
+		var top := centre + radial*72.32 + Vector3.UP*29.48
+		var depth := (top-base).normalized()
+		var frame := Basis(tangent, depth, tangent.cross(depth))
+		var support := i%4==0
+		var width := .52 if support else .16
+		var pivot := Transform3D(frame, (base+top)*.5)
+		metal.box(Vector3.ZERO,Vector3(width,base.distance_to(top),.269),pivot)
+		bronze.box(Vector3(0,0,.133),Vector3(width*.66,base.distance_to(top),.054),pivot)
+		if support:
+			for slide: float in [-6.8, -2.1, 2.1, 6.8]:
+				metal.box(Vector3(0,slide,.151),Vector3(.62,.83,.084),pivot)
+				for pin: float in [-.184,.184]:
+					bronze.box(Vector3(pin,slide,.199),Vector3(.087,.12,.042),pivot)
+		for row: float in [.04,.46,.94]:
+			var ring := base.lerp(top,row)
+			var adjacent := centre + next*lerpf(83.38,72.32,row) + Vector3.UP*ring.y
+			metal.segment(ring,adjacent,.116,6)
+			if row < .1 and i%4 != 3:
+				var inset := frame.z*.126
+				lamp.segment(ring.lerp(adjacent,.09)+inset,ring.lerp(adjacent,.91)+inset,.046,6)
+	var core := Vector3(116,0,235)
+	for i in 12:
+		var theta := TAU*i/12.
+		var radial := Vector3(sin(theta),0,cos(theta))
+		var axis := Vector3(radial.z,0,-radial.x)
+		var toe := core+radial*5.126+Vector3.UP*4.792
+		var crown := core+radial*4.22+Vector3.UP*85.18
+		var up := (crown-toe).normalized()
+		var frame := Basis(axis,up,axis.cross(up))
+		var pivot := Transform3D(frame,(toe+crown)*.5)
+		metal.box(Vector3.ZERO,Vector3(.37,80.38,.25),pivot)
+		for side: float in [-1.,1.]:
+			bronze.box(Vector3(.164*side,0,.12),Vector3(.058,80.36,.045),pivot)
+		for offset: float in [-39.2,-25.7,-12.85,0.,12.85,25.7,39.2]:
+			metal.box(Vector3(0,offset,.11),Vector3(.56,.46,.062),pivot)
+			if absf(offset)>39.:
+				lamp.box(Vector3(0,offset*.927,.132),Vector3(.104,4.48,.036),pivot)
+	for pair: Array in [["Nickel",metal],["Bronze",bronze],["Light",lamp]]:
+		var dest: Batch = batches[pair[0]]
+		var spans: VaderlandTerminalConcourse.Batch = pair[1]
+		var start := dest.positions.size()
+		dest.positions.append_array(spans.points)
+		dest.normals.append_array(spans.normals)
+		for i in spans.points.size():
+			dest.indices.append(start+i)
+
+
 func build(world: Dictionary, night_amount := 0.65) -> bool:
 	var survey: Dictionary = world.get("vaderland", {})
 	var arrivals: Dictionary = survey.get("arrivals", {})
@@ -71,6 +146,7 @@ func build(world: Dictionary, night_amount := 0.65) -> bool:
 	if batches.size() != FINISHES.size():
 		return false
 
+	_frames(batches)
 	var mesh := ArrayMesh.new()
 	mesh.resource_name = "Meridian Arrivals, original surveyed terminal"
 	var triangles := 0
@@ -126,7 +202,10 @@ func _collect(node: Node, parent_matrix: Transform3D, batches: Dictionary, match
 			if not batches.has(finish):
 				batches[finish] = Batch.new()
 			var batch: Batch = batches[finish]
-			batch.append_surface(node.mesh.surface_get_arrays(index), matrix)
+			var arrays: Array = node.mesh.surface_get_arrays(index)
+			if scenery_id == "airport-rotunda-drum" and finish == "Glass":
+				arrays[Mesh.ARRAY_VERTEX] = _recess(arrays[Mesh.ARRAY_VERTEX], false)
+			batch.append_surface(arrays, matrix)
 			added = true
 		if added and obstacle_ids.has(scenery_id):
 			matching[scenery_id] = true

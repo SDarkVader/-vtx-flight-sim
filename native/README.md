@@ -1,6 +1,6 @@
-# Vaderland Road Recovery for Windows
+# VTX Native Flight for Windows
 
-Run the Windows x64 installer, then open **Vaderland Road Recovery** from **Start → VTX**. For a portable build, extract the full ZIP and open **VTX Native Flight.exe** from the extracted **VTX** folder. The game starts its bundled Python/MuJoCo simulator on a private loopback port and stores flight sessions in its separate app data profile. The desktop renderer defaults to Forward+ with Vulkan. If Forward+ cannot start on your adapter, open **Run VTX Mobile.cmd** beside the executable.
+Open **VTX Native Flight.exe** from this build’s directory. Keep its companion folders together. Older Start menu shortcuts open different builds. The game starts its bundled Python/MuJoCo simulator on a private loopback port and stores flight sessions in its separate app data profile. The desktop renderer defaults to Forward+ with Vulkan. If Forward+ cannot start on your adapter, open **Run VTX Mobile.cmd** beside the executable.
 
 ## Drive the Proving Apron Grand Loop
 
@@ -12,7 +12,7 @@ The verification used stock steering, wheel, booster and brake commands in the o
 
 ## Open Vaderland Playgrounds
 
-The Start menu shortcut and **VTX Native Flight.exe** open at the main airfield in Vaderland Playgrounds. It includes Proving Apron, Cathedral Speedway and Northwest Cirque at their surveyed locations. **Run Vaderland Playgrounds.cmd** and the named course launchers start in the same world. To open the standard Vaderland 33.1 scenario, run `"VTX Native Flight.exe" -- --scenario=standard`.
+**VTX Native Flight.exe** opens the Meridian survey by default. Use **Run Vaderland Playgrounds.cmd** for the original Playgrounds survey. It includes Proving Apron, Cathedral Speedway and Northwest Cirque at their surveyed locations. To open the standard Vaderland 33.1 scenario, run `"VTX Native Flight.exe" -- --scenario=standard`.
 
 A fresh Playgrounds profile opens the surveyed world. Select **Vehicle** in **Mission** to choose Phantom A10-D, Argon R6, Harpie or Ricochet RC-01. Ricochet requires a berth and a nine-surface profile. The native cockpit displays measured vehicle state, with different controls for each vehicle.
 
@@ -20,7 +20,23 @@ In the Phantom, **Collective** commands lift directly. A signed **V/S target** a
 
 **Flight records** opens recorded runs from the native profile. Restore a compatible saved flight paused, then resume explicitly. If a previous session retained an interrupted checkpoint, open **Saved flight recovery** to see the available actions. Road preserves the prior records when starting fresh or continuing from a fork.
 
-Select **Colin · live external controls** in Mission to use the existing AI pilot connection for Phantom. The installed connector uses this game's private session and the same flight-control and instrument interfaces as the existing simulator. [AI pilot connection](../docs/AI_PILOT_CONNECTION.md)
+### Connect an AI pilot
+
+In **Mission**, choose **Manual operator** or **Colin · AI pilot** under **Pilot** before starting Phantom A10-D, Argon R6, Harpie or Ricochet. The selection is remembered separately for each vehicle during play. The guided **Ride** and **Take control** tours operate independently.
+
+Register the bundled Python and connector in your assistant as a local stdio MCP server. Use the actual package directory in place of `C:\VTX`.
+
+```powershell
+& 'C:\VTX\runtime\python.exe' 'C:\VTX\game\tools\vtx_pilot_mcp.py' --native-build
+```
+
+The connector requires exactly one ready session for that build’s dedicated Windows profile. For a shared or custom profile, or if multiple sessions match, replace `--native-build` with `--native-session '<absolute session folder>'`. Keep `ready.json` private. Ask the assistant to check `vtx_status`, call `vtx_take_seat` and read `vtx_observe` before commanding. **Pilot assigned** confirms ownership only.
+
+During a flight, **Hand to Colin** and **Take control** transfer the same run and pause the aircraft. Select **Resume** when ready. **Pause** and **Resume** alone keep the current pilot. Ricochet changes hands immediately while underway. **End run** cuts its throttle and saves the fleet.
+
+R6 feathers collective after five simulated seconds without a fresh command. Harpie starts from a surveyed ledge or roof. Explicit inputs and pilot changes end launch assistance. Phantom, Harpie under Colin and Ricochet retain accepted settings between decisions. Check the [AI pilot connection guide](../docs/AI_PILOT_CONNECTION.md) for session selection, readback, timing and logs, including `pilot-decisions.jsonl` for Harpie and Ricochet.
+
+### Other course launchers
 
 **Run Cathedral Speedway.cmd** parks the Phantom A10-D at the banked oval. Choose a course on the **Speedway map**, then select **Start route**. Use **End run** to save a run and return to the route picker. The oval, dirt circuits, tabletop and recovery or bypass routes use the surveyed local surfaces. The high over-oval jump is experimental and exceeded the stock Phantom's landing contact limit at all five tested speeds. Use the bypass or tabletop for the qualified routes. For a dawn view run `VTX Native Flight.exe -- --scenario=cathedral-speedway --speedway-dawn`.
 
@@ -34,11 +50,13 @@ The benchmark uses recorded aircraft poses and no running solver. Its timing mea
 
 ## Adjust graphics
 
-Press **Esc** and choose **Advanced** in Options. **Advanced graphics** shows the active GPU, graphics API, output and internal 3D resolution, MSAA, anisotropic filter limit, vertical sync and frame cap. Choose **Low**, **Medium**, **High**, or **Ultra** to set scene effects, render scale, antialiasing and texture filtering. High is the default and starts at 100% native resolution with 2× MSAA. Ultra starts at 100% with 4× MSAA and adds screen-space indirect light and stronger contact shading on Forward+. You can tune the individual render settings and select **Apply**. Bilinear scales from 50% to 150%. Forward+ also offers FSR 1 and FSR 2 from 50% to 100%. FSR 2 at 100% renders at native resolution with temporal antialiasing. Mobile uses bilinear scaling and keeps your saved Forward+ preference. The cockpit display stays at output resolution. See the [Godot 4.7 resolution guide](https://docs.godotengine.org/en/4.7/tutorials/3d/resolution_scaling.html). Fresh profiles have no software frame cap. The game keeps saved frame caps and other graphics settings. Select **Defaults** to reset and save the graphics settings.
+Press **Esc** and choose **Advanced** in Options. **Advanced graphics** shows the active GPU, graphics API, output and internal 3D resolution, MSAA, anisotropic filter limit, vertical sync and frame cap. Choose **Low**, **Medium**, **High**, or **Ultra** to set scene effects, render scale, antialiasing and texture filtering. High is the standard build default and starts at 100% native resolution with 2× MSAA. Ultra normally starts at 100% with 4× MSAA on Vulkan and adds screen-space indirect light and stronger contact shading on Forward+. You can tune the individual render settings and select **Apply**. Bilinear scales from 50% to 150%. Forward+ also offers FSR 1 and FSR 2 from 50% to 100%. FSR 2 at 100% renders at native resolution with temporal antialiasing. Mobile uses bilinear scaling and keeps your saved Forward+ preference. The cockpit display stays at output resolution. See the [Godot 4.7 resolution guide](https://docs.godotengine.org/en/4.7/tutorials/3d/resolution_scaling.html). Fresh profiles have no software frame cap. The game keeps saved frame caps and other graphics settings. Select **Defaults** to preview the initial profile, then **Keep** to save it.
 
 For a per-game GPU choice, set **GPU on next launch** and select **Apply**. On the test PC, Vulkan listed the GeForce RTX 4070 Ti SUPER at index 0 and AMD Radeon Graphics at index 1. **Copy device-list launch** copies a verbose launch command to check indices on your PC. The selection applies the next time you open the executable directly. **Windows graphics settings** opens the system page where you can see Windows' app preferences.
 
-On a compatible RTX 40-series setup, look for **Smooth Motion** under **NVIDIA app → Graphics → Program Settings → Driver Settings** for this executable. That driver feature adds presentation frames between Godot's renders. The game's FPS and replay receipt measure rendered frames. Smooth Motion leaves the input and simulation update rates separate. This build uses Godot's built-in FSR and has no native DLSS or DLSS Frame Generation integration. [NVIDIA Smooth Motion instructions](https://www.nvidia.com/en-us/geforce/news/nvidia-app-global-dlss-overrides-rtx-40-series-smooth-motion/)
+**Display** offers native fullscreen, a resizable window and fixed 1920 × 1080, 2560 × 1440 and 3840 × 2160 sizes. An exact desktop-sized choice opens fullscreen. Larger window requests fit the usable area. The readout distinguishes the window, the flight target and the internal rendering size. Side panels and the instrument strip can reduce the available flight area. Apply previews a change for 15 seconds. Keep saves it. Closing the page, Revert or a timeout restores the previous window and graphics settings.
+
+The isolated RTX test build starts a fresh profile in native fullscreen with Ultra effects, 16× anisotropy and DLAA when the Vulkan extension is available. Reflex reports its actual runtime status. The optional DLSS modes trade internal resolution for performance. Frame generation remains selectable and turns off if the driver fails to confirm the additional frames. Standard builds omit the local NVIDIA files. DirectX 12 uses FXAA in place of multisampling. Windows display settings stay unchanged.
 
 VTX starts with the **Detailed** city on a fresh profile. The Ready message shows the city it loaded. Detailed includes the surveyed Meridian façade groups, with photographed storefronts and interiors, signs, masonry, reflected city lighting and coloured tower trim. It also includes lane markings, street lamps on roads and elevated decks, and the Cathedral's violet and amber vault lighting and illuminated track edges. **Original** is available under **City appearance**. Select **Expanded** under **Cockpit layout** to keep the heading, trim and pitch-hold instruments visible. **Apply** updates and saves both choices. Use the Meridian camera to compare the city views. The replay launcher uses the saved city selection.
 

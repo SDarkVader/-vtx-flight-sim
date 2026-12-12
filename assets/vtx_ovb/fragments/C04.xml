@@ -1,0 +1,116 @@
+<mujocoinclude>
+  <asset>
+    <material name="C04__mat_ais1018_plate" rgba="0.592 0.635 0.682 1.000" specular="0.694" shininess="0.760" metallic="0.880" roughness="0.240" emission="0.000" />
+    <material name="C04__mat_cargo_green" rgba="0.267 0.435 0.290 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="C04__mat_int_rib" rgba="0.180 0.627 0.690 1.000" specular="0.527" shininess="0.640" metallic="0.550" roughness="0.360" emission="0.000" />
+    <material name="C04__mat_int_spine" rgba="0.922 0.678 0.122 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000" />
+    <material name="C04__mat_int_strut" rgba="0.851 0.278 0.149 1.000" specular="0.491" shininess="0.620" metallic="0.450" roughness="0.380" emission="0.000" />
+  </asset>
+  <worldbody>
+    <body name="C04__c04_MAGNETIC_PICKUP_PLATE" pos="0.000000 0.000000 0.226000">
+      <freejoint name="C04__fj_c04_MAGNETIC_PICKUP_PLATE" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_MAGNETIC_PICKUP_PLATE_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" material="C04__mat_ais1018_plate" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_MAGNETIC_PICKUP_PLATE_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" rgba="0.90 0.80 0.15 0.50" />
+      <site name="C04__epm_pickup_c04" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.15 0.80 0.85 0.40" />
+    </body>
+    <body name="C04__c04_center_bulkhead" pos="0.000000 0.000000 0.110000">
+      <freejoint name="C04__fj_c04_center_bulkhead" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_center_bulkhead_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.200000 0.024000 0.085000" material="C04__mat_int_spine" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_center_bulkhead_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.200000 0.024000 0.085000" mass="11.965558" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_center_bulkhead_vis_1" type="box" pos="-0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" material="C04__mat_int_rib" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_center_bulkhead_col_1" type="box" pos="-0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_center_bulkhead_vis_2" type="box" pos="0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" material="C04__mat_int_rib" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_center_bulkhead_col_2" type="box" pos="0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+    </body>
+    <body name="C04__c04_truss_L" pos="-0.440000 0.000000 0.110000">
+      <freejoint name="C04__fj_c04_truss_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_truss_L_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" material="C04__mat_int_spine" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_truss_L_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_truss_L_vis_1" type="box" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" material="C04__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_truss_L_col_1" type="box" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_truss_L_vis_2" type="box" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" material="C04__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_truss_L_col_2" type="box" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+    </body>
+    <body name="C04__c04_truss_R" pos="0.440000 0.000000 0.110000">
+      <freejoint name="C04__fj_c04_truss_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_truss_R_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" material="C04__mat_int_spine" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_truss_R_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_truss_R_vis_1" type="box" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" material="C04__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_truss_R_col_1" type="box" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_truss_R_vis_2" type="box" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" material="C04__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_truss_R_col_2" type="box" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+    </body>
+    <body name="C04__c04_flange_T_L" pos="-0.465000 0.000000 0.209000">
+      <freejoint name="C04__fj_c04_flange_T_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_flange_T_L_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_flange_T_L_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_flange_B_L" pos="-0.465000 0.000000 0.011000">
+      <freejoint name="C04__fj_c04_flange_B_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_flange_B_L_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_flange_B_L_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_flange_T_C" pos="0.000000 0.000000 0.209000">
+      <freejoint name="C04__fj_c04_flange_T_C" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_flange_T_C_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_flange_T_C_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_flange_B_C" pos="0.000000 0.000000 0.011000">
+      <freejoint name="C04__fj_c04_flange_B_C" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_flange_B_C_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_flange_B_C_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_flange_T_R" pos="0.465000 0.000000 0.209000">
+      <freejoint name="C04__fj_c04_flange_T_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_flange_T_R_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_flange_T_R_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_flange_B_R" pos="0.465000 0.000000 0.011000">
+      <freejoint name="C04__fj_c04_flange_B_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_flange_B_R_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_flange_B_R_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_skin_F_L" pos="-0.350000 0.109000 0.110000">
+      <freejoint name="C04__fj_c04_skin_F_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_skin_F_L_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_skin_F_L_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_skin_B_L" pos="-0.350000 -0.109000 0.110000">
+      <freejoint name="C04__fj_c04_skin_B_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_skin_B_L_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_skin_B_L_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_skin_F_R" pos="0.350000 0.109000 0.110000">
+      <freejoint name="C04__fj_c04_skin_F_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_skin_F_R_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_skin_F_R_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C04__c04_skin_B_R" pos="0.350000 -0.109000 0.110000">
+      <freejoint name="C04__fj_c04_skin_B_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C04__c04_skin_B_R_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" material="C04__mat_cargo_green" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C04__c04_skin_B_R_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude name="C04__ex_c04_flange_B_L_c04_truss_L" body1="C04__c04_flange_B_L" body2="C04__c04_truss_L" />
+    <exclude name="C04__ex_c04_flange_B_R_c04_truss_R" body1="C04__c04_flange_B_R" body2="C04__c04_truss_R" />
+    <exclude name="C04__ex_c04_flange_T_L_c04_truss_L" body1="C04__c04_flange_T_L" body2="C04__c04_truss_L" />
+    <exclude name="C04__ex_c04_flange_T_R_c04_truss_R" body1="C04__c04_flange_T_R" body2="C04__c04_truss_R" />
+  </contact>
+  <equality>
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_truss_L_ctr" body1="C04__c04_truss_L" body2="C04__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_truss_R_ctr" body1="C04__c04_truss_R" body2="C04__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_fT_L" body1="C04__c04_flange_T_L" body2="C04__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_fB_L" body1="C04__c04_flange_B_L" body2="C04__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_fT_C" body1="C04__c04_flange_T_C" body2="C04__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_fB_C" body1="C04__c04_flange_B_C" body2="C04__c04_center_bulkhead" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_fT_R" body1="C04__c04_flange_T_R" body2="C04__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_fB_R" body1="C04__c04_flange_B_R" body2="C04__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_sF_L" body1="C04__c04_skin_F_L" body2="C04__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_sB_L" body1="C04__c04_skin_B_L" body2="C04__c04_truss_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_sF_R" body1="C04__c04_skin_F_R" body2="C04__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_sB_R" body1="C04__c04_skin_B_R" body2="C04__c04_truss_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_plate_fTC" body1="C04__c04_MAGNETIC_PICKUP_PLATE" body2="C04__c04_flange_T_C" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C04__c04_w_plate_ctr" body1="C04__c04_MAGNETIC_PICKUP_PLATE" body2="C04__c04_center_bulkhead" />
+  </equality>
+</mujocoinclude>

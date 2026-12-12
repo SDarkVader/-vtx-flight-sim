@@ -70,15 +70,15 @@ func run() -> void:
 	app.set_camera_mode(app.COCKPIT_CAMERA)
 	for _i in range(4): await process_frame
 	check(deck.is_visible_in_tree() and deck._section.button_pressed and deck._detail.is_visible_in_tree(), "Default cockpit shows Flight inputs and systems")
-	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and side._vertical_speed.is_visible_in_tree(), "The cockpit ECU is available without opening the right dock")
-	check(dock._banks.size() == 5 and dock._rows.size() == 28
+	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and dock._rows[1].slider.is_visible_in_tree() and not side._vertical_speed.is_visible_in_tree(), "Only one V/S target is shown while the side controls are open")
+	check(dock._banks.size() == 5 and dock._rows.size() == 33
 		and dock._banks.all(func(bank: GridContainer) -> bool: return bank.is_visible_in_tree()),
 		"The right dock retains each mechanical control group in cockpit")
 	var shared_rows := dock._rows.filter(func(row: Dictionary) -> bool: return row.field in dock.COCKPIT_AXES)
-	check(shared_rows.size() == 5 and shared_rows.all(func(row: Dictionary) -> bool: return not row.container.visible),
-		"Pitch, roll, yaw and both aileron trims appear only in the open cockpit deck")
+	check(shared_rows.size() == 8 and shared_rows.all(func(row: Dictionary) -> bool: return row.container.is_visible_in_tree() and not row.slider.editable),
+		"Side and deck inputs are both present and respect the same lock")
 	shared_rows.front().slider.value = 0.6
-	check(app.bridge.patches.is_empty(), "A hidden side control cannot send a delayed command")
+	check(app.bridge.patches.is_empty(), "A locked side control cannot send a delayed command")
 	var collective_control := dock._collective
 	deck._section.button_pressed = false
 	check(dock._collective == collective_control and dock._ecu.get_parent() == dock and dock._collective.editable
@@ -96,18 +96,18 @@ func run() -> void:
 	for _i in range(3): await process_frame
 	check(dock._ecu.get_parent() == deck.ecu_host and dock._collective == collective_control,
 		"Showing the cockpit panel restores the same inputs without duplicating them")
-	check(dock._feedback[1].text.contains("Rudder -9.0°") and not dock._feedback[1].text.contains("Flaps limited"),
+	check(deck._measurements["Rudder"].text == "-9.0°" and not dock._flap_warning.visible,
 		"An uninitialized flap interlock keeps the surface readout available")
 	var restricted_truth := truth.duplicate(true)
 	restricted_truth.phantom.flap_interlock = {"reasons":["airspeed_limit"], "max_speed_m_s":80.0}
 	var restricted_view := view.duplicate(true)
 	restricted_view.rendering_truth = restricted_truth
 	dock.update_view(restricted_view, cmd, true)
-	check(dock._feedback[1].text.ends_with("Flaps limited to zero by airspeed (80 m/s)"),
+	check(dock._flap_warning.visible and dock._flap_warning.text.ends_with("Flaps limited to zero by airspeed (80 m/s)"),
 		"Live flap limiting appears after the interlock reports a reason")
-	check(deck._switch_grid.get_parent() == dock.switch_host and deck._switch_grid.get_child_count() == 6
-		and deck._switch_grid.columns == 2 and deck._system_grid.columns == 6,
-		"The visible side Controls dock holds the original six aircraft switch boxes")
+	check(deck._switch_grid.get_parent() == deck._switch_deck and deck._switch_grid.get_child_count() == 6
+		and deck._switch_grid.columns == 6 and deck._system_grid.columns == 6,
+		"All six configuration switches remain together on the flight deck")
 	check(deck._axis_grid.columns == 4 and deck._axis_grid.get_child_count() == 8 and side._collective_input.get_parent() == deck.ecu_host.collective_card, "Eight axes include the original ECU collective and its precision entry")
 	check(is_equal_approx(side._collective_input.exact.value, 0.24) and deck._collective_output.text.ends_with("0.18"), "Collective demand and applied output are labelled fractions")
 	check(deck._switch_faces.Wings.indicator.selected and deck._switch_faces.Wings.state.text == "locked" and deck._switch_faces.Wings.action.text == "Stow", "Each mechanical card shows lever, measured state and next action")
@@ -116,6 +116,13 @@ func run() -> void:
 		and not side._collective_input.exact.editable and side._collective_input.zero.disabled, "Deck opens with all collective input paths locked")
 	deck._take.pressed.emit()
 	check(deck.engaged and deck._take.text == "Lock inputs" and app.bridge.patches.is_empty() and side._collective.editable, "Enabling cockpit inputs sends no solver or pilot handover action")
+	var side_pitch: HSlider = dock._rows[2].slider
+	side_pitch.value = 0.46
+	check(app.bridge.patches.size() == 1 and is_equal_approx(app.bridge.patches[0].get("pitch",-1.0),0.46)
+		and is_equal_approx(deck._axes[0].slider.value,0.46), "One side command updates the matching deck input silently")
+	deck._axes[0].slider.value = 0.28
+	check(app.bridge.patches.size() == 2 and is_equal_approx(side_pitch.value,0.28),
+		"One deck command updates the matching side input silently")
 	var rows := {}
 	for row: Dictionary in deck._axes:
 		rows[row.spec[0]] = row
@@ -130,8 +137,9 @@ func run() -> void:
 	rows["Wheel drive all"].slider.value = -0.6
 	check(app.bridge.patches.back().wheel_drive.all(func(v: float): return is_equal_approx(v,-0.6)), "All four wheel targets receive reverse drive")
 	rows["Left aileron trim"].slider.value = 9
-	rows["Right aileron trim"].slider.value = -6
-	check(app.bridge.patches.back() == {"aileron_trim_deg":[9.,-6.]}, "Consecutive sides preserve the pending sibling")
+	var right_trim: HSlider = dock._rows.filter(func(row: Dictionary) -> bool: return row.field == "aileron_trim_deg" and row.index == 1)[0].slider
+	right_trim.value = -6
+	check(app.bridge.patches.back() == {"aileron_trim_deg":[9.,-6.]}, "The side bank preserves the pending left trim from the deck")
 	var trim_input: Control = rows["Left aileron trim"].slider.get_parent()
 	await process_frame
 	var previous_count: int = app.bridge.patches.size()
@@ -153,7 +161,10 @@ func run() -> void:
 		check(is_equal_approx(app.bridge.patches.back().get(field,1.0),-0.4), axis + " demand goes through normal route")
 	for caption: String in ["Brakes","Pods","Legs","Wings","Canards","Air brake"]:
 		var choice: Variant = deck._choices[caption][1]
-		deck._switches[caption].pressed.emit()
+		if caption in ["Pods", "Wings", "Brakes"]:
+			dock._buttons[caption].pressed.emit()
+		else:
+			deck._switches[caption].pressed.emit()
 		check(app.bridge.patches.back() == {deck.SWITCHES[caption]:choice}, caption + " issues one group patch")
 	check(app.rebase_after_airbrake, "HUD air brake enters existing power-rebase path")
 	deck._switches.Wings.pressed.emit()
@@ -164,7 +175,7 @@ func run() -> void:
 	side._vertical_speed.value = 1.0
 	check(not deck.engaged and app.bridge.patches.size() == count and not side._vertical_speed.editable, "Release stops deck input without changing held solver state")
 	deck._take.pressed.emit()
-	var speed_input := side._vertical_speed.get_parent()
+	var speed_input: Control = dock._rows[1].slider.get_parent()
 	count = app.bridge.patches.size()
 	speed_input.zero.pressed.emit()
 	check(app.bridge.patches.size() == count + 1 and app.bridge.patches.back() == {"stability_mode":"attitude_vs", "vertical_speed_m_s":0.0},
@@ -180,6 +191,16 @@ func run() -> void:
 	check(not deck.is_visible_in_tree() and dock._ecu.get_parent() == dock and dock._collective_input.get_parent() == dock._ecu_manual,
 		"Closing the cockpit deck leaves the right-dock ECU and precision input in place")
 	var pod_input: Control = dock._rows.filter(func(row: Dictionary) -> bool: return row.field == "pod_tilt_deg" and row.index == 0)[0].slider.get_parent()
+	check(deck._switch_grid.get_parent() == dock.switch_host, "Controls retains the switches when the flight deck is hidden")
+	for _i in range(3): await process_frame
+	check(not pod_input.exact.visible and pod_input.rail.size.x >= pod_input.size.x - 1.0,
+		"The slider occupies the entire command width at rest")
+	var click_value := InputEventMouseButton.new()
+	click_value.pressed = true
+	click_value.button_index = MOUSE_BUTTON_LEFT
+	click_value.position = pod_input._output.get_global_rect().get_center()
+	surface.push_input(click_value, true)
+	check(pod_input.exact.is_visible_in_tree() and pod_input.exact.get_line_edit().has_focus(), "Clicking the displayed value opens precise command entry")
 	pod_input.zero.pressed.emit()
 	pod_input.exact.get_line_edit().text = "90"
 	pod_input.exact.get_line_edit().text_submitted.emit("90")
@@ -194,12 +215,14 @@ func run() -> void:
 	app.open_road_page("Controls")
 	await process_frame
 	app.sync_phantom_deck()
+	check(side._vertical_speed.is_visible_in_tree() and side._collective.is_visible_in_tree(),
+		"Closing Controls keeps the cockpit ECU available on the deck")
 	check(deck._switch_grid.get_parent() == deck._switch_deck and deck._switch_grid.get_child_count() == 6,
-		"Closing the side dock moves the same six switches to the orbit deck")
+		"Closing the side dock leaves the six switches on the orbit deck")
 	app.open_road_page("Controls")
 	await process_frame
 	app.sync_phantom_deck()
-	check(deck._switch_grid.get_parent() == dock.switch_host, "Reopening Controls restores the original side-panel switches")
+	check(deck._switch_grid.get_parent() == deck._switch_deck, "Reopening Controls never moves the six switches out of the flight deck")
 	app.set_camera_mode(app.COCKPIT_CAMERA)
 	check(app.camera.far == app.WORLD_CAMERA_FAR, "Cockpit retains the same horizon as Orbit")
 	app.bridge.fresh = false

@@ -5,18 +5,19 @@ const DECK_FINISH := preload("res://world/proving_loop_pavement.gdshader")
 const ASPHALT := preload("res://world/surface_textures/asphalt-base.webp")
 const ASPHALT_ROUGHNESS := preload("res://world/surface_textures/asphalt-rough.webp")
 const COLLISION_ID_PREFIX := "proving-loop-"
+# Iterate in driving order so distance-based paint stays aligned through every seam.
 const SECTION_FINISH := {"east-link": 0.15, "east-run-up": 0.15,
-	"approach": 0.05, "arc": 0.35, "runout": 0.65, "return": 0.95}
+	"approach": 0.05, "arc": 0.35, "runout": 0.65,
+	"west-run-up": 0.15, "west-link": 0.95, "return": 0.95}
 const ROAD_LIFT_M := 0.013
-const STRUCTURE_TINT := {
-	"loopBed": Color(0.19, 0.24, 0.28),
-	"loopMetal": Color(0.29, 0.37, 0.42),
-	"loopGold": Color(0.73, 0.43, 0.15),
-	"loopStone": Color(0.46, 0.43, 0.38),
-}
+# On the extended survey the road tyres spawn 5 mm above collision.
+const APPROACH_LIFT_M := 0.0025
+const JOIN_LIFT_M := 0.0006
+const Frames := preload("res://world/vertical_loops.gd")
 
 var stats: Dictionary = {}
 var owned_ids: Dictionary = {}
+var _extended := false
 
 
 class Surface:
@@ -116,6 +117,7 @@ func build(profile: Dictionary, solids: Array, draper: Callable, night: float) -
 	var raised_sections: Dictionary = {}
 	var role_counts: Dictionary = {}
 	var full_face_count := 0
+	var west_faces := 0
 	for solid: Dictionary in solids:
 		var id := str(solid.get("id", ""))
 		if not id.begins_with(COLLISION_ID_PREFIX) or owned_ids.has(id):
@@ -133,39 +135,34 @@ func build(profile: Dictionary, solids: Array, draper: Callable, night: float) -
 		owned_ids[id] = true
 		if role == "deck":
 			raised_sections[section_key] = true
+			if section_key == "west-run-up" or section_key == "west-link":
+				west_faces += 2
 	if pavement.vertices.is_empty() or not raised_sections.has("arc") or not raised_sections.has("runout"):
 		return false
+	_extended = raised_sections.has("west-link")
 
 	name = "Surveyed Proving Apron Loop"
 	var finish := ShaderMaterial.new()
 	finish.shader = DECK_FINISH
 	finish.set_shader_parameter("asphalt", ASPHALT)
+	finish.set_shader_parameter("asphalt_normal", preload("res://world/surface_textures/asphalt-normal.webp"))
 	finish.set_shader_parameter("asphalt_roughness", ASPHALT_ROUGHNESS)
 	finish.set_shader_parameter("night_amount", night)
 	_attach_mesh("Collision deck running surface", pavement.mesh(finish))
+	var metal := Frames.material(night)
 	if not structure.vertices.is_empty():
-		var metal := StandardMaterial3D.new()
-		metal.vertex_color_use_as_albedo = true
-		metal.vertex_color_is_srgb = true
-		metal.metallic = 0.24
-		metal.roughness = 0.70
 		_attach_mesh("Deck edges, foundations and supports", structure.mesh(metal))
 	if not marker.vertices.is_empty():
-		var trim := StandardMaterial3D.new()
-		trim.vertex_color_use_as_albedo = true
-		trim.vertex_color_is_srgb = true
-		trim.roughness = 0.46
-		trim.emission_enabled = true
-		trim.emission = Color(0.56, 0.23, 0.06)
-		trim.emission_energy_multiplier = night * 0.40
-		_attach_mesh("Surveyed amber crown marker", marker.mesh(trim))
+		_attach_mesh("Surveyed amber crown marker", marker.mesh(metal))
+	var trim := _build_girders(sections, solids, metal, int(source_sections.get("return", {}).get("terrain_from_index", 0)))
 	var terrain_faces := 0
 	if sections.has("return"):
 		var return_source: Dictionary = source_sections["return"]
 		var course: Stations = sections["return"]
 		var first := int(return_source.get("terrain_from_index", course.centres.size() if raised_sections.has("return") else 0))
 		var last := int(return_source.get("terrain_through_index", course.centres.size() - 1))
-		var transition := _join_lift(course, first, 16.0) if first > 0 and first < last else Callable()
+		var joins_deck := first > 0 or (first == 0 and raised_sections.has("west-link"))
+		var transition := _join_lift(course, first, 16.0) if joins_deck and first < last else Callable()
 		terrain_faces = _build_terrain_ribbon(course, first, last, draper, finish, "return", transition)
 	var arc_source: Dictionary = source_sections["arc"]
 	var deck_begin := int(arc_source.get("first_collision_station_index", 0))
@@ -198,14 +195,134 @@ func build(profile: Dictionary, solids: Array, draper: Callable, night: float) -
 		"collision_roles": role_counts,
 		"pavement_triangles": pavement_faces,
 		"structure_triangles": structure_faces,
+		"edge_segments": trim.girder_segments,
+		"diagonals": trim.diagonals,
+		"detail_triangles": trim.vertices.size() / 3,
 		"covered_seam_triangles": full_face_count - pavement_faces - structure_faces,
 		"terrain_return_triangles": terrain_faces,
 		"approach_guide_triangles": approach_faces,
 		"apron_join_triangles": apron_join_faces,
 		"east_approach_triangles": east_faces,
+		"west_approach_triangles": west_faces,
 		"sections": sections.keys(),
 	}
 	return true
+
+
+# Keep the two long acceleration viaducts lean. Their supports already extend to
+# the measured deck, so only the built loop and braking section need undertrusses.
+func _build_girders(sections: Dictionary, solids: Array, steel: Material, raised_return: int) -> Frames.Batch:
+	var trim := Frames.Batch.new()
+	for key: String in ["arc", "runout", "west-run-up", "west-link", "return"]:
+		if not sections.has(key):
+			continue
+		var track: Stations = sections[key]
+		var up := PackedVector3Array()
+		var last := raised_return if key == "return" else track.centres.size() - 1
+		if last < 1 or last >= track.centres.size():
+			continue
+		for i in range(last + 1):
+			up.append(Vector3.UP if i == 0 or i == last else track.up(i))
+		Frames.girders(trim, track.left, track.right, up, 0, last, 0,
+			last if key == "arc" else 0, Frames.GOLD, true, key != "arc" and key != "runout")
+	# Face the arriving driver on each straight. All trim is outside the
+	# seven-metre half-deck. The opening over the track remains unobstructed.
+	for key: String in ["arc", "runout"]:
+		var course: Stations = sections[key]
+		var east := key == "arc"
+		var station := course.centres[0] if east else course.centres[-1]
+		_approach_markers(trim, station, course.half_width, 1.0 if east else -1.0)
+	for solid: Dictionary in solids:
+		var id := str(solid.id)
+		if not id.begins_with("proving-loop-arc-crown-"):
+			continue
+		var center := Stations._scene(solid.center)
+		if id.ends_with("-post"):
+			_mast_trim(trim, center, Stations._scene(solid.half).abs())
+		elif "-strut-" in id:
+			_wind_bracing(trim, center, Stations._read_points(solid.vertices))
+	trim.attach(self, "Grand Loop light rails and truss", steel)
+	return trim
+
+
+# Carry Cathedral's paired illuminated steel uprights up the existing crown
+# posts. Position both faces from their surveyed bounds so either approach reads.
+func _approach_markers(batch: Frames.Batch, origin: Vector3, half_width: float, face: float) -> void:
+	var steel := Frames.tint(Frames.Part.STEEL)
+	for side: float in [-1.0, 1.0]:
+		var outward := Vector3.BACK * side
+		var forward := Vector3.RIGHT * face
+		var color := Frames.GOLD if side > 0.0 else Frames.CYAN
+		var post := origin + outward * (half_width + 0.32)
+		batch.box(post + Vector3.UP * 2.81, Vector3.RIGHT * 0.44, Vector3.UP * 3.25, Vector3.BACK * 0.31, steel)
+		batch.box(post + Vector3.UP * 2.98 + forward * 0.46, Vector3.RIGHT * 0.03, Vector3.UP * 2.77,
+			Vector3.BACK * 0.16, Frames.tint(Frames.Part.LIGHT, color))
+		var plate := post + outward * 3.74 + Vector3.UP * 4.98
+		var sign := plate + forward * 0.21
+		var high := Vector3.UP * 1.05
+		var wide := Vector3.BACK * 3.46
+		batch.box(plate, Vector3.RIGHT * 0.18, high, wide, steel)
+		batch.quad(sign + high - wide, sign - high - wide, sign + high + wide, sign - high + wide,
+			Frames.tint(Frames.Part.PANEL, color))
+		Frames.lettering(self, sign, face, "PROVING APRON", "GRAND LOOP", color, 2.00)
+
+
+static func _mast_trim(batch: Frames.Batch, center: Vector3, half: Vector3) -> void:
+	var gold := Frames.tint(Frames.Part.LIGHT)
+	# The tall masts originally had only side trim. Recess a luminous
+	# segmented bank in each of the two faces visible on the long straights.
+	for sign_x: float in [-1.0, 1.0]:
+		var outer := center + Vector3.RIGHT * (half.x + 0.04) * sign_x
+		var bays := maxi(1, roundi(half.y * 2.0 / 16.0))
+		var step := half.y * 2.0 / bays
+		for i in bays:
+			var axis := outer + Vector3.UP * ((i + 0.5) * step - half.y)
+			var lamp := Frames.tint(Frames.Part.LIGHT, Frames.VIOLET if i % 5 == 0 else Frames.GOLD)
+			var rail := Vector3.BACK * (half.z - 0.34)
+			var segment := Vector3.UP * (step * 0.438)
+			for side: float in [-1.0, 1.0]:
+				var base := axis + rail * side
+				var edge := Vector3.BACK * 0.21
+				batch.quad(base - segment - edge, base + segment - edge,
+					base - segment + edge, base + segment + edge, lamp)
+			var joint := axis - Vector3.UP * (step * 0.5)
+			batch.box(joint, Vector3.RIGHT * 0.11, Vector3.UP * 0.22, Vector3.BACK * half.z, Frames.tint(Frames.Part.STEEL))
+	for sign_z: float in [-1.0, 1.0]:
+		var face := center + Vector3.BACK * (half.z + 0.045) * sign_z
+		for sign_x: float in [-1.0, 1.0]:
+			var rib := face + Vector3.RIGHT * (half.x - 0.36) * sign_x
+			var low := rib - Vector3.UP * (half.y - 0.15)
+			var high := rib + Vector3.UP * half.y
+			var span := Vector3.RIGHT * 0.18
+			batch.quad(low - span, low + span, high - span, high + span, gold)
+
+
+static func _wind_bracing(batch: Frames.Batch, center: Vector3, offsets: PackedVector3Array) -> void:
+	# The original sloping strut's two end centroids bound every tie. The
+	# upper end lands on the central post, the lower end is over its shoe.
+	var foot := Vector3.ZERO
+	var head := Vector3.ZERO
+	for offset in offsets:
+		if offset.y < 0.0:
+			foot += offset
+		else:
+			head += offset
+	foot = center + foot * 0.25
+	head = center + head * 0.25
+	var steel := Frames.tint(Frames.Part.STEEL)
+	var thickness := Vector3.UP * 0.28
+	var count := maxi(1, roundi((head.y - foot.y) / 15.0))
+	for i in range(count):
+		var base := foot.lerp(head, float(i) / count)
+		var top := foot.lerp(head, float(i + 1) / count)
+		if absf(top.x - head.x) <= 1.70:
+			break
+		var post := Vector3(head.x, base.y, head.z)
+		var knee := Vector3(head.x, top.y, head.z)
+		batch.quad(knee - thickness, knee + thickness, top - thickness, top + thickness, steel)
+		var a := post if i % 2 == 0 else base
+		var b := top if i % 2 == 0 else knee
+		batch.quad(a - thickness, a + thickness, b - thickness, b + thickness, steel)
 
 
 func _build_hull(solid: Dictionary, section: Stations, finish: float,
@@ -220,8 +337,7 @@ func _build_hull(solid: Dictionary, section: Stations, finish: float,
 	for offset in vertices:
 		inner += offset
 	inner /= float(vertices.size())
-	var default_tint := Color.from_string(str(solid.get("color", "")), Color(0.20, 0.24, 0.26))
-	var tint: Color = STRUCTURE_TINT.get(solid.get("skin", ""), default_tint)
+	var tint := Frames.hull_tint(str(solid.get("skin", "")))
 	var pavement_tint := Color(0.0, 1.0, 1.0, finish)
 	var coordinates := PackedVector2Array()
 	coordinates.resize(vertices.size())
@@ -297,6 +413,9 @@ func _join_lift(course: Stations, join: int, blend_distance: float) -> Callable:
 		var offset := clampf((section_point.w - join_station) / blend_distance, 0.0, 1.0)
 		var lateral := clampf(section_point.z / (2.0 * half_width) + 0.5, 0.0, 1.0)
 		var join_height := lerpf(right_y, left_y, lateral)
+		if _extended:
+			var edge := clampf(join_height - ground_height, JOIN_LIFT_M, APPROACH_LIFT_M)
+			return lerpf(edge, APPROACH_LIFT_M, smoothstep(0.0, 1.0, offset))
 		return lerpf(maxf(join_height - ground_height, 0.006), ROAD_LIFT_M, smoothstep(0.0, 1.0, offset))
 
 
@@ -305,7 +424,10 @@ func _build_terrain_ribbon(course: Stations, first: int, last: int, draper: Call
 	if not draper.is_valid() or first < 0 or last >= course.centres.size() or first >= last:
 		return 0
 	var approach := key == "approach"
-	var ribbon: Variant = draper.call(ROAD_LIFT_M)
+	var lift := ROAD_LIFT_M
+	if _extended:
+		lift = JOIN_LIFT_M if key in ["east-link", "east-run-up"] else APPROACH_LIFT_M
+	var ribbon: Variant = draper.call(lift)
 	ribbon.surface_offset = transition
 	var tint := Color(course.half_width / 16.0, 1.0, 1.0, SECTION_FINISH[key])
 	for i in range(first, last):

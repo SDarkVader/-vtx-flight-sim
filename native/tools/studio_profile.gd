@@ -13,6 +13,19 @@ const NUMERIC_BOUNDS := {
 	"w": Vector2(0, 3840), "h": Vector2(0, 2160),
 	"opacity": Vector2(0, 100), "order": Vector2(-100, 100), "z": Vector2(-100, 999),
 	"native_scale_percent": Vector2(50, 150),
+	"fontSize": Vector2(0, 160), "borderWidth": Vector2(0, 30), "radius": Vector2(0, 100),
+	"padding": Vector2(0, 100), "margin": Vector2(0, 150), "gap": Vector2(0, 100),
+	"cols": Vector2(1, 12), "sliderHeight": Vector2(4, 200),
+}
+const THEME_BOUNDS := {
+	"fontSize": Vector2(10, 40), "panelWidth": Vector2(200, 1600), "headerHeight": Vector2(35, 250),
+	"footerHeight": Vector2(25, 200), "radius": Vector2(0, 40), "gap": Vector2(0, 40),
+}
+const LAYER_CHOICES := {
+	"align": ["left", "center", "right"], "flow": ["column", "row", "grid"],
+	"justify": ["start", "center", "end", "space-between", "space-around", "space-evenly"],
+	"items": ["start", "center", "end", "stretch"], "slider": ["standard", "thick", "round thumb", "vertical"],
+	"readback": ["show", "hide"], "range": ["show", "hide"],
 }
 const DEFAULT_DOCUMENT := {
 	"version": 2.0,
@@ -35,6 +48,8 @@ var _load_error := OK
 
 
 func load_profiles(path := PROFILE_PATH) -> Error:
+	if is_arranging():
+		return ERR_BUSY
 	_path = path
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
@@ -117,22 +132,97 @@ static func validate_document(document: Variant) -> bool:
 	var canvas: Dictionary = document.canvas
 	if not _between(canvas.get("w"), 640.0, 3840.0) or not _between(canvas.get("h"), 480.0, 2160.0):
 		return false
+	if not _valid_appearance(document.theme, true):
+		return false
 	var layers: Dictionary = document.layers
 	if layers.size() > MAX_LAYERS:
 		return false
 	for key: Variant in layers:
 		if not key is String or not _valid_layer_id(key) or not layers[key] is Dictionary:
 			return false
-		var layer: Dictionary = layers[key]
-		if layer.has("hidden") and not layer.hidden is bool:
+		if not _valid_appearance(layers[key], false):
 			return false
-		for property: String in NUMERIC_BOUNDS:
-			if not layer.has(property):
-				continue
-			var limits: Vector2 = NUMERIC_BOUNDS[property]
-			if not _between(layer[property], limits.x, limits.y):
-				return false
 	return true
+
+
+# Check only fields this version understands. Studio extensions survive round trips.
+static func _valid_appearance(style: Dictionary, theme: bool) -> bool:
+	var bounds := THEME_BOUNDS if theme else NUMERIC_BOUNDS
+	var colours := ["accent", "feedback", "bg", "panel", "panel2", "line", "text", "muted"] if theme \
+		else ["color", "background", "borderColor", "accent", "feedback", "track"]
+	var choices := {"dock":["right", "left", "bottom"], "hudDock":["top", "bottom"]} if theme else LAYER_CHOICES
+	for key: Variant in style:
+		if not (key is String or key is StringName):
+			return false
+		var value: Variant = style[key]
+		if bounds.has(key):
+			if not _between(value, bounds[key].x, bounds[key].y):
+				return false
+		elif key in colours:
+			if parse_colour(value) == null:
+				return false
+		elif choices.has(key):
+			if not value is String or not value in choices[key]:
+				return false
+		elif key == "font":
+			if not _valid_font(value):
+				return false
+		elif not theme:
+			if key in ["hidden", "native_forward_anchor", "native_bottom_anchor"] and not value is bool:
+				return false
+			if key == "label" and (not value is String or value.length() > MAX_NAME_LENGTH):
+				return false
+			if key == "weight":
+				if value is String:
+					if value not in ["300", "400", "500", "600", "700", "800", "900"]:
+						return false
+				elif not _between(value, 300, 900) or fmod(value, 100.0) != 0:
+					return false
+	return true
+
+
+static func _valid_font(value: Variant) -> bool:
+	# The in-game picker also accepts the name of an installed font.
+	return value is String and not value.strip_edges().is_empty() and value.length() <= MAX_NAME_LENGTH \
+		and not value.contains("\n") and not value.contains("\r")
+
+
+static func parse_colour(value: Variant) -> Variant:
+	if not value is String or value.length() > MAX_NAME_LENGTH:
+		return null
+	var css: String = value.to_lower()
+	if css == "transparent":
+		return Color.TRANSPARENT
+	if css.begins_with("#") and Color.html_is_valid(css):
+		return Color.html(css)
+	var fn := css.get_slice("(", 0)
+	if fn not in ["rgb", "rgba", "hsl", "hsla"] or not css.ends_with(")"):
+		return null
+	var parts := css.substr(fn.length() + 1, css.length() - fn.length() - 2).split(",")
+	if parts.size() != fn.length():
+		return null
+	var rgba := Color.WHITE
+	for i in parts.size():
+		var text := parts[i].strip_edges()
+		var percent := text.ends_with("%")
+		var number := text.trim_suffix("%")
+		if not number.is_valid_float() or not is_finite(number.to_float()):
+			return null
+		var scale := 100.0 if percent else (1.0 if i == 3 else 255.0)
+		if fn.begins_with("hsl") and i != 3:
+			if percent != (i > 0):
+				return null
+			if i == 0:
+				rgba[i] = fposmod(number.to_float(), 360.0) / 360.0
+				continue
+			scale = 100.0
+		rgba[i] = clampf(number.to_float() / scale, 0, 1)
+	if fn.begins_with("hsl"):
+		var lightness := rgba.b
+		var brightness := lightness + rgba.g * minf(lightness, 1.0 - lightness)
+		var saturation := 0.0 if brightness == 0.0 else 2.0 * (1.0 - lightness / brightness)
+		return Color.from_hsv(rgba.r, saturation, brightness, rgba.a)
+	return rgba
 
 
 static func _valid_layer_id(layer_id: String) -> bool:
@@ -226,16 +316,16 @@ func is_arranging() -> bool:
 	return not _draft.is_empty()
 
 
-func set_layer_offset(layer_id: String, offset: Vector2, forward_anchor := false) -> void:
+func set_layer_offset(layer_id: String, offset: Vector2, forward_anchor := false, bottom_anchor := false) -> void:
 	if not offset.is_finite():
 		return
 	# Preserve subpixel placement without storing floating-point noise from a drag.
 	offset = offset.snapped(Vector2(0.125, 0.125))
 	set_layer_adjustments(layer_id, {"x": clampf(offset.x, NUMERIC_BOUNDS.x.x, NUMERIC_BOUNDS.x.y),
-		"y": clampf(offset.y, NUMERIC_BOUNDS.y.x, NUMERIC_BOUNDS.y.y)}, forward_anchor)
+		"y": clampf(offset.y, NUMERIC_BOUNDS.y.x, NUMERIC_BOUNDS.y.y)}, forward_anchor, bottom_anchor)
 
 
-func set_layer_adjustments(layer_id: String, adjustments: Dictionary, forward_anchor := false) -> void:
+func set_layer_adjustments(layer_id: String, adjustments: Dictionary, forward_anchor := false, bottom_anchor := false) -> void:
 	if not is_arranging() or layer_id.is_empty() or not _valid_layer_id(layer_id) or adjustments.is_empty():
 		return
 	var layers: Dictionary = _draft.layers
@@ -253,6 +343,8 @@ func set_layer_adjustments(layer_id: String, adjustments: Dictionary, forward_an
 		next[field] = value
 	if forward_anchor:
 		next.native_forward_anchor = true
+	elif bottom_anchor:
+		next.native_bottom_anchor = true
 	if next == initial:
 		return
 	layers[layer_id] = next
@@ -261,7 +353,7 @@ func set_layer_adjustments(layer_id: String, adjustments: Dictionary, forward_an
 
 func set_layout_font(family: String) -> void:
 	var name := family.strip_edges()
-	if not is_arranging() or name.is_empty() or name.length() > 100 or _draft.theme.get("font") == name:
+	if not is_arranging() or not _valid_font(name) or _draft.theme.get("font") == name:
 		return
 	_draft.theme.font = name
 	changed.emit()

@@ -1,0 +1,405 @@
+{
+  "schema": "vtx.ovb.catalogue.v1",
+  "source_revision": "R0.2",
+  "spec": "vtx_asset_specs_r02.json",
+  "spec_sha256": "7f83f8c04034dd841f2850222be862440f664073043b575210afe37ad8c29232",
+  "frame": "local ENU metres",
+  "glb_from_enu": [
+    "east",
+    "up",
+    "-north"
+  ],
+  "placements": [],
+  "assets": [
+    {
+      "id": "ovb_fortress",
+      "name": "OVB Fortress",
+      "label": "OVB Fortress",
+      "glb": "ovb_fortress.glb",
+      "mjcf": "ovb_architecture.xml",
+      "glb_sha256": "90c6dd85348ab485ae0275cdd839b200ea70a289c0b0bc12b349193bd7769c1e",
+      "mjcf_sha256": "fef8398b57c9f241f5a024e3ebedc2efb5edee6a5a6053ac682fe660721dab95",
+      "fragment_mjcf": "fragments/ovb_fortress.xml",
+      "fragment_sha256": "eea20ccbe48ddb9157a18d4441717f4b2a1e1403f8721dced370bd61d990e133",
+      "fragment_prefix": "ovb_fortress__",
+      "bounds_enu_m": {
+        "min": [
+          -60.0,
+          -50.0,
+          -0.2
+        ],
+        "max": [
+          60.0,
+          50.0,
+          27.974999
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -43.4,
+          -29.4,
+          0.0
+        ],
+        "max": [
+          43.4,
+          28.4,
+          25.08
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 176,
+      "welds": 244,
+      "source_infinite_ground": true,
+      "contains_cargo": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C06"
+      ]
+    },
+    {
+      "id": "ovb_cargo_range",
+      "name": "OVB Cargo Range",
+      "label": "OVB Cargo Range",
+      "glb": "ovb_cargo_range.glb",
+      "mjcf": "ovb_cargo_range.xml",
+      "glb_sha256": "0621f026bebf18b7111aaf8a787bf74918faddc93ca25ca6da93654dccc6ef07",
+      "mjcf_sha256": "b9705bc34a6480d61bd99b02615d542c84ec28e4ff91471e8d09f8885b06c2fe",
+      "fragment_mjcf": "fragments/ovb_cargo_range.xml",
+      "fragment_sha256": "fa2efa0a0bf7d26d8b5c4bf0edaef0e542a0c972750f0ae68af0be069a504e2b",
+      "fragment_prefix": "ovb_cargo_range__",
+      "bounds_enu_m": {
+        "min": [
+          -2.495,
+          -2.7,
+          0.0
+        ],
+        "max": [
+          11.8,
+          2.7,
+          3.2
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -2.495,
+          -2.7,
+          0.0
+        ],
+        "max": [
+          11.8,
+          2.7,
+          3.2
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 76,
+      "welds": 77,
+      "source_infinite_ground": true,
+      "contains_cargo": [
+        "C01",
+        "C02",
+        "C03",
+        "C04",
+        "C05",
+        "C06"
+      ]
+    },
+    {
+      "id": "C01",
+      "name": "25 kg compact crate",
+      "label": "C01 / 25 kg compact crate",
+      "glb": "cargo/C01_25kg_compact_crate.glb",
+      "mjcf": "cargo/C01_25kg_compact_crate/model.xml",
+      "glb_sha256": "4e88fdcd24aec6c8f1e50d9a29e1b44938c36ca803e7fd925006f6135a3008f9",
+      "mjcf_sha256": "ce6571e57285e2e83adfdf3ceb8a4464aca6f15e797ccdb6114ad71d309284bb",
+      "fragment_mjcf": "fragments/C01.xml",
+      "fragment_sha256": "59b862fb6a1602f4cd0713c5d68c7fbf0049e65d3f6ca7543583fbe24cfcf38b",
+      "fragment_prefix": "C01__",
+      "bounds_enu_m": {
+        "min": [
+          -0.19,
+          -0.14,
+          0.0
+        ],
+        "max": [
+          0.19,
+          0.14,
+          0.2532
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -0.19,
+          -0.14,
+          0.0
+        ],
+        "max": [
+          0.19,
+          0.14,
+          0.252
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 12,
+      "welds": 12,
+      "source_infinite_ground": false,
+      "nominal_mass_kg": 25
+    },
+    {
+      "id": "C02",
+      "name": "50 kg steel ballast",
+      "label": "C02 / 50 kg steel ballast",
+      "glb": "cargo/C02_50kg_steel_ballast.glb",
+      "mjcf": "cargo/C02_50kg_steel_ballast/model.xml",
+      "glb_sha256": "e64b6b29ff7e18a58d12f7bfb17176266684516b923edb9414f29ce54af68412",
+      "mjcf_sha256": "400b5624450acb86ddfc7df6e3624c1b8e2af13614bd195114a775eaedced73d",
+      "fragment_mjcf": "fragments/C02.xml",
+      "fragment_sha256": "d583186a1a4f45d6cba6e51f046ee2305b939e6b90f40586045e10f71ce789f7",
+      "fragment_prefix": "C02__",
+      "bounds_enu_m": {
+        "min": [
+          -0.125,
+          -0.1,
+          0.0
+        ],
+        "max": [
+          0.125,
+          0.1,
+          0.134445
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -0.125,
+          -0.1,
+          0.0
+        ],
+        "max": [
+          0.125,
+          0.1,
+          0.133245
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 12,
+      "welds": 12,
+      "source_infinite_ground": false,
+      "nominal_mass_kg": 50
+    },
+    {
+      "id": "C03",
+      "name": "50 kg horizontal pump",
+      "label": "C03 / 50 kg horizontal pump",
+      "glb": "cargo/C03_50kg_horizontal_pump.glb",
+      "mjcf": "cargo/C03_50kg_horizontal_pump/model.xml",
+      "glb_sha256": "16f9325552edf0f0607dca48c637ffe062faff0f7845d7c5b4319dcedff33a91",
+      "mjcf_sha256": "88b8c639e6bcebb822c56b5fb2d560f2e58fc2f28f3ed2c17d6a7a482571e052",
+      "fragment_mjcf": "fragments/C03.xml",
+      "fragment_sha256": "0e5c9e61a78f87f5422b55de4927db6a7e4c3007a289d2d16b891160091ebc1b",
+      "fragment_prefix": "C03__",
+      "bounds_enu_m": {
+        "min": [
+          -0.319,
+          -0.19,
+          0.0
+        ],
+        "max": [
+          0.319,
+          0.19,
+          0.4232
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -0.319,
+          -0.19,
+          0.0
+        ],
+        "max": [
+          0.319,
+          0.19,
+          0.422
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 13,
+      "welds": 13,
+      "source_infinite_ground": false,
+      "nominal_mass_kg": 50
+    },
+    {
+      "id": "C04",
+      "name": "100 kg long beam",
+      "label": "C04 / 100 kg long beam",
+      "glb": "cargo/C04_100kg_long_beam.glb",
+      "mjcf": "cargo/C04_100kg_long_beam/model.xml",
+      "glb_sha256": "f6ace470b171c634d480f38130c7013a5b2e469b2cff512cefe7a5b3ca20b4f4",
+      "mjcf_sha256": "ea517cdb09d5c93c48f9ae0e172b666c6eb39b5f02b627a077f3ae9ba97255f3",
+      "fragment_mjcf": "fragments/C04.xml",
+      "fragment_sha256": "593b34972e046f78beb7932388c36e7666e40d83b912c3a0bc04a90d99f80bb4",
+      "fragment_prefix": "C04__",
+      "bounds_enu_m": {
+        "min": [
+          -0.695,
+          -0.12,
+          0.0
+        ],
+        "max": [
+          0.695,
+          0.12,
+          0.2332
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -0.695,
+          -0.12,
+          0.0
+        ],
+        "max": [
+          0.695,
+          0.12,
+          0.232
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 14,
+      "welds": 14,
+      "source_infinite_ground": false,
+      "nominal_mass_kg": 100
+    },
+    {
+      "id": "C05",
+      "name": "100 kg offset step",
+      "label": "C05 / 100 kg offset step",
+      "glb": "cargo/C05_100kg_offset_step.glb",
+      "mjcf": "cargo/C05_100kg_offset_step/model.xml",
+      "glb_sha256": "3a2dc1116719ea53237eb004d798c4ab36dcd3abfdfbfd324a0a5afcdd11c2dc",
+      "mjcf_sha256": "6aa123c4de32d09e08a81d4037c58c50f19cba4974f65da9eef13b126e422e51",
+      "fragment_mjcf": "fragments/C05.xml",
+      "fragment_sha256": "b5d3801f8fe767bf23ad7b6c5a1f45036734d5a7e5edfcdc4f08e905b176f90e",
+      "fragment_prefix": "C05__",
+      "bounds_enu_m": {
+        "min": [
+          -0.34,
+          -0.18,
+          0.0
+        ],
+        "max": [
+          0.34,
+          0.18,
+          0.5132
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -0.34,
+          -0.18,
+          0.0
+        ],
+        "max": [
+          0.34,
+          0.18,
+          0.512
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 13,
+      "welds": 14,
+      "source_infinite_ground": false,
+      "nominal_mass_kg": 100
+    },
+    {
+      "id": "C06",
+      "name": "200 kg bulk crate",
+      "label": "C06 / 200 kg bulk crate",
+      "glb": "cargo/C06_200kg_bulk_crate.glb",
+      "mjcf": "cargo/C06_200kg_bulk_crate/model.xml",
+      "glb_sha256": "97dc494a85dece7519f88121e778718db346a1ce103f1da0ae0d1175fb0e6dd1",
+      "mjcf_sha256": "8963aa53970342dad09abdb85fb6bb29d08e061f6d17e9e3494eb5e3b62d8589",
+      "fragment_mjcf": "fragments/C06.xml",
+      "fragment_sha256": "65afe578eac9315d2111fe6a6ae1bacddd7c66e335348f136e05581d6a233e4b",
+      "fragment_prefix": "C06__",
+      "bounds_enu_m": {
+        "min": [
+          -0.4,
+          -0.3,
+          0.0
+        ],
+        "max": [
+          0.4,
+          0.3,
+          0.5132
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -0.4,
+          -0.3,
+          0.0
+        ],
+        "max": [
+          0.4,
+          0.3,
+          0.512
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0,
+        0,
+        0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "free_bodies": 12,
+      "welds": 12,
+      "source_infinite_ground": false,
+      "nominal_mass_kg": 200
+    }
+  ]
+}

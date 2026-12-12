@@ -10,10 +10,11 @@ const BOATS := ["ricochet-airport", "ricochet-marina"]
 const PROFILES := ["rc01-planing-3pt-v1", "rc01-hydrofoil-ski-v1"]
 const WEATHER := ["calm", "headwind", "crosswind-gust"]
 const HARPIE_VARIANT := "harpie-zipline-concept"
-const HARPIE_ASSET := "43760d2c3f1005493dfe916133f1a0fd86b065c35a0f90060487e0cee65bb5d0"
+const HARPIE_ASSET := "918dd1cd4749ad04f110c8f2a6bdc6b929a29ca4799881759eb28bf924166917"
 const HARPIE_XML := "7645f07a785e7130190a0af0abfd413a01753655299a31bc7be2ae5c89a508e4"
-const HARBOUR := "/api/harbour"
-const HARBOUR_ACTION := "/api/harbour/action"
+const HARBOUR := "/api/native/harbour"
+const HARBOUR_ACTION := HARBOUR + "/action"
+const HARBOUR_MODEL := "/api/harbour/model"
 const HARPIE := "/api/harpie"
 const HARPIE_NEUTRAL := {"pitch": 0.0, "roll": 0.0, "yaw": 0.0, "throttle": 0.18, "posture": "standing"}
 
@@ -76,6 +77,8 @@ func select(family_name: String, options: Dictionary, boat_id: String, profile: 
 			return
 	if family == "harpie" and (family_name != family or _state.get("harpie", {}).get("weather") != weather):
 		error = await _leave_harpie()
+	elif family == "ricochet" and _helm_active:
+		error = await _end_helm()
 	if error.is_empty() and not _stopping:
 		match family_name:
 			"harpie":
@@ -94,7 +97,104 @@ func select(family_name: String, options: Dictionary, boat_id: String, profile: 
 	_finish("vehicle/select", error)
 
 
-func start(weather: String) -> void:
+func can_place(selected: String) -> bool:
+	if _stopping or selected != family or _state.get("active") != false or _state.get("paused") != false \
+			or _state.get("mode") != "inspection" or _state.get("run_id") != null:
+		return false
+	if family == "harpie":
+		return _state.get("stage") == "ready" and _state.get("engaged") == true
+	return family == "ricochet" and not _helm_active and _selected_hull()
+
+
+func _selected_hull() -> bool:
+	var boat: Dictionary = _state.get("boat", {})
+	var fleet: Dictionary = _state.get("harbour", {})
+	return _generation is String and not _generation.is_empty() and fleet.get("generation") == _generation \
+		and fleet.get("selectedId") == _boat_id and boat.get("id") == _boat_id and boat.get("profile_id") == _profile \
+		and boat.get("configuration", {}).get("model_xml_sha256") == _model_xml and not fleet.get("error")
+
+
+func _hull_identity() -> Dictionary:
+	var identity := {"generation": _generation, "profile": _profile}
+	if _helm_active:
+		identity.run_id = _state.get("run_id")
+		if _state.boat.has("authority_revision"):
+			identity.authority_revision = int(_state.boat.authority_revision)
+	return identity
+
+
+func place(selected: String, options: Dictionary, permitted: Callable) -> void:
+	busy = true
+	operating = true
+	var error := "The vehicle changed before placement could be confirmed."
+	if permitted.call():
+		var reply: Dictionary
+		match selected:
+			"harpie":
+				reply = await _exchange(HARPIE + "/place", options, 120.0)
+			"ricochet":
+				var body := _hull_identity()
+				body.merge(options)
+				reply = await _boat_action("place", body, 120.0)
+			_:
+				reply = await _exchange("/api/model-preview", options, 120.0)
+		if not reply.error.is_empty():
+			error = reply.error
+		elif not _stopping and permitted.call():
+			if selected == "harpie":
+				if reply.data.get("stage") == "ready" and reply.data.get("active") == false \
+						and reply.data.get("paused") == false and reply.data.get("run_id") == null \
+						and reply.data.get("harpie", {}).get("weather") == options.weather \
+						and _confirmed_departure(reply.data, options):
+					error = _adopt_harpie(reply.data)
+			elif selected == "ricochet":
+				var boat := _find_boat(reply.data, _boat_id)
+				if _confirmed_departure(boat, options):
+					error = _adopt_boat(reply.data)
+			elif _matches_placement(reply.data, options):
+				error = ""
+				stock_selected.emit(selected, reply.data)
+	_finish("vehicle/place", error)
+
+
+static func _confirmed_departure(data: Dictionary, options: Dictionary) -> bool:
+	var xy: Variant = data.get("departure")
+	var bearing: Variant = data.get("departure_heading_deg")
+	if not xy is Array or xy.size() != 2 or not (bearing is int or bearing is float) \
+			or not is_finite(bearing) or absf(angle_difference(deg_to_rad(bearing), deg_to_rad(options.departure_heading_deg))) > 0.0001:
+		return false
+	for axis in 2:
+		if not (xy[axis] is int or xy[axis] is float) or not is_finite(xy[axis]) \
+				or absf(xy[axis] - options.departure[axis]) > 0.01:
+			return false
+	return true
+
+
+static func _matches_placement(view: Dictionary, options: Dictionary) -> bool:
+	if view.get("mode") != "inspection" or view.get("inspection_selection_known") != true \
+			or view.get("active") != false or view.get("paused") != false or view.get("recovery_blocked") == true \
+			or not view.has("run_id") or view.run_id != null:
+		return false
+	var frame: Variant = view.get("rendering_truth")
+	for key in ["body_poses", "airframe", "position"]:
+		if not frame is Dictionary:
+			return false
+		frame = frame.get(key)
+	var position: Variant = frame
+	if not position is Array or position.size() != 3:
+		return false
+	for axis in 2:
+		if not (position[axis] is float or position[axis] is int) or not is_finite(float(position[axis])) \
+				or absf(position[axis] - options.departure[axis]) > 0.002:
+			return false
+	if options.has("departure_heading_deg"):
+		var heading: Variant = view.get("departure_heading_deg")
+		return (heading is int or heading is float) and is_equal_approx(heading, options.departure_heading_deg) \
+			and (options.get("airframe_variant") == "r6" or view.get("start_configuration") == options.start_configuration)
+	return true
+
+
+func start(weather: String, authority := "manual") -> void:
 	busy = true
 	operating = true
 	var error := ""
@@ -105,32 +205,81 @@ func start(weather: String) -> void:
 			if error.is_empty():
 				error = await _prepare_harpie(weather)
 		if error.is_empty() and not prepare_only:
-			var reply := await _exchange(HARPIE + "/start", {}, 120.0)
+			var reply := await _exchange(HARPIE + "/start", {"authority": authority}, 120.0)
 			error = reply.error
+			if error.is_empty() and (reply.data.get("authority") != authority or reply.data.get("active") != true):
+				error = "Harpie did not confirm the requested pilot."
 			if error.is_empty():
 				held = HARPIE_NEUTRAL.duplicate()
 				error = _adopt_harpie(reply.data)
 	else:
-		if _state.boat.get("dockedAt") != null:
-			var reply := await _boat_action("undock")
-			error = reply.error
-			if error.is_empty():
-				error = _adopt_boat(reply.data)
+		var body := _hull_identity()
+		body.authority = authority
+		var reply := await _boat_action("start", body)
+		error = reply.error
 		if error.is_empty():
-			if _state.boat.get("dockedAt") != null or _state.boat.get("crashed") or _state.boat.get("capsized"):
-				error = "The selected Ricochet cannot take the helm in its current state."
-			else:
-				_helm_active = true
-				_publish_boat()
+			var confirmed := _find_boat(reply.data, _boat_id)
+			if confirmed.get("authority") != authority or confirmed.get("active") != true \
+					or not confirmed.get("run_id") is String or confirmed.run_id.is_empty():
+				error = "Ricochet did not confirm the requested pilot and active helm."
+		if error.is_empty():
+			error = _adopt_boat(reply.data, true)
 	_finish("/api/mission", error)
 
 
-func pause(paused: bool) -> void:
+func can_change_pilot(run_id: Variant, current: String) -> bool:
+	return run_id is String and not run_id.is_empty() and _state.get("run_id") == run_id \
+		and _state.get("active") == true and _state.get("authority") == current and not _stopping \
+		and (family == "harpie" or (family == "ricochet" and _helm_active and _selected_hull()))
+
+
+func _harpie_command(fields: Dictionary) -> Dictionary:
+	fields.run_id = _state.run_id
+	if _state.has("authority_revision"):
+		fields.authority_revision = int(_state.authority_revision)
+	return fields
+
+
+func change_pilot(run_id: Variant, authority: String) -> void:
 	busy = true
 	operating = true
 	_pending.clear()
-	var reply := await _exchange(HARPIE + "/pause", {"run_id": _state.run_id, "paused": paused})
-	var error: String = reply.error if not reply.error.is_empty() else _adopt_harpie(reply.data)
+	var error := "The pilot or vehicle changed before handover."
+	var previous := "manual" if authority == "colin" else "colin"
+	if authority not in ["manual", "colin"] or not can_change_pilot(run_id, previous):
+		_finish("/api/operator", error)
+		return
+	if family == "harpie":
+		var reply := await _exchange(HARPIE + "/pause", _harpie_command({"paused": true, "authority": authority}))
+		if not reply.error.is_empty():
+			error = reply.error
+		elif reply.data.get("authority") == authority and reply.data.get("run_id") == run_id \
+				and reply.data.get("paused") == true and reply.data.get("active") == true:
+			error = _adopt_harpie(reply.data)
+	else:
+		var body := _hull_identity()
+		body.authority = authority
+		var reply := await _boat_action("authority", body)
+		if not reply.error.is_empty():
+			error = reply.error
+		elif _find_boat(reply.data, _boat_id).get("authority") == authority \
+				and _find_boat(reply.data, _boat_id).get("run_id") == run_id:
+			error = _adopt_boat(reply.data)
+	_finish("/api/operator", error)
+
+
+func pause(paused: bool, run_id: String, authority: String) -> void:
+	busy = true
+	operating = true
+	_pending.clear()
+	var error := "The pilot or flight changed before the pause request completed."
+	if family == "harpie" and can_change_pilot(run_id, authority):
+		var reply := await _exchange(HARPIE + "/pause", _harpie_command({"paused": paused}))
+		if not reply.error.is_empty():
+			error = reply.error
+		elif reply.data.get("authority") == authority and reply.data.get("run_id") == run_id \
+				and reply.data.get("active") == true and reply.data.get("paused") == paused:
+			error = _adopt_harpie(reply.data)
 	_finish("/api/operator", error)
 
 
@@ -140,18 +289,22 @@ func end() -> void:
 	_pending.clear()
 	var error := ""
 	if family == "harpie":
-		var reply := await _exchange(HARPIE + "/end", {"run_id": _state.run_id})
+		var reply := await _exchange(HARPIE + "/end", _harpie_command({}))
 		error = reply.error if not reply.error.is_empty() else _adopt_harpie(reply.data)
 	else:
-		var reply := await _boat_action("command", {"command": {"throttle": 0.0}})
-		error = reply.error
-		if error.is_empty():
-			_helm_active = false
-			error = _adopt_boat(reply.data)
-		if error.is_empty():
-			reply = await _exchange(HARBOUR_ACTION, {"action": "save"})
-			error = reply.error if not reply.error.is_empty() else _adopt_boat(reply.data)
+		error = await _end_helm()
 	_finish("/api/stop", error)
+
+
+func _end_helm() -> String:
+	var reply := await _boat_action("end", _hull_identity())
+	if not reply.error.is_empty():
+		return reply.error
+	var boat := _find_boat(reply.data, _boat_id)
+	if boat.get("active") != false or boat.get("run_id") != null or boat.get("command", {}).get("throttle") != 0 \
+			or reply.data.get("saved") != true:
+		return "Ricochet did not confirm a stopped and saved helm."
+	return _adopt_boat(reply.data)
 
 
 func request_iris(body: Dictionary) -> void:
@@ -170,10 +323,13 @@ func request_iris(body: Dictionary) -> void:
 
 
 func send_controls(patch: Dictionary) -> void:
+	if _state.get("authority") != "manual" or not _state.get("active", false) or _state.get("paused", false):
+		return
 	if family == "harpie":
 		for field in HARPIE_NEUTRAL:
 			if patch.has(field):
 				held[field] = patch[field]
+				_pending[field] = patch[field]
 	else:
 		var limits: Dictionary = _state.boat.get("surface_limits", {})
 		for field in patch:
@@ -188,14 +344,24 @@ func poll(now: int, accepts_controls: bool) -> void:
 	_next_poll = now + 100
 	busy = true
 	var reply: Dictionary
+	accepts_controls = accepts_controls and _state.get("authority") == "manual" \
+		and _state.get("active", false) and not _state.get("paused", false)
 	if family == "harpie":
-		if accepts_controls and now >= _next_command:
+		if accepts_controls and (not _pending.is_empty() or now >= _next_command):
 			_next_command = now + 250
-			var command := held.duplicate()
-			command.run_id = _state.run_id
+			# A bare heartbeat keeps the launch lease live. Only deliberate
+			# pilot input overrides the release guidance before pullout.
+			var command := _pending.duplicate() if _state.harpie.get("launch_assist", false) else held.duplicate()
+			_pending.clear()
 			command.sequence = int(_state.harpie.control_sequence) + 1
-			reply = await _exchange(HARPIE + "/command", command, 2.0)
+			reply = await _exchange(HARPIE + "/command", _harpie_command(command), 2.0)
+			if not reply.error.is_empty() and not _stopping:
+				# A lease may have expired. Re-read before any further target.
+				_pending.clear()
+				reply = await _exchange(HARPIE, null, 2.0)
 		else:
+			if not accepts_controls:
+				_pending.clear()
 			reply = await _exchange(HARPIE, null, 2.0)
 		if reply.error.is_empty():
 			_adopt_harpie(reply.data)
@@ -203,7 +369,13 @@ func poll(now: int, accepts_controls: bool) -> void:
 		if accepts_controls and not _pending.is_empty():
 			var patch := _pending.duplicate()
 			_pending.clear()
-			reply = await _boat_action("command", {"command": patch}, 2.0)
+			var body := _hull_identity()
+			body.sequence = int(_state.boat.control_sequence) + 1
+			body.command = patch
+			reply = await _boat_action("command", body, 2.0)
+			if not reply.error.is_empty() and not _stopping:
+				_pending.clear()
+				reply = await _exchange(HARBOUR, null, 2.0)
 		else:
 			_pending.clear()
 			reply = await _exchange(HARBOUR, null, 2.0)
@@ -253,6 +425,19 @@ func _valid_harpie(view: Dictionary) -> bool:
 func _adopt_harpie(view: Dictionary) -> String:
 	if not _valid_harpie(view):
 		return "Harpie did not return the pinned flight study and world."
+	if view.get("authority") != _state.get("authority") or view.get("run_id") != _state.get("run_id") \
+			or view.get("paused") != _state.get("paused"):
+		_pending.clear()
+		_next_command = 0
+	if view.get("authority") == "colin" or _state.get("authority") == "colin" \
+			or view.harpie.get("launch_assist", false) or _state.get("harpie", {}).get("launch_assist", false):
+		var measured: Variant = view.get("harpie", {}).get("controls")
+		held = HARPIE_NEUTRAL.duplicate()
+		if measured is Dictionary:
+			for field in HARPIE_NEUTRAL:
+				if measured.has(field):
+					held[field] = measured[field]
+		held.merge(_pending, true)
 	_state = view
 	_state.vehicle_family = family
 	_state.held = held.duplicate()
@@ -265,20 +450,23 @@ func _select_boat(boat_id: String, profile: String) -> String:
 	var reply := await _exchange(HARBOUR_ACTION, {"action": "activate"}, 120.0)
 	if not reply.error.is_empty():
 		return reply.error
-	reply = await _exchange(HARBOUR_ACTION, {"action": "select", "boatId": boat_id})
+	var generation: Variant = reply.data.get("generation")
+	if not generation is String or generation.is_empty():
+		return "The harbour did not confirm an active fleet."
+	reply = await _exchange(HARBOUR_ACTION, {"action": "select", "boatId": boat_id, "generation": generation})
 	if not reply.error.is_empty():
 		return reply.error
 	var boat := _find_boat(reply.data, boat_id)
 	if boat.get("profile_id") != profile:
-		reply = await _exchange(HARBOUR_ACTION, {"action": "set_profile", "boatId": boat_id, "profile": profile}, 120.0)
+		reply = await _exchange(HARBOUR_ACTION, {"action": "set_profile", "boatId": boat_id, "profile": profile, "generation": generation}, 120.0)
 		if not reply.error.is_empty():
 			return reply.error
 		boat = _find_boat(reply.data, boat_id)
 	var model_xml: Variant = boat.get("configuration", {}).get("model_xml_sha256")
-	if reply.data.get("selectedId") != boat_id or boat.get("profile_id") != profile \
+	if reply.data.get("generation") != generation or reply.data.get("selectedId") != boat_id or boat.get("profile_id") != profile \
 			or boat.get("variant") != "ricochet-concept-a" or not model_xml is String or model_xml.length() != 64:
 		return "The harbour did not confirm the requested Ricochet and profile."
-	var model := await _exchange(HARBOUR + "/model?boatId=" + boat_id.uri_encode(), null, 30.0)
+	var model := await _exchange(HARBOUR_MODEL + "?boatId=" + boat_id.uri_encode(), null, 30.0)
 	if not model.error.is_empty():
 		return model.error
 	if model.data.get("geometry_sha256") != boat.get("configuration", {}).get("geometry_sha256") \
@@ -294,7 +482,7 @@ func _select_boat(boat_id: String, profile: String) -> String:
 	return _adopt_boat(reply.data)
 
 
-func _adopt_boat(fleet: Dictionary) -> String:
+func _adopt_boat(fleet: Dictionary, starting := false) -> String:
 	var boat := _find_boat(fleet, _boat_id)
 	if fleet.get("schema") != "vtx-harbour-fleet-public-v1" or fleet.get("selectedId") != _boat_id \
 			or fleet.get("generation") != _generation or boat.get("profile_id") != _profile \
@@ -302,12 +490,21 @@ func _adopt_boat(fleet: Dictionary) -> String:
 			or not boat.get("command") is Dictionary or not boat.get("body_poses") is Dictionary \
 			or not boat.get("surface_limits") is Dictionary or not boat.body_poses.has("airframe"):
 		return "The current harbour state changed vessel or profile."
-	if boat.get("crashed") or boat.get("capsized") or fleet.get("error") or boat.get("dockedAt") != null:
-		_helm_active = false
+	var underway: bool = boat.get("active") == true
+	if underway:
+		if not (starting or (_helm_active and boat.get("run_id") == _state.get("run_id"))) \
+				or not boat.get("run_id") is String or boat.run_id.is_empty() or boat.get("authority") not in ["manual", "colin"] \
+				or not (boat.get("control_sequence") is float or boat.get("control_sequence") is int) \
+				or boat.get("crashed") or boat.get("capsized") or fleet.get("error") or boat.get("dockedAt") != null:
+			return "The active Ricochet helm changed."
+	elif starting or boat.get("run_id") != null:
+		return "The requested Ricochet helm was not confirmed."
+	_helm_active = underway
 	held = boat.command.duplicate()
 	held.merge(_pending, true)
 	_state = {
-		"vehicle_family": family, "run_id": null, "authority": "manual", "paused": false,
+		"vehicle_family": family, "run_id": boat.get("run_id"), "authority": boat.get("authority", "manual"), "paused": false,
+		"authority_revision": boat.get("authority_revision", 0),
 		"environment": _world, "boat": boat, "harbour": fleet, "boat_model": _model,
 		"observation": {"t_s": fleet.get("t_s"), "configuration": {"airframe_variant": boat.variant}},
 		"rendering_truth": {"variant": boat.variant, "t_s": fleet.get("t_s"), "body_poses": boat.body_poses},

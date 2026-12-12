@@ -47,4 +47,14 @@ void fragment() {
 	EMISSION = reflected * vec3(0.34, 0.53, 0.66) * (0.14 + 0.36 * fresnel)
 		+ vec3(0.82, 0.308, 0.079) * warm;
 	ALPHA = clamp(0.13 + 0.29 * fresnel + frame * 0.77 + inner_lamp * 0.62, 0.0, 1.0);
+	if (UV2.x > 16.5) {
+		// Static Records window. Its metal jambs and sill are geometry.
+		// Admit the furnished scene without projecting the barrel lights.
+		float tint = smoothstep(0.32, 0.81, abs(ray.y));
+		ALBEDO = mix(vec3(0.016,0.031,0.049), vec3(0.028,0.061,0.081),tint);
+		METALLIC = 0.12;
+		ROUGHNESS = 0.225;
+		EMISSION = reflected * vec3(0.44,0.61,0.76) * (0.23 + 0.52*fresnel);
+		ALPHA = clamp(mix(0.32,0.21,engagement) + 0.57*fresnel,0.20,0.85);
+	}
 }

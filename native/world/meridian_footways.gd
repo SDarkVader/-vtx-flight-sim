@@ -4,6 +4,8 @@ extends RefCounted
 const WORLD_PINS = {
   "vaderland-33": "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed",
   "vaderland-33-playgrounds": "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
+	"vaderland-33-meridian": "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9",
+	"vaderland-33-loop-approaches": "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
   "vaderland-33-proving-east-access": "cd77696c6b53276a1a63712acd3308ecc4e9f62c55c0b48d191f325465fa0fdf"
 }
 const RETAINED = [

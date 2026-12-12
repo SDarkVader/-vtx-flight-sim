@@ -3,6 +3,7 @@ extends Control
 signal action_requested(action: String)
 signal refresh_requested
 
+const InstrumentStyle = preload("res://ui/road_instrument_style.gd")
 const FORK := "fork"
 const FRESH := "fresh"
 const RESUME := "resume"
@@ -153,10 +154,9 @@ func finish_action(error: String) -> void:
 func _build_dialog() -> void:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#151b1b")
-	style.border_color = Color("#293131")
+	style.bg_color = InstrumentStyle.PANEL
+	style.border_color = InstrumentStyle.BORDER
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(9)
 	style.content_margin_left = 24.0
 	style.content_margin_right = 24.0
 	style.content_margin_top = 20.0
@@ -172,7 +172,7 @@ func _build_dialog() -> void:
 	var title := _label(header, TITLE)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_size_override("font_size", 21)
-	title.add_theme_color_override("font_color", Color("#eef2ed"))
+	title.add_theme_color_override("font_color", InstrumentStyle.INK)
 	_close = _button(header, "Close", _close_offer)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -300,7 +300,7 @@ static func _label(parent: Control, caption: String) -> Label:
 	var label := Label.new()
 	label.text = caption
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_color_override("font_color", Color("#a2aea9"))
+	label.add_theme_color_override("font_color", InstrumentStyle.MUTED)
 	label.add_theme_font_size_override("font_size", 14)
 	parent.add_child(label)
 	return label

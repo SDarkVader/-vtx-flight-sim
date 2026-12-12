@@ -23,14 +23,60 @@ TOKEN = os.environ.get('VTX_CLOUD_ACCESS_TOKEN', '')
 PILOT_ID = os.environ.get('VTX_PILOT_ID') or 'ai-pilot-' + uuid.uuid4().hex[:6]
 seat = dict(run_id=None, epoch=None)          # this process's ownership of the Colin seat, per flight
 last_instruments = None
+reviewed_status = None  # Only a coherent vtx_status or its confirmed handover can set this.
+native_session = None
+native_build = False
 
 KEYS = ('t_s', 'gnss_xy_m', 'baro_m', 'radar_altimeter_m', 'airspeed_m_s', 'velocity_world_m_s', 'velocity_body_m_s', 'attitude_deg',
         'body_rates_deg_s', 'weight_on_wheels', 'fan_rpm', 'pod_tilt_deg', 'leg_extension_m', 'wing_state', 'flap_deg', 'canard_pitch_deg',
         'generator_kw', 'buffer_soc', 'fuel_kg', 'stability_mode', 'warning_lamps', 'faults', 'observation_id', 'run_id',
-        'attitude_xyz_deg', 'gyro_body_deg_s', 'gnss_velocity_mps', 'radar_clearance_m', 'rotor_rpm', 'collective_feedback_deg')
+        'vehicle_family', 'launch_assist', 'launch_phase', 'airspeed_mps', 'roll_pitch_heading_deg', 'heading_deg',
+        'speed_mps', 'command', 'control_sequence', 'surface_limits',
+        'attitude_xyz_deg', 'gyro_body_deg_s', 'gnss_velocity_mps', 'radar_clearance_m', 'rotor_rpm', 'collective_feedback_deg',
+        'tilt_feedback_deg', 'gear_compression_m', 'cabin_feedback_deg', 'cabin_heading_body_deg', 'cabin_level_enabled',
+        'cabin_level_powered', 'cabin_level_limited', 'engine_shaft_kw', 'velocity_body_mps', 'shaft_torque_nm',
+        'frame_labels', 'time_scale', 'active', 'paused', 'authority', 'authority_revision', 'pilot_epoch',
+        'tyre_contact', 'radar_altimeter_ground_reference_m', 'leg_compression_m', 'aileron_deg', 'canard_fold_deg',
+        'power_unmet_kw', 'actuator_feedback_deg', 'saturated_surfaces', 'ecu_mode', 'command_lease_s',
+        'command_lease_remaining_s', 'command_mode')
+
+
+def session_for_build(package):
+    """Only this package's explicit Windows profile. Never select by age."""
+    if os.environ.get('VTX_NATIVE_DATA_ROOT'):
+        raise RuntimeError('Custom session root. Specify --native-session explicitly.')
+    config = (package / 'override.cfg').read_text(encoding='utf-8-sig')
+    profile = re.search(r'^config/custom_user_dir_name="(VTX Road Native [a-f0-9]{12}(?: RTX Test)?)"$', config, re.MULTILINE)
+    if not profile or not os.environ.get('APPDATA'):
+        raise RuntimeError('No dedicated Windows profile. Specify --native-session explicitly.')
+    root = Path(os.environ['APPDATA']) / profile[1] / 'sessions'
+    found = [f.parent for f in root.glob('*/ready.json')
+             if re.fullmatch('[a-f0-9]{32}', f.parent.name) and not (f.parent / 'stop-server.flag').exists()]
+    if len(found) != 1:
+        raise RuntimeError('No unique ready session for this build. Check VTX or specify --native-session explicitly.')
+    return found[0]
+
+
+def connect_native(folder):
+    global URL, TOKEN, native_session
+    try:
+        if (folder / 'stop-server.flag').exists():
+            raise ValueError('Closed session')
+        ready = json.loads((folder / 'ready.json').read_bytes())
+        port, token = ready['port'], ready['token']
+        if (type(port) is not int or not 1 <= port <= 65535 or
+                not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{32,128}', token)):
+            raise ValueError('Invalid native session')
+    except (OSError, KeyError, TypeError, ValueError):
+        raise RuntimeError('The selected native session is closed or has no valid readiness record.') from None
+    URL, TOKEN, native_session = f'http://127.0.0.1:{port}', token, folder
 
 
 def call(path, payload=None):
+    if native_build and native_session is None:
+        connect_native(session_for_build(Path(__file__).resolve().parents[2]))
+    if native_session and ((native_session / 'stop-server.flag').exists() or not (native_session / 'ready.json').is_file()):
+        raise RuntimeError('VTX session ended. Reconnect explicitly to the next session.')
     headers = {'Content-Type': 'application/json'}
     if TOKEN:
         headers['Authorization'] = 'Bearer ' + TOKEN
@@ -50,19 +96,65 @@ def call(path, payload=None):
 
 
 def telemetry(o):
-    return {k: o[k] for k in KEYS if k in o}
+    packet = {k: o[k] for k in KEYS if k in o}
+    if (o.get('configuration') or {}).get('airframe_variant') == 'phantom-a10d':
+        # Derived solely from the pilot's four measured extension transducers.
+        # Contact and load are separate from travel. Never infer a landing here.
+        legs = packet.get('leg_extension_m')
+        state = 'unknown'
+        if isinstance(legs, list) and len(legs) == 4 and all(
+                type(x) in (int, float) and -.01 <= x <= .53 for x in legs):
+            state = 'extended' if min(legs) >= .519 else 'retracted' if max(legs) <= .001 else 'partial'
+        packet['vtol_legs'] = state
+    return packet
+
+
+# A status and its instruments are separate requests. A handover changes
+# pilot_epoch even if it returns to the same pilot on the same run.
+IDENTITY = ('run_id', 'active', 'airframe_variant', 'vehicle_family', 'authority',
+            'pilot_epoch', 'pilot_owner', 'pending_pilot')
+
+
+def epoch_matches(sample, expected):
+    if 'pilot_epoch' not in sample:
+        return not (native_session or native_build)  # Legacy standalone observations.
+    return type(sample['pilot_epoch']) is int and sample['pilot_epoch'] == expected
+
+
+def identity(v):
+    if v.get('active') and (not v.get('run_id') or type(v.get('pilot_epoch')) is not int
+                            or v['pilot_epoch'] < 0 or v.get('authority') not in ('manual', 'colin')):
+        raise RuntimeError('Missing active flight or pilot identity. Check the simulator.')
+    return {k: v.get(k) for k in IDENTITY}
 
 
 def status(_):
-    v = call('/api/pilot/status')
+    global reviewed_status, last_instruments
+    reviewed_status = last_instruments = None
+    before = call('/api/pilot/status')
     o = call('/api/observe')
+    # The legacy observation omits the epoch, so also check the seat after the sample.
+    v = call('/api/pilot/status')
+    if (identity(before) != identity(v) or before.get('paused') != v.get('paused')
+            or o.get('run_id') != v.get('run_id')
+            or (v.get('active') and not epoch_matches(o, v.get('pilot_epoch')))
+            or any(o[k] != v.get(k) for k in ('active', 'paused', 'authority', 'vehicle_family') if k in o)
+            or (o.get('configuration') or {}).get('airframe_variant', v.get('airframe_variant')) != v.get('airframe_variant')):
+        raise RuntimeError('Mission or pilot changed while reading status. Call vtx_status again.')
+    if v.get('active'):
+        reviewed_status = identity(v)
+    current = (v.get('active') and v.get('authority') == 'colin'
+               and v.get('pilot_epoch') == seat['epoch'] and v.get('run_id') == seat['run_id'])
     instrument_packet = remember(o)
     config = o.get('configuration') or {}
     ident = config.get('identity') or {}
     return dict(simulator=URL, run_id=v.get('run_id'), active=v.get('active'), paused=v.get('paused'), authority=v.get('authority'),
                 pilot_owner=v.get('pilot_owner'), pilot_epoch=v.get('pilot_epoch'), this_pilot=PILOT_ID,
-                this_pilot_holds_seat=bool(v.get('pilot_owner') == PILOT_ID), objective=v.get('objective'), mission=o.get('mission'),
-                aircraft=dict(variant=config.get('airframe_variant'), config_sha256=config.get('config_sha256'),
+                this_pilot_holds_seat=bool(current and v.get('pilot_owner') == PILOT_ID),
+                pending_pilot=v.get('pending_pilot'),
+                this_pilot_pending=bool(current and v.get('pending_pilot') == PILOT_ID),
+                objective=v.get('objective'), mission=o.get('mission'),
+                aircraft=dict(variant=config.get('airframe_variant') or v.get('airframe_variant'), config_sha256=config.get('config_sha256'),
                               **{k: ident[k] for k in ('name', 'git_commit', 'verified', 'status') if k in ident}),
                 telemetry=instrument_packet)
 
@@ -77,69 +169,170 @@ def observe(_):
     return remember(call('/api/observe'))
 
 
+def reviewed(a):
+    """Never silently refresh a claim onto another flight or incumbent."""
+    global reviewed_status, last_instruments
+    if not reviewed_status:
+        raise RuntimeError('Call vtx_status and review the active flight and pilot before proceeding.')
+    epoch = a.get('pilot_epoch', reviewed_status['pilot_epoch'])
+    if (a.get('run_id', reviewed_status['run_id']) != reviewed_status['run_id']
+            or type(epoch) is not int or epoch != reviewed_status['pilot_epoch']
+            or identity(call('/api/pilot/status')) != reviewed_status):
+        reviewed_status = last_instruments = None
+        raise RuntimeError('Mission or pilot changed. Call vtx_status and review the new assignment.')
+    return reviewed_status
+
+
 def take_seat(a):
-    """Become the Colin-seat pilot for the current flight (run-scoped handover; the previous owner is fenced off)."""
-    v = call('/api/pilot/status')
-    if not v.get('active'):
-        raise RuntimeError('No flight is running. Ask the operator to start a mission in the cockpit.')
-    if v.get('authority') != 'colin':
-        if not a.get('request_authority'):
-            raise RuntimeError("The manual operator holds authority. Ask the user; if they agree, call again with request_authority=true.")
-        call('/api/operator', dict(authority='colin')); v = call('/api/pilot/status')
-    r = call('/api/pilot/handover', dict(run_id=v['run_id'], pilot_id=PILOT_ID, expected_epoch=v.get('pilot_epoch', 0)))
-    seat.update(run_id=v['run_id'], epoch=r.get('pilot_epoch', r.get('epoch')))
-    return dict(seat='held', pilot_id=PILOT_ID, run_id=seat['run_id'], pilot_epoch=seat['epoch'], objective=r.get('objective'))
+    global reviewed_status, last_instruments
+    v = reviewed(a)
+    if v['authority'] == 'manual':
+        if native_session or native_build or v['vehicle_family'] in ('harpie', 'ricochet'):
+            raise RuntimeError('Manual control is active. The operator must hand this mission to Colin in VTX.')
+        if a.get('request_authority') is not True:
+            raise RuntimeError("The manual operator holds authority. Ask the user and call again with request_authority=true only if they agree.")
+        reviewed_status = last_instruments = None
+        call('/api/operator', dict(authority='colin', run_id=v['run_id']))
+        v = dict(v, authority='colin')
+        if identity(call('/api/pilot/status')) != v:
+            raise RuntimeError('Operator or pilot changed. Call vtx_status before taking the seat.')
+    # Invalidate before sending so a lost reply cannot be retried without review.
+    reviewed_status = last_instruments = None
+    seat.update(run_id=None, epoch=None)
+    r = call('/api/pilot/handover', dict(run_id=v['run_id'], pilot_id=PILOT_ID, expected_epoch=v['pilot_epoch']))
+    epoch = r.get('pilot_epoch', r.get('epoch'))
+    pending = bool(r.get('pending'))
+    expected = dict(v, pilot_epoch=v['pilot_epoch'] + 1,
+                    pilot_owner=v['pilot_owner'] if pending else PILOT_ID,
+                    pending_pilot=PILOT_ID if pending else None)
+    if (r.get('run_id') != v['run_id'] or r.get('pilot_id') != PILOT_ID
+            or type(epoch) is not int or epoch != expected['pilot_epoch']
+            or identity(call('/api/pilot/status')) != expected):
+        raise RuntimeError('Pilot handover could not be confirmed. Check vtx_status before proceeding.')
+    reviewed_status = expected
+    seat.update(run_id=v['run_id'], epoch=epoch)
+    return dict(seat='pending' if pending else 'held', pilot_id=PILOT_ID, run_id=v['run_id'],
+                pilot_epoch=epoch, objective=r.get('objective'))
 
 
 def command(a):
-    """One phantom-fbw-1 action through /api/action, then telemetry read back after it is applied."""
+    """One current-vehicle action through /api/action, then telemetry read back after it is applied."""
+    global last_instruments
+    if not isinstance(a.get('controls'), dict) or type(a.get('observation_id')) is not int:
+        raise ValueError('Supply a control object and the integer observation ID.')
+    if not isinstance(a.get('reason'), str) or not 3 <= len(a['reason'].strip()) <= 2000:
+        raise ValueError('Explain the decision from the instruments in 3 to 2000 characters.')
+    wait = a.get('observe_after_s', 1.0)
+    if type(wait) not in (float, int) or not 0.1 <= wait <= 10.0:
+        raise ValueError('Readback delay must be between 0.1 and 10 seconds.')
     fields = dict(a['controls'])
     if not fields or fields.keys() - CONTROLS['properties'].keys():
         raise ValueError('Supply named aircraft controls for one command.')
     obs = last_instruments
     v = call('/api/pilot/status')
     if (not v.get('active') or v.get('paused') or v.get('authority') != 'colin' or
+            not seat['run_id'] or type(seat['epoch']) is not int or type(v.get('pilot_epoch')) is not int or
             seat['run_id'] != v['run_id'] or seat['epoch'] != v.get('pilot_epoch') or
             PILOT_ID not in (v.get('pilot_owner'), v.get('pending_pilot'))):
         raise RuntimeError('An active flight and the current pilot seat are required.')
     if (not obs or a.get('run_id') != v['run_id'] or obs.get('run_id') != v['run_id'] or
-            a.get('observation_id') != obs['observation_id']):
+            not epoch_matches(obs, seat['epoch']) or obs.get('authority', 'colin') != 'colin' or
+            obs.get('paused') or not obs.get('active', True) or a.get('observation_id') != obs['observation_id']):
         raise ValueError('Read current instruments and supply their run_id and observation_id.')
-    act = dict(schema='phantom-fbw-1', authority='colin', expected_run_id=v['run_id'],
+    family = v.get('vehicle_family') or v.get('airframe_variant')
+    schema = {'r6': None, 'r6-argon-20261103': None, 'ricochet': 'ricochet-1',
+              'harpie': 'harpie-1'}.get(family, 'phantom-fbw-1')
+    if schema is None and not {'engine','tilt_deg','collective_deg'} <= fields.keys():
+        raise ValueError('R6 requires engine, four collective_deg and four X/Y tilt_deg pairs.')
+    act = dict(authority='colin', expected_run_id=v['run_id'],
                observation_id=obs['observation_id'], reason=a['reason'][:2000], pilot_id=PILOT_ID,
                pilot_epoch=seat['epoch'], pilot_run_id=v['run_id'], **fields)
-    t0 = time.perf_counter(); ack = call('/api/action', act)
-    wait = float(a.get('observe_after_s', 1.0)); time.sleep(max(0.1, min(wait, 10.0)))
-    after = observe({})
-    return dict(accepted=True, sequence=ack.get('sequence'), apply_t_s=ack.get('apply_t_s'), accept_latency_ms=round((time.perf_counter() - t0 - max(0.1, min(wait, 10.0))) * 1000, 1),
-                telemetry_before=obs, telemetry_after=after)
+    if schema is not None:
+        act['schema'] = schema
+    # A network failure after dispatch must not allow a blind resend.
+    last_instruments = None
+    t0 = time.perf_counter()
+    ack = call('/api/action', act)
+    seq = ack.get('sequence')
+    if ack.get('accepted', True) is not True or type(seq) is not int:
+        raise RuntimeError('No valid acknowledgement. Inspect the mission before sending another command.')
+    result = dict(accepted=True, sequence=seq, apply_t_s=ack.get('apply_t_s'),
+                  accept_latency_ms=round((time.perf_counter() - t0) * 1000, 1),
+                  telemetry_before=obs, input_observed=False, telemetry_after=None)
+    time.sleep(wait)
+    try:
+        after = observe({})
+    except (RuntimeError, ValueError) as error:
+        return dict(result, readback='unavailable', detail=str(error))
+    if after.get('run_id') != obs['run_id']:
+        last_instruments = None
+        return dict(result, readback='mission_changed')
+    result['telemetry_after'] = after
+    if (after.get('authority', 'colin') != 'colin' or not epoch_matches(after, seat['epoch'])
+            or after.get('authority_revision') != obs.get('authority_revision') or not after.get('active', True)):
+        last_instruments = None
+        return dict(result, readback='pilot_or_mission_changed')
+    if after.get('observation_id') == obs.get('observation_id'):
+        last_instruments = None
+    if 'control_sequence' not in after or 't_s' not in after:
+        return dict(result, readback='unconfirmed')
+    if after['control_sequence'] == seq and after['t_s'] > obs['t_s'] and after['t_s'] >= (ack.get('apply_t_s') or 0):
+        return dict(result, readback='input_observed', input_observed=True)
+    return dict(result, readback='pending_or_superseded')
 
 
 def objective(a):
-    v = call('/api/pilot/status')
-    return call('/api/objective', dict(text=a['text'], run_id=v.get('run_id')))
+    v = reviewed(a)
+    return call('/api/objective', dict(text=a['text'], run_id=v['run_id']))
 
 
-CONTROLS = dict(type='object', additionalProperties=False, description='phantom-fbw-1 fields; send only what should change, the simulator holds the rest.', properties=dict(
+CONTROLS = dict(type='object', minProperties=1, additionalProperties=False, description='Use the active vehicle controls. R6 requires engine, collective_deg and tilt_deg together. Read surface_limits for Ricochet. Colin must command Harpie departure from the skids. Launch assistance is manual only.', properties=dict(
     engine=dict(type='number', minimum=0, maximum=1), collective=dict(type='number', minimum=0, maximum=1),
     vertical_speed_m_s=dict(type='number', minimum=-3, maximum=3, description='used in stability_mode attitude_vs'),
     pitch=dict(type='number', minimum=-1, maximum=1), roll=dict(type='number', minimum=-1, maximum=1), yaw=dict(type='number', minimum=-1, maximum=1, description='+1 = nose right; steers the front wheels on the road'),
     stability_mode=dict(type='string', enum=['off', 'rate_damping', 'attitude', 'attitude_vs']),
     pod_tilt_deg=dict(type='array', items=dict(type='number'), minItems=4, maxItems=4, description='0 = road, 90 = fans facing down'),
-    leg_extension_m=dict(type='array', items=dict(type='number'), minItems=4, maxItems=4), wheel_drive=dict(type='array', items=dict(type='number'), minItems=4, maxItems=4),
+    leg_extension_m=dict(type='array', items=dict(type='number', minimum=0, maximum=.52), minItems=4, maxItems=4,
+        description='Phantom FL, FR, RL, RR in metres. Road 0, VTOL .52 on all four. Airbrake does not extend the legs. Verify the measured extensions before vertical touchdown.'), wheel_drive=dict(type='array', items=dict(type='number'), minItems=4, maxItems=4),
     brake=dict(type='array', items=dict(type='number'), minItems=4, maxItems=4), booster_throttle=dict(type='array', items=dict(type='number'), minItems=2, maxItems=2),
     flap_deg=dict(type='array', items=dict(type='number'), minItems=2, maxItems=2), canard_pitch_deg=dict(type='array', items=dict(type='number'), minItems=2, maxItems=2),
     canard_fold=dict(type='string', enum=['deployed', 'folded']), wing=dict(type='string', enum=['hold', 'deploy', 'stow'])))
+CONTROLS['properties'].update(
+    collective_deg=dict(type='array', minItems=4, maxItems=4, items=dict(type='number',minimum=0,maximum=30)),
+    tilt_deg=dict(type='array', minItems=4, maxItems=4, items=dict(type='array',minItems=2,maxItems=2,
+                  items=dict(type='number',minimum=-20,maximum=20)),description='R6 X/Y pairs, max combined 20 degrees'),
+    cabin_deg=dict(type='array',minItems=2,maxItems=3,items=dict(type='number')),
+    cabin_level=dict(type='boolean'), posture=dict(type='string', enum=['standing', 'swan_dive', 'horizontal_prone']),
+    airbrake=dict(type='string', enum=['on', 'off']),
+    aileron_trim_deg=dict(type='array', minItems=2, maxItems=2, items=dict(type='number', minimum=-20, maximum=20)),
+    throttle=dict(type='number',minimum=0,maximum=1))
+for field in ('differential_thrust','rudder_deg','elevator_deg','aileron_deg','reverse_bucket',
+              'ski_incidence_deg','ski_differential_deg','aft_ski_incidence_deg','ecu_assist'):
+    CONTROLS['properties'][field] = dict(type='number',description='Ricochet helm, see current surface_limits')
+
+REVIEW = dict(run_id=dict(type='string', description='Run ID from the reviewed vtx_status'),
+              pilot_epoch=dict(type='integer', minimum=0, description='Pilot epoch from that same vtx_status'))
+
 TOOLS = {
     'vtx_status': (status, 'Flight status: run ID, authority, who holds the pilot seat, aircraft identity and pinned physics configuration, and current telemetry. Call this first.', dict(type='object', properties={})),
     'vtx_observe': (observe, 'Fresh pilot-visible telemetry from the running physics (position, altitude, speed, attitude, fans, wings, power, warnings). Use it before and after every command; never report an outcome you have not observed.', dict(type='object', properties={})),
-    'vtx_take_seat': (take_seat, 'Take the AI pilot seat for the current flight (run-scoped handover). If a human holds manual authority, ask them first and pass request_authority=true only with their agreement.', dict(type='object', properties=dict(request_authority=dict(type='boolean')))),
-    'vtx_command': (command, 'Send one flight-control action to the aircraft and get telemetry from before and after it was applied. The simulator holds the last command, so the aircraft keeps flying between calls.', dict(type='object', required=['run_id', 'observation_id', 'controls', 'reason'], properties=dict(run_id=dict(type='string'), observation_id=dict(type='integer'), controls=CONTROLS, reason=dict(type='string', description='why, from the telemetry you observed'), observe_after_s=dict(type='number', minimum=0.1, maximum=10)))),
-    'vtx_set_objective': (objective, "Record the user's current goal for the flight (kept across pilot reconnects and handovers). It is not a control command.", dict(type='object', required=['text'], properties=dict(text=dict(type='string')))),
+    'vtx_take_seat': (take_seat, 'Claim only the seat reviewed in vtx_status. This replaces the incumbent. Native operators transfer Manual to Colin in VTX. Legacy request_authority=true requires explicit permission.',
+                      dict(type='object', additionalProperties=False, properties=dict(**REVIEW, request_authority=dict(type='boolean')))),
+    'vtx_command': (command, 'Send one flight-control action to the aircraft and request instrument readback. Check input_observed, then compare the actuator feedback and motion. Never retry a pending input blindly.', dict(type='object', required=['run_id', 'observation_id', 'controls', 'reason'], properties=dict(run_id=dict(type='string'), observation_id=dict(type='integer'), controls=CONTROLS, reason=dict(type='string', description='why, from the telemetry you observed'), observe_after_s=dict(type='number', minimum=0.1, maximum=10)))),
+    'vtx_set_objective': (objective, "Record the user's goal on the reviewed run. Call vtx_status first.",
+                          dict(type='object', additionalProperties=False, required=['text'], properties=dict(**REVIEW, text=dict(type='string')))),
 }
-INSTRUCTIONS = ("You are the pilot of the VTX Phantom in a live physics simulator. Talk with the user naturally. Fly only through these tools: "
-                "observe, decide, command, then observe again and tell the user what the telemetry shows. Say a command was carried out only "
-                "after telemetry confirms it. The aircraft keeps its last command while you talk.")
+INSTRUCTIONS = (
+    "Use only the owner's objective and the pilot instruments. "
+    "Review the vehicle, run_id, authority and pilot_epoch in vtx_status before taking a seat or setting the owner's goal. "
+    "Pass that run_id and pilot_epoch to bind your decision. Recheck vtx_status after a change or refusal. "
+    "Observe after taking the seat, decide and issue one action, then check its readback and achieved motion. "
+    "R6 collective feathers after five simulated seconds without a new command. Phantom holds its last settings. "
+    "Phantom A10-D vertical landing requires the separate landing legs. Check vtol_legs and individual "
+    "extensions before descent. Radar ground reference is calibrated at spawn. A tilted pod can lift "
+    "the tyre clear. Confirm support and settling independently of leg position. "
+    "Colin must command Harpie departure directly from the skids. Harpie and Ricochet hold controls. Never claim a physical result from acceptance alone."
+)
 
 
 def handle(msg):
@@ -162,23 +355,18 @@ def handle(msg):
 
 
 def main():
-    global URL, TOKEN
+    global native_build
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--native-session', type=Path, metavar='DIRECTORY',
-                        help='Connect to the specified running native game session')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument('--native-session', type=Path, metavar='DIRECTORY', help='Bind to this native game session')
+    group.add_argument('--native-build', action='store_true', help='Bind only to this release’s single ready session')
     args = parser.parse_args()
+    native_build = args.native_build
     if args.native_session is not None:
         try:
-            if (args.native_session / 'stop-server.flag').exists():
-                raise ValueError('Closed session')
-            ready = json.loads((args.native_session / 'ready.json').read_bytes())
-            port, token = ready['port'], ready['token']
-            if (type(port) is not int or not 1 <= port <= 65535
-                    or not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{32,128}', token)):
-                raise ValueError('Invalid native session')
-        except (OSError, KeyError, TypeError, ValueError):
-            parser.error('The specified native game session is closed or has no valid readiness record.')
-        URL, TOKEN = f'http://127.0.0.1:{port}', token
+            connect_native(args.native_session)
+        except RuntimeError as error:
+            parser.error(str(error))
     for line in sys.stdin:
         line = line.strip()
         if not line:

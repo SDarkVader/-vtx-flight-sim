@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://world/vtx_building_finish.gdshaderinc"
 
 uniform float night_amount = 0.65;
 
@@ -43,13 +44,22 @@ void fragment() {
 		vec3 sky_glass = mix(vec3(0.075, 0.125, 0.19), vec3(0.21, 0.32, 0.39), region);
 		ALBEDO = mix(ALBEDO * (1.0 - 0.23 * ledge), sky_glass, panes * detail * glass_factor);
 		ROUGHNESS = mix(ROUGHNESS, 0.49, panes * glazed * detail);
-		vec3 amber = vec3(0.96, 0.46, 0.16);
-		vec3 blue = vec3(0.34, 0.60, 0.90);
-		vec3 room_light = mix(amber, blue, smoothstep(0.52, 0.86, region + glazed * 0.19));
+		vec3 room_light = VTX_WORK_LIGHT;
+		vec3 eye = normalize(CAMERA_POSITION_WORLD-site);
+		float cos_view = abs(dot(eye,wall_normal));
+		vec2 sight = vec2(dot(eye,vec3(wall_normal.z,0.0,-wall_normal.x)),eye.y)/max(0.22,cos_view);
+		vec2 glass_uv = (pixel-inset)/(1.0-2.0*inset);
+		vec4 box = vtx_room_box(glass_uv,sight,0.56,length(footprint),step(0.76,room),section);
+		float transmission = 1.0-vtx_glass_reflectance(cos_view);
+		float room_depth = (box.w+box.z*0.68)*transmission;
+		SPECULAR = mix(0.32,0.516,panes);
 		// Fade single panes before they alias and keep a restrained block light at distance.
-		float light = mix(0.045 + 0.055 * region + 0.035 * glazed, panes * occupied, detail);
+		float light = mix(0.045 + 0.055 * region + 0.035 * glazed, panes * occupied*room_depth, detail);
 		float dusk = mix(1.0, 1.35, min(night_amount / 0.65, 1.0));
-		float window_brightness = mix(dusk, 1.8, max(0.0, (night_amount - 0.65) / 0.35));
+		float window_brightness = 0.58*mix(dusk, 1.8, max(0.0, (night_amount - 0.65) / 0.35));
 		EMISSION = room_light * light * (1.04 + 0.14 * commercial) * window_brightness;
+		vec2 slope;
+		float form = vtx_cast_panel(vec2(longitude,site.y),1.0,0.34,slope);
+		ALBEDO *= mix(form,1.0,panes);
 	}
 }

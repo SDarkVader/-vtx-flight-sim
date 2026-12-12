@@ -23,6 +23,34 @@
     "launcher": "Run Vaderland Playgrounds.cmd",
     "multi_vehicle": true
   },
+  "meridian": {
+    "environment": "vaderland-33-meridian",
+    "version": "33.1-meridian-r1",
+    "world_hash": "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9",
+    "aircraft": "phantom-a10d",
+    "aircraft_name": "Phantom A10-D",
+    "title": "VTX Meridian · continuous avenue",
+    "action": "Start flight",
+    "start_configuration": "vtol",
+    "start_heading_deg": 90.0,
+    "launcher": "Run VTX Meridian.cmd",
+    "multi_vehicle": true,
+    "archive_scenario": "meridian"
+  },
+  "loop-approaches": {
+    "environment": "vaderland-33-loop-approaches",
+    "version": "33.1-loop-approaches-r1",
+    "world_hash": "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
+    "aircraft": "phantom-a10d",
+    "aircraft_name": "Phantom A10-D",
+    "title": "Vaderland Playgrounds · Grand Loop approaches",
+    "action": "Start flight",
+    "start_configuration": "vtol",
+    "start_heading_deg": 90.0,
+    "launcher": "Run VTX Loop Approaches.cmd",
+    "multi_vehicle": true,
+    "archive_scenario": "loop-approaches"
+  },
   "proving-apron": {
     "environment": "vaderland-33-playgrounds",
     "version": "33.1-playgrounds-r1",

@@ -51,10 +51,13 @@ func start(host: Node, input_path: String, output_path: String) -> void:
 	if not _host.world.build(world):
 		_finish("The native renderer could not build the Meridian scene.")
 		return
-	for count in ["terrain_tiles", "road_count", "structure_count", "traffic_count", "lamp_count"]:
+	for count in ["terrain_tiles", "road_count", "structure_count", "lamp_count"]:
 		if int(_host.world.stats.get(count, 0)) <= 0:
 			_finish("The native Meridian scene is missing " + count + ".")
 			return
+	if int(_host.world.stats.get("traffic_count", -1)) != 0:
+		_finish("Decorative street traffic unexpectedly enabled.")
+		return
 	if not _host.aircraft.articulation_ready:
 		_finish("The native Phantom A10-D articulation is unavailable.")
 		return

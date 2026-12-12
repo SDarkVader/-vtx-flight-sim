@@ -1522,6 +1522,8 @@ lab=None
 
 _UNIFIED_VADERLAND = os.environ.get('VTX_UNIFIED_VADERLAND') == '1'
 _UNIFIED_WORLD = 'vaderland-33-playgrounds'
+if _UNIFIED_VADERLAND and os.environ.get('VTX_DEFAULT_ENVIRONMENT') == 'vaderland-33-loop-approaches':
+    _UNIFIED_WORLD = 'vaderland-33-loop-approaches'
 _HARPIE_STOCK_MUTATIONS = frozenset({
     '/api/action', '/api/model-preview', '/api/environment', '/api/mission', '/api/destination',
     '/api/stop', '/api/save-flight', '/api/restart-flight', '/api/restore-flight',

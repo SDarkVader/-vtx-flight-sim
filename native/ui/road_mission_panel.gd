@@ -1,17 +1,30 @@
 extends VBoxContainer
 ## Accepted Road departure presets, custom A/B coordinates and heading.
 
+const InstrumentStyle = preload("road_instrument_style.gd")
+
 signal configuration_suggested(configuration: String)
 signal locations_changed(start: Array, destination: Array)
+signal departure_edited
 
 var launch_row := HFlowContainer.new()
+var heading_controls := VBoxContainer.new()
 var _presets := OptionButton.new()
+var _preset_label: Label
+var _sites := OptionButton.new()
+var _placement_error := Label.new()
+var _family := ""
+var _flight_options: Array[Control] = []
 var _fields: Array[SpinBox] = []
 var _heading := SpinBox.new()
-var _heading_caption: Label
+var _heading_label := Label.new()
+var _heading_slider := HSlider.new()
+var _cardinals: Array[Button] = []
 var _ignore := CheckButton.new()
 var _landing_precision := LineEdit.new()
 var _authority := OptionButton.new()
+var _pilot_drafts := {}
+var _showing_live_pilot := false
 var _time_scale := OptionButton.new()
 var _r6_fields := VBoxContainer.new()
 var _r6_fuel: SpinBox
@@ -26,24 +39,73 @@ var _dirty := false
 
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 6)
-	_label("Departure preset")
+	add_theme_constant_override("separation", 3)
+	_preset_label = _label("Departure preset")
 	_presets.focus_mode = Control.FOCUS_NONE
 	_presets.fit_to_longest_item = false
 	_presets.item_selected.connect(_choose_preset)
 	add_child(_presets)
+	_sites.focus_mode = Control.FOCUS_NONE
+	_sites.fit_to_longest_item = false
+	_sites.allow_reselect = true
+	_sites.item_selected.connect(_choose_site)
+	_sites.hide()
+	add_child(_sites)
 	_make_coordinates("Departure A")
 	_make_coordinates("Destination B")
-	_heading_caption = _label("Departure heading")
-	_heading.max_value = 359.9
-	_heading.step = 0.1
-	_heading.suffix = "°"
-	_heading.value_changed.connect(_mark_custom)
-	add_child(_heading)
+	_add_heading_controls()
+	_placement_error.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_placement_error.add_theme_color_override("font_color", Color("#ffbf79"))
+	_placement_error.add_theme_font_size_override("font_size", 11)
+	_placement_error.hide()
+	heading_controls.add_child(_placement_error)
 	_add_launch_options()
 	launch_row.add_theme_constant_override("h_separation", 4)
 	add_child(launch_row)
 	set_editable(false)
+
+
+func _add_heading_controls() -> void:
+	add_child(heading_controls)
+	var row := HBoxContainer.new()
+	heading_controls.add_child(row)
+	_heading_label.text = "Heading"
+	_heading_label.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+	_heading_label.add_theme_font_size_override("font_size", 12)
+	row.add_child(_heading_label)
+	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_heading.max_value = 359.9
+	_heading.step = 0.1
+	_heading.suffix = "°"
+	_heading.get_line_edit().add_theme_font_override("font", InstrumentStyle.READOUT)
+	_heading.get_line_edit().add_theme_font_size_override("font_size", 14)
+	_heading.value_changed.connect(_mark_custom)
+	row.add_child(_heading)
+	_heading.share(_heading_slider)
+	_heading_slider.focus_mode = Control.FOCUS_NONE
+	InstrumentStyle.style_axis(_heading_slider)
+	_heading_slider.scrollable = false
+	_heading_slider.tooltip_text = "Turn the vehicle clockwise from north"
+	InstrumentStyle.style_axis(_heading_slider)
+	heading_controls.add_child(_heading_slider)
+	var snaps := HBoxContainer.new()
+	heading_controls.add_child(snaps)
+	for direction in ["N", "E", "S", "W"]:
+		var angle := _cardinals.size() * 90
+		var button := Button.new()
+		button.text = "%s %d°" % [direction, angle]
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 11)
+		InstrumentStyle.style_key(button)
+		button.pressed.connect(_snap_heading.bind(angle))
+		snaps.add_child(button)
+		_cardinals.append(button)
+
+
+func _snap_heading(angle: int) -> void:
+	if _heading.editable and heading_controls.visible:
+		_heading.value = angle
 
 
 func configure(world: Dictionary, scenario: Dictionary) -> void:
@@ -59,6 +121,8 @@ func configure(world: Dictionary, scenario: Dictionary) -> void:
 	_add_preset("Runway west start", world.get("default_departure"), world.get("default_destination"), 90.0, "")
 	var survey: Dictionary = world.get("vaderland", {})
 	var proving: Dictionary = survey.get("proving_loop", {})
+	_add_preset("Grand Loop · West straight · 90°", proving.get("west_start"), proving.get("finish"), 90.0, "road")
+	_add_preset("Grand Loop · East straight · 270°", proving.get("east_start"), proving.get("finish"), 270.0, "road")
 	_add_preset("Proving Apron · Grand Loop", proving.get("start"), proving.get("finish"), proving.get("start_heading_deg"), "road")
 	for route: Dictionary in survey.get("cathedral_speedway", {}).get("routes", []):
 		if route.get("startable", false):
@@ -87,7 +151,11 @@ func route() -> Dictionary:
 
 func set_editable(enabled: bool) -> void:
 	_presets.disabled = not enabled
-	_heading.editable = enabled
+	_sites.disabled = not enabled or _sites.item_count == 0
+	_heading.editable = enabled and _family != "harpie"
+	_heading_slider.editable = _heading.editable
+	for button in _cardinals:
+		button.disabled = not _heading.editable
 	_ignore.disabled = not enabled
 	_landing_precision.editable = enabled
 	_authority.disabled = not enabled
@@ -96,22 +164,122 @@ func set_editable(enabled: bool) -> void:
 		field.disabled = not enabled
 	for field in [_r6_fuel, _r6_power, _r6_assist] + _r6_wind:
 		field.editable = enabled
-	for control in _fields:
-		control.editable = enabled
+	for i in _fields.size():
+		_fields[i].editable = enabled and (i >= 2 or _family != "harpie")
 
 
 func set_family(family: String) -> void:
-	var plans_route := family in ["unselected", "phantom", "r6"]
-	for child in get_children():
-		if child is Control and child != launch_row:
-			child.visible = plans_route
-	_heading.visible = family == "phantom"
-	_heading_caption.visible = _heading.visible
+	if _family == family:
+		return
+	if not _showing_live_pilot and not _family.is_empty():
+		_pilot_drafts[_family] = _authority.selected
+	var initial: int = _authority.selected if _family == "unselected" else 0
+	_authority.select(_pilot_drafts.get(family, initial))
+	_showing_live_pilot = false
+	_family = family
+	var aircraft := family in ["unselected", "phantom", "r6"]
+	_preset_label.text = "Departure preset" if aircraft else (
+		"Harpie · map A selects the nearest ledge" if family == "harpie" else "Ricochet · place A on clear water")
+	_preset_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_presets.visible = aircraft
+	_sites.visible = family == "harpie"
+	_heading_label.text = "Ledge heading" if family == "harpie" else "Heading"
+	_heading_slider.visible = family != "harpie"
+	_cardinals.front().get_parent().visible = family != "harpie"
+	for control in _flight_options:
+		control.visible = aircraft
+	heading_controls.visible = family in ["phantom", "r6", "harpie", "ricochet"]
 	_r6_fields.visible = family == "r6"
+	set_editable(not _presets.disabled)
+
+
+func show_pilot(view: Dictionary, can_start: bool) -> void:
+	# A retained flight can be restarted even when map placement is locked.
+	# A live pilot change never rewrites the next mission's selection.
+	var active: bool = view.get("active", false)
+	_authority.disabled = active or not can_start
+	if active:
+		if not _showing_live_pilot:
+			_pilot_drafts[_family] = _authority.selected
+		var actual := 1 if view.get("authority") == "colin" else 0
+		if _authority.selected != actual:
+			_authority.select(actual)
+	elif _showing_live_pilot:
+		_authority.select(_pilot_drafts.get(_family, 0))
+	_showing_live_pilot = active
+
+
+func set_release_sites(sites: Array) -> void:
+	_sites.clear()
+	for site: Variant in sites:
+		if not site is Dictionary or not site.get("name") is String:
+			continue
+		var point: Variant = site.get("departure")
+		var bearing: Variant = site.get("departure_heading_deg")
+		if not point is Array or point.size() != 2 or not _finite(point[0]) or not _finite(point[1]) or not _finite(bearing):
+			continue
+		var title: String = site.name
+		if _finite(site.get("altitude_m")):
+			title += " · %.0f m" % site.altitude_m
+		_sites.add_item(title)
+		_sites.set_item_metadata(_sites.item_count - 1, site)
+	_sites.disabled = _presets.disabled or _sites.item_count == 0
+
+
+func show_placement_error(message: String) -> void:
+	_placement_error.text = message
+	_placement_error.visible = not message.is_empty()
+
+
+static func _finite(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(value)
+
+
+func _nearest_site(point: Vector2) -> int:
+	var closest := -1
+	var distance := INF
+	for i in _sites.item_count:
+		var xy: Array = _sites.get_item_metadata(i).departure
+		var d := point.distance_squared_to(Vector2(xy[0], xy[1]))
+		if d < distance:
+			closest = i
+			distance = d
+	return closest
+
+
+func _choose_site(index: int) -> void:
+	if _family != "harpie" or _sites.disabled or index < 0 or index >= _sites.item_count:
+		return
+	var site: Dictionary = _sites.get_item_metadata(index)
+	_sites.select(index)
+	_set_coordinates(site.departure, [_fields[2].value, _fields[3].value], site.departure_heading_deg)
+	_mark_custom(0.0)
 
 
 func departure_draft() -> Dictionary:
+	if _family == "harpie" and _sites.selected >= 0:
+		# The ledge survey has finer resolution than the two decimal readout.
+		return {"start": _sites.get_selected_metadata().departure, "heading_deg": _heading.value}
 	return {"start": [_fields[0].value, _fields[1].value], "heading_deg": _heading.value}
+
+
+func visible_heading() -> Variant:
+	return _heading.value if heading_controls.visible and not _presets.disabled else null
+
+
+func restore_departure(position: Array, heading: Variant) -> void:
+	if _presets.item_count == 0 or position.size() < 2:
+		return
+	if _family == "harpie":
+		_sites.select(_nearest_site(Vector2(position[0], position[1])))
+	var direction := float(heading) if heading is int or heading is float else _heading.value
+	if absf(_fields[0].value - position[0]) <= 0.005 and absf(_fields[1].value - position[1]) <= 0.005 \
+			and absf(_heading.value - direction) <= 0.05:
+		return
+	_set_coordinates(position, [_fields[2].value, _fields[3].value], direction)
+	_presets.select(0)
+	_dirty = true
+	_emit_locations()
 
 
 func mission_options() -> Dictionary:
@@ -129,12 +297,17 @@ func mission_options() -> Dictionary:
 
 
 func set_map_point(departure: bool, point: Vector2) -> void:
-	if _presets.disabled:
+	if _presets.disabled or not point.is_finite():
+		return
+	if departure and _family == "harpie":
+		_choose_site(_nearest_site(point))
 		return
 	var index := 0 if departure else 2
+	_assigned = true
 	_fields[index].value = point.x
 	_fields[index + 1].value = point.y
-	_mark_custom(0.0)
+	_assigned = false
+	_mark_custom(0.0, departure)
 
 
 func _make_coordinates(title: String) -> void:
@@ -150,11 +323,12 @@ func _make_coordinates(title: String) -> void:
 		coordinates.add_child(caption)
 		var coordinate := SpinBox.new()
 		coordinate.add_theme_font_size_override("font_size", 12)
+		coordinate.get_line_edit().add_theme_font_override("font", InstrumentStyle.READOUT)
 		coordinate.get_line_edit().add_theme_font_size_override("font_size", 12)
 		coordinate.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		coordinate.step = 0.01
 		coordinate.tooltip_text = "%s %s in metres" % [title, axis.to_lower()]
-		coordinate.value_changed.connect(_mark_custom)
+		coordinate.value_changed.connect(_mark_custom.bind(_fields.size() < 2))
 		coordinates.add_child(coordinate)
 		_fields.append(coordinate)
 
@@ -163,7 +337,7 @@ func _label(title: String) -> Label:
 	var label := Label.new()
 	label.text = title
 	label.add_theme_font_size_override("font_size", 11)
-	label.add_theme_color_override("font_color", Color("#a2aea9"))
+	label.add_theme_color_override("font_color", InstrumentStyle.MUTED)
 	add_child(label)
 	return label
 
@@ -173,9 +347,11 @@ func _add_launch_options() -> void:
 	_ignore.focus_mode = Control.FOCUS_NONE
 	_ignore.add_theme_font_size_override("font_size", 11)
 	add_child(_ignore)
-	_label("Landing precision (m)")
+	_flight_options.append(_ignore)
+	_flight_options.append(_label("Landing precision (m)"))
 	_landing_precision.placeholder_text = "Not specified"
 	add_child(_landing_precision)
+	_flight_options.append(_landing_precision)
 	add_child(_r6_fields)
 	_r6_fields.hide()
 	_r6_rpm = _option(_r6_fields, "Drive", [["P0-V4 · 800 rpm", 800], ["Proposal · 1200 rpm", 1200]], 1)
@@ -186,11 +362,14 @@ func _add_launch_options() -> void:
 	_r6_atmosphere = _option(_r6_fields, "Atmosphere", [["Constant sea-level density", "constant"], ["Standard atmosphere by altitude", "isa"]], 0)
 	for direction: String in ["East", "North", "Up"]:
 		_r6_wind.append(_number(_r6_fields, "Wind %s (m/s)" % direction.to_lower(), -1000.0, 1000.0, 0.1, 0.0))
-	_authority = _option(self, "Pilot", [["Manual operator", "manual"], ["Colin · live external controls", "colin"]], 0, _authority)
+	_authority = _option(self, "Pilot", [["Manual operator", "manual"], ["Colin · AI pilot", "colin"]], 0, _authority)
+	_authority.tooltip_text = "Colin uses the external pilot connection. You can take control from the toolbar."
 	var scales: Array = []
 	for value: float in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 0.05, 0.02, 0.01]:
 		scales.append(["1× real time" if value == 1.0 else str(value) + "×", value])
 	_time_scale = _option(self, "Simulation speed", scales, 9, _time_scale)
+	_flight_options.append(get_child(_time_scale.get_index() - 1) as Control)
+	_flight_options.append(_time_scale)
 
 
 static func _option(host: Container, title: String, options: Array, selected: int, control := OptionButton.new()) -> OptionButton:
@@ -231,6 +410,8 @@ func _add_preset(title: String, start: Variant, destination: Variant, heading: V
 
 
 func _choose_preset(index: int) -> void:
+	if _presets.disabled:
+		return
 	if index > 0:
 		var data: Dictionary = _presets.get_item_metadata(index)
 		_set_coordinates(data.start, data.destination, data.heading_deg)
@@ -238,6 +419,8 @@ func _choose_preset(index: int) -> void:
 			configuration_suggested.emit(data.configuration)
 	_dirty = true
 	_emit_locations()
+	if index > 0:
+		departure_edited.emit()
 
 
 func _set_coordinates(start: Array, destination: Array, direction: float) -> void:
@@ -249,11 +432,13 @@ func _set_coordinates(start: Array, destination: Array, direction: float) -> voi
 	_assigned = false
 
 
-func _mark_custom(_value: float) -> void:
-	if not _assigned:
+func _mark_custom(_value: float, departure := true) -> void:
+	if not _assigned and not _presets.disabled:
 		_presets.select(0)
 		_dirty = true
 		_emit_locations()
+		if departure:
+			departure_edited.emit()
 
 
 func _emit_locations() -> void:

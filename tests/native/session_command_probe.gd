@@ -31,7 +31,61 @@ func check(condition: bool, label: String) -> void:
 		push_error(label)
 
 
+func test_pilot_handover(family: String) -> void:
+	var bridge := RecordingBridge.new()
+	bridge.select_scenario("meridian")
+	bridge._ready = true
+	bridge._stock_variant = "r6" if family == "r6" else bridge.scenario.aircraft
+	bridge.observe({"mode":"inspection", "active":false, "run_id":null})
+	var route := {"authority":"colin","start":[2,3],"destination":[4,5],"heading_deg":90.0}
+	check(bridge.start_flight(route, "road"), family + " accepts an external pilot at launch")
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(bridge.sent.back().body.authority == "colin" and bridge.sent.back().path == "/api/mission",
+		family + " preserves pilot choice in the launch request")
+	var run_id := family + "-flight"
+	bridge.respond(200, {"run_id":run_id})
+	var live := {"run_id":run_id, "mode":"live", "active":true, "paused":false, "authority":"colin", "pilot_owner":null}
+	bridge.observe(live)
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(not bridge.accepts_controls() and bridge.pilot_assignment() == "Awaiting pilot",
+		family + " cannot claim an external pilot has taken the seat before assignment")
+	live.pilot_owner = "ai-1"
+	check(bridge.pilot_assignment() == "Pilot assigned" and bridge.change_pilot("manual"), family + " can be interrupted")
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(bridge.sent.back().body == {"run_id":run_id, "paused":true, "authority":"manual"},
+		family + " sends one named pause and takeover")
+	bridge.respond(200, {"paused":true, "authority":"manual"})
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(not bridge.accepts_controls() and not bridge._session_command.is_empty(),
+		family + " requires a snapshot before changing pilots")
+	live.paused = true
+	live.authority = "manual"
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(not bridge.accepts_controls() and bridge.pause(false), family + " manual takeover waits for Resume")
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(bridge.sent.back().body == {"run_id":run_id, "paused":false}, family + " Resume does not change pilots")
+	bridge.respond(200, {"paused":false})
+	live.paused = false
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(bridge.accepts_controls(), family + " accepts manual inputs after Resume")
+	bridge._pending_controls = {"throttle":0.9}
+	check(bridge.change_pilot("colin") and bridge._pending_controls.is_empty() and not bridge.accepts_controls(),
+		family + " handing back to Colin drops pending manual controls")
+	bridge._process_session_command(Time.get_ticks_msec())
+	check(bridge.sent.back().body == {"run_id":run_id, "paused":true, "authority":"colin"},
+		family + " reassigns the same run")
+	bridge.respond(200, {"paused":true, "authority":"colin"})
+	live.paused = true
+	live.authority = "colin"
+	bridge._process_session_command(Time.get_ticks_msec())
+	bridge._last_snapshot_msec -= bridge.CONTROL_FRESHNESS_MSEC + 1
+	check(not bridge.change_pilot("manual"), family + " rejects stale requests")
+	bridge.free()
+
+
 func run() -> void:
+	test_pilot_handover("phantom")
+	test_pilot_handover("r6")
 	var bridge := RecordingBridge.new()
 	bridge.select_scenario("standard")
 	bridge._ready = true

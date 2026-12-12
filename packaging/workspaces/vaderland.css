@@ -1,0 +1,139 @@
+/* The in-game host supplies the VTX wordmark. Colours are read at build time
+   from the bundled Engineering Inspection stylesheet. No network dependency. */
+@font-face{font-family:"DM Sans";src:url("/dm-sans.ttf") format("truetype");font-weight:100 1000;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url("/space-grotesk.ttf") format("truetype");font-weight:300 700;font-display:swap}
+:root[data-vtx]{
+  color-scheme:dark;
+  /* inspection-palette */
+  --v-ink:var(--txt); --v-subtle:var(--muted); --v-accent:var(--accent);
+  --v-deck:var(--bg); --v-plate:var(--surface); --v-raised:var(--up); --v-line:var(--border);
+  --v-header:#0c1520; --v-field:#0a1623; --v-current:#112c31; --v-hover:#12232f;
+  --v-font:"DM Sans","Segoe UI",system-ui,sans-serif; --v-title:"Space Grotesk",var(--v-font);
+  --mono:Consolas,monospace; --ui:var(--v-font);
+  --panel:var(--surface); --panel2:var(--up); --panel-2:var(--up);
+  --control:var(--up); --header:var(--v-header); --line2:var(--line);
+  --text:var(--txt); --ink:var(--txt); --ink-2:var(--muted); --subtle:var(--dim);
+  --yellow:var(--accent); --radius:0px;
+  scrollbar-color:#40576c var(--rail);
+}
+html[data-vtx],html[data-vtx] body{
+  background:var(--v-deck);color:var(--v-ink);font-family:var(--v-font);font-weight:500
+}
+html[data-vtx] :is(button,input,select,textarea),html[data-vtx] #studioShell{font-family:var(--v-font)}
+html[data-vtx] :is(.topbar,.st-head,.st-bar,.top){background:var(--v-header);border-color:var(--border)}
+html[data-vtx] :is(.st-title,.st-name,.brand,h1,h2,h3){font-family:var(--v-title)}
+html[data-vtx] :is(button,select,input):focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+html[data-vtx] #studioShell :is(button,select,input:not([type=range]),textarea):not(#stage *):not([role=slider]):not(.knob),
+html[data-vtx] :is(button,select,input:not([type=range]),textarea,.panel,.card,.chip,.badge,.hero,.tab,.toolbar,.st-section,.dialog,.top,.brand,.metric,.button,.branch):not(#stage *):not([role=slider]):not(.knob){
+  border-radius:0!important;box-shadow:none
+}
+html[data-vtx] :is(button,select,input,textarea):not(#stage *){font-family:var(--v-font)!important}
+html[data-vtx] :is(code,pre,kbd,time,output,.readout,.timecode):not(#stage *){
+  font-family:var(--mono);font-variant-numeric:tabular-nums
+}
+html[data-vtx] :is(.tab,.tabs button,.st-treeitem)[aria-selected=true]{
+  background:var(--v-current);color:var(--accent);box-shadow:inset 0 -2px var(--accent)
+}
+html[data-vtx] :is(input[type=range],input[type=checkbox]){accent-color:var(--accent)}
+html[data-vtx] button:not(:disabled):hover{border-color:var(--accent)}
+html[data-vtx] :is(.brand,.st-brand){font-size:13px;font-weight:700;letter-spacing:.035em;color:var(--txt)}
+html[data-vtx] :is(.topbar,.st-head,.top,.panel-head,.panel-title){background-image:linear-gradient(#d8f1ff16,#75a0ce08 35%,transparent);box-shadow:inset 0 1px #d8f1ff1a}
+html[data-vtx] :is(.panel,.card,.st-left,.st-right){box-shadow:inset 0 1px #a4cae51c}
+html[data-vtx] :is(.top,.topbar,.st-head,.st-bar) button:not(.primary,.accent,.action,.is-on){font-weight:600}
+html[data-vtx] :is(h1,h2,h3,.st-name,.st-title){font-weight:700}
+/* Preserve each home link, its keyboard focus and the editable design itself. */
+[data-vtx=producer] .brand .mark,[data-vtx=workbench] .topbar .brand>b,
+[data-vtx=workbench] .brand-rule,[data-vtx=inspection] .brand .logo,
+[data-vtx=inspection] .brand .brand-sub,[data-vtx=console] #brand>.logo,
+[data-vtx=console] .st-mark,[data-vtx=console] .st-brand{display:none!important}
+html[data-vtx=inspection] .brand{padding-left:1.2rem}
+html[data-vtx=inspection] .brand>span:last-child{color:var(--accent)}
+html[data-vtx=inspection] .rail{background:var(--rail)}
+html[data-vtx=inspection] :is(.hero,.card,.panel){border-color:var(--border)}
+html[data-vtx=inspection] nav a{border-radius:0}
+html[data-vtx=workbench] .topbar .brand small{display:none}
+html[data-vtx=workbench] :is(.projectbar,.viewport-toolbar,.viewport-toolbar>select,.statusbar,.panel-title){background:var(--rail)}
+html[data-vtx=workbench] :is(.panel,.dock,dialog){background:var(--surface);border-color:var(--border)}
+html[data-vtx=workbench] .view-area{background:var(--bg)}
+html[data-vtx=workbench] :is(.resizer,.component-icon){background:var(--rail)}
+html[data-vtx=workbench] :is(.component-item,.tree-row).selected{background:var(--v-current);box-shadow:inset 2px 0 var(--accent)}
+html[data-vtx=workbench] :is(input:not([type=range]),select,textarea){background-color:var(--v-field);border-color:var(--border)}
+html[data-vtx=workbench] :is(.library,.inspector,.dock){font-size:max(var(--font),13px)}
+html[data-vtx=producer] :is(.panel,.workstation>.panel,#audio-workspace){background:var(--surface);border-color:var(--border)}
+html[data-vtx=producer] :is(.panel-head,.transport,.audio-project-tools,.ruler,.track-title,.mix-strip){background:var(--rail)}
+html[data-vtx=producer] .project-bar{background:var(--bg)}
+html[data-vtx=producer] :is(.screen,.lane){background-color:var(--v-field)}
+html[data-vtx=producer] :is(.track-row[data-selected=true] .track-title,button[aria-pressed=true]){background:var(--v-current)}
+html[data-vtx=producer] button.primary:hover{background:#a7f3dd}
+html[data-vtx=producer] button:not(.primary):not([aria-pressed=true]):hover{background-color:var(--v-hover)}
+/* Keep the mixer's signal lights, track colours and time display distinct. */
+html[data-vtx=sound],html[data-vtx=producer]{
+  --disc:var(--up);--lcd:var(--v-field);--ok:var(--accent);--amber:var(--gold);--cyan:var(--blue)
+}
+html[data-vtx] :is(.card,.lcd,.pick,.seg,.read):not(#stage *){border-color:var(--border);border-radius:0}
+html[data-vtx] :is(.chip,.seg button)[aria-pressed=true]:not(#stage *){background:var(--v-current);border-color:var(--accent)}
+html[data-vtx=sound] .wrap{max-width:1060px}
+html[data-vtx=sound] .card{background:var(--surface)}
+/* The mixer is a second document with body-local variables on reload. */
+html[data-vtx=producer] body[data-embedded]{
+  --bg:var(--v-deck);--panel:var(--surface);--panel-2:var(--up);--line:var(--border);
+  --ink:var(--txt);--ink-2:var(--muted);--amber:var(--accent);--cyan:var(--blue);
+  --lcd:var(--v-field);--disc:var(--up)
+}
+html[data-vtx=producer] body[data-embedded] .top{background:var(--v-header)}
+html[data-vtx=producer] body[data-embedded] .tabs{background:var(--surface)}
+html[data-vtx=producer] body[data-embedded] .tabs button[aria-selected=true],
+html[data-vtx=producer] body[data-embedded] :is(.chip,.seg button)[aria-pressed=true]{
+  background:var(--v-current);color:var(--accent);border-color:var(--accent)
+}
+html[data-vtx=console] #studioShell #vtx-send:not(#stage *){
+  background:var(--accent);color:var(--bg);border-color:var(--accent)
+}
+/* Studio's authoring shell is independent of the current project's palette. */
+html[data-vtx=console] #studioShell{
+  --sbg:var(--bg);--sline:var(--border);--sblue:var(--accent);--syellow:var(--accent);--saccent:var(--accent);
+  background:var(--bg);color:var(--txt)
+}
+html[data-vtx=console] #studioShell :is(.st-left,.st-right){background:var(--surface);scrollbar-color:#40576c var(--rail)}
+html[data-vtx=console] #studioShell :is(.st-status,.st-toolbar){background:var(--rail)}
+html[data-vtx=console] #studioShell :is(.st-head,.st-bar){background:var(--v-header);gap:7px;overflow:auto}
+html[data-vtx=console] #studioShell .st-work{background:var(--bg)}
+html[data-vtx=console] #studioShell :is(.st-title,.st-name){color:var(--txt)}
+html[data-vtx=console] #studioShell :is(.st-context,.st-kind,.st-badge,.st-section>h3,details>summary){color:var(--muted)}
+html[data-vtx=console] #studioShell button:not(#stage *):not(.st-treeitem),
+html[data-vtx=console] #studioShell select:not(#stage *),
+html[data-vtx=console] #studioShell input:not(#stage *):not([type=range]):not([type=checkbox]):not([type=color]):not([type=file]){
+  background:var(--v-field);border-color:var(--border);color:var(--txt)
+}
+html[data-vtx=console] #studioShell button.st-treeitem:not(#stage *){color:var(--txt)}
+html[data-vtx=console] #studioShell button.st-treeitem:not(#stage *):is(.selected,:hover){
+  background:var(--v-current);color:var(--accent);box-shadow:inset 2px 0 var(--accent)!important
+}
+html[data-vtx=console] #studioShell :is(#vtx-send,.st-head button.is-on,.st-head button.action),
+html[data-vtx=console] #studioShell button:not(#stage *):is(.is-on,.action){
+  background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:700
+}
+html[data-vtx=console] #studioShell .st-command{background:var(--v-current);color:var(--accent);border-color:var(--border)}
+html[data-vtx=console] #studioShell #stSelectBox{border-color:var(--accent);box-shadow:none}
+html[data-vtx=console] #studioShell #stSelectBox :is(.st-drag,.st-resize){background:var(--accent);color:var(--bg);border-color:var(--border)}
+html[data-vtx=console] #studioShell #stPage{max-width:210px}
+#stage[data-native-page] > :not(#nativeCanvas){display:none!important}
+#nativeCanvas{position:absolute;inset:0;overflow:hidden;background-color:var(--bg);
+  background-image:linear-gradient(#9ec9f910 1px,transparent 1px),linear-gradient(90deg,#9ec9f910 1px,transparent 1px);background-size:32px 32px}
+#nativeCanvas .game-layer{position:absolute;display:block;line-height:1.18;white-space:nowrap;box-sizing:border-box;
+  outline:1px solid #79918a24;outline-offset:-1px;cursor:crosshair}
+#nativeCanvas .game-layer:hover{outline:2px solid var(--v-accent);outline-offset:-2px}
+#nativeCanvas .game-layer[data-leaf]{overflow:hidden;text-overflow:ellipsis}
+#nativeCanvas .game-layer[data-kind=Button],#nativeCanvas .game-layer[data-kind=OptionButton]{
+  text-align:center;padding:4px 7px;background-color:var(--panel2);border:1px solid var(--line);border-radius:0}
+#nativeCanvas .game-layer[data-kind=HSlider]{background:linear-gradient(transparent 44%,var(--yellow) 45% 55%,transparent 56%)}
+#nativeCanvas .game-layer[data-offstage]{display:none}
+#nativeCanvas.show-all .game-layer[data-offstage]{display:block;outline:1px dashed #91aca6}
+#nativeCanvas .game-layer.studio-hidden-layer{display:none!important}
+#nativeCanvas .game-layer:empty:before{content:attr(data-caption);font-size:12px;color:var(--muted)}
+#nativeCanvas .game-layer[data-kind=Label]{display:flex;align-items:center}
+#nativeCanvas .game-layer[data-kind=Label]:not(.studio-hidden-layer)[data-offstage]{display:none}
+#nativeCanvas.show-all .game-layer[data-kind=Label][data-offstage]{display:flex}
+@media(max-width:1160px){
+  html[data-vtx=console] .st-head .st-small,html[data-vtx=console] #stModeNote{display:none}
+}
