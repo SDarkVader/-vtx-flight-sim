@@ -836,11 +836,7 @@ func _build_alpine_scenery(world: Dictionary) -> void:
 		return
 	var resort := ALPINE_RESORT.instantiate() as Node3D
 	resort.name = "Surveyed East Ridge Ski Resort"
-	var resort_meshes := resort.find_children("*", "MeshInstance3D", true, false)
-	for instance: MeshInstance3D in resort_meshes:
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		EastRidgeStationMaterials.apply(instance.mesh)
-	stats["alpine_resort_batches"] = resort_meshes.size()
+	stats["alpine_resort_batches"] = EastRidgeStationMaterials.prepare(resort)
 	add_child(resort)
 	var sites := preload("res://world/vaderland_outlying_sites.gd").new()
 	sites.build(world, resort, _visual_environment.get_night_amount(), _miter_vectors, _height_at)

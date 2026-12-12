@@ -277,21 +277,13 @@ func _pylons(resort: Node3D, finish: ShaderMaterial) -> void:
 	# The original bake represents a support as two survey endpoints and a
 	# six-sided cylinder. Fit fittings to those actual vertices, preserving
 	# every wire, light and centre line. Do not include signal crown beams.
-	var post := StandardMaterial3D.new()
-	post.albedo_color = Color("#48545d")
-	post.metallic = 0.54
-	post.roughness = 0.48
 	for obj: MeshInstance3D in resort.find_children("*","MeshInstance3D",true,false):
 		var source := obj.mesh.surface_get_material(0) as StandardMaterial3D
 		if not source:
 			continue
 		var color := source.albedo_color.to_html(false)
-		if color in ["768a95","ffe4b4","9ee8e6"]:
-			obj.set_surface_override_material(0,post)
-			continue
 		if color not in ["8c8e89","737b80"]:
 			continue
-		obj.set_surface_override_material(0,post)
 		_batch = Frames.Batch.new()
 		var vertices: PackedVector3Array = obj.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		for start in range(0,vertices.size()-71,72):

@@ -14,6 +14,38 @@ const TOLERANCE_M := .0001
 const LIMIT_BYTES := 6 * 1024 * 1024
 
 
+# GLBs have normals but no UVs. Project in each fragment's rest space so
+# wear follows a detached body. Both ranges use the same metre scale.
+const GRAIN := preload("res://world/surface_textures/alloy-rough.webp")
+const TOOLING := preload("res://world/surface_textures/alloy-normal.webp")
+
+
+static func _finish_mesh(mesh: Mesh, seen: Dictionary, near_view: bool) -> void:
+	for i in mesh.get_surface_count():
+		var surface := mesh.surface_get_material(i) as StandardMaterial3D
+		if surface == null or seen.has(surface):
+			continue
+		seen[surface] = true
+		var rubber := surface.resource_name == "VTX_rubber"
+		var plate := surface.resource_name in ["VTX_contact", "mat_ais1018_plate"]
+		surface.uv1_triplanar = true
+		surface.uv1_triplanar_sharpness = 5.0
+		surface.uv1_scale = Vector3.ONE * (4.0 if rubber else 2.0 if plate else 1.25)
+		surface.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+		# The shared grain averages 0.66. Preserve the source finish at distance.
+		surface.roughness_texture = GRAIN
+		surface.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		surface.roughness = clampf(surface.roughness * 1.5, 0.32, 1.0)
+		if near_view:
+			surface.normal_enabled = true
+			surface.normal_texture = TOOLING
+			surface.normal_scale = 0.14 if plate else 0.32 if rubber else 0.22
+		if surface.resource_name == "mat_epm_flux_cyan":
+			# The catalogue's distant pickup rim is a machinery marking.
+			surface.emission = Color("#ffb331")
+			surface.albedo_color = Color("#ffb331")
+
+
 static func _fallback(code: String, reason: String) -> Dictionary:
 	push_warning("OVB %s kept the original catalogue mesh. %s" % [code, reason])
 	return {"applied": false, "reason": reason}
@@ -53,10 +85,13 @@ static func apply(model: Node3D, code: String, keep_distant := false) -> Diction
 		refined.free()
 		return _fallback(code, "Body names, transforms or assembly bounds differ.")
 	# Change only render resources, after every body and surface passed.
+	var seen := {}
 	for part: MeshInstance3D in pairs:
 		var skin: MeshInstance3D = pairs[part]
 		if keep_distant:
+			_finish_mesh(part.mesh, seen, false)
 			part.set_meta(&"ovb_far_mesh", part.mesh)
+		_finish_mesh(skin.mesh, seen, true)
 		part.mesh = skin.mesh
 		for i in skin.mesh.get_surface_count():
 			part.set_surface_override_material(i, skin.get_surface_override_material(i))
