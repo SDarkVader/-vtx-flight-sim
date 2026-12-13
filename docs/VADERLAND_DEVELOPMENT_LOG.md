@@ -1,6 +1,6 @@
 # VTX development log: from flying car to playable world
 
-**Evidence checked 5 December 2026.** This is the project timeline, not a release list. A merge to `main`, a test branch, a ready deployment and a retained flight prove different things.
+**Updated 13 December 2026.** This timeline distinguishes source checkpoints, local test builds and deployments.
 
 VTX began with flying-car concept art that Steven Dark developed into a simulated Argon R6. Phantom, Ricochet and Harpie expanded the range of machines. Vaderland gave them somewhere worth taking them: an airfield, city, loops, roads, marina and rapids.
 
@@ -19,6 +19,7 @@ VTX began with flying-car concept art that Steven Dark developed into a simulate
 | **25 Nov onward · Sound, radio and native work** | The cockpit radio and Sound Studio split into experiments. Sound Studio auditions samples against a recorded run; the mobile Producer is a separate multitrack project. | [#72](https://github.com/SDarkVader/-vtx-flight-sim/pull/72) merged documentation, not those apps. [Native cockpit](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/native-cockpit-radio-20261125) · [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio) · [Producer PR #73](https://github.com/SDarkVader/-vtx-flight-sim/pull/73). |
 | **26 Nov · Phase II integration candidate** | The integrated test line brought together native Godot and browser radio, Argon presentation, Phantom contact and Ricochet harbour work. | The [qualification receipt](https://github.com/SDarkVader/-vtx-flight-sim/blob/0e99ce3fc8f716ca51fe076e6f55f05a33af8702/docs/VTX_CONTINUITY.md#26-november-2026--phase-ii-integration-receipt) records 637 Python and 123 JavaScript checks, with desktop/operator acceptance open. The [standalone Godot prototype](https://github.com/SDarkVader/-vtx-flight-sim/blob/0e99ce3fc8f716ca51fe076e6f55f05a33af8702/native/README.md) and the [Windows installer that opens Edge](https://github.com/SDarkVader/-vtx-flight-sim/blob/0e99ce3fc8f716ca51fe076e6f55f05a33af8702/packaging/windows/README.md) are not the same client. |
 | **30 Nov onward · Harpie** | Harpie broadened the simulation beyond conventional vehicle cockpits, with separately versioned models, editable assets and isolated diagnostics. | The [Harpie manifest](https://github.com/SDarkVader/-vtx-flight-sim/blob/00ef9ac449d486d386418a24a4890864e7dd0d01/inputs/harpie_pinned_model.json) pins the model. It’s not a change to the default selector, a native integration or physical validation. |
+| **12 Dec · Native Meridian and East Ridge** | The [Windows checkpoint](https://github.com/SDarkVader/-vtx-flight-sim/commit/68bade2b29f0f1cc29cbb099c7109c2677bc85d3) includes updated streets, waterfront, alpine lighting and [27 freight loads](VADERLAND_CITY_AND_FREIGHT.md). | [Native captures](VADERLAND_MEDIA.md) cover daylight and dusk. North3, Gallery and Iris matched the earlier physics baseline over 52,400 offline replay steps. Live pickup and presentation timing still need verification. |
 
 ## How the full system works
 
@@ -31,8 +32,7 @@ VTX began with flying-car concept art that Steven Dark developed into a simulate
 
 ## Where to run it
 
-- **GitHub `main`:** the baseline launcher and docs. See the [README](../README.md) for local setup.
-- **[Browser cockpit](https://vtx-flight-sim.vercel.app/):** the production alias points to a [separate V33 production commit](https://github.com/SDarkVader/-vtx-flight-sim/commit/760698508c7f00865553ac4d81eb1da6900d39c5). A ready deployment doesn’t demonstrate a sustained live physics run.
-- **Native Windows, Harpie and audio:** use their own branch and evidence. A replay, mock exchange or successful browser launch doesn’t prove an installed native build.
+- [Native Windows on main](../native/README.md) includes Phantom, Argon, Harpie, Ricochet and the Meridian freight controls.
+- The [browser cockpit](https://vtx-flight-sim.vercel.app/) is deployed separately. See the [project README](../README.md) for local setup.
 
 [Archived 25 November log: detailed radio and sound development notes](https://github.com/SDarkVader/-vtx-flight-sim/blob/b6e08adb857526febd8306fe54939aa9719d8fd4/docs/VADERLAND_DEVELOPMENT_LOG.md)

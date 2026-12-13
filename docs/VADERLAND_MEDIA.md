@@ -1,5 +1,45 @@
 # Vaderland media
 
+[Windows cockpit](../native/README.md) · [Freight locations](VADERLAND_CITY_AND_FREIGHT.md) · [Project home](../README.md)
+
+## Meridian · December 2026
+
+![Meridian towers at dusk](media/meridian/skyline.jpg)
+
+| [▶ Daylight route · 25 seconds](media/meridian/day.mp4?raw=true) | [▶ Dusk route · 25 seconds](media/meridian/dusk.mp4?raw=true) |
+| --- | --- |
+| [![Daylight storefronts](media/meridian/boulevard-day.jpg)](media/meridian/day.mp4?raw=true) | [![Dusk storefronts](media/meridian/boulevard-dusk.jpg)](media/meridian/dusk.mp4?raw=true) |
+
+The films use one continuous camera route recorded in the native Windows renderer before the final freight finish and East Ridge update. Each repository preview is 1600 × 900, 625 frames at 25 fps. The films show the environment. Manual cargo pickup still needs a live cockpit test.
+
+The stills below and the cover come from the Windows source published in [68bade2](https://github.com/SDarkVader/-vtx-flight-sim/commit/68bade2b29f0f1cc29cbb099c7109c2677bc85d3). Godot 4.7.2 Forward+ rendered them on an RTX 4070 Ti SUPER using Vulkan, Ultra and DLAA, at 3840 × 2160 internally and on output. Upscaling and frame generation were off. The gallery uses 1920 × 1080 copies for page load speed.
+
+## Across the survey
+
+| Airport and tower | East Ridge lodge |
+| --- | --- |
+| ![Airfield, apron and control tower](media/meridian/airport.jpg) | ![East Ridge lodge with timber trusses and glazed bays](media/meridian/ridge.jpg) |
+| **The Iris** | **Meridian by day** |
+| ![The Iris mechanical entry](media/meridian/iris.jpg) | ![The city from above the avenue](media/meridian/highstreet.jpg) |
+| **Airport freight apron** | **Lantern Marina workboat pier** |
+| ![Cargo with pickup plates on the apron](media/meridian/approach.jpg) | ![Freight along the west side of the timber pier](media/meridian/workboat.jpg) |
+
+## F01 · Design study
+
+![The upper transfer level of F01](media/meridian/f01-deck.jpg)
+
+| From the cockpit | Through the lower road |
+| --- | --- |
+| ![Approach to the deck at dusk](media/meridian/f01-cockpit.jpg) | ![Lower passage with gantry beams and lane guides](media/meridian/f01-road.jpg) |
+
+The [editable depot study](../design/freight-transfer-r01/README.md) uses the same renderer in inspection mode. Go to the [airport apron](VADERLAND_CITY_AND_FREIGHT.md) to try the freight controls.
+
+---
+
+## Film archive · Vaderland 30–33
+
+These recordings and stills document the earlier worlds, vehicle tests and flight outcomes. The original files and replay notes are preserved here.
+
 ## Phantom A10-D · Manual flight
 
 [![Phantom A10-D flying towards the Meridian skyline in Vaderland 32](readme-images/vaderland/a10d-manual-flight-poster.jpg)](readme-images/vaderland/a10d-manual-flight-v32.mp4?raw=true)
@@ -20,7 +60,7 @@ The trailer follows Argons at the transport apron, Phantoms over Meridian, both 
 
 The scenes use rendered records of simulation runs. Some archive trajectories were placed into Vaderland for the edit. Camera angles, cuts and holds are editorial. Vehicle movement and outcomes come from the source runs.
 
-## Recent captures
+## Archived captures
 
 ![A Phantom A10-D descending above Meridian's lit skyline](readme-images/vaderland/meridian-v32.jpg)
 

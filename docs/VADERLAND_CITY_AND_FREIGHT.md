@@ -6,7 +6,7 @@ In the native Windows version of Vaderland, the Phantom can pick up six kinds of
 
 ![Meridian freight apron](media/meridian/approach.jpg)
 
-Both films follow the same continuous camera route in the Windows renderer at different times of day. They were captured at 3840 × 2160, then resized to 1600 × 900 for the repository. Each runs for 25 seconds. The videos show the environment before the close-range cargo finish was added. The stills below include the finished meshes. A manual pickup has yet to be tested in the live cockpit.
+Both films follow the same continuous camera route in the Windows renderer at different times of day. They were captured at 3840 × 2160, then resized to 1600 × 900 for the repository. Each runs for 25 seconds. The films predate the final freight and East Ridge finishes. The stills show the updated Windows build. [See the capture settings](VADERLAND_MEDIA.md). A manual pickup has yet to be tested in the live cockpit.
 
 ## Make a first pickup
 
@@ -61,7 +61,7 @@ The [offline freight tests](../tests/test_native_ovb_service.py) exercise plate 
 
 ## Meridian streets and the separate city kit
 
-![The existing avenue with the original approach kept open](media/meridian/highstreet.jpg)
+![Meridian seen from above the avenue](media/meridian/highstreet.jpg)
 
 The playable Meridian survey includes the existing streets, shopfronts, airport and waterfront. The [city kit](../assets/vaderland_city/) is a separate design study. Its seven modules are the Oculus tower, central spire, valley arch, two canyon towers, a skybridge and a causeway segment. The [assembled scene](../assets/vaderland_city/vaderland_city_slice.glb) uses eleven instances plus an avenue floor.
 
