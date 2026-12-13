@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "e8bdb74d1d0682fd61c426858d0840cdf0409d18f43104412dfb0cdf7a0c2325",
+  "integrated_runtime_sha256": "f30a885b5339c9dce6fbbc9829b802cf433705105b4d2adca97c129c55733f0b",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "e8bdb74d1d0682fd61c426858d0840cdf0409d18f43104412dfb0cdf7a0c2325",
+      "commit": "7af6f04073f4508b987f4038a254780d51c72678",
+      "superseded": "2026-12-13",
+      "reason": "Reproduce the reviewed tree-9 northing on Linux for the default Vaderland survey.",
+      "previous_model": "Keep the original R02 source identity for its checkpoints."
+    },
     {
       "sha256": "51bd55907ca122211938b5821f4c0db2ac3a14f818d05bc34b62e0908db2c13b",
       "commit": "4796f8d11cb2e74fded50eb4ae79a43b2be30870",
