@@ -38,13 +38,6 @@ class Vaderland(TestWorld):
         # for this survey is entirely inside the charted western sound.
         self.water = dict(x=-4900.,y=-5100.,half_x=10.,half_y=10.)
         self.obstacles = airport.obstacles
-        # NumPy's scalar sin differs across libm builds. Map only the known
-        # Linux rounding of this surveyed tree to its reviewed Windows value.
-        # All other coordinates still have to pass the exact world hashes.
-        if seed == 41031:
-            for obstacle in self.obstacles:
-                if obstacle["id"] == "tree-9" and obstacle["center"][1] == -123.37121412333633:
-                    obstacle["center"][1] = -123.37121412333636
         terrain, chart, trees = geography()
         self.obstacles.extend(deepcopy(trees))
         self.heights = terrain.copy()
