@@ -368,7 +368,7 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 	var use_courts: bool = world.get("displayed_world_sha256") in [
 		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 		"3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
-		"79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9"]
+		"99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"]
 	var steps := _terrain_steps(world.get("runway", {}), cutout, use_courts)
 	steps.append_array([
 		_build_cathedral_speedway.bind(speedway),
@@ -1668,6 +1668,9 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var pier_finishes := Triangles.new()
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
+		if obstacle.get("role") == "station":
+			stats["structure_count"] += 1
+			continue
 		if _speedway != null and _speedway.owns_obstacle(str(obstacle.get("id", ""))):
 			stats["structure_count"] += 1
 			continue

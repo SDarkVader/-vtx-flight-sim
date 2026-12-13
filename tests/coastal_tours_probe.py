@@ -57,11 +57,15 @@ def run_tour(family, world, seconds, site="cirque"):
             assert location[1] > 400
             if tick >= 25:
                 assert current["harpie"]["release"] and not current["harpie"]["contact"]["terrain_contact"]
+        if family == "harpie" and tick % 50 == 0:
+            print(site, tick / 5, location[2], current["observation"]["gnss_velocity_mps"][2],
+                  current["observation"].get("fuel_kg"), current["tour_controls"]["throttle"], flush=True)
         current.pop("boat_model", None)
         json.dumps(current, allow_nan=False)
     if family == "harpie":
         assert moved > (seconds-10)*40
-        assert abs(current["observation"]["gnss_velocity_mps"][2]) < 2.
+        assert abs(current["observation"]["gnss_velocity_mps"][2]) < 2., (
+            site, seconds, current["observation"]["gnss_velocity_mps"], current["harpie"]["propulsion"])
         assert not current["harpie"]["launch_assist"]
     elif seconds >= 264:
         assert gates[:12] == list(range(10)) + [0, 1] and moved > 1000
@@ -120,13 +124,40 @@ async def mission(world, root):
     rid = state["run_id"]
     assert state["authority"] == "manual" and state["harpie"]["launch_assist"]
     session = native.harpie_session
+    # Record the real three-pose transition. A heartbeat must never count
+    # as a pilot override. Keep commanded and physical angles separate.
+    samples = []
+    previous = h.POSTURE_LIBRARY_RAD["standing"]
     for sequence in range(960):
+        if sequence < 500 and sequence % 2 == 0:
+            samples.append(dict(session.view(), vehicle_family="harpie"))
         if sequence % 5 == 0:
             await routes["command"](module.Controls(run_id=rid, sequence=sequence, authority_revision=0))
         session.advance_wall(.02)
+        assert session.active, session.outcome
+        target = session.launch.last.posture_rad
+        assert max(abs(previous[k] - target[k]) for k in target) <= h.POSTURE_RATE_RAD_S * .02 + 1e-8
+        previous = target
         if not session.assist:
             break
     assert session.active and not session.assist
+    release_s = session.launch.release["t_s"]
+    assert len(samples) == 250
+    for posture, at_s in (("standing", 0.), ("swan_dive", release_s + 2.),
+                          ("horizontal_prone", release_s + 7.)):
+        frame = min(samples, key=lambda v: abs(v["rendering_truth"]["t_s"] - at_s))
+        actual = frame["rendering_truth"]["joint_rad"]
+        assert frame["harpie"]["controls"]["posture"] == posture
+        assert len(actual) == 19 and all(map(math.isfinite, actual.values()))
+        print("MEASURED", posture, round(frame["rendering_truth"]["t_s"], 4),
+              {k: round(math.degrees(v), 3) for k, v in actual.items()}, flush=True)
+        if posture != "standing":
+            for side in ("l", "r"):
+                assert math.degrees(actual["knee_pitch_" + side]) > 5.
+                assert math.degrees(actual["ankle_pitch_" + side]) > 14.
+                assert math.degrees(actual["elbow_flex_" + side]) < -10.
+            assert math.degrees(actual["neck_pitch"]) > 10.
+    (root / "harpie_assisted.json").write_text(json.dumps(samples, allow_nan=False), encoding="utf-8")
     held = session.controls.model_dump()
     switched = await routes["pause"](module.Pause(run_id=rid, paused=True, authority="colin", authority_revision=0))
     assert switched["authority_revision"] == 1 and switched["paused"]

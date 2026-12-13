@@ -11,7 +11,7 @@ const PLAY := "vaderland-33-playgrounds"
 const LOOP := "vaderland-33-loop-approaches"
 const GRADE := "vaderland-33-meridian"
 const PINS := {
-	GRADE: "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9",
+	GRADE: "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491",
 	PLAY: "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	LOOP: "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 }

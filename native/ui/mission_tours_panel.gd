@@ -2,6 +2,8 @@ extends VBoxContainer
 ## One request per click. Only the confirmed session determines who's aboard.
 
 signal requested(family: String, mode: String)
+signal cancel_preparation
+var cancel := Button.new()
 
 const Style = preload("res://ui/road_instrument_style.gd")
 const VEHICLES := {
@@ -52,6 +54,11 @@ func _init() -> void:
 	_notice.add_theme_font_size_override("font_size", 11)
 	_notice.add_theme_color_override("font_color", Style.MUTED)
 	add_child(_notice)
+	cancel.text = "Cancel tour loading"
+	cancel.focus_mode = Control.FOCUS_NONE
+	cancel.hide()
+	cancel.pressed.connect(func() -> void: cancel_preparation.emit())
+	add_child(cancel)
 	present({}, "", "", false)
 
 
@@ -81,12 +88,20 @@ func _button(row: HBoxContainer, family: String, mode: String, caption: String, 
 	return button
 
 
+func select_vehicle(family: String) -> void:
+	visible = family == "all" or _rows.has(family)
+	for key: String in _rows:
+		_rows[key].label.get_parent().visible = family == "all" or key == family
+
+
 func present(views: Dictionary, active_family: String, mode: String, can_join: bool,
 		can_leave: bool = true, reason: String = "") -> void:
 	var aboard := not active_family.is_empty()
-	var heading := "Missions"
+	var heading := "Live tour"
 	if aboard:
 		heading = "Missions · In control" if mode == "control" else "Missions · Passenger"
+	if mode == "control" and views.get(active_family, {}).get("awaiting_input", false):
+		heading = "Guided until first input"
 	_heading.text = heading
 	for family: String in _rows:
 		var row: Dictionary = _rows[family]
@@ -98,10 +113,10 @@ func present(views: Dictionary, active_family: String, mode: String, can_join: b
 		row.ride.visible = not selected
 		row.control.visible = not selected or takeover
 		row.leave.visible = selected
-		row.ride.disabled = aboard or not ready or not view.get("can_ride", true)
-		row.control.disabled = (aboard and not takeover) or not ready or not view.get("can_control", true)
+		row.ride.disabled = aboard or not can_join or (view is Dictionary and not view.get("can_ride", true))
+		row.control.disabled = (aboard and not takeover) or not can_join or (takeover and not ready) or (view is Dictionary and not view.get("can_control", true))
 		row.leave.disabled = not selected or not can_leave
-		var color := Style.SELECTED if selected else (Style.INK if ready and not aboard else Style.MUTED)
+		var color := Style.SELECTED if selected else (Style.INK if can_join and not aboard else Style.MUTED)
 		if row.label.get_theme_color("font_color") != color:
 			row.label.add_theme_color_override("font_color", color)
 	_notice.text = reason

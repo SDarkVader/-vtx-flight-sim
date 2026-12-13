@@ -131,7 +131,7 @@ func _attach_c06(observed: Dictionary) -> bool:
 	return true
 
 
-func read_model(folder: String, formed: bool) -> bool:
+func read_model(folder: String, formed: bool, study_load := true) -> bool:
 	var items = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("surfaces.json")))
 	var data := FileAccess.open(folder.path_join("surfaces.bin"),FileAccess.READ)
 	if not data or not items is Array or items.is_empty() or data.get_length() > 128*1024*1024:
@@ -174,7 +174,7 @@ func read_model(folder: String, formed: bool) -> bool:
 		add_child(part_view)
 	if data.get_length() != data.get_position():
 		return false
-	if not cargo_bounds.is_empty() and not _attach_c06(cargo_bounds):
+	if study_load and not cargo_bounds.is_empty() and not _attach_c06(cargo_bounds):
 		return false
 	_work_lights()
 	return true

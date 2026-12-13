@@ -35,6 +35,8 @@ static func build(parent: Node3D, world: Dictionary, terrain_height: Callable) -
 	root.name = "OVBDispatch"
 	var platforms := {}
 	for obstacle: Dictionary in world.get("obstacles", []):
+		if obstacle.id in ["outer-west-apron", "outer-east-apron", "f01-nose"]:
+			platforms[obstacle.id] = obstacle
 		if obstacle.get("kind") != "box":
 			continue
 		if obstacle.get("role") == "dock" or (obstacle.get("landable", false) and obstacle.id in ["freight", "dispatch"]):
@@ -151,6 +153,10 @@ static func _supported(site: Dictionary, bounds: Dictionary, height: Callable,
 				if absf(q.x-c[0]) > h[0] or absf(q.y-c[1]) > h[1]:
 					return false
 				z = c[2] + h[2]
+				if platforms[site.support].kind == "mesh":
+					for plane in platforms[site.support].planes:
+						if plane[0]*(q.x-c[0])+plane[1]*(q.y-c[1])+plane[2]*h[2]+plane[3] > .001:
+							return false
 		if not is_finite(z) or absf(z-p[2]) > .001:
 			return false
 	return true

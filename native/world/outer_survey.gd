@@ -1,7 +1,6 @@
 extends RefCounted
-## Opt-in preflight survey only. The R0.2 fortress and its 120 x 100 m apron
-## exceed R01's fort allocation. Show only the complete, unscaled assembly at
-## each site centre. There are no extra pads, physics bodies or world edits.
+## Persistent full-scale OVB placements. Meridian R02 provides the fixed-pose
+## contacts and matching foundations in the authoritative ENU world.
 
 const Catalogue = preload("res://world/ovb_catalogue.gd")
 # Godot coordinates are east, up, south. Y here is the surveyed terrain high.
@@ -13,7 +12,7 @@ const SITES := {
 
 static func supported(world_hash: String) -> bool:
 	return world_hash in [
-		"79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9",
+		"99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491",
 		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	]
 
@@ -35,7 +34,7 @@ static func preview(world: Node3D, side: String) -> Dictionary:
 		return {}
 	var bounds := slab.transform * slab.get_aabb()
 	var root := Node3D.new()
-	root.name = "Outer survey preview"
+	root.name = "Outer_" + side
 	var result := {"root": root}
 	var site: Vector3 = SITES[side]
 	var ground := _terrain_span(world, site)

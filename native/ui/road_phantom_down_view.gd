@@ -46,7 +46,9 @@ func _ready() -> void:
 	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	_viewport.name = "BellyViewport"
-	_viewport.size = PANEL_SIZE
+	_viewport.size = PANEL_SIZE * 3
+	_picture.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	_viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
 	_viewport.disable_3d = true
 	_viewport.gui_disable_input = true
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -117,7 +119,7 @@ func _aim_camera(body_pose: Transform3D) -> bool:
 		_nose = nose.normalized()
 	var origin := body_pose * BELLY_LENS
 	_camera.global_position = origin
-	_camera.look_at(origin + Vector3.DOWN, _nose)
+	_camera.global_basis = Basis.looking_at(Vector3.DOWN, _nose)
 	return true
 
 

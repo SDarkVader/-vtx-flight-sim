@@ -66,7 +66,7 @@ class Playback extends "res://runtime/bridge.gd":
 	func has_fresh_snapshot() -> bool:
 		return true
 
-const GRADED := "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9"
+const GRADED := "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
 const ORIGINAL_Z := {"CityWide": 23.70, "CityNight": 23.70, "LeftLane": 24.45, "Junction": 24.65}
 var _directory: String
 var _receipt: FileAccess
@@ -804,6 +804,10 @@ func _freight_pass() -> bool:
 	var original_camera := camera.global_transform
 	var original_clip := camera.near
 	var original_state := world.get_lighting_state()
+	# The comparison meshes temporarily own the same 72 terrain triangles.
+	if is_instance_valid(_freight):
+		_freight.restore()
+		_freight.hide()
 	var revision := OS.get_environment("VTX_R01_REVISION")
 	if "meter" in OS.get_environment("VTX_AUDIT_PASSES").split(","):
 		_meter = SceneMeter.new()
@@ -916,6 +920,10 @@ func _freight_pass() -> bool:
 	camera.near = original_clip
 	camera.fov = original_lens
 	world.set_lighting_mode(&"day")
+	if is_instance_valid(_freight):
+		if not _freight.seat(world._terrain):
+			return false
+		_freight.show()
 	return revision in ["","prior","formed"]
 
 
@@ -1325,10 +1333,10 @@ func _run_route() -> void:
 					get_tree().quit(8)
 					return
 				_district_views.item_selected.emit(index)
-				if not is_instance_valid(_survey_preview) or camera_mode != FREE_CAMERA:
+				if not _bases.has(side) or camera_mode != FREE_CAMERA:
 					get_tree().quit(8)
 					return
-				var centre: Vector3 = _survey_preview.get_child(0).position
+				var centre: Vector3 = _bases[side]
 				for i in 28:
 					await RenderingServer.frame_post_draw
 				_surface.get_texture().get_image().save_png(_directory.path_join(side + "_mission.png"))
@@ -1345,7 +1353,7 @@ func _run_route() -> void:
 			set_camera_mode(previous_mode)
 			latest = original
 			update_road_hud()
-			if is_instance_valid(_survey_preview) or world.has_node("Outer survey preview"):
+			if not world.has_node("Outer_west") or not world.has_node("Outer_east"):
 				get_tree().quit(8)
 				return
 		elif pass_name in ["harpie", "harpie_motion"]:

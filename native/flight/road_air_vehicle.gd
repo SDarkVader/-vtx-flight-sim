@@ -37,6 +37,7 @@ var _exhaust: Array[HarpieExhaust] = []
 var _motion := PackedFloat32Array()
 var _eye: Node3D
 var _seat_meshes: Array[MeshInstance3D] = []
+var _housing_finish: Dictionary = {}
 var _housings: Array[MeshInstance3D] = []
 var _cutaway_materials: Dictionary = {}
 var _cutaway_shader: Shader
@@ -92,6 +93,85 @@ func _setup_asset(vehicle_family: String, asset_root: String, filename: String, 
 	return articulation_ready
 
 
+# Render-only counterpart of public/vtx-env/aircraft-look.js. The connected
+# export keeps the duct vertices in CAD space and the bands in local XY.
+func _argon_finish() -> Dictionary:
+	var shell := ShaderMaterial.new()
+	shell.shader = Shader.new()
+	shell.shader.code = """
+shader_type spatial;
+uniform vec3 center;
+varying float outer;
+void vertex() {
+	outer = smoothstep(-0.06, 0.14, dot(NORMAL.xy, VERTEX.xy - center.xy));
+}
+void fragment() {
+	ALBEDO = mix(vec3(0.0037,0.0052,0.0065), vec3(0.871,0.905,0.922), outer);
+	METALLIC = 0.08;
+	ROUGHNESS = 0.22;
+	CLEARCOAT = outer;
+	CLEARCOAT_ROUGHNESS = 0.04;
+}
+"""
+	var taxi := ShaderMaterial.new()
+	taxi.shader = Shader.new()
+	taxi.shader.code = """
+shader_type spatial;
+varying vec3 local;
+void vertex() { local = VERTEX; }
+void fragment() {
+	// Two rows of 128 checks around the torus, filtered at distance.
+	float phase = atan(local.y, local.x) * 64.0;
+	float width = length(fwidth(local.xy)) * 53.3;
+	float row = smoothstep(-0.002,0.002,local.z);
+	float ink = smoothstep(-max(width,0.03),max(width,0.03),sin(phase));
+	float yellow = mix(mix(ink,1.0-ink,row),0.5,smoothstep(1.0,3.14,width));
+	ALBEDO = mix(vec3(0.005,0.006,0.007),vec3(0.913,0.479,0.0),yellow);
+	ROUGHNESS = 0.5;
+	METALLIC = 0.1;
+}
+"""
+	var rim := StandardMaterial3D.new()
+	rim.albedo_color = Color("#f0f4f6")
+	rim.emission_enabled = true
+	rim.emission = Color("#d8f7ff")
+	rim.emission_energy_multiplier = 2.1
+	var blade := StandardMaterial3D.new()
+	blade.albedo_color = Color("#202428")
+	blade.metallic = 0.55
+	blade.roughness = 0.32
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color("#16324db0")
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.06
+	glass.clearcoat_enabled = true
+	var shoe := StandardMaterial3D.new()
+	shoe.albedo_color = Color("#163047")
+	shoe.emission_enabled = true
+	shoe.emission = Color("#238196")
+	return {"shell": shell, "taxi": taxi, "rim": rim, "blade": blade, "glass": glass, "shoe": shoe}
+
+
+func _dress_duct(part: MeshInstance3D, label: String, finish: Dictionary) -> void:
+	if label.contains("open annular duct"):
+		var shell: ShaderMaterial = finish.shell.duplicate()
+		shell.set_shader_parameter("center", part.get_aabb().get_center())
+		part.material_override = shell
+	elif label.begins_with("Phase2 Duct Livery Band"):
+		part.position.z -= 0.335
+		part.material_override = finish.taxi
+	elif label.begins_with("Phase2 Duct Lip Glow"):
+		part.position = Vector3(0, 0, 0.495)
+		part.material_override = finish.rim
+		var lower := MeshInstance3D.new()
+		lower.name = "LowerLip"
+		lower.mesh = part.mesh
+		lower.material_override = finish.rim
+		lower.position.z = 0.115
+		part.get_parent().add_child(lower)
+		_housings.append(lower)
+
+
 func _bind_r6(recorded: bool) -> bool:
 	# The 20 CAD body frames are siblings. Positions from the solver are absolute ENU.
 	for child in _model.get_children():
@@ -99,6 +179,7 @@ func _bind_r6(recorded: bool) -> bool:
 			_bodies[str(child.name)] = child
 	if _bodies.size() != R6_BODIES.size():
 		return false
+	var finish := {} if recorded else _argon_finish()
 	for node: Node in _model.find_children("*", "Node3D", true, false):
 		var extras: Dictionary = node.get_meta("extras", {})
 		var key := str(node.name)
@@ -110,6 +191,14 @@ func _bind_r6(recorded: bool) -> bool:
 		if not node is MeshInstance3D:
 			continue
 		var body := str(extras.get("physical_body", ""))
+		if not recorded:
+			var source: Material = node.mesh.surface_get_material(0)
+			if extras.has("pitch_axis"):
+				node.material_override = finish.blade
+			elif source and source.resource_name == "Laminated glazing nominal":
+				node.material_override = finish.glass
+			elif source and source.resource_name.ends_with("landing ground shoe pad"):
+				node.material_override = finish.shoe
 		if extras.has("pitch_axis"):
 			var axis := _vector3(extras.pitch_axis).normalized()
 			if not axis.is_finite() or axis.is_zero_approx() or body not in ["rotor1", "rotor2", "rotor3", "rotor4"]:
@@ -126,13 +215,15 @@ func _bind_r6(recorded: bool) -> bool:
 		var part_name := key.replace("_", " ")
 		if body.begins_with("nacelle") or part_name.contains("open annular duct") or part_name.contains("nacelle inlet lip") or part_name.contains("pitch actuator ring") or part_name.begins_with("Phase2 Duct Livery Band") or part_name.begins_with("Phase2 Duct Lip Glow"):
 			_housings.append(node)
+			if not recorded:
+				_dress_duct(node, part_name, finish)
 	return _shafts.size() == (0 if recorded else 4) and _blades.size() == 16
 
 
 func _blade_exposure(node: MeshInstance3D) -> MultiMeshInstance3D:
 	# At 1200 RPM four blades cross each azimuth 80 times a second. Sample
 	# the actual blade mesh through a short exposure to suppress strobing.
-	var original := node.mesh.surface_get_material(0) as BaseMaterial3D
+	var original := node.get_active_material(0) as BaseMaterial3D
 	if original == null:
 		return null
 	var material := original.duplicate() as BaseMaterial3D
@@ -396,7 +487,7 @@ func aim_cockpit(camera: Camera3D, yaw: float, pitch: float) -> bool:
 		camera.global_position = cabin * Vector3(-0.30, 0.02, 0.25)
 		direction = cabin.basis * Vector3(sin(yaw) * cos(pitch), -cos(yaw) * cos(pitch), sin(pitch))
 		up = cabin.basis.z
-	camera.look_at(camera.global_position + direction, up)
+	camera.global_basis = Basis.looking_at(direction, up)
 	return true
 
 
@@ -414,6 +505,11 @@ func set_cockpit_cutaway(enabled: bool) -> void:
 	for mesh in _seat_meshes:
 		mesh.visible = not enabled
 	for housing in _housings:
+		if enabled and housing.material_override:
+			_housing_finish[housing] = housing.material_override
+			housing.material_override = null
+		elif not enabled and _housing_finish.has(housing):
+			housing.material_override = _housing_finish[housing]
 		for index in housing.mesh.get_surface_count():
 			var replacement: Material = null
 			if enabled:

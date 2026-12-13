@@ -2,9 +2,17 @@
 
 [![Meridian at dusk, looking down the avenue towards the towers and the mountain pass](docs/media/meridian/skyline.jpg)](docs/VADERLAND_MEDIA.md)
 
-**Native Windows · 12 December 2026** &nbsp; / &nbsp; [Build the cockpit](native/README.md) · [Explore Vaderland](docs/VADERLAND_MEDIA.md) · [Find all 27 loads](docs/VADERLAND_CITY_AND_FREIGHT.md)
+**Native Windows · Meridian R02 · 13 December 2026** &nbsp; / &nbsp; [Build the cockpit](native/README.md) · [Explore Vaderland](docs/VADERLAND_MEDIA.md) · [Find all 45 loads](docs/VADERLAND_CITY_AND_FREIGHT.md)
 
 Take the Phantom A10-D off the runway, follow the avenue through Meridian and pick out a rooftop from the cockpit. For a different view of the same mountains, take the Ricochet out of Lantern Marina. The Argon R6 and Harpie are also in the Windows build.
+
+## Start in Meridian
+
+Choose **Mission → Vehicle → Start location → Go**. The Argon R6 starts at **Airport · West bay W1** and keeps its departure separate from the Phantom. To explore before launching, open **Mission → Choose a viewpoint** and select F01, Outer West or Outer East.
+
+| F01 freight deck | Argon R6 at W1 |
+| --- | --- |
+| ![F01 in the Meridian R02 world](docs/media/meridian/r02-f01.png) | ![Argon R6 parked on the airport west stand](docs/media/meridian/r02-argon.png) |
 
 ## Through Meridian
 
@@ -24,17 +32,17 @@ Both films follow the same route in the native renderer. Watch the shop windows,
 
 [![The six loads, including the offset step, pump, beam and bulk crate, arranged for inspection](docs/media/meridian/freight-deck.jpg)](docs/VADERLAND_CITY_AND_FREIGHT.md)
 
-The freight apron, Raymond ATC, Lantern Quarry control and Lantern Marina pier each have a complete set of six loads. Three more sit on the airport service apron and two roofs. Each design has its own mass, pickup plate and breakable joints.
+The freight apron, Raymond ATC, Lantern Quarry control and Lantern Marina pier each have a complete set of six loads. F01, Outer West and Outer East each add another six. Three individual loads sit on the airport service apron and two roofs. Each design has its own mass, pickup plate and breakable joints.
 
 **First pickup** · Fly the Phantom manually to **E −100, N 82** and hover about **4 m** above the long beam. Press **V** when **Lift** appears, then **V** again to release. The [freight guide](docs/VADERLAND_CITY_AND_FREIGHT.md) covers alignment, precise locations, offline tests and the current limits of the load model.
 
-## F01 · Hillside depot study
+## F01 · Hillside freight depot
 
 | Transfer deck by day | Pilot’s approach at dusk |
 | --- | --- |
 | ![Cantilevered freight deck and gantry set into the hillside](docs/media/meridian/f01-deck.jpg) | ![Phantom cockpit aligned with the illuminated transfer deck](docs/media/meridian/f01-cockpit.jpg) |
 
-The [F01 design study](design/freight-transfer-r01/README.md) puts the crane above the transfer deck and the truck route underneath it. These are inspection views. The playable pickup apron is at the airport.
+The [F01 design study](design/freight-transfer-r01/README.md) puts the crane above the transfer deck and the truck route underneath it. These two inspection views show the original design. In R02, fly to **E −3340, N 5760** for the installed depot. The Phantom can lift freight from its deck. The crane remains static.
 
 ## Run VTX locally
 

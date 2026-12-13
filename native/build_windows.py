@@ -112,6 +112,7 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
                    "r6_placement", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "mission_tours", "air_tours", "coastal_tours"):
         shutil.copy2(native_source / "runtime" / (module + ".py"), game / (module + ".py"))
     shutil.copy2(native_source / "runtime" / "scenarios.json", game / "scenarios.json")
+    shutil.copy2(native_source / "runtime" / "station_contacts.json", game / "station_contacts.json")
     shutil.copy2(native_source / "runtime" / "ovb_sites.json", game / "ovb_sites.json")
     shutil.copy2(native_source / "runtime" / "cirque_session.py", game / "cirque_session.py")
     if source_hash(game / "src" / "vtx") != runtime_sha256:

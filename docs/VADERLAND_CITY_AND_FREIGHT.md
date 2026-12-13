@@ -11,7 +11,7 @@ Both films follow the same continuous camera route in the Windows renderer at di
 ## Make a first pickup
 
 1. Open **VTX Native Flight.exe** from a build with Meridian freight, or use **Run VTX Meridian.cmd**. Check that the scenario is **VTX Meridian · continuous avenue**.
-2. In **Mission**, choose **Phantom A10-D** under **Vehicle** and **Manual operator** under **Pilot**. Select **Start flight**. Use your own flight for this exercise. Guided tours, replay and AI control leave the sling unavailable.
+2. In **Mission**, choose **Phantom A10-D** under **Vehicle** and **Manual operator** under **Pilot**. Choose a start location and press **Go**. Use your own flight for this exercise. Guided tours, replay and AI control leave the sling unavailable.
 3. Fly to **E −100, N 82**. The long beam there is C04. Use **Down view** to see beneath the aircraft. As you get close, the alignment display gives the load code and the direction and distance to its pickup plate. For example, **E 0.6** means the plate is 0.6 m east of you.
 4. Hover about **4 m above the plate**. The pilot display offers **V Lift** when the horizontal error is at most **1.35 m**, the plate is **1.6–8 m below the aircraft** and total speed is **3 m/s or less**. The vertical cue measures distance to the plate, so it can differ from radar height.
 5. Tap **V** once and hold position as the sling takes up. Wait for **Sling attached** before moving off. Keep changes of direction gentle. Lower the load over a clear surface and tap **V** again to release. Wait for the load to settle before the next pickup.
@@ -24,6 +24,9 @@ Coordinates are in metres, with east and north measured from the map origin. The
 
 | Site | Loads | Example or single load | East | North | Surface elevation |
 | --- | --- | --- | ---: | ---: | ---: |
+| F01 freight deck | C01–C06 | C01 | −3327.21 | 5751.73 | 232.215 |
+| Outer West apron | C01–C06 | C01 | −6726 | −1497 | 110.1 |
+| Outer East apron | C01–C06 | C01 | 4574 | −2977 | 118.6 |
 | Freight apron | C01–C06 | C04 | −100 | 82 | 0.021 |
 | Raymond ATC, south side | C01–C06 | C01 | 116 | −250 | 0 |
 | Lantern Quarry control, north side | C01–C06 | C02 | 4162 | −3878.5 | 137.1 |
@@ -43,7 +46,7 @@ The pier loads run along the west side of the timber deck, leaving the east side
 | C05 | Offset step | 100 kg | 5 |
 | C06 | Bulk crate | 200 kg | 5 |
 
-C05’s plate sits **21 cm off centre**. Follow the indicator even when the load looks centred in the camera. The [placement manifest](../native/runtime/ovb_sites.json) gives all 27 origins and headings. Each placed copy has its own ID. The [asset catalogue](../assets/vtx_ovb/manifest.json) keeps the original model files and identifies their matching MuJoCo data.
+C05’s plate sits **21 cm off centre**. Follow the indicator even when the load looks centred in the camera. The [placement manifest](../native/runtime/ovb_sites.json) gives all 45 origins and headings. Each placed copy has its own ID. The [asset catalogue](../assets/vtx_ovb/manifest.json) keeps the original model files and identifies their matching MuJoCo data.
 
 ![C01 through C06 shown together in the F01 inspection view](media/meridian/freight-deck.jpg)
 
@@ -67,6 +70,6 @@ The playable Meridian survey includes the existing streets, shopfronts, airport 
 
 The [kit manifest](../assets/vaderland_city/vaderland_city_manifest.json) records local transforms and the [MuJoCo scene](../assets/vaderland_city/vaderland_city_mujoco.xml) contains 87 collision boxes across those instances. The kit has no placement on player routes. Its openings and pads carry no flight or landing clearance in Meridian.
 
-The [F01 freight structure](../design/freight-transfer-r01/README.md) also has a separate offline review. The playable freight apron in the table is at the airport.
+The [F01 freight structure](../design/freight-transfer-r01/README.md) also has a separate offline review. The airport and F01 are separate playable pickup sites. The [station tests](../tests/test_meridian_stations.py) cover the static contact shapes and load supports. The gantry and bases remain fixed while cargo can move and break.
 
 [Back to Vaderland](../README.md)

@@ -24,6 +24,16 @@ The stills below and the cover come from the Windows source published in [68bade
 | **Airport freight apron** | **Lantern Marina workboat pier** |
 | ![Cargo with pickup plates on the apron](media/meridian/approach.jpg) | ![Freight along the west side of the timber pier](media/meridian/workboat.jpg) |
 
+## Meridian R02 · Windows captures
+
+Open **Mission → Choose a viewpoint** to visit the three stations before departure. These 3840 × 2160 captures come from isolated native test sessions. The two films above predate R02.
+
+| [Outer West](media/meridian/r02-west.png) | [Outer East](media/meridian/r02-east.png) |
+| --- | --- |
+| ![Outer West apron](media/meridian/r02-west.png) | ![Outer East apron](media/meridian/r02-east.png) |
+
+![The installed freight depot](media/meridian/r02-f01.png)
+
 ## F01 · Design study
 
 ![The upper transfer level of F01](media/meridian/f01-deck.jpg)

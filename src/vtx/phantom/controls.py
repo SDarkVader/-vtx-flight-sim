@@ -171,6 +171,13 @@ class FlightControl:
         q0, q1 = self.P['fbw_transition.q_ramp_pa']
         return float(np.clip((sensed.get('qdyn', 0.0) - q0) / (q1 - q0), 0.0, 1.0))
 
+    def forward_braking_weight(self, sensed):
+        """Fade the nose-up braking demand before crossing into reverse."""
+        forward = max(0.0, sensed['u_ground'])
+        q_forward = 0.5 * self.P['atmosphere.density_kg_m3'] * forward ** 2
+        low, high = self.P['fbw_transition.q_ramp_pa']
+        return min(self.transition_weight(sensed), max(0.0, (q_forward - low) / (high - low)))
+
     def update_lift_estimate(self, sensed, mass_kg, g):
         """Vertical force carried by everything except the lift fans (wing, hull, canards, boosters):
         m (a_z + g) - fan vertical thrust, from the vertical-speed sensor (differentiated) and fan rpm / pod angle.
@@ -242,12 +249,20 @@ class FlightControl:
                 r_c += w_tr * P['atmosphere.gravity_m_s2'] * math.sin(sensed['roll']) * math.cos(sensed['pitch_up']) / v_air
             if self.airbrake_engaged() and sensed.get('airborne', False):
                 # braking attitude with the stick centred, fading to level hover trim as the wing unloads
-                th_c += w_tr * math.radians(P['fbw_transition.braking_pitch_deg']) + self.ecu_pitch_offset
+                # Vertical and lateral airflow can keep dynamic pressure high
+                # after the vehicle has stopped moving forward.
+                braking = self.forward_braking_weight(sensed)
+                th_c += braking * (math.radians(P['fbw_transition.braking_pitch_deg']) + self.ecu_pitch_offset)
                 # hover drift damping (translational-rate damping, engaged air-brake only): centred stick = zero ground
                 # velocity; tilt opposite the heading-frame ground velocity, faded in as the wing-borne regime ends
-                k = 1.0 - w_tr; kv = P['fbw_transition.hover_drift_gain_rad_per_m_s']; lim_v = math.radians(P['fbw_transition.hover_drift_tilt_max_deg'])
-                th_c += k * float(np.clip(kv * sensed.get('u_ground', 0.0), -lim_v, lim_v))
-                phi_c += k * float(np.clip(kv * sensed.get('v_ground_left', 0.0), -lim_v, lim_v))
+                k = 1.0 - braking; kv = P['fbw_transition.hover_drift_gain_rad_per_m_s']; lim_v = math.radians(P['fbw_transition.hover_drift_tilt_max_deg'])
+                # Anticipate arrest while the fuselage still carries nose-up pitch.
+                # Use measured ground speed, pitch and pitch rate, with bounded trim.
+                speed = sensed['u_ground']
+                lead = sensed['pitch_up'] + 0.3 * sensed['q_up']
+                correction = kv * (speed if speed < 0.0 else 0.5 * speed) - max(0.0, lead) * 1.7
+                th_c += k * float(np.clip(correction, -3 * lim_v, lim_v))
+                phi_c += (1.0 - w_tr) * float(np.clip(kv * sensed.get('v_ground_left', 0.0), -lim_v, lim_v))
             ka_ = list(ka); kd_ = list(kd)
             if s_wb > 0:   # wing-borne law (control_effectors overlay): gains scheduled on dynamic pressure
                 W = P['fbw_wingborne.attitude_gain']; Wd = P['fbw_wingborne.rate_gain_s']
@@ -332,7 +347,7 @@ class FlightControl:
             # both ailerons trailing edge up (spoilerons: dump wing lift onto the fans, whose ram drag brakes the
             # aircraft), roll differential kept on top; DRS stabilator trailing edge up as a drag brake (its
             # nose-up moment is held by the canard / fan pitch loop).
-            brake_w = self.transition_weight(sensed)
+            brake_w = self.forward_braking_weight(sensed)
             sp = brake_w * P['fbw_transition.spoileron_deg']
             ail = [ail[0] - sp, ail[1] - sp]
             # attitude priority: the stabilator airbrake retracts (filtered) while nose-down pitch demand is large

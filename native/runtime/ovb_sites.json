@@ -1,6 +1,6 @@
 {
   "world_id": "vaderland-33-meridian",
-  "world_sha256": "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9",
+  "world_sha256": "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491",
   "sites": [
     {"id": "atc-C01", "code": "C01", "site": "Raymond ATC south", "support": "terrain", "enu_m": [116, -250, 0], "yaw_rad": 0},
     {"id": "atc-C02", "code": "C02", "site": "Raymond ATC south", "support": "terrain", "enu_m": [120.4, -249.75, 0], "yaw_rad": 0.21},
@@ -28,6 +28,24 @@
     {"id": "freight-C06", "code": "C06", "site": "Freight apron", "support": "hardstanding", "enu_m": [-113.84, 77.2, 0.021], "yaw_rad": 0.025},
     {"id": "tower-C03", "code": "C03", "site": "Tower apron", "support": "hardstanding", "enu_m": [109, 82, 0.021], "yaw_rad": 0},
     {"id": "roof-C05", "code": "C05", "site": "Freight roof", "support": "freight", "enu_m": [-99, 100, 8], "yaw_rad": 0},
-    {"id": "roof-C06", "code": "C06", "site": "Dispatch roof", "support": "dispatch", "enu_m": [38, 101, 24], "yaw_rad": 0}
+    {"id": "roof-C06", "code": "C06", "site": "Dispatch roof", "support": "dispatch", "enu_m": [38, 101, 24], "yaw_rad": 0},
+    {"id": "f01-C01", "code": "C01", "site": "F01 freight deck", "support": "f01-nose", "enu_m": [-3327.2115003, 5751.7262901, 232.214691], "yaw_rad": 1.40144952123068},
+    {"id": "f01-C02", "code": "C02", "site": "F01 freight deck", "support": "f01-nose", "enu_m": [-3332.1399756, 5752.5689828, 232.214691], "yaw_rad": 1.40144952123068},
+    {"id": "f01-C03", "code": "C03", "site": "F01 freight deck", "support": "f01-nose", "enu_m": [-3325.1890379, 5763.5546309, 232.214691], "yaw_rad": 1.40144952123068},
+    {"id": "f01-C04", "code": "C04", "site": "F01 freight deck", "support": "f01-nose", "enu_m": [-3330.1175132, 5764.3973236, 232.214691], "yaw_rad": 1.40144952123068},
+    {"id": "f01-C05", "code": "C05", "site": "F01 freight deck", "support": "f01-nose", "enu_m": [-3323.2431839, 5757.1348449, 232.214691], "yaw_rad": 1.40144952123068},
+    {"id": "f01-C06", "code": "C06", "site": "F01 freight deck", "support": "f01-nose", "enu_m": [-3328.1716592, 5757.9775376, 232.214691], "yaw_rad": 1.40144952123068},
+    {"id": "west-C01", "code": "C01", "site": "Outer west apron", "support": "outer-west-apron", "enu_m": [-6726.0, -1497.0, 110.1], "yaw_rad": 0.0},
+    {"id": "west-C02", "code": "C02", "site": "Outer west apron", "support": "outer-west-apron", "enu_m": [-6721.0, -1501.0, 110.1], "yaw_rad": 0.13},
+    {"id": "west-C03", "code": "C03", "site": "Outer west apron", "support": "outer-west-apron", "enu_m": [-6716.0, -1497.0, 110.1], "yaw_rad": -0.13},
+    {"id": "west-C04", "code": "C04", "site": "Outer west apron", "support": "outer-west-apron", "enu_m": [-6682.0, -1499.0, 110.1], "yaw_rad": 0.0},
+    {"id": "west-C05", "code": "C05", "site": "Outer west apron", "support": "outer-west-apron", "enu_m": [-6677.0, -1496.0, 110.1], "yaw_rad": 0.13},
+    {"id": "west-C06", "code": "C06", "site": "Outer west apron", "support": "outer-west-apron", "enu_m": [-6672.0, -1501.0, 110.1], "yaw_rad": -0.13},
+    {"id": "east-C01", "code": "C01", "site": "Outer east apron", "support": "outer-east-apron", "enu_m": [4574.0, -2977.0, 118.6], "yaw_rad": 0.0},
+    {"id": "east-C02", "code": "C02", "site": "Outer east apron", "support": "outer-east-apron", "enu_m": [4579.0, -2981.0, 118.6], "yaw_rad": 0.13},
+    {"id": "east-C03", "code": "C03", "site": "Outer east apron", "support": "outer-east-apron", "enu_m": [4584.0, -2977.0, 118.6], "yaw_rad": -0.13},
+    {"id": "east-C04", "code": "C04", "site": "Outer east apron", "support": "outer-east-apron", "enu_m": [4618.0, -2979.0, 118.6], "yaw_rad": 0.0},
+    {"id": "east-C05", "code": "C05", "site": "Outer east apron", "support": "outer-east-apron", "enu_m": [4623.0, -2976.0, 118.6], "yaw_rad": 0.13},
+    {"id": "east-C06", "code": "C06", "site": "Outer east apron", "support": "outer-east-apron", "enu_m": [4628.0, -2981.0, 118.6], "yaw_rad": -0.13}
   ]
 }

@@ -39,6 +39,8 @@ static func initial_settings(path := PATH) -> Dictionary:
 		values.merge(QUALITY_PRESETS.ultra, true)
 		values.quality = "ultra"
 		values.output = "desktop"
+		values.detailed_city = true
+		values.expanded_cockpit = true
 		values.dlss = 1 # DLAA at native resolution on a supported Vulkan device.
 	return values
 

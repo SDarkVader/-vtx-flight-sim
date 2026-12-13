@@ -2,6 +2,15 @@
 
 Open **VTX Native Flight.exe** from this build’s directory. Keep its companion folders together. Older Start menu shortcuts open different builds. The game starts its bundled Python/MuJoCo simulator on a private loopback port and stores flight sessions in its separate app data profile. The desktop renderer defaults to Forward+ with Vulkan. If Forward+ cannot start on your adapter, open **Run VTX Mobile.cmd** beside the executable.
 
+## Meridian mission controls
+
+- **Mission → Vehicle → Start location → Go**. Choose a preset or click the map to set A. B is an optional target. After a flight, use **Set up next departure** to change A.
+- Harpie uses the nearest surveyed ledge. Let launch assist complete the dive and pullout or use manual input to take over. For Ricochet choose the berth and ski profile, then **Load Ricochet** and **Go**.
+- **Ride** joins the selected vehicle’s live tour as a passenger. **Take control** joins directly or takes over from the passenger seat. The R6 stays guided until your first command. **Leave** returns to your parked vehicle. A fresh tour may take several seconds to load.
+- **C** toggles cockpit and 360° orbit. Drag to turn, scroll to zoom. **Top view** is a preset on the same orbit.
+- **Meridian R02** loads F01 (−3340, 5760), Outer West (−6700, −1460) and Outer East (4600, −2940) in east/north metres. Use **Mission → Choose a viewpoint** before departure or fly there. All three stay in the world with static contact hulls. Each has C01–C06 in addition to the 27 existing loads. Magnetic pickup, carry and release require a manual Phantom flight. The crane and fortress structures are static.
+
+
 ## Drive the Proving Apron Grand Loop
 
 Run **Run Proving Apron.cmd** and select **Start drive**. The stock Phantom A10-D starts parked in road configuration at the east end of the apron, facing west. Use the marked approach and aim for about **80 m/s (288 km/h)** at the entry gate. The deck is one-way. The exit opens onto a straight braking lane, with signs leading along the ground return to Gallery East. The separately selectable course uses its own flight files.

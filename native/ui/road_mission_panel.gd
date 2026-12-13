@@ -130,6 +130,9 @@ func configure(world: Dictionary, scenario: Dictionary) -> void:
 	var cirque: Dictionary = survey.get("cirque_stage", {})
 	var ledge: Array = cirque.get("ledge", {}).get("center", [])
 	_add_preset("Northwest Cirque · ledge to dry finish", ledge.slice(0, 2), cirque.get("dry_finish"), 141.0, "vtol")
+	var bay := airport_bay(survey)
+	if not bay.is_empty():
+		_add_preset("Airport · West bay W1", bay.start, destination, bay.heading_deg, bay.start_configuration)
 	if start.size() == 2 and destination.size() == 2:
 		_set_coordinates(start, destination, direction)
 		for index in range(1, _presets.item_count):
@@ -168,6 +171,11 @@ func set_editable(enabled: bool) -> void:
 		_fields[i].editable = enabled and (i >= 2 or _family != "harpie")
 
 
+func mount_launch(card: Control) -> void:
+	for widget in [_preset_label, _presets, _sites, launch_row]:
+		widget.reparent(card)
+
+
 func set_family(family: String) -> void:
 	if _family == family:
 		return
@@ -178,7 +186,7 @@ func set_family(family: String) -> void:
 	_showing_live_pilot = false
 	_family = family
 	var aircraft := family in ["unselected", "phantom", "r6"]
-	_preset_label.text = "Departure preset" if aircraft else (
+	_preset_label.text = "Start location" if aircraft else (
 		"Harpie · map A selects the nearest ledge" if family == "harpie" else "Ricochet · place A on clear water")
 	_preset_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_presets.visible = aircraft
@@ -256,6 +264,13 @@ func _choose_site(index: int) -> void:
 	_mark_custom(0.0)
 
 
+func airport_bay(survey: Dictionary) -> Dictionary:
+	for pad: Dictionary in survey.get("airfield", {}).get("pads", []):
+		if pad.code == "W1":
+			return {"start": [float(pad.x), float(pad.y)], "heading_deg": 0.0, "start_configuration": "vtol"}
+	return {}
+
+
 func departure_draft() -> Dictionary:
 	if _family == "harpie" and _sites.selected >= 0:
 		# The ledge survey has finer resolution than the two decimal readout.
@@ -278,6 +293,12 @@ func restore_departure(position: Array, heading: Variant) -> void:
 		return
 	_set_coordinates(position, [_fields[2].value, _fields[3].value], direction)
 	_presets.select(0)
+	for index in range(1, _presets.item_count):
+		var data: Dictionary = _presets.get_item_metadata(index)
+		# The picker describes A. Keep an independently chosen B intact.
+		if Vector2(data.start[0], data.start[1]).distance_to(Vector2(position[0], position[1])) < 0.01 and is_equal_approx(data.heading_deg, direction):
+			_presets.select(index)
+			break
 	_dirty = true
 	_emit_locations()
 

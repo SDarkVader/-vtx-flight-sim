@@ -56,7 +56,10 @@ def run_worker(root, family, scenario):
     for packet in sys.stdin.buffer:
         order = json.loads(packet)
         controls = order.get("controls")
-        actor.step(float(order["dt"]), controls)
+        # Direct R6 takeovers can arrive mid-turn. Keep the guided trim
+        # updating until the first actual pilot input rather than freezing it.
+        awaiting = family == "r6" and controls == {} and not actor.manual
+        actor.step(float(order["dt"]), None if awaiting else controls)
         view = dict(actor.view())
         if view["vehicle_family"] != family:
             raise ValueError("Vehicle identity changed")
@@ -64,7 +67,8 @@ def run_worker(root, family, scenario):
             view.pop("boat_model",None)
         sent_model = sent_model or "boat_model" in view
         view["tour_generation"] = generation
-        view["tour_manual"] = controls is not None
+        view["tour_manual"] = controls is not None and not awaiting
+        view["awaiting_input"] = awaiting
         stream.write(_encode(view) + b"\n")
         stream.flush()
 
@@ -158,6 +162,10 @@ class Fleet:
         self.family = self.mode = self.generation = ""
         self.last_contact = 0.
         self.tasks = []
+        self.worker_task = None
+        self.prepared = ""
+        self.last_interest = 0.
+        self.prepare_lock = asyncio.Lock()
         self.serial = 0
 
     def leave(self):
@@ -242,9 +250,27 @@ class Fleet:
         return dict(views=views, world_hash=self.scenario["world_hash"], family=self.family,
                     mode=self.mode, held=held, reason=reason or failure)
 
+    async def prepare(self, name):
+        # Only one seat can be occupied. Don't build four MuJoCo worlds
+        # alongside a parked player, especially while loading the harbour.
+        async with self.prepare_lock:
+            if self.family or name == self.prepared:
+                return
+            if self.worker_task:
+                self.worker_task.cancel()
+                await asyncio.gather(self.worker_task, return_exceptions=True)
+                self.workers[self.prepared] = Worker(self.prepared)
+                self.worker_task = None
+            self.prepared = name
+            if name:
+                actor = self.workers[name]
+                self.worker_task = asyncio.create_task(actor.run(self.root, self.scenario, self.folder))
+
     async def _watch(self):
         while True:
             self.expire()
+            if self.prepared and not self.family and time.monotonic() - self.last_interest > 4.:
+                await self.prepare("")
             await asyncio.sleep(0.2)
 
     def start(self):
@@ -253,10 +279,11 @@ class Fleet:
             from air_tours import validate_controls
             self.validate_controls = validate_controls
             self.folder.mkdir(exist_ok=True,parents=True)
-            self.tasks = [asyncio.create_task(w.run(self.root,self.scenario,self.folder)) for w in self.workers.values()]
             self.tasks.append(asyncio.create_task(self._watch()))
 
     async def close(self):
+        if self.worker_task:
+            self.tasks.append(self.worker_task)
         for task in self.tasks:
             task.cancel()
         await asyncio.gather(*self.tasks,return_exceptions=True)
@@ -277,7 +304,15 @@ def install(simulator,root,scenario,session):
             return Response(status_code=400)
         fleet.start()
         try:
+            requested = body.get("prepare", "")
+            if requested and requested not in FAMILIES:
+                return Response(status_code=400)
+            if enabled and requested and not fleet.family:
+                fleet.last_interest = time.monotonic()
+                await fleet.prepare(requested)
             result = fleet.exchange(body,enabled)
+            if not fleet.family and not requested and fleet.prepared:
+                await fleet.prepare("")
         except (TypeError, ValueError, OverflowError):
             return Response(status_code=400)
         return Response(_encode(result),media_type="application/json")

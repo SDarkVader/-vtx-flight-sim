@@ -97,8 +97,6 @@ var _map_pick := ""
 var _map_run: Variant = null
 var _set_a: Button
 var _set_b: Button
-var _runway_start_button: Button
-var _runway_start := Vector2.ZERO
 var _map_content := VBoxContainer.new()
 var _map_hint: Label
 var _map_popup := PopupPanel.new()
@@ -131,8 +129,6 @@ func _ready() -> void:
 	_add_page(_right_dock, "Physics experiments", experiments_content)
 	mission_content.add_child(vehicle_card)
 	mission_content.add_child(_text("Mission map", 12, HEADING))
-	_runway_start_button = _map_button(mission_content, "Set A: runway west start", func() -> void: mission_panel.set_map_point(true, _runway_start))
-	_runway_start_button.disabled = true
 	mission_content.add_child(_map_content)
 	_map_content.add_child(_nav)
 	_map_hint = _text("", 11, HEADING)
@@ -271,8 +267,6 @@ func mount_camera(camera: Camera3D) -> void:
 
 func configure(world: Dictionary, scenario: Dictionary = {}) -> void:
 	_nav.configure(world)
-	var runway: Dictionary = world.get("runway", {})
-	_runway_start = Vector2(float(runway.get("x0", -3900.0)) + 15.0, float(runway.get("yc", 0.0)))
 	_mission_label.text = str(world.get("label", "Vaderland"))
 	mission_panel.configure(world, scenario)
 
@@ -287,7 +281,6 @@ func mission_options() -> Dictionary:
 
 func set_mission_family(family: String) -> void:
 	mission_panel.set_family(family)
-	_runway_start_button.visible = family in ["phantom", "r6", "unselected"]
 
 
 func on_harbour_water(east_north: Vector2) -> bool:
@@ -299,7 +292,6 @@ func set_mission_editable(enabled: bool) -> void:
 	_nav.show_departure_heading(mission_panel.visible_heading())
 	_set_a.disabled = not enabled
 	_set_b.disabled = not enabled
-	_runway_start_button.disabled = not enabled
 	if not enabled:
 		_set_map_pick("")
 	elif _map_pick.is_empty():
@@ -311,7 +303,7 @@ func map_pick_pending() -> bool:
 
 
 func show_placement_hint(draft_only: bool, waiting: bool) -> void:
-	_map_hint.visible = not _map_pick.is_empty() and (waiting or map_pick_pending())
+	_map_hint.visible = not _map_pick.is_empty()
 	if _map_pick == "B":
 		_map_hint.text = "Click to set destination B"
 	elif waiting or map_pick_pending():

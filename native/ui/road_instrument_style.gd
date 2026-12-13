@@ -2,10 +2,18 @@ extends RefCounted
 ## Variable typefaces packaged with the original VTX Road workspace.
 const SANS = preload("fonts/dm-sans.ttf")
 const GROTESK = preload("fonts/space-grotesk.ttf")
-static var BODY := _weight(SANS, 500)
+static var BODY := _weight(SANS, 550)
 static var MEDIUM := _weight(SANS, 650)
 static var DISPLAY := _weight(GROTESK, 700)
 static var READOUT := _face("Consolas", 700)
+
+
+# Preserve the font rasterizer's antialiasing without filtering the glyph
+# atlas a second time. Leave maps, camera feeds and artwork on their own filters.
+static func fit_text(node: Node) -> void:
+	if node is Label or node is LineEdit or node is RichTextLabel or node is Button or node is TextEdit:
+		if node.texture_filter == CanvasItem.TEXTURE_FILTER_PARENT_NODE:
+			node.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 
 
 static func _weight(base: Font, weight: int) -> FontVariation:

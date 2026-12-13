@@ -16,7 +16,7 @@ const STREET_COLORS := {
 	"viaduct": Color("#edb770"), "express": Color("#b99acb"), "boulevard": Color("#b9a48b"),
 	"lane": Color("#706e65"), "cycleway": Color("#a38471"),
 }
-const OVERVIEW_PLACES := ["Vaderland VTX", "Meridian Exchange", "Twin Falls", "Sound Crossing",
+const OVERVIEW_PLACES := ["F01 freight", "Outer West", "Outer East", "Vaderland VTX", "Meridian Exchange", "Twin Falls", "Sound Crossing",
 	"Lantern Gallery", "Proving grounds", "Sunset Circuit", "Crown Viaduct", "Crown Terrace"]
 
 var terrain: Texture2D
@@ -297,7 +297,7 @@ static func _has_vaderland_33_layout(world: Dictionary, land: Dictionary) -> boo
 	if world.get("id") == "vaderland-33":
 		return true
 	if world.get("id") == "vaderland-33-meridian":
-		return world.get("displayed_world_sha256") == "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9"
+		return world.get("displayed_world_sha256") == "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
 	if world.get("id") == "vaderland-33-loop-approaches":
 		return world.get("displayed_world_sha256") == "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 	if world.get("id") == "vaderland-33-proving-east-access":

@@ -42,6 +42,8 @@ func reflex_mode() -> int:
 
 func _setup_hud() -> void:
 	name = "FlightPresentation"
+	# This viewport is composited one-to-one at the output pixel size.
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	stretch = true
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	hud_view.name = "FlightInstruments"
@@ -68,6 +70,7 @@ func _fit_hud() -> void:
 	if pixels.x < 2 or pixels.y < 2:
 		return
 	hud_view.size_2d_override = Vector2i(logical.round())
+	hud_view.oversampling_override = maxf(1.0, pixels.x / logical.x)
 	size = pixels
 	scale = logical / pixels
 

@@ -10,6 +10,9 @@ var views: Dictionary = {}
 var family := ""
 var mode := ""
 var pending := false
+var preparing := ""
+var _role := ""
+var _deadline := 0
 var reason := ""
 var _bridge: Node
 var _client: HTTPRequest
@@ -54,6 +57,43 @@ func held_controls() -> Dictionary:
 	return held
 
 
+func prepare(vehicle: String, role: String) -> void:
+	if pending or not family.is_empty() or vehicle not in FAMILIES or role not in ["ride", "control"]:
+		return
+	preparing = vehicle
+	_role = role
+	pending = true
+	reason = ""
+	_deadline = Time.get_ticks_msec() + 95000
+	_next = 0
+
+
+func elapsed_seconds() -> int:
+	return maxi(0, int((Time.get_ticks_msec() - _deadline + 95000) / 1000.0))
+
+
+func cancel_prepare() -> void:
+	if not preparing.is_empty():
+		_clear()
+		reason = ""
+
+
+func finish_prepare(actor_ready: bool, idle: bool) -> void:
+	if preparing.is_empty():
+		return
+	if not idle or Time.get_ticks_msec() > _deadline or not reason.is_empty():
+		if reason.is_empty():
+			reason = "Tour preparation interrupted. Select Ride to retry."
+		_clear()
+		return
+	if not actor_ready or not has_fresh_snapshot() or _busy:
+		return
+	var vehicle := preparing
+	preparing = ""
+	pending = false
+	join(vehicle, _role)
+
+
 func join(vehicle: String, role: String) -> void:
 	if pending or vehicle not in FAMILIES or role not in ["control", "ride", "leave"]:
 		return
@@ -91,7 +131,7 @@ func _process(_delta: float) -> void:
 	_requested = _action.duplicate()
 	_submitted = _patch.duplicate(true)
 	_patch.clear()
-	var body := {"boat_generation": _boat_generation, "action": _requested, "controls": _submitted,
+	var body := {"prepare": preparing, "boat_generation": _boat_generation, "action": _requested, "controls": _submitted,
 		"family": family, "mode": mode, "serial": _serial}
 	_next = now + 40
 	_busy = true
@@ -100,6 +140,7 @@ func _process(_delta: float) -> void:
 
 
 func _clear() -> void:
+	preparing = ""
 	family = ""
 	mode = ""
 	_held.clear()
@@ -116,6 +157,11 @@ func _lost() -> void:
 		_submitted.merge(_patch, true)
 		_patch = _submitted.duplicate(true)
 	_submitted.clear()
+	# Preparation carries no seat or inputs. A cold solver can outlast
+	# one HTTP poll. Retry only preparation, never extend a pilot lease.
+	if not preparing.is_empty() and Time.get_ticks_msec() < _deadline:
+		views.clear()
+		return
 	if not has_fresh_snapshot():
 		_clear()
 		views.clear()
@@ -143,6 +189,8 @@ func _on_reply(result: int, code: int, _headers: PackedStringArray, body: Packed
 			boat.boat_model = _boat_model
 	_submitted.clear()
 	if pending and _requested.is_empty():
+		if not preparing.is_empty():
+			reason = data.get("reason", "")
 		return
 	if not _requested.is_empty() and _requested.get("serial") != _action.get("serial"):
 		return

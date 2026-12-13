@@ -210,10 +210,16 @@ class GroundLaunch:
         limit = math.radians(sim.config.tvc_pitch_limit_deg)
         self.pitch = h._approach(max(-limit, min(limit, target)), self.pitch, h.SURFACE_RATE_RAD_S*h.SIM_TIMESTEP_S)
         engines = sim.propulsion.engines
+        # Share the study's actuator history with the pullout. Staying in
+        # standing trim after release skipped the entire airborne dive pose.
+        posture = self.fcs._blend_posture(
+            "swan_dive" if self.release is not None else "standing",
+            h.SIM_TIMESTEP_S, rate_rad_s=h.POSTURE_RATE_RAD_S,
+        )
         self.last = h.FlightControlCommand(
             "ground_launch", dict.fromkeys(engines, .18 if now < .5 else 1.),
             dict.fromkeys(engines, self.pitch), dict.fromkeys(engines, 0.),
-            {"left": 0., "right": 0.}, dict(h.POSTURE_LIBRARY_RAD["standing"]),
+            {"left": 0., "right": 0.}, posture,
         )
         return self.last
 

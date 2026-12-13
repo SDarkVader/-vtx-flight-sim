@@ -3,11 +3,11 @@ import re
 import numpy as np
 
 ENVIRONMENT = "vaderland-33-meridian"
-VERSION = "33.1-meridian-r1"
+VERSION = "33.1-meridian-r2"
 PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 
 
-PIN = "79ad672bce465326f0d94c3b9d8e7e114e1498acee29fea9b2b6723de3ffe9a9"
+PIN = "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
 
 
 def register_pin():
@@ -167,7 +167,35 @@ def make_meridian_world(seed=41031):
     if survey.world_fingerprint(world)!=PARENT_PIN:
         raise ValueError("Meridian requires the verified Loop Approaches survey")
     grade(world)
+    _install_stations(world)
     world.id = world.environment_key = ENVIRONMENT
     world.version = VERSION
     world.label = "VTX Meridian · continuous avenue"
     return world
+
+
+def _install_stations(world):
+    """R02 retains the old world in its original bundle. All coordinates are ENU."""
+    import json
+    from pathlib import Path
+    solids = json.loads(Path(__file__).with_name("station_contacts.json").read_bytes())
+    # Bench the heightfield under the through road. Keep the perimeter samples
+    # of the 120 m visual terrain patch fixed. The lane itself is a solid.
+    axis = np.linspace(-world.half, world.half, world.n)
+    for row in np.where(abs(axis - 5760) < 60)[0]:
+        for col in np.where(abs(axis + 3340) < 60)[0]:
+            if axis[col] >= -3360:
+                world.heights[row,col] = min(world.heights[row,col], 224.614691 - .34)
+    for side, east, north, top in [("west",-6700,-1460,110.1), ("east",4600,-2940,118.6)]:
+        heights = [world.terrain_z(east+x,north+y) for x in range(-60,61,10) for y in range(-50,51,10)]
+        if abs(max(heights)+.2-top) > .01:
+            raise ValueError(f"Outer {side} foundation datum mismatch: {max(heights)}")
+        low, high = min(heights)-.25, top-.19
+        solids.append(dict(id=f"outer-{side}-foundation", kind="box",
+                           center=[east,north,(low+high)/2], half=[59.99,49.99,(high-low)/2],
+                           landable=False, color="#445566"))
+    for solid in solids:
+        solid["role"] = "station"
+    world.obstacles.extend(solids)
+    for name,point in [("F01 freight",[-3340,5760]),("Outer West",[-6700,-1460]),("Outer East",[4600,-2940])]:
+        world.vaderland["places"].append(dict(name=name,point=point))

@@ -195,7 +195,7 @@ func aim_cockpit(camera: Camera3D, yaw: float, pitch: float) -> bool:
 	var eye := Vector3(0.30, 0.15 + 0.24 * side, 0.62 + 0.26 * side * side)
 	var sight := Vector3(cos(yaw) * pitch_cos, side * pitch_cos, sin(pitch))
 	camera.position = cabin * eye
-	camera.look_at(camera.position + cabin.basis * sight, cabin.basis.z)
+	camera.global_basis = Basis.looking_at(cabin.basis * sight, cabin.basis.z)
 	return true
 
 

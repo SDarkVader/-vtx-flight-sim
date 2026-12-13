@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "51bd55907ca122211938b5821f4c0db2ac3a14f818d05bc34b62e0908db2c13b",
+  "integrated_runtime_sha256": "e8bdb74d1d0682fd61c426858d0840cdf0409d18f43104412dfb0cdf7a0c2325",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "51bd55907ca122211938b5821f4c0db2ac3a14f818d05bc34b62e0908db2c13b",
+      "commit": "4796f8d11cb2e74fded50eb4ae79a43b2be30870",
+      "superseded": "2026-12-13",
+      "reason": "Fade engaged Phantom braking with forward speed and damp nose-up overshoot.",
+      "previous_model": "Retain the original runtime for its own checkpoints."
+    },
     {
       "sha256": "117168863cd5dd8c0ab3f063ffed828ded43bd03bb744ac468acdf8c2cdc8457",
       "commit": "abba6142c73f70f71e782a522e90885eed639290",

@@ -114,3 +114,24 @@ def test_braking_regression_against_the_9_nov_reference():
     assert all(min(r['tilt']) > 88.0 and max(r['booster_T']) == 0.0 for r in L)
     assert max(r['stab'] for r in late) > 40.0 and max(max(r['ail']) for r in late) < -8.0   # DRS airbrake and spoilerons out
     assert not any(r['saturated'] for r in L) and max((r['unmet_w'] or 0) for r in L) == 0
+
+
+@pytest.mark.parametrize("limited,reverse_limit", [(False, 1.0), (True, 4.0)])
+def test_neutral_brake_arrest(limited, reverse_limit):
+    """Imposed approach on the flat test strip, including a depleted peak reserve."""
+    a = manoeuvre.build('on', 'reference', manoeuvre.ECU_VARIANT)
+    a.data.qvel[0] = 32.32
+    if limited:
+        a.bus.soc = .2683
+        a.bus.peak_credit = 0.
+        th = math.radians(-10.4)
+        a.data.qpos[3:7] = [math.cos(th / 2), 0, -math.sin(th / 2), 0]
+        a.data.qvel[2] = 1.7
+        a.set_command(dict(leg_extension_m=[.52]*4, collective=.88, pitch=-.92, booster_throttle=[1., 1.]))
+        manoeuvre.mj.mj_forward(a.model, a.data)
+    a.set_command(dict(airbrake='on', pitch=0., vertical_speed_m_s=3.0))
+    for _ in range(24 * 400):
+        a.step()
+        assert not a.crashed
+        assert a.data.qvel[0] > -reverse_limit
+    assert abs(a.data.qvel[0]) < 0.5

@@ -1,0 +1,1939 @@
+[
+  {
+    "label": "Meridian | original grid and local road cut",
+    "group": "01   Terrain",
+    "contact": true,
+    "parts": [
+      {
+        "material": "06 Terrain",
+        "albedo": [
+          0.1550000011920929,
+          0.14499999582767487,
+          0.14399999380111694,
+          1.0
+        ],
+        "triangles": 107520
+      }
+    ]
+  },
+  {
+    "label": "Bedded outcrops and scree",
+    "group": "01   Terrain",
+    "contact": true,
+    "parts": [
+      {
+        "material": "07 Basalt",
+        "albedo": [
+          0.09799999743700027,
+          0.10599999874830246,
+          0.1379999965429306,
+          1.0
+        ],
+        "triangles": 65148
+      },
+      {
+        "material": "06 Terrain",
+        "albedo": [
+          0.1550000011920929,
+          0.14499999582767487,
+          0.14399999380111694,
+          1.0
+        ],
+        "triangles": 63012
+      }
+    ]
+  },
+  {
+    "label": "One-way loading lane",
+    "group": "02   Lower road",
+    "contact": true,
+    "parts": [
+      {
+        "material": "08 Wearing course",
+        "albedo": [
+          0.20999999344348907,
+          0.22699999809265137,
+          0.25699999928474426,
+          1.0
+        ],
+        "triangles": 3264
+      }
+    ]
+  },
+  {
+    "label": "Parapet and drainage",
+    "group": "02   Lower road",
+    "contact": true,
+    "parts": [
+      {
+        "material": "01 Limestone concrete",
+        "albedo": [
+          0.24400000274181366,
+          0.2549999952316284,
+          0.29600000381469727,
+          1.0
+        ],
+        "triangles": 14688
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 10152
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 25944
+      },
+      {
+        "material": "19 Retaining",
+        "albedo": [
+          0.47999998927116394,
+          0.49000000953674316,
+          0.5199999809265137,
+          1.0
+        ],
+        "triangles": 4320
+      }
+    ]
+  },
+  {
+    "label": "Directional markings",
+    "group": "02   Lower road",
+    "contact": false,
+    "parts": [
+      {
+        "material": "09 Sight line",
+        "albedo": [
+          0.8999999761581421,
+          0.8700000047683716,
+          0.7599999904632568,
+          1.0
+        ],
+        "triangles": 1800
+      },
+      {
+        "material": "Approach \u2022 ice",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 626
+      },
+      {
+        "material": "Inbound \u2022 violet",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 1006
+      }
+    ]
+  },
+  {
+    "label": "Nose | rolled edge and bearing return",
+    "group": "03   Landing table",
+    "contact": true,
+    "parts": [
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 12296
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 4420
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 7868
+      },
+      {
+        "material": "14 Deck edge",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 882
+      },
+      {
+        "material": "Approach \u2022 ice",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 682
+      }
+    ]
+  },
+  {
+    "label": "Nose | cassette joints and recessed lamps",
+    "group": "03   Landing table",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 17848
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 3672
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 3672
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 3024
+      }
+    ]
+  },
+  {
+    "label": "Nose | recessed freight plaque",
+    "group": "03   Landing table",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 108
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 184
+      }
+    ]
+  },
+  {
+    "label": "Segmented edge slabs",
+    "group": "03   Landing table",
+    "contact": true,
+    "parts": [
+      {
+        "material": "17 Transfer floor",
+        "albedo": [
+          0.21699999272823334,
+          0.24300000071525574,
+          0.28600001335144043,
+          1.0
+        ],
+        "triangles": 2868
+      }
+    ]
+  },
+  {
+    "label": "Flush deck joints and fasteners",
+    "group": "03   Landing table",
+    "contact": false,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 2124
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 3200
+      },
+      {
+        "material": "09 Sight line",
+        "albedo": [
+          0.8999999761581421,
+          0.8700000047683716,
+          0.7599999904632568,
+          1.0
+        ],
+        "triangles": 2364
+      },
+      {
+        "material": "14 Deck edge",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 108
+      },
+      {
+        "material": "Approach \u2022 ice",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 156
+      }
+    ]
+  },
+  {
+    "label": "01",
+    "group": "03   Landing table",
+    "contact": false,
+    "parts": [
+      {
+        "material": "09 Sight line",
+        "albedo": [
+          0.8999999761581421,
+          0.8700000047683716,
+          0.7599999904632568,
+          1.0
+        ],
+        "triangles": 2396
+      }
+    ]
+  },
+  {
+    "label": "F R E I G H T     /     0 1",
+    "group": "03   Landing table",
+    "contact": false,
+    "parts": [
+      {
+        "material": "09 Sight line",
+        "albedo": [
+          0.8999999761581421,
+          0.8700000047683716,
+          0.7599999904632568,
+          1.0
+        ],
+        "triangles": 8272
+      }
+    ]
+  },
+  {
+    "label": "Rock sockets and shear blades",
+    "group": "04   Landing structure",
+    "contact": true,
+    "parts": [
+      {
+        "material": "01 Limestone concrete",
+        "albedo": [
+          0.24400000274181366,
+          0.2549999952316284,
+          0.29600000381469727,
+          1.0
+        ],
+        "triangles": 648
+      },
+      {
+        "material": "19 Retaining",
+        "albedo": [
+          0.47999998927116394,
+          0.49000000953674316,
+          0.5199999809265137,
+          1.0
+        ],
+        "triangles": 216
+      }
+    ]
+  },
+  {
+    "label": "Landing truss and sole plates",
+    "group": "04   Landing structure",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 4536
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 5664
+      }
+    ]
+  },
+  {
+    "label": "Deck edge and load spreaders",
+    "group": "04   Landing structure",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 4136
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 1728
+      }
+    ]
+  },
+  {
+    "label": "Socket covers and flitch plates",
+    "group": "04   Landing structure",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 864
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 1944
+      }
+    ]
+  },
+  {
+    "label": "Retained uphill face",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "19 Retaining",
+        "albedo": [
+          0.47999998927116394,
+          0.49000000953674316,
+          0.5199999809265137,
+          1.0
+        ],
+        "triangles": 1512
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 22500
+      }
+    ]
+  },
+  {
+    "label": "Portal frames and bearing walls",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "01 Limestone concrete",
+        "albedo": [
+          0.24400000274181366,
+          0.2549999952316284,
+          0.29600000381469727,
+          1.0
+        ],
+        "triangles": 216
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 4212
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 10560
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 2004
+      },
+      {
+        "material": "19 Retaining",
+        "albedo": [
+          0.47999998927116394,
+          0.49000000953674316,
+          0.5199999809265137,
+          1.0
+        ],
+        "triangles": 972
+      },
+      {
+        "material": "18 Spandrel",
+        "albedo": [
+          0.3659999966621399,
+          0.2199999988079071,
+          0.12399999797344208,
+          1.0
+        ],
+        "triangles": 1656
+      },
+      {
+        "material": "14 Deck edge",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 1104
+      },
+      {
+        "material": "Inbound \u2022 violet",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 1104
+      }
+    ]
+  },
+  {
+    "label": "Shaft coping",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 432
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 3520
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 2116
+      }
+    ]
+  },
+  {
+    "label": "Stepped backfill bearing",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "19 Retaining",
+        "albedo": [
+          0.47999998927116394,
+          0.49000000953674316,
+          0.5199999809265137,
+          1.0
+        ],
+        "triangles": 136
+      }
+    ]
+  },
+  {
+    "label": "Wing walls and expansion shoes",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "19 Retaining",
+        "albedo": [
+          0.47999998927116394,
+          0.49000000953674316,
+          0.5199999809265137,
+          1.0
+        ],
+        "triangles": 1860
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 16604
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 2592
+      },
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 1728
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 432
+      },
+      {
+        "material": "Inbound \u2022 violet",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 432
+      }
+    ]
+  },
+  {
+    "label": "Portal west | deep reveal and bearing seat",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 324
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 324
+      }
+    ]
+  },
+  {
+    "label": "Portal west | load path and rolled shoulders",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 396
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 6592
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 8992
+      }
+    ]
+  },
+  {
+    "label": "Portal west | recessed lane guides",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "14 Deck edge",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 1398
+      },
+      {
+        "material": "Inbound \u2022 violet",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 1326
+      }
+    ]
+  },
+  {
+    "label": "Portal west | recessed nameplate and sill seats",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 372
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 216
+      }
+    ]
+  },
+  {
+    "label": "Portal east | deep reveal and bearing seat",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 324
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 324
+      }
+    ]
+  },
+  {
+    "label": "Portal east | load path and rolled shoulders",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 396
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 6592
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 8992
+      }
+    ]
+  },
+  {
+    "label": "Portal east | recessed lane guides",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "14 Deck edge",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 1398
+      },
+      {
+        "material": "Inbound \u2022 violet",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 1326
+      }
+    ]
+  },
+  {
+    "label": "Portal east | recessed nameplate and sill seats",
+    "group": "05   Loading vault",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 372
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 216
+      }
+    ]
+  },
+  {
+    "label": "Running beams and end stops",
+    "group": "06   Travelling crane",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 648
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 4536
+      },
+      {
+        "material": "15 Stop",
+        "albedo": [
+          0.9599999785423279,
+          0.03099999949336052,
+          0.11299999803304672,
+          1.0
+        ],
+        "triangles": 216
+      },
+      {
+        "material": "14 Deck edge",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 216
+      }
+    ]
+  },
+  {
+    "label": "Bridge | local Y 7.50 \u2022 pickup after aircraft exit",
+    "group": "06   Travelling crane",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 4604
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 340
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 1416
+      }
+    ]
+  },
+  {
+    "label": "Reeving",
+    "group": "06   Travelling crane",
+    "contact": false,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 72
+      }
+    ]
+  },
+  {
+    "label": "Pickup shoe",
+    "group": "06   Travelling crane",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 392
+      }
+    ]
+  },
+  {
+    "label": "Tapered shear legs",
+    "group": "07   Cable bents",
+    "contact": true,
+    "parts": [
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 432
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 10248
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 5460
+      },
+      {
+        "material": "15 Stop",
+        "albedo": [
+          0.9599999785423279,
+          0.03099999949336052,
+          0.11299999803304672,
+          1.0
+        ],
+        "triangles": 552
+      },
+      {
+        "material": "01 Limestone concrete",
+        "albedo": [
+          0.24400000274181366,
+          0.2549999952316284,
+          0.29600000381469727,
+          1.0
+        ],
+        "triangles": 1080
+      }
+    ]
+  },
+  {
+    "label": "Gussets and stay forks",
+    "group": "07   Cable bents",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 11760
+      },
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 864
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 4152
+      },
+      {
+        "material": "05 Recess",
+        "albedo": [
+          0.054999999701976776,
+          0.0729999989271164,
+          0.125,
+          1.0
+        ],
+        "triangles": 1296
+      },
+      {
+        "material": "14 Deck edge",
+        "albedo": [
+          0.949999988079071,
+          0.28999999165534973,
+          0.041999999433755875,
+          1.0
+        ],
+        "triangles": 648
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 1512
+      },
+      {
+        "material": "18 Spandrel",
+        "albedo": [
+          0.3659999966621399,
+          0.2199999988079071,
+          0.12399999797344208,
+          1.0
+        ],
+        "triangles": 648
+      }
+    ]
+  },
+  {
+    "label": "Battered abutments",
+    "group": "08   High bay",
+    "contact": true,
+    "parts": [
+      {
+        "material": "01 Limestone concrete",
+        "albedo": [
+          0.24400000274181366,
+          0.2549999952316284,
+          0.29600000381469727,
+          1.0
+        ],
+        "triangles": 216
+      },
+      {
+        "material": "05 Recess",
+        "albedo": [
+          0.054999999701976776,
+          0.0729999989271164,
+          0.125,
+          1.0
+        ],
+        "triangles": 864
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 864
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 3196
+      }
+    ]
+  },
+  {
+    "label": "Crane clearance ribs",
+    "group": "08   High bay",
+    "contact": true,
+    "parts": [
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 3240
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 1080
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 8200
+      }
+    ]
+  },
+  {
+    "label": "Folded seam roof",
+    "group": "08   High bay",
+    "contact": true,
+    "parts": [
+      {
+        "material": "18 Spandrel",
+        "albedo": [
+          0.3659999966621399,
+          0.2199999988079071,
+          0.12399999797344208,
+          1.0
+        ],
+        "triangles": 1656
+      }
+    ]
+  },
+  {
+    "label": "Undercroft and return wall",
+    "group": "08   High bay",
+    "contact": true,
+    "parts": [
+      {
+        "material": "19 Retaining",
+        "albedo": [
+          0.47999998927116394,
+          0.49000000953674316,
+          0.5199999809265137,
+          1.0
+        ],
+        "triangles": 216
+      },
+      {
+        "material": "05 Recess",
+        "albedo": [
+          0.054999999701976776,
+          0.0729999989271164,
+          0.125,
+          1.0
+        ],
+        "triangles": 2160
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 2160
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 2160
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 648
+      }
+    ]
+  },
+  {
+    "label": "Runway maintenance",
+    "group": "08   High bay",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 864
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 17424
+      },
+      {
+        "material": "18 Spandrel",
+        "albedo": [
+          0.3659999966621399,
+          0.2199999988079071,
+          0.12399999797344208,
+          1.0
+        ],
+        "triangles": 13752
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 1728
+      }
+    ]
+  },
+  {
+    "label": "Swept brow and inset light reveal",
+    "group": "08   High bay",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 1562
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 3240
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 1404
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 140
+      }
+    ]
+  },
+  {
+    "label": "Recessed louvre pairs and cap seats",
+    "group": "08   High bay",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 2592
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 2424
+      }
+    ]
+  },
+  {
+    "label": "Gallery knees and shed",
+    "group": "09   Side galleries",
+    "contact": true,
+    "parts": [
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 2808
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 3856
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 8784
+      }
+    ]
+  },
+  {
+    "label": "Dispatch | cantilever and mullions",
+    "group": "09   Side galleries",
+    "contact": true,
+    "parts": [
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 568
+      },
+      {
+        "material": "Meridian \u2022 dispatch glazing",
+        "albedo": [
+          0.054999999701976776,
+          0.0729999989271164,
+          0.125,
+          1.0
+        ],
+        "triangles": 136
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 3376
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 432
+      },
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 432
+      }
+    ]
+  },
+  {
+    "label": "Maintenance access",
+    "group": "09   Side galleries",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 4728
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 1796
+      },
+      {
+        "material": "02 Enamel",
+        "albedo": [
+          0.49000000953674316,
+          0.5289999842643738,
+          0.5849999785423279,
+          1.0
+        ],
+        "triangles": 1836
+      }
+    ]
+  },
+  {
+    "label": "Upper service hatch",
+    "group": "09   Side galleries",
+    "contact": true,
+    "parts": [
+      {
+        "material": "04 Web steel",
+        "albedo": [
+          0.0560000017285347,
+          0.07199999690055847,
+          0.10899999737739563,
+          1.0
+        ],
+        "triangles": 1428
+      },
+      {
+        "material": "12 Vehicle glass",
+        "albedo": [
+          0.017000000923871994,
+          0.032999999821186066,
+          0.05700000002980232,
+          1.0
+        ],
+        "triangles": 108
+      },
+      {
+        "material": "13 Soffit",
+        "albedo": [
+          1.0,
+          0.6100000143051147,
+          0.23999999463558197,
+          1.0
+        ],
+        "triangles": 108
+      },
+      {
+        "material": "03 Alloy",
+        "albedo": [
+          0.3100000023841858,
+          0.36000001430511475,
+          0.44999998807907104,
+          1.0
+        ],
+        "triangles": 1064
+      }
+    ]
+  },
+  {
+    "label": "F  0  1",
+    "group": "09   Side galleries",
+    "contact": false,
+    "parts": [
+      {
+        "material": "09 Sight line",
+        "albedo": [
+          0.8999999761581421,
+          0.8700000047683716,
+          0.7599999904632568,
+          1.0
+        ],
+        "triangles": 2632
+      }
+    ]
+  },
+  {
+    "label": "F  0  1.001",
+    "group": "09   Side galleries",
+    "contact": false,
+    "parts": [
+      {
+        "material": "09 Sight line",
+        "albedo": [
+          0.8999999761581421,
+          0.8700000047683716,
+          0.7599999904632568,
+          1.0
+        ],
+        "triangles": 2632
+      }
+    ]
+  },
+  {
+    "label": "V T X",
+    "group": "09   Side galleries",
+    "contact": false,
+    "parts": [
+      {
+        "material": "09 Sight line",
+        "albedo": [
+          0.8999999761581421,
+          0.8700000047683716,
+          0.7599999904632568,
+          1.0
+        ],
+        "triangles": 636
+      }
+    ]
+  },
+  {
+    "label": "c06_strut_frame_L",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 24
+      }
+    ]
+  },
+  {
+    "label": "c06_spine_core",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 24
+      }
+    ]
+  },
+  {
+    "label": "c06_MAGNETIC_PICKUP_PLATE",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      },
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      }
+    ]
+  },
+  {
+    "label": "c06_payload_core_L",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 24
+      }
+    ]
+  },
+  {
+    "label": "c06_panel_R",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      }
+    ]
+  },
+  {
+    "label": "c06_panel_F",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      }
+    ]
+  },
+  {
+    "label": "c06_panel_B",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      }
+    ]
+  },
+  {
+    "label": "c06_panel_top",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      }
+    ]
+  },
+  {
+    "label": "c06_payload_core_R",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 24
+      }
+    ]
+  },
+  {
+    "label": "c06_panel_bot",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      }
+    ]
+  },
+  {
+    "label": "c06_panel_L",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 12
+      }
+    ]
+  },
+  {
+    "label": "c06_strut_frame_R",
+    "group": "12   Study | single load",
+    "contact": false,
+    "parts": [
+      {
+        "material": "10 Crane",
+        "albedo": [
+          0.8600000143051147,
+          0.3179999887943268,
+          0.04100000113248825,
+          1.0
+        ],
+        "triangles": 24
+      }
+    ]
+  }
+]
