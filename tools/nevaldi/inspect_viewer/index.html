@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VTX JS - Nevaldi | GLB &amp; MuJoCo Inspection Studio</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/public/vendor/three.module.js",
+        "three/addons/": "/public/vendor/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">VTX</span>
+      <span class="brand-divider">/</span>
+      <span class="brand-title">JS &ndash; NEVALDI <small>R0.1 INSPECTION STUDIO</small></span>
+    </div>
+
+    <div class="model-tabs" role="tablist" aria-label="Model variant selector">
+      <button type="button" class="model-tab active" data-model="nv001_visual" role="tab" aria-selected="true">
+        NV-001 Hero Visual GLB
+      </button>
+      <button type="button" class="model-tab" data-model="nv001_physics" role="tab" aria-selected="false">
+        NV-001 Physics Overlay GLB
+      </button>
+      <button type="button" class="model-tab" data-model="drawing_r01_visual" role="tab" aria-selected="false">
+        Drawing R0.1 Visual GLB
+      </button>
+    </div>
+
+    <div class="topbar-actions">
+      <span id="status-pill" class="status-pill loading">INITIALIZING</span>
+      <button type="button" id="btn-reload" class="icon-btn" title="Reload active GLB and JSON registers">Refresh</button>
+      <button type="button" id="btn-toggle-sidebar" class="icon-btn" title="Collapse or expand inspector panels">Hide UI</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="viewport-wrap" aria-label="3D WebGL viewport">
+      <canvas id="webgl-canvas"></canvas>
+
+      <div id="loading-overlay" class="loading-overlay">
+        <div class="spinner"></div>
+        <div id="loading-message" class="loading-text">Loading VTX JS - Nevaldi GLB&hellip;</div>
+        <div id="loading-subtext" class="loading-subtext">Local Three.js r170 offline pipeline</div>
+      </div>
+
+      <div id="error-banner" class="error-banner" hidden>
+        <strong id="error-title">Asset not yet available</strong>
+        <p id="error-detail"></p>
+        <button type="button" id="btn-retry-load" class="btn-small">Retry Load</button>
+      </div>
+
+      <div class="hud-top-left">
+        <div class="hud-chip" id="hud-active-model">NV-001 Hero Visual GLB</div>
+        <div class="hud-chip subtle" id="hud-camera-label">CAM: HERO 3/4</div>
+        <div class="hud-chip cyan" id="hud-mode-badge">ROAD DATUM (0.00 m)</div>
+      </div>
+
+      <div class="camera-dock" role="group" aria-label="Camera presets">
+        <button type="button" class="cam-btn active" data-cam="hero">Hero 3/4</button>
+        <button type="button" class="cam-btn" data-cam="left">Left Profile</button>
+        <button type="button" class="cam-btn" data-cam="right">Right Profile</button>
+        <button type="button" class="cam-btn" data-cam="rear">Rear 3/4</button>
+        <button type="button" class="cam-btn" data-cam="top">Top Plan</button>
+        <button type="button" class="cam-btn" data-cam="front">Front</button>
+        <button type="button" class="cam-btn" data-cam="underbody">Underbody Ducts</button>
+        <button type="button" class="cam-btn" data-cam="cockpit">Cockpit Close-Up</button>
+      </div>
+
+      <div class="hud-bottom-left">
+        <span>Orbit: LMB</span>
+        <span>Pan: RMB</span>
+        <span>Zoom: Wheel</span>
+        <span>Datum: VTX +X fwd / +Y port / +Z up &rarr; glTF +X / -Z / +Y</span>
+      </div>
+    </section>
+
+    <aside id="inspector-sidebar" class="sidebar" aria-label="Engineering inspector panels">
+      <!-- Embedded glTF Animation Player -->
+      <section class="panel" id="panel-animations">
+        <div class="panel-header">
+          <h2>Embedded GLB Animations</h2>
+          <span id="anim-count-tag" class="tag">0 clips</span>
+        </div>
+        <div class="anim-controls">
+          <select id="anim-select" class="anim-select" aria-label="Select embedded animation clip">
+            <option value="">No embedded clips</option>
+          </select>
+          <div class="anim-buttons">
+            <button type="button" id="btn-anim-play" class="btn-chip active">Play</button>
+            <button type="button" id="btn-anim-stop" class="btn-chip">Stop / Rest</button>
+            <output id="val-anim-time" class="anim-time">0.00 / 0.00 s</output>
+          </div>
+          <input id="slider-anim-scrub" type="range" min="0" max="1" step="0.002" value="0" aria-label="Scrub animation time">
+        </div>
+      </section>
+
+      <!-- Articulation Controls -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Kinematic Articulation</h2>
+          <button type="button" id="btn-reset-pose" class="btn-link">Reset Pose</button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <label for="slider-steer">Steering <code>j_steer</code></label>
+            <output id="val-steer">0.0&deg;</output>
+          </div>
+          <input id="slider-steer" type="range" min="-28" max="28" step="0.5" value="0">
+          <div class="slider-ticks"><span>-28&deg; R</span><span>0&deg;</span><span>+28&deg; L</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <label for="slider-susp-f">Front Fork <code>j_susp_front</code></label>
+            <output id="val-susp-f">0.0 mm</output>
+          </div>
+          <input id="slider-susp-f" type="range" min="-0.055" max="0.095" step="0.001" value="0">
+          <div class="slider-ticks"><span>-55 mm droop</span><span>0 sag</span><span>+95 mm bump</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <label for="slider-susp-r">Rear Swingarm <code>j_susp_rear</code></label>
+            <output id="val-susp-r">0.0 mm</output>
+          </div>
+          <input id="slider-susp-r" type="range" min="-0.055" max="0.095" step="0.001" value="0">
+          <div class="slider-ticks"><span>-55 mm droop</span><span>0 sag</span><span>+95 mm bump</span></div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <label for="slider-wheel-spin">Hubless Wheel Spin <code>j_*_wheel</code></label>
+            <output id="val-wheel-spin">0.0 rad/s</output>
+          </div>
+          <input id="slider-wheel-spin" type="range" min="0" max="25" step="0.5" value="0">
+          <div class="slider-ticks"><span>0</span><span>12.5 rad/s</span><span>25 rad/s</span></div>
+        </div>
+
+        <div class="slider-row hover-block">
+          <div class="slider-label">
+            <label for="slider-hover">Hover Lift Preview (Orange / Teal Plumes)</label>
+            <output id="val-hover">0.00 m</output>
+          </div>
+          <input id="slider-hover" type="range" min="0" max="0.70" step="0.01" value="0">
+          <div class="hover-presets">
+            <button type="button" class="btn-chip active" data-hover="0">Road (0.00 m)</button>
+            <button type="button" class="btn-chip" data-hover="0.30">R0.1 (0.30 m)</button>
+            <button type="button" class="btn-chip" data-hover="0.35">NV-001 (0.35 m)</button>
+            <button type="button" class="btn-chip" data-hover="0.60">Max (0.60 m)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Visual & Studio Toggles -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Studio &amp; Shading</h2>
+        </div>
+        <div class="toggle-grid">
+          <label class="toggle-pill">
+            <input type="checkbox" id="toggle-bloom" checked>
+            <span>Bloom / Emissive</span>
+          </label>
+          <label class="toggle-pill">
+            <input type="checkbox" id="toggle-grid" checked>
+            <span>Axes &amp; Metric Grid</span>
+          </label>
+          <label class="toggle-pill">
+            <input type="checkbox" id="toggle-wireframe">
+            <span>Wireframe</span>
+          </label>
+          <label class="toggle-pill">
+            <input type="checkbox" id="toggle-turntable">
+            <span>Auto-Turntable</span>
+          </label>
+        </div>
+        <div class="theme-switch" role="group" aria-label="Lighting preset">
+          <button type="button" class="theme-btn active" data-theme-set="dark">Dark Studio</button>
+          <button type="button" class="theme-btn" data-theme-set="bright">Bright Inspection</button>
+        </div>
+      </section>
+
+      <!-- GLB Measured Geometry Readouts -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>Loaded GLB Inspection</h2>
+          <span id="glb-profile-tag" class="tag">nv001</span>
+        </div>
+        <dl class="kv-grid" id="glb-stats">
+          <div><dt>Nodes</dt><dd id="stat-nodes">&mdash;</dd></div>
+          <div><dt>Meshes</dt><dd id="stat-meshes">&mdash;</dd></div>
+          <div><dt>Triangles</dt><dd id="stat-tris">&mdash;</dd></div>
+          <div><dt>Vertices</dt><dd id="stat-verts">&mdash;</dd></div>
+          <div><dt>Materials</dt><dd id="stat-mats">&mdash;</dd></div>
+          <div><dt>Tyre Y<sub>min</sub></dt><dd id="stat-ymin">&mdash;</dd></div>
+        </dl>
+        <div class="bbox-box">
+          <div class="bbox-title">Measured glTF Y-up Bounding Box (m)</div>
+          <code id="stat-bbox-gltf">waiting for GLB&hellip;</code>
+          <div class="bbox-title">VTX Z-up Envelope (L &times; W &times; H)</div>
+          <code id="stat-bbox-vtx">&mdash;</code>
+        </div>
+        <div class="node-badges" id="node-badges" aria-label="Kinematic node bindings"></div>
+      </section>
+
+      <!-- Compiled MuJoCo Physics Register & G01-G05 -->
+      <section class="panel">
+        <div class="panel-header">
+          <h2>MuJoCo Physics Register</h2>
+          <span id="physics-status-tag" class="tag pending">PENDING</span>
+        </div>
+        <div id="physics-summary" class="physics-summary">
+          <p class="muted">Awaiting <code>inputs/nevaldi/nevaldi_physics_register.json</code>&hellip;</p>
+        </div>
+        <div id="gates-list" class="gates-list"></div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="./viewer.js"></script>
+</body>
+</html>

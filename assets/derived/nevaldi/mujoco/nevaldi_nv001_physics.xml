@@ -1,0 +1,532 @@
+<mujoco model="vtx_js_nevaldi_nv001_physics">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true" autolimits="true"/>
+
+  <!-- 400 Hz exact; density/viscosity=0 prevents MuJoCo built-in fluid drag on visual/internal geoms;
+       physical directional CdA aerodynamic drag + crosswind is applied explicitly via mj_applyFT -->
+  <option timestep="0.002500" gravity="0 0 -9.80665"
+          integrator="implicitfast" cone="elliptic" impratio="5"
+          iterations="60" tolerance="1e-8" density="0" viscosity="0"/>
+
+  <statistic extent="4.5" center="0 0 0.45"/>
+
+  <visual>
+    <headlight diffuse="0.65 0.72 0.78" ambient="0.28 0.33 0.38" specular="0.45 0.54 0.62"/>
+    <rgba haze="0.03 0.07 0.09 1"/>
+    <map znear="0.01" zfar="400"/>
+    <global azimuth="140" elevation="-16" offwidth="1920" offheight="1080"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.03 0.08 0.11" rgb2="0.01 0.02 0.03"
+             width="512" height="512"/>
+    <texture name="tex_tarmac" type="2d" builtin="checker" rgb1="0.07 0.10 0.11" rgb2="0.10 0.13 0.15"
+             mark="edge" markrgb="0.00 0.75 0.68" width="512" height="512"/>
+    <material name="mat_tarmac" texture="tex_tarmac" texrepeat="250 250" texuniform="true"
+              reflectance="0.16" specular="0.28" shininess="0.35"/>
+    <!-- Distinct Petrol-Teal Carbon + Slate-Teal Gunmetal + Electric-Teal & Burnt-Orange Glows -->
+    <material name="mat_teal_carbon" rgba="0.045 0.245 0.295 1.0" specular="0.58" shininess="0.68" reflectance="0.24"/>
+    <material name="mat_teal_matte" rgba="0.022 0.115 0.145 1.0" specular="0.28" shininess="0.35" reflectance="0.08"/>
+    <material name="mat_gunmetal_teal" rgba="0.21 0.34 0.39 1.0" specular="0.72" shininess="0.78" reflectance="0.30"/>
+    <material name="mat_teal_glow" rgba="0.00 0.90 0.80 1.0" emission="0.95" specular="0.85" shininess="0.90"/>
+    <material name="mat_burnt_orange_glow" rgba="0.98 0.30 0.05 1.0" emission="1.00" specular="0.85" shininess="0.90"/>
+    <!-- Legacy & neutral functional material slots -->
+    <material name="mat_carbon" rgba="0.045 0.245 0.295 1.0" specular="0.58" shininess="0.68" reflectance="0.24"/>
+    <material name="mat_gunmetal" rgba="0.21 0.34 0.39 1.0" specular="0.72" shininess="0.78" reflectance="0.30"/>
+    <material name="mat_dark_metal" rgba="0.035 0.055 0.068 1.0" specular="0.32" shininess="0.42"/>
+    <material name="mat_cyan_glow" rgba="0.00 0.90 0.80 1.0" emission="0.95" specular="0.85" shininess="0.90"/>
+    <material name="mat_seat" rgba="0.07 0.10 0.11 1.0" specular="0.14" shininess="0.16"/>
+    <material name="mat_tyre" rgba="0.055 0.065 0.075 1.0" specular="0.12" shininess="0.18"/>
+    <material name="mat_rider" rgba="0.10 0.14 0.17 1.0" specular="0.25" shininess="0.25"/>
+    <material name="mat_badge" rgba="0.72 0.88 0.90 1.0" emission="0.22" specular="0.82" shininess="0.82"/>
+    <material name="mat_collider" rgba="1.0 0.40 0.08 0.22"/>
+    <material name="mat_mass_debug" rgba="0.15 0.90 0.45 0.20"/>
+  </asset>
+
+  <default>
+    <!-- Pure visual geoms: strictly zero mass, zero density, zero collision, group 0 -->
+    <default class="vis_teal_carbon">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_teal_carbon"/>
+    </default>
+    <default class="vis_teal_matte">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_teal_matte"/>
+    </default>
+    <default class="vis_gunmetal_teal">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_gunmetal_teal"/>
+    </default>
+    <default class="vis_teal_glow">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_teal_glow"/>
+    </default>
+    <default class="vis_burnt_orange">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_burnt_orange_glow"/>
+    </default>
+    <default class="vis_carbon">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_teal_carbon"/>
+    </default>
+    <default class="vis_gunmetal">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_gunmetal_teal"/>
+    </default>
+    <default class="vis_dark_metal">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_dark_metal"/>
+    </default>
+    <default class="vis_cyan">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_teal_glow"/>
+    </default>
+    <default class="vis_seat">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_seat"/>
+    </default>
+    <default class="vis_badge">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_badge"/>
+    </default>
+    <default class="vis_tyre_mesh">
+      <geom contype="0" conaffinity="0" mass="0" density="0" group="0" material="mat_tyre"/>
+    </default>
+    <!-- Mass-bearing internal packaging geoms: zero collision, group 2 -->
+    <default class="mass_internal">
+      <geom contype="0" conaffinity="0" group="2" material="mat_mass_debug"/>
+    </default>
+    <default class="mass_rider">
+      <geom contype="0" conaffinity="0" group="0" material="mat_rider"/>
+    </default>
+    <!-- Arch-clearing hull collision envelope: zero mass, live ground contact, group 3 -->
+    <default class="hull_collider">
+      <geom contype="1" conaffinity="1" mass="0" density="0" group="3" material="mat_collider"
+            friction="0.45 0.01 0.005" solref="0.01 1.0" solimp="0.9 0.95 0.001"/>
+    </default>
+    <!-- Physical crowned pneumatic tyres: both mass-bearing and road-contacting -->
+    <default class="tyre_collider">
+      <geom contype="1" conaffinity="1" group="0" material="mat_tyre" condim="4"
+            friction="1.20 0.018 0.006" solref="0.008 0.85" solimp="0.92 0.97 0.001"/>
+    </default>
+  </default>
+
+  <worldbody>
+    <light name="sun_main" pos="15 -12 30" dir="-0.3 0.2 -1.0" directional="true"
+           diffuse="0.85 0.90 0.95" specular="0.48 0.54 0.62" castshadow="true"/>
+    <light name="rim_teal" pos="-8 10 8" dir="0.5 -0.6 -0.5" directional="false"
+           diffuse="0.10 0.45 0.50" specular="0.18 0.58 0.62"/>
+    <light name="rim_orange" pos="6 8 4" dir="-0.4 -0.6 -0.3" directional="false"
+           diffuse="0.38 0.16 0.06" specular="0.45 0.20 0.08"/>
+
+    <!-- Road / Proving Ground Plane -->
+    <geom name="ground" type="plane" pos="0 0 0" euler="0 -0.000000 0"
+          size="2500 2500 0.1" material="mat_tarmac" condim="4"
+          friction="1.15 0.015 0.005" solref="0.008 0.90" solimp="0.92 0.97 0.001"/>
+
+    <!-- Distance reference pylons along X axis -->
+    <geom name="marker_0m" class="vis_teal_glow" type="box" pos="0 8.0 0.02" size="0.15 1.5 0.02"/>
+    <geom name="marker_100m" class="vis_teal_glow" type="box" pos="100 8.0 0.02" size="0.15 1.5 0.02"/>
+    <geom name="marker_250m" class="vis_teal_glow" type="box" pos="250 8.0 0.02" size="0.15 1.5 0.02"/>
+    <geom name="marker_500m" class="vis_teal_glow" type="box" pos="500 8.0 0.02" size="0.15 1.5 0.02"/>
+
+    <!-- ================================================================== -->
+    <!-- VTX JS - NEVALDI CHASSIS (Datum: X forward, Y left, Z up on road)  -->
+    <!-- ================================================================== -->
+    <body name="chassis" pos="0 0 0">
+      <freejoint name="root_free"/>
+
+      <!-- Reference Sites: IMU, CG/Balance, Hover Vector Thrust, Lift Stations -->
+      <site name="imu_site" pos="0 0 0.640" size="0.025" rgba="1 0.8 0 0.8"/>
+      <site name="cg_ref_site" pos="0.000 0 0.720"
+            size="0.03" rgba="1 0.50 0.10 0.9"/>
+      <site name="hover_thrust_site" pos="0 0 0.52" size="0.025" rgba="0.0 0.90 0.80 0.8"/>
+
+      <!-- Four Independent Hover Lift Force Application Stations -->
+      <site name="lift_fl" pos="0.980 0.250 0.250" size="0.035" rgba="0.98 0.35 0.08 0.9"/>
+      <site name="lift_fr" pos="0.980 -0.250 0.250" size="0.035" rgba="0.98 0.35 0.08 0.9"/>
+      <site name="lift_rl" pos="-1.000 0.250 0.250" size="0.035" rgba="0.98 0.35 0.08 0.9"/>
+      <site name="lift_rr" pos="-1.000 -0.250 0.250" size="0.035" rgba="0.98 0.35 0.08 0.9"/>
+
+      <!-- Four Downward Surface-Clearance Rangefinders (outside wheel tracks, +Z down) -->
+      <site name="rf_fl" pos="0.980 0.250 0.260" zaxis="0 0 -1" size="0.015" rgba="0.0 0.95 0.78 0.8"/>
+      <site name="rf_fr" pos="0.980 -0.250 0.260" zaxis="0 0 -1" size="0.015" rgba="0.0 0.95 0.78 0.8"/>
+      <site name="rf_rl" pos="-1.000 0.250 0.260" zaxis="0 0 -1" size="0.015" rgba="0.0 0.95 0.78 0.8"/>
+      <site name="rf_rr" pos="-1.000 -0.250 0.260" zaxis="0 0 -1" size="0.015" rgba="0.0 0.95 0.78 0.8"/>
+
+      <!-- ================================================================ -->
+      <!-- MASS-BEARING CHASSIS PACKAGING GEOMETRY (Inertia derived here)   -->
+      <!-- ================================================================ -->
+      <geom name="mass_monocoque" class="mass_internal" type="box"
+            pos="0.08 0 0.62" size="0.98 0.16 0.16" mass="37.0000"/>
+      <geom name="mass_battery_pack" class="mass_internal" type="box"
+            pos="0.06 0 0.36" size="0.58 0.13 0.11" mass="44.000"/>
+      <geom name="mass_rear_drivetrain" class="mass_internal" type="box"
+            pos="-0.56 0 0.44" size="0.26 0.14 0.12" mass="22.000"/>
+      <geom name="mass_lift_fl" class="mass_internal" type="cylinder"
+            pos="0.980 0.250 0.380"
+            size="0.150 0.055" mass="11.000"/>
+      <geom name="mass_lift_fr" class="mass_internal" type="cylinder"
+            pos="0.980 -0.250 0.380"
+            size="0.150 0.055" mass="11.000"/>
+      <geom name="mass_lift_rl" class="mass_internal" type="cylinder"
+            pos="-1.000 0.250 0.380"
+            size="0.150 0.055" mass="11.000"/>
+      <geom name="mass_lift_rr" class="mass_internal" type="cylinder"
+            pos="-1.000 -0.250 0.380"
+            size="0.150 0.055" mass="11.000"/>
+
+      <!-- ================================================================ -->
+      <!-- REFERENCE RIDER (85.0 kg, 1.85 m tucked sport posture) -->
+      <!-- ================================================================ -->
+      <geom name="mass_rider_pelvis" class="mass_rider" type="capsule"
+            fromto="-0.440 0 0.740 -0.240 0 0.800"
+            size="0.135" mass="26.000"/>
+      <geom name="mass_rider_torso" class="mass_rider" type="capsule"
+            fromto="-0.260 0 0.820 0.160 0 1.080"
+            size="0.145" mass="34.000"/>
+      <geom name="mass_rider_helmet" class="mass_rider" type="sphere"
+            pos="0.300 0 1.180"
+            size="0.115" mass="7.000"/>
+      <geom name="mass_rider_leg_l" class="mass_rider" type="capsule"
+            fromto="-0.340 0.15 0.720 -0.120 0.22 0.440"
+            size="0.068" mass="6.000"/>
+      <geom name="mass_rider_leg_r" class="mass_rider" type="capsule"
+            fromto="-0.340 -0.15 0.720 -0.120 -0.22 0.440"
+            size="0.068" mass="6.000"/>
+      <geom name="mass_rider_arm_l" class="mass_rider" type="capsule"
+            fromto="0.080 0.18 1.040 0.725 0.353 0.860"
+            size="0.048" mass="3.000"/>
+      <geom name="mass_rider_arm_r" class="mass_rider" type="capsule"
+            fromto="0.080 -0.18 1.040 0.725 -0.353 0.860"
+            size="0.048" mass="3.000"/>
+      <!-- Electric-teal helmet visor accent -->
+      <geom name="vis_rider_visor" class="vis_teal_glow" type="box"
+            pos="0.380 0 1.180"
+            size="0.035 0.075 0.028"/>
+
+      <!-- ================================================================ -->
+      <!-- ARCH-CLEARING HULL COLLISION ENVELOPE (Zero Tyre Self-Overlap)   -->
+      <!-- ================================================================ -->
+      <geom name="col_hull_belly" class="hull_collider" type="box"
+            pos="0.000 0.000 0.280"
+            size="0.680 0.135 0.100"/>
+      <geom name="col_hull_upper" class="hull_collider" type="box"
+            pos="0.000 0.000 0.680"
+            size="0.720 0.240 0.160"/>
+      <geom name="col_hull_nose" class="hull_collider" type="capsule"
+            fromto="0.840 0.000 0.860 1.690 0.000 0.740"
+            size="0.038"/>
+      <geom name="col_hull_tail" class="hull_collider" type="capsule"
+            fromto="-0.820 0.000 0.862 -1.630 0.000 0.862"
+            size="0.032"/>
+
+      <!-- ================================================================ -->
+      <!-- PROCEDURAL VISUAL BODYWORK (Petrol-Teal Carbon + Burnt-Orange)   -->
+      <!-- ================================================================ -->
+      <geom name="vis_nose_upper" class="vis_teal_carbon" type="box"
+            pos="1.10 0 0.74" euler="0 0.22 0" size="0.56 0.18 0.08"/>
+      <geom name="vis_nose_beak" class="vis_teal_carbon" type="capsule"
+            fromto="1.15 0 0.72 1.690 0 0.54" size="0.075"/>
+      <geom name="vis_belly_core" class="vis_teal_matte" type="box"
+            pos="0.00 0 0.340" size="0.72 0.13 0.14"/>
+      <geom name="vis_flank_l" class="vis_teal_carbon" type="box"
+            pos="0.10 0.21 0.54" euler="0.18 -0.06 0" size="0.86 0.06 0.16"/>
+      <geom name="vis_flank_r" class="vis_teal_carbon" type="box"
+            pos="0.10 -0.21 0.54" euler="-0.18 -0.06 0" size="0.86 0.06 0.16"/>
+      <!-- Brushed slate-teal titanium structural frame chevrons -->
+      <geom name="vis_chevron_fl" class="vis_gunmetal_teal" type="capsule"
+            fromto="0.62 0.24 0.34 0.92 0.22 0.68" size="0.036"/>
+      <geom name="vis_chevron_fr" class="vis_gunmetal_teal" type="capsule"
+            fromto="0.62 -0.24 0.34 0.92 -0.22 0.68" size="0.036"/>
+      <geom name="vis_chevron_rl" class="vis_gunmetal_teal" type="capsule"
+            fromto="-0.74 0.24 0.44 -1.06 0.22 0.78" size="0.038"/>
+      <geom name="vis_chevron_rr" class="vis_gunmetal_teal" type="capsule"
+            fromto="-0.74 -0.24 0.44 -1.06 -0.22 0.78" size="0.038"/>
+      <geom name="vis_tail_deck" class="vis_teal_carbon" type="box"
+            pos="-1.12 0 0.84" euler="0 -0.04 0" size="0.52 0.15 0.05"/>
+      <geom name="vis_seat_base" class="vis_seat" type="box"
+            pos="-0.36 0 0.610" size="0.34 0.15 0.045"/>
+      <geom name="vis_seat_bolster" class="vis_seat" type="box"
+            pos="-0.68 0 0.720" euler="0 -0.58 0" size="0.14 0.15 0.04"/>
+      <geom name="vis_js_nevaldi_badge_l" class="vis_badge" type="box"
+            pos="0.12 0.278 0.52" size="0.22 0.004 0.024"/>
+      <geom name="vis_js_nevaldi_badge_r" class="vis_badge" type="box"
+            pos="0.12 -0.278 0.52" size="0.22 0.004 0.024"/>
+      <!-- Electric-Teal DRL Nose Blades & Lower Sill Sweep -->
+      <geom name="vis_light_nose_l" class="vis_teal_glow" type="capsule"
+            fromto="1.08 0.16 0.68 1.690 0.06 0.55" size="0.014"/>
+      <geom name="vis_light_nose_r" class="vis_teal_glow" type="capsule"
+            fromto="1.08 -0.16 0.68 1.690 -0.06 0.55" size="0.014"/>
+      <geom name="vis_light_sill_l" class="vis_teal_glow" type="capsule"
+            fromto="0.60 0.25 0.35 -0.62 0.25 0.48" size="0.012"/>
+      <geom name="vis_light_sill_r" class="vis_teal_glow" type="capsule"
+            fromto="0.60 -0.25 0.35 -0.62 -0.25 0.48" size="0.012"/>
+      <!-- Burnt-Orange Chin Intake Vent Slashes, Seat Accent & Rear Tail Blade -->
+      <geom name="vis_vent_orange_l" class="vis_burnt_orange" type="capsule"
+            fromto="0.72 0.25 0.38 0.88 0.23 0.52" size="0.013"/>
+      <geom name="vis_vent_orange_r" class="vis_burnt_orange" type="capsule"
+            fromto="0.72 -0.25 0.38 0.88 -0.23 0.52" size="0.013"/>
+      <geom name="vis_light_seat_l" class="vis_burnt_orange" type="capsule"
+            fromto="-0.02 0.19 0.660 -0.76 0.18 0.800" size="0.011"/>
+      <geom name="vis_light_seat_r" class="vis_burnt_orange" type="capsule"
+            fromto="-0.02 -0.19 0.660 -0.76 -0.18 0.800" size="0.011"/>
+      <geom name="vis_light_tail_l" class="vis_burnt_orange" type="capsule"
+            fromto="-1.05 0.14 0.85 -1.630 0.06 0.82" size="0.014"/>
+      <geom name="vis_light_tail_r" class="vis_burnt_orange" type="capsule"
+            fromto="-1.05 -0.14 0.85 -1.630 -0.06 0.82" size="0.014"/>
+      <!-- Recessed Lift Station Duct Ring Visuals (Burnt-Orange Core + Electric-Teal Lip) -->
+      <geom name="vis_duct_fl" class="vis_burnt_orange" type="cylinder"
+            pos="0.980 0.250 0.330" size="0.111 0.009"/>
+      <geom name="vis_duct_fr" class="vis_burnt_orange" type="cylinder"
+            pos="0.980 -0.250 0.330" size="0.111 0.009"/>
+      <geom name="vis_duct_rl" class="vis_burnt_orange" type="cylinder"
+            pos="-1.000 0.250 0.330" size="0.111 0.009"/>
+      <geom name="vis_duct_rr" class="vis_burnt_orange" type="cylinder"
+            pos="-1.000 -0.250 0.330" size="0.111 0.009"/>
+
+      <!-- ================================================================ -->
+      <!-- FRONT STEERING ASSEMBLY, TELESCOPIC SUSPENSION & FRONT WHEEL     -->
+      <!-- ================================================================ -->
+      <body name="front_steer" pos="1.0049 0 0.7800">
+        <joint name="j_steer" type="hinge" axis="-0.374607 0 0.927184"
+               limited="true" range="-0.488692 0.488692" damping="6.0" armature="0.04"/>
+        <geom name="mass_front_steer" class="mass_internal" type="box"
+              pos="-0.08 0 0.04" size="0.14 0.353 0.08" mass="12.000"/>
+        <geom name="vis_handlebar" class="vis_gunmetal_teal" type="capsule"
+              fromto="-0.22 0.403 0.100 -0.22 -0.403 0.100"
+              size="0.022"/>
+        <geom name="vis_upper_fork_l" class="vis_gunmetal_teal" type="capsule"
+              fromto="0 0.14 0 0.133 0.14 -0.260" size="0.028"/>
+        <geom name="vis_upper_fork_r" class="vis_gunmetal_teal" type="capsule"
+              fromto="0 -0.14 0 0.133 -0.14 -0.260" size="0.028"/>
+
+        <!-- Lower Telescopic Fork Slider (q=0 at nominal static sag) -->
+        <body name="front_fork_lower" pos="0.2051 0 -0.4000">
+          <joint name="j_susp_front" type="slide" axis="-0.374607 0 0.927184"
+                 limited="true" range="-0.055 0.095"
+                 stiffness="34000.0" damping="2400.0" springref="-0.03237"/>
+          <geom name="mass_front_fork_lower" class="mass_internal" type="box"
+                pos="0 0 0.08" size="0.06 0.14 0.14" mass="7.000"/>
+          <geom name="vis_lower_fork_l" class="vis_dark_metal" type="capsule"
+                fromto="0 0.14 0 -0.092 0.14 0.180" size="0.024"/>
+          <geom name="vis_lower_fork_r" class="vis_dark_metal" type="capsule"
+                fromto="0 -0.14 0 -0.092 -0.14 0.180" size="0.024"/>
+
+          <!-- Front Wheel (Crowned Ellipsoid Collider + Hubless Visuals) -->
+          <body name="front_wheel" pos="0 0 0">
+            <joint name="j_front_wheel" type="hinge" axis="0 1 0" damping="0.005" armature="0.06"/>
+            <geom name="col_front_tyre" class="tyre_collider" type="ellipsoid"
+                  size="0.3800 0.1100 0.3800"
+                  mass="17.000"/>
+          <geom name="vis_fw_ring_l_0" class="vis_teal_glow" type="capsule" pos="0.2964 0.0924 0.0000" euler="0 1.5708 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_0" class="vis_burnt_orange" type="capsule" pos="0.2622 0.0776 0.0000" euler="0 1.5708 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_0" class="vis_teal_glow" type="capsule" pos="0.2964 -0.0924 0.0000" euler="0 1.5708 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_0" class="vis_burnt_orange" type="capsule" pos="0.2622 -0.0776 0.0000" euler="0 1.5708 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_1" class="vis_teal_glow" type="capsule" pos="0.2567 0.0924 0.1482" euler="0 1.0472 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_1" class="vis_burnt_orange" type="capsule" pos="0.2271 0.0776 0.1311" euler="0 1.0472 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_1" class="vis_teal_glow" type="capsule" pos="0.2567 -0.0924 0.1482" euler="0 1.0472 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_1" class="vis_burnt_orange" type="capsule" pos="0.2271 -0.0776 0.1311" euler="0 1.0472 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_2" class="vis_teal_glow" type="capsule" pos="0.1482 0.0924 0.2567" euler="0 0.5236 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_2" class="vis_burnt_orange" type="capsule" pos="0.1311 0.0776 0.2271" euler="0 0.5236 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_2" class="vis_teal_glow" type="capsule" pos="0.1482 -0.0924 0.2567" euler="0 0.5236 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_2" class="vis_burnt_orange" type="capsule" pos="0.1311 -0.0776 0.2271" euler="0 0.5236 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_3" class="vis_teal_glow" type="capsule" pos="0.0000 0.0924 0.2964" euler="0 0.0000 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_3" class="vis_burnt_orange" type="capsule" pos="0.0000 0.0776 0.2622" euler="0 0.0000 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_3" class="vis_teal_glow" type="capsule" pos="0.0000 -0.0924 0.2964" euler="0 0.0000 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_3" class="vis_burnt_orange" type="capsule" pos="0.0000 -0.0776 0.2622" euler="0 0.0000 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_4" class="vis_teal_glow" type="capsule" pos="-0.1482 0.0924 0.2567" euler="0 -0.5236 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_4" class="vis_burnt_orange" type="capsule" pos="-0.1311 0.0776 0.2271" euler="0 -0.5236 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_4" class="vis_teal_glow" type="capsule" pos="-0.1482 -0.0924 0.2567" euler="0 -0.5236 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_4" class="vis_burnt_orange" type="capsule" pos="-0.1311 -0.0776 0.2271" euler="0 -0.5236 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_5" class="vis_teal_glow" type="capsule" pos="-0.2567 0.0924 0.1482" euler="0 -1.0472 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_5" class="vis_burnt_orange" type="capsule" pos="-0.2271 0.0776 0.1311" euler="0 -1.0472 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_5" class="vis_teal_glow" type="capsule" pos="-0.2567 -0.0924 0.1482" euler="0 -1.0472 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_5" class="vis_burnt_orange" type="capsule" pos="-0.2271 -0.0776 0.1311" euler="0 -1.0472 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_6" class="vis_teal_glow" type="capsule" pos="-0.2964 0.0924 0.0000" euler="0 -1.5708 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_6" class="vis_burnt_orange" type="capsule" pos="-0.2622 0.0776 0.0000" euler="0 -1.5708 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_6" class="vis_teal_glow" type="capsule" pos="-0.2964 -0.0924 0.0000" euler="0 -1.5708 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_6" class="vis_burnt_orange" type="capsule" pos="-0.2622 -0.0776 0.0000" euler="0 -1.5708 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_7" class="vis_teal_glow" type="capsule" pos="-0.2567 0.0924 -0.1482" euler="0 -2.0944 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_7" class="vis_burnt_orange" type="capsule" pos="-0.2271 0.0776 -0.1311" euler="0 -2.0944 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_7" class="vis_teal_glow" type="capsule" pos="-0.2567 -0.0924 -0.1482" euler="0 -2.0944 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_7" class="vis_burnt_orange" type="capsule" pos="-0.2271 -0.0776 -0.1311" euler="0 -2.0944 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_8" class="vis_teal_glow" type="capsule" pos="-0.1482 0.0924 -0.2567" euler="0 -2.6180 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_8" class="vis_burnt_orange" type="capsule" pos="-0.1311 0.0776 -0.2271" euler="0 -2.6180 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_8" class="vis_teal_glow" type="capsule" pos="-0.1482 -0.0924 -0.2567" euler="0 -2.6180 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_8" class="vis_burnt_orange" type="capsule" pos="-0.1311 -0.0776 -0.2271" euler="0 -2.6180 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_9" class="vis_teal_glow" type="capsule" pos="-0.0000 0.0924 -0.2964" euler="0 -3.1416 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_9" class="vis_burnt_orange" type="capsule" pos="-0.0000 0.0776 -0.2622" euler="0 -3.1416 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_9" class="vis_teal_glow" type="capsule" pos="-0.0000 -0.0924 -0.2964" euler="0 -3.1416 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_9" class="vis_burnt_orange" type="capsule" pos="-0.0000 -0.0776 -0.2622" euler="0 -3.1416 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_10" class="vis_teal_glow" type="capsule" pos="0.1482 0.0924 -0.2567" euler="0 -3.6652 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_10" class="vis_burnt_orange" type="capsule" pos="0.1311 0.0776 -0.2271" euler="0 -3.6652 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_10" class="vis_teal_glow" type="capsule" pos="0.1482 -0.0924 -0.2567" euler="0 -3.6652 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_10" class="vis_burnt_orange" type="capsule" pos="0.1311 -0.0776 -0.2271" euler="0 -3.6652 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_l_11" class="vis_teal_glow" type="capsule" pos="0.2567 0.0924 -0.1482" euler="0 -4.1888 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_l_11" class="vis_burnt_orange" type="capsule" pos="0.2271 0.0776 -0.1311" euler="0 -4.1888 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_ring_r_11" class="vis_teal_glow" type="capsule" pos="0.2567 -0.0924 -0.1482" euler="0 -4.1888 0" size="0.011 0.0714"/>
+          <geom name="vis_fw_oring_r_11" class="vis_burnt_orange" type="capsule" pos="0.2271 -0.0776 -0.1311" euler="0 -4.1888 0" size="0.008 0.0618"/>
+          <geom name="vis_fw_inner_core" class="vis_dark_metal" type="cylinder" euler="1.570796 0 0" size="0.2394 0.0484"/>
+          <geom name="vis_fw_tread_mk_0" class="vis_gunmetal_teal" type="box" pos="0.3344 0 0.0000" euler="0 -0.0000 0" size="0.025 0.1056 0.008"/>
+          <geom name="vis_fw_tread_mk_1" class="vis_gunmetal_teal" type="box" pos="0.0000 0 0.3344" euler="0 -1.5708 0" size="0.025 0.1056 0.008"/>
+          <geom name="vis_fw_tread_mk_2" class="vis_gunmetal_teal" type="box" pos="-0.3344 0 0.0000" euler="0 -3.1416 0" size="0.025 0.1056 0.008"/>
+          <geom name="vis_fw_tread_mk_3" class="vis_gunmetal_teal" type="box" pos="-0.0000 0 -0.3344" euler="0 -4.7124 0" size="0.025 0.1056 0.008"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ================================================================ -->
+      <!-- REAR SUSPENSION CARRIER & DRIVEN REAR WHEEL                      -->
+      <!-- ================================================================ -->
+      <body name="rear_swingarm" pos="-1.2100 0 0.4100">
+        <joint name="j_susp_rear" type="slide" axis="0 0 1"
+               limited="true" range="-0.055 0.095"
+               stiffness="38000.0" damping="2600.0" springref="-0.03173"/>
+        <geom name="mass_rear_swingarm" class="mass_internal" type="box"
+              pos="0.28 0 0.02" size="0.30 0.18 0.06" mass="9.000"/>
+        <geom name="vis_swingarm_l" class="vis_gunmetal_teal" type="capsule"
+              fromto="0 0.18 0 0.560 0.17 0.020"
+              size="0.032"/>
+        <geom name="vis_swingarm_r" class="vis_gunmetal_teal" type="capsule"
+              fromto="0 -0.18 0 0.560 -0.17 0.020"
+              size="0.032"/>
+
+        <!-- Rear Driven Wheel (Crowned Ellipsoid Collider + Hubless Visuals) -->
+        <body name="rear_wheel" pos="0 0 0">
+          <joint name="j_rear_wheel" type="hinge" axis="0 1 0" damping="0.005" armature="0.08"/>
+          <geom name="col_rear_tyre" class="tyre_collider" type="ellipsoid"
+                size="0.4100 0.1500 0.4100"
+                mass="23.000"/>
+          <geom name="vis_rw_ring_l_0" class="vis_teal_glow" type="capsule" pos="0.3198 0.1260 0.0000" euler="0 1.5708 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_0" class="vis_burnt_orange" type="capsule" pos="0.2829 0.1058 0.0000" euler="0 1.5708 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_0" class="vis_teal_glow" type="capsule" pos="0.3198 -0.1260 0.0000" euler="0 1.5708 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_0" class="vis_burnt_orange" type="capsule" pos="0.2829 -0.1058 0.0000" euler="0 1.5708 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_1" class="vis_teal_glow" type="capsule" pos="0.2770 0.1260 0.1599" euler="0 1.0472 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_1" class="vis_burnt_orange" type="capsule" pos="0.2450 0.1058 0.1414" euler="0 1.0472 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_1" class="vis_teal_glow" type="capsule" pos="0.2770 -0.1260 0.1599" euler="0 1.0472 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_1" class="vis_burnt_orange" type="capsule" pos="0.2450 -0.1058 0.1414" euler="0 1.0472 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_2" class="vis_teal_glow" type="capsule" pos="0.1599 0.1260 0.2770" euler="0 0.5236 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_2" class="vis_burnt_orange" type="capsule" pos="0.1415 0.1058 0.2450" euler="0 0.5236 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_2" class="vis_teal_glow" type="capsule" pos="0.1599 -0.1260 0.2770" euler="0 0.5236 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_2" class="vis_burnt_orange" type="capsule" pos="0.1415 -0.1058 0.2450" euler="0 0.5236 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_3" class="vis_teal_glow" type="capsule" pos="0.0000 0.1260 0.3198" euler="0 0.0000 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_3" class="vis_burnt_orange" type="capsule" pos="0.0000 0.1058 0.2829" euler="0 0.0000 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_3" class="vis_teal_glow" type="capsule" pos="0.0000 -0.1260 0.3198" euler="0 0.0000 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_3" class="vis_burnt_orange" type="capsule" pos="0.0000 -0.1058 0.2829" euler="0 0.0000 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_4" class="vis_teal_glow" type="capsule" pos="-0.1599 0.1260 0.2770" euler="0 -0.5236 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_4" class="vis_burnt_orange" type="capsule" pos="-0.1414 0.1058 0.2450" euler="0 -0.5236 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_4" class="vis_teal_glow" type="capsule" pos="-0.1599 -0.1260 0.2770" euler="0 -0.5236 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_4" class="vis_burnt_orange" type="capsule" pos="-0.1414 -0.1058 0.2450" euler="0 -0.5236 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_5" class="vis_teal_glow" type="capsule" pos="-0.2770 0.1260 0.1599" euler="0 -1.0472 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_5" class="vis_burnt_orange" type="capsule" pos="-0.2450 0.1058 0.1414" euler="0 -1.0472 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_5" class="vis_teal_glow" type="capsule" pos="-0.2770 -0.1260 0.1599" euler="0 -1.0472 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_5" class="vis_burnt_orange" type="capsule" pos="-0.2450 -0.1058 0.1414" euler="0 -1.0472 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_6" class="vis_teal_glow" type="capsule" pos="-0.3198 0.1260 0.0000" euler="0 -1.5708 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_6" class="vis_burnt_orange" type="capsule" pos="-0.2829 0.1058 0.0000" euler="0 -1.5708 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_6" class="vis_teal_glow" type="capsule" pos="-0.3198 -0.1260 0.0000" euler="0 -1.5708 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_6" class="vis_burnt_orange" type="capsule" pos="-0.2829 -0.1058 0.0000" euler="0 -1.5708 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_7" class="vis_teal_glow" type="capsule" pos="-0.2770 0.1260 -0.1599" euler="0 -2.0944 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_7" class="vis_burnt_orange" type="capsule" pos="-0.2450 0.1058 -0.1414" euler="0 -2.0944 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_7" class="vis_teal_glow" type="capsule" pos="-0.2770 -0.1260 -0.1599" euler="0 -2.0944 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_7" class="vis_burnt_orange" type="capsule" pos="-0.2450 -0.1058 -0.1414" euler="0 -2.0944 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_8" class="vis_teal_glow" type="capsule" pos="-0.1599 0.1260 -0.2770" euler="0 -2.6180 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_8" class="vis_burnt_orange" type="capsule" pos="-0.1415 0.1058 -0.2450" euler="0 -2.6180 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_8" class="vis_teal_glow" type="capsule" pos="-0.1599 -0.1260 -0.2770" euler="0 -2.6180 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_8" class="vis_burnt_orange" type="capsule" pos="-0.1415 -0.1058 -0.2450" euler="0 -2.6180 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_9" class="vis_teal_glow" type="capsule" pos="-0.0000 0.1260 -0.3198" euler="0 -3.1416 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_9" class="vis_burnt_orange" type="capsule" pos="-0.0000 0.1058 -0.2829" euler="0 -3.1416 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_9" class="vis_teal_glow" type="capsule" pos="-0.0000 -0.1260 -0.3198" euler="0 -3.1416 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_9" class="vis_burnt_orange" type="capsule" pos="-0.0000 -0.1058 -0.2829" euler="0 -3.1416 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_10" class="vis_teal_glow" type="capsule" pos="0.1599 0.1260 -0.2770" euler="0 -3.6652 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_10" class="vis_burnt_orange" type="capsule" pos="0.1415 0.1058 -0.2450" euler="0 -3.6652 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_10" class="vis_teal_glow" type="capsule" pos="0.1599 -0.1260 -0.2770" euler="0 -3.6652 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_10" class="vis_burnt_orange" type="capsule" pos="0.1415 -0.1058 -0.2450" euler="0 -3.6652 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_l_11" class="vis_teal_glow" type="capsule" pos="0.2770 0.1260 -0.1599" euler="0 -4.1888 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_l_11" class="vis_burnt_orange" type="capsule" pos="0.2450 0.1058 -0.1415" euler="0 -4.1888 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_ring_r_11" class="vis_teal_glow" type="capsule" pos="0.2770 -0.1260 -0.1599" euler="0 -4.1888 0" size="0.011 0.0770"/>
+          <geom name="vis_rw_oring_r_11" class="vis_burnt_orange" type="capsule" pos="0.2450 -0.1058 -0.1415" euler="0 -4.1888 0" size="0.008 0.0667"/>
+          <geom name="vis_rw_inner_core" class="vis_dark_metal" type="cylinder" euler="1.570796 0 0" size="0.2583 0.0660"/>
+          <geom name="vis_rw_tread_mk_0" class="vis_gunmetal_teal" type="box" pos="0.3608 0 0.0000" euler="0 -0.0000 0" size="0.025 0.1440 0.008"/>
+          <geom name="vis_rw_tread_mk_1" class="vis_gunmetal_teal" type="box" pos="0.0000 0 0.3608" euler="0 -1.5708 0" size="0.025 0.1440 0.008"/>
+          <geom name="vis_rw_tread_mk_2" class="vis_gunmetal_teal" type="box" pos="-0.3608 0 0.0000" euler="0 -3.1416 0" size="0.025 0.1440 0.008"/>
+          <geom name="vis_rw_tread_mk_3" class="vis_gunmetal_teal" type="box" pos="-0.0000 0 -0.3608" euler="0 -4.7124 0" size="0.025 0.1440 0.008"/>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- ==================================================================== -->
+  <!-- INTERNAL MULTI-HOP KINEMATIC EXCLUSIONS (Preserve Hull-to-Ground!)   -->
+  <!-- ==================================================================== -->
+  <contact>
+    <exclude body1="chassis" body2="front_wheel"/>
+    <exclude body1="chassis" body2="rear_wheel"/>
+    <exclude body1="chassis" body2="front_fork_lower"/>
+    <exclude body1="chassis" body2="rear_swingarm"/>
+    <exclude body1="front_steer" body2="front_wheel"/>
+  </contact>
+
+  <!-- ==================================================================== -->
+  <!-- NATIVE ACTUATORS (Road Drive/Brake/Steer + 4 Spooled Hover Stations) -->
+  <!-- ==================================================================== -->
+  <actuator>
+    <position name="act_steer" joint="j_steer" kp="1800" kv="110"
+              ctrllimited="true" ctrlrange="-0.488692 0.488692"
+              forcelimited="true" forcerange="-380 380"/>
+
+    <motor name="act_rear_drive" joint="j_rear_wheel" gear="1"
+           ctrllimited="true" ctrlrange="-550.0 980.0"/>
+
+    <motor name="act_front_brake" joint="j_front_wheel" gear="1"
+           ctrllimited="true" ctrlrange="-900.0 900.0"/>
+
+    <!-- Explicit Bounded Low-Speed Balance Assist (N*m, strictly zeroed >= 6.0 m/s) -->
+    <general name="act_balance_roll" site="cg_ref_site" gear="0 0 0 1 0 0"
+             ctrllimited="true" ctrlrange="-450 450" gaintype="fixed" gainprm="1" biastype="none"/>
+
+    <!-- Four Independent Spooled Hover Lift Force Stations (filterexact, tau = 0.06 s) -->
+    <general name="act_lift_fl" site="lift_fl" gear="0 0 1 0 0 0"
+             dyntype="filterexact" dynprm="0.06"
+             actlimited="true" actrange="0 1000.0"
+             ctrllimited="true" ctrlrange="0 1000.0"
+             gaintype="fixed" gainprm="1" biastype="none"/>
+    <general name="act_lift_fr" site="lift_fr" gear="0 0 1 0 0 0"
+             dyntype="filterexact" dynprm="0.06"
+             actlimited="true" actrange="0 1000.0"
+             ctrllimited="true" ctrlrange="0 1000.0"
+             gaintype="fixed" gainprm="1" biastype="none"/>
+    <general name="act_lift_rl" site="lift_rl" gear="0 0 1 0 0 0"
+             dyntype="filterexact" dynprm="0.06"
+             actlimited="true" actrange="0 1000.0"
+             ctrllimited="true" ctrlrange="0 1000.0"
+             gaintype="fixed" gainprm="1" biastype="none"/>
+    <general name="act_lift_rr" site="lift_rr" gear="0 0 1 0 0 0"
+             dyntype="filterexact" dynprm="0.06"
+             actlimited="true" actrange="0 1000.0"
+             ctrllimited="true" ctrlrange="0 1000.0"
+             gaintype="fixed" gainprm="1" biastype="none"/>
+
+    <!-- Bounded Horizontal Hover Vector Drive & Yaw Control (zero in ROAD mode) -->
+    <general name="act_hover_surge" site="hover_thrust_site" gear="1 0 0 0 0 0"
+             dyntype="filterexact" dynprm="0.08"
+             actlimited="true" actrange="-1200 1800"
+             ctrllimited="true" ctrlrange="-1200 1800"
+             gaintype="fixed" gainprm="1" biastype="none"/>
+    <general name="act_hover_yaw" site="hover_thrust_site" gear="0 0 0 0 0 1"
+             dyntype="filterexact" dynprm="0.06"
+             actlimited="true" actrange="-350 350"
+             ctrllimited="true" ctrlrange="-350 350"
+             gaintype="fixed" gainprm="1" biastype="none"/>
+  </actuator>
+
+  <!-- ==================================================================== -->
+  <!-- NATIVE SENSOR SUITE (IMU, Pose, 4 Surface Rangefinders, Joints)      -->
+  <!-- ==================================================================== -->
+  <sensor>
+    <framepos name="sens_pos" objtype="site" objname="imu_site"/>
+    <framequat name="sens_quat" objtype="site" objname="imu_site"/>
+    <framelinvel name="sens_linvel" objtype="site" objname="imu_site"/>
+    <frameangvel name="sens_angvel" objtype="site" objname="imu_site"/>
+    <accelerometer name="sens_accel" site="imu_site"/>
+    <gyro name="sens_gyro" site="imu_site"/>
+    <rangefinder name="sens_rf_fl" site="rf_fl" cutoff="6.0"/>
+    <rangefinder name="sens_rf_fr" site="rf_fr" cutoff="6.0"/>
+    <rangefinder name="sens_rf_rl" site="rf_rl" cutoff="6.0"/>
+    <rangefinder name="sens_rf_rr" site="rf_rr" cutoff="6.0"/>
+    <jointpos name="sens_steer_pos" joint="j_steer"/>
+    <jointpos name="sens_susp_f" joint="j_susp_front"/>
+    <jointpos name="sens_susp_r" joint="j_susp_rear"/>
+    <jointvel name="sens_wheel_f_vel" joint="j_front_wheel"/>
+    <jointvel name="sens_wheel_r_vel" joint="j_rear_wheel"/>
+  </sensor>
+</mujoco>
