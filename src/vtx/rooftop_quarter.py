@@ -38,13 +38,6 @@ class RooftopQuarter(LanternMarinaDistrict):
 
     def __init__(self, seed=41031):
         super().__init__(seed)
-        # Survey 33 is the common pinned base of Cirque and Speedway.
-        # Correct just the observed two-ULP NumPy sin difference here, so
-        # earlier worlds keep their historical platform-specific identities.
-        if seed == 41031:
-            for obstacle in self.obstacles:
-                if obstacle["id"] == "tree-9" and obstacle["center"][1] == -123.37121412333633:
-                    obstacle["center"][1] = -123.37121412333636
         blend_meridian_road_transition(self)
         with gzip.open(PACK / 'rooftop-quarter-33.json.gz', 'rt', encoding='utf-8') as package:
             design = json.load(package)

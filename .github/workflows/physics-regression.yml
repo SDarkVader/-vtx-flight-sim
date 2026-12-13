@@ -24,7 +24,7 @@ jobs:
       - name: Assert algebra, trajectory and calibration gate
         env:
           PYTHONPATH: src
-        run: python -m pytest -q
+        run: python -m pytest -v --durations=15 -o faulthandler_timeout=180
       - name: Produce labelled reference-only outputs
         env:
           PYTHONPATH: src

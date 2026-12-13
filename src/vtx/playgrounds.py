@@ -1,6 +1,6 @@
 """Vaderland Playground features on the reviewed base survey."""
 
-from .cirque_stage import BASE_FINGERPRINT, BASE_WORLD, apply_cirque
+from .cirque_stage import BASE_FINGERPRINT, BASE_WORLD, align_survey_tree, apply_cirque
 from .proving_loop import apply_proving_loop
 from .world import make_world, world_fingerprint
 
@@ -13,6 +13,7 @@ SPEEDWAY_FINGERPRINT = "28d9c2a5566487ebb072aa8b2620c81b8d335284831cfb1a90f42268
 
 def playgrounds_world(seed=41031):
     world = make_world(SPEEDWAY_WORLD, seed)
+    align_survey_tree(world)
     if world_fingerprint(world) != SPEEDWAY_FINGERPRINT:
         raise ValueError("Vaderland Playgrounds requires the reviewed Cathedral Speedway base.")
 
