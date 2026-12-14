@@ -1,22 +1,30 @@
 extends Node3D
 ## Render the canonical world snapshot. Collision and flight remain in the solver.
 
+const StreetIrradiance = preload("res://world/meridian_irradiance.gd")
+const MeridianLinks = preload("res://world/meridian_links.gd")
 const MeridianStreets = preload("res://world/meridian_streets.gd")
 const MeridianFootways = preload("res://world/meridian_footways.gd")
 const RoadOwnership = preload("res://world/meridian_road_ownership.gd")
 const PublicRealm = preload("res://world/meridian_public_realm.gd")
+const TowerRaymond = preload("res://world/vaderland_tower_raymond.gd")
 const IrisOffice = preload("res://world/vaderland_iris_office.gd")
+const IrisDrive = preload("res://world/vaderland_iris_drive.gd")
 const IrisExterior = preload("res://world/vaderland_iris_exterior.gd")
 const CivicPlaza = preload("res://world/vaderland_civic_plaza.gd")
 const SurveyedAirfield = preload("res://world/vaderland_airfield.gd")
 const AirfieldServices = preload("res://world/vaderland_airfield_services.gd")
+const RoadCuts = preload("res://world/vaderland_cuts.gd")
+const RoadMerges = preload("res://world/vaderland_road_merges.gd")
 const TerminalConcourse = preload("res://world/vaderland_terminal_concourse.gd")
 const VaderlandEnvironment = preload("res://world/vaderland_environment.gd")
 const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
 const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
+const Coast = preload("res://world/vaderland_coast.gd")
 const VaderlandWater = preload("res://world/vaderland_water.gd")
 const VaderlandTwinFalls = preload("res://world/vaderland_twin_falls.gd")
 const FallsBridge = preload("res://world/vaderland_falls_bridge.gd")
+const VerticalLoops := preload("res://world/vertical_loops.gd")
 const ProvingLoop = preload("res://world/proving_loop.gd")
 const CIRQUE_ROCK_SHADER = preload("res://world/northwest_cirque_rock.gdshader")
 const ALPINE_RESORT = preload("res://world/alpine_assets/east-ridge-survey.glb")
@@ -28,7 +36,15 @@ const BUILDING_SHADER = preload("res://world/building_windows.gdshader")
 const DETAILED_BUILDING_SHADER = preload("res://world/building_windows_detail.gdshader")
 const FacadeGeometry = preload("res://world/meridian_facade_geometry.gd")
 const FACADE_SHADER = preload("res://world/meridian_facades.gdshader")
+# Detailed asphalt uses Road's sRGB binder colours. Vertex alpha selects the surface finish.
+const STREET_FINISH := {
+	"boulevard": "#36424e", "arterial": "#3e4448", "street": "#41454a",
+	"local": "#424952", "lane": "#494b4d", "cycleway": "#685047",
+}
 const FACADE_TEXTURES := {
+	"alloy_normal": preload("res://world/surface_textures/alloy-normal.webp"),
+	"alloy_rough": preload("res://world/surface_textures/alloy-rough.webp"),
+	"alloy": preload("res://world/facade_textures/airfield-service-alloy-base.webp"),
 	"offices": preload("res://world/facade_textures/meridian-offices.webp"),
 	"lounge": preload("res://world/facade_textures/meridian-lounge.webp"),
 	"shops": preload("res://world/facade_textures/meridian-shops.webp"),
@@ -46,9 +62,8 @@ const FACADE_TEXTURES := {
 const Cathedral = preload("res://world/cathedral.gd")
 const STREET_LAMP_SHADER = preload("res://world/meridian_street_lamp.gdshader")
 const LAMP_POOL_SHADER = preload("res://world/lamp_pool.gdshader")
-const TRAFFIC_LIGHT_SHADER = preload("res://world/vaderland_traffic.gdshader")
-const TrafficVehicle = preload("res://world/vaderland_traffic_mesh.gd")
 const Entrances = preload("res://world/vaderland_entrances.gd")
+const Forecourts := preload("res://world/meridian_forecourts.gd")
 const RoofLighting = preload("res://world/vaderland_roof_lighting.gd")
 const MarketLife = preload("res://world/vaderland_market_life.gd")
 const TILE_CELLS := 80
@@ -60,15 +75,17 @@ const PROVING_LOOP_ROUTES := {
 	"return": "Proving Apron Grand Loop return to Gallery east approach",
 	"east-link": "Proving Apron eastern link",
 	"east-run-up": "Proving Apron eastern run-up",
+	"west-link": "Proving Apron western link",
+	"west-run-up": "Proving Apron western run-up",
 }
 const ROAD_STEP := 12.0
-const CITY_ROAD_OFFSET := 0.17
-const CITY_PAINT_OFFSET := 0.183
+# MuJoCo uses the surveyed triangles. Keep the anti-flicker separation below
+# the five millimetre spawn clearance and drape paint on the same facets.
+const CITY_ROAD_OFFSET := 0.004
+const CITY_PAINT_OFFSET := 0.007
 const AIRPORT_LANDING_ROADS := ["Airport landing road", "Airport Landing lay-by"]
 const AIRPORT_LANDING_JUNCTION := Rect2(120.0, -607.0, 200.0, 161.0)
 const STREET_POLE_CLEARANCE := 0.22
-const TRAFFIC_EXCLUDED_KINDS := ["arrivals", "local", "track", "lane", "cycleway", "viaduct"]
-const TRAFFIC_LIMIT := 814
 const LAMP_LIMIT := 1850
 const BUILDING_TILE_METRES := 440.0
 const STREET_KINDS := ["street", "arterial", "boulevard", "local", "lane", "express", "viaduct"]
@@ -234,22 +251,35 @@ var detailed_city := false
 var _visual_environment: VaderlandEnvironment
 var _storefront_lights: Array = []
 var _iris_bollards := PackedVector3Array()
+const InstrumentRoom = preload("res://world/vaderland_instrument_room.gd")
+const Records = preload("res://world/vaderland_records.gd")
+var _records: Records
+var _instruments: InstrumentRoom
 var _iris_office: IrisOffice
+var _iris_drive: IrisDrive
 var _iris_exterior: IrisExterior
 var _civic_plaza: CivicPlaza
 var _airfield_services: AirfieldServices
 var _authored_owned: Dictionary = {}
 var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
+var _breakers: ShaderMaterial
+const GroundCover := preload("res://world/ground_cover.gd")
+const GroundDisturbance := preload("res://world/ground_disturbance.gd")
+var _cover: GroundCover
+var _disturbance: GroundDisturbance
+var _coast_ground: Array[ShaderMaterial] = []
 var _finished_piers := {}
 var _twin_falls: VaderlandTwinFalls
 var _terrain: Node3D
 var _speedway: CathedralSpeedway
-var _traffic_lights: ShaderMaterial
 var _facade_material: ShaderMaterial
 var _roof_lighting: RoofLighting
 var _market_life: MarketLife
+const LightMotion := preload("res://world/light_motion.gd")
+var _light_motion: LightMotion
 var view_camera: Camera3D
+var _cloud_surfaces: Array[ShaderMaterial] = []
 var _scenery_tick := -1
 var _heights: Array = []
 var _grid := 0
@@ -258,9 +288,8 @@ var _step := 0.0
 var _terrain_cutout := Rect2()
 var _lamps := PackedVector3Array()
 var _street_lamps: Dictionary = {}
-var _traffic: Array[Dictionary] = []
-var _vehicles: MultiMesh
-var _last_traffic_tick := -1
+var _street_irradiance: StreetIrradiance
+var _merges := RoadMerges.new()
 var _city_layers: Dictionary[bool, Node3D] = {}
 var _city_stats: Dictionary[bool, Dictionary] = {}
 
@@ -309,6 +338,8 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 		if not row is Array or row.size() != _grid:
 			return []
 	_step = 2.0 * _half / float(_grid - 1)
+	_light_motion = LightMotion.new()
+	add_child(_light_motion)
 	_storefront_lights = streets.get("parallax_court", {}).get("storefronts", [])
 	for lamp: Dictionary in streets.get("frontage", {}).get("lights", []):
 		var xyz: Array = lamp.get("xyz", [])
@@ -334,7 +365,11 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 	_add_environment(lighting_mode)
 	var speedway: Dictionary = streets.get("cathedral_speedway", {})
 	var cutout := CathedralSpeedway.terrain_bounds(speedway.get("terrain_grid", {}))
-	var steps := _terrain_steps(world.get("runway", {}), cutout)
+	var use_courts: bool = world.get("displayed_world_sha256") in [
+		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
+		"3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
+		"99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"]
+	var steps := _terrain_steps(world.get("runway", {}), cutout, use_courts)
 	steps.append_array([
 		_build_cathedral_speedway.bind(speedway),
 		_add_water.bind(world),
@@ -347,8 +382,11 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 		_build_airfield_services.bind(world),
 		_build_iris.bind(world),
 		_build_civic_plaza.bind(world),
+		_build_instruments.bind(world),
 		_build_lantern_course.bind(world),
 	])
+	if not streets.get("vertical_loops", []).is_empty():
+		steps.append(_build_vertical_loops.bind(world))
 	if streets.has("proving_loop"):
 		steps.append(_build_proving_loop.bind(streets, world.get("obstacles", [])))
 	steps.append(_build_surveyed_planting.bind(world))
@@ -373,11 +411,26 @@ func _finish_world(world: Dictionary, streets: Dictionary, started: int) -> void
 	_roof_lighting = RoofLighting.new()
 	add_child(_roof_lighting)
 	stats["roof_lighting"] = _roof_lighting.build(world, _height_at)
-	_build_city_traffic()
+	if streets.has("airfield") and world.has("seed") and not _coast_ground.is_empty():
+		var cuts := RoadCuts.new()
+		add_child(cuts)
+		stats["rock_cuts"] = cuts.build(world,terrain_height_at)
+		_cover = GroundCover.new()
+		add_child(_cover)
+		_cover.build(world, _coast_ground, _visual_environment.get_night_amount(), _merges.feathers)
+		_disturbance = GroundDisturbance.new()
+		add_child(_disturbance)
+	if stats.get("world_id") == "vaderland-33-meridian":
+		preload("res://world/vaderland_far_shore.gd").new().build(self, world.get("obstacles", []))
+	stats["environment_finish"] = preload("res://world/vtx_environment_finish.gd").new().apply(self)
+	if world.get("id") == "vaderland-33-meridian":
+		stats["ovb_dispatch"] = preload("res://world/ovb_dispatch.gd").build(self,world,_height_at)
+	_refresh_atmosphere()
+	set_simulation_time(0.0)
 	stats["build_ms"] = Time.get_ticks_msec() - started
 	for appearance_stats: Dictionary in _city_stats.values():
 		for field in ["market_lots", "market_footway_faces", "public_realm", "roof_pad_count",
-				"roof_lighting", "traffic_count", "build_ms"]:
+				"roof_lighting", "traffic_count", "rock_cuts", "build_ms"]:
 			if stats.has(field):
 				appearance_stats[field] = stats[field]
 
@@ -422,7 +475,7 @@ func _build_appearance_options(world: Dictionary, streets: Dictionary) -> bool:
 
 
 func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, build_shared: bool) -> bool:
-	_build_streets(streets.get("routes", []), layer, build_shared)
+	_build_streets(streets.get("routes", []), layer, world.get("obstacles", []))
 	var replaced := {}
 	if detailed_city:
 		var cathedral := Cathedral.new()
@@ -458,31 +511,29 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 		finish.set_shader_parameter(sampler, FACADE_TEXTURES[sampler])
 	for mesh: ArrayMesh in meshes:
 		mesh.surface_set_material(0, finish)
-		_attach_facade_mesh(mesh, layer)
+		_attach_facade_mesh(mesh, layer, true)
 	var signs: ArrayMesh = facades["signs"]
 	if signs != null:
 		_attach_facade_mesh(signs, layer)
-	var entrances := Entrances.build(world.get("vaderland", {}).get("quarter", {}))
+	var entrances := Entrances.build(world.get("vaderland", {}).get("quarter", {}), facades["entrances"])
 	var entry_mesh: ArrayMesh = entrances["mesh"]
 	if entry_mesh != null:
 		_attach_facade_mesh(entry_mesh, layer)
 		stats["surveyed_entrances"] = entrances["count"]
+		var sheet := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.039)
+		stats["forecourts"] = Forecourts.build(layer, facades["entrances"],
+			world.get("vaderland", {}).get("quarter", {}).get("trees", []), sheet, _street_lamps)
 	stats["architecture_batches"] += meshes.size()
 	stats["surveyed_facades"] = facades["stats"]
 	return facades["ids"]
 
 
-func _attach_facade_mesh(mesh: ArrayMesh, layer: Node3D) -> void:
+func _attach_facade_mesh(mesh: ArrayMesh, layer: Node3D, solid := false) -> void:
 	var instance := MeshInstance3D.new()
 	instance.name = mesh.resource_name
 	instance.mesh = mesh
-	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if solid else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	layer.add_child(instance)
-
-
-func set_replay_mode(enabled: bool) -> void:
-	if is_instance_valid(_vehicles):
-		_vehicles.visible_instance_count = 0 if enabled else -1
 
 
 func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
@@ -490,12 +541,24 @@ func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
 		_iris_exterior.set_door_state(iris)
 	if not is_finite(sim_seconds):
 		return
+	# Sample rotor and bearings at presentation cadence. The faster rollers
+	# would visibly repeat frames above the background's 60 Hz update rate.
+	if _iris_exterior != null:
+		var angle := IrisOffice.office_angle(sim_seconds)
+		_iris_exterior.set_office_angle(angle)
+		if _iris_drive != null:
+			_iris_drive.set_axle(angle)
+	if _iris_office != null:
+		_iris_office.set_simulation_time(sim_seconds)
 	var scenery_tick := floori(sim_seconds * 60.0)
 	if scenery_tick != _scenery_tick:
+		if _visual_environment:
+			_visual_environment.set_simulation_time(sim_seconds)
+		for surface in _cloud_surfaces:
+			surface.set_shader_parameter("cloud_drift_m", Vector2(11.0, -4.4) * sim_seconds)
 		if _water_material != null:
 			_water_material.set_shader_parameter("scenery_time", sim_seconds)
-		if _traffic_lights != null:
-			_traffic_lights.set_shader_parameter("scenery_time", sim_seconds)
+			_breakers.set_shader_parameter("scenery_time", sim_seconds)
 		if _facade_material != null:
 			_facade_material.set_shader_parameter("scenery_clock", sim_seconds)
 		if _roof_lighting != null:
@@ -504,49 +567,55 @@ func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
 			_market_life.set_simulation_time(sim_seconds)
 		if _twin_falls != null:
 			_twin_falls.set_simulation_time(sim_seconds)
-		if _iris_office != null:
-			_iris_office.set_simulation_time(sim_seconds)
+		if _records != null:
+			_records.set_simulation_time(sim_seconds)
+		if _instruments != null:
+			_instruments.set_simulation_time(sim_seconds)
 		if _civic_plaza != null:
 			_civic_plaza.set_simulation_time(sim_seconds)
+		if _cover != null:
+			_cover.set_simulation_time(sim_seconds)
 		if _airfield_services != null:
 			_airfield_services.set_simulation_time(sim_seconds)
 		_scenery_tick = scenery_tick
-	if _vehicles == null:
-		return
-	var tick := int(floor(sim_seconds * 15.0))
-	if tick == _last_traffic_tick:
-		return
-	_last_traffic_tick = tick
-	for index in range(_traffic.size()):
-		var vehicle: Dictionary = _traffic[index]
-		var a: Vector2 = vehicle["a"]
-		var b: Vector2 = vehicle["b"]
-		var progress := fposmod(float(vehicle["phase"]) + sim_seconds * float(vehicle["rate"]), 1.0)
-		var xy := a.lerp(b, progress)
-		var direction := (b - a).normalized()
-		var forward := Vector3(direction.x, 0.0, -direction.y)
-		var up := Vector3.UP
-		var elevation := 0.0
-		if vehicle.has("deck"):
-			elevation = float(vehicle["deck"]) + 0.24
-		else:
-			var side := Vector2(-direction.y, direction.x)
-			var front := _height_at(xy + direction * 1.35)
-			var rear := _height_at(xy - direction * 1.35)
-			var left := _height_at(xy + side * 0.79)
-			var right := _height_at(xy - side * 0.79)
-			forward.y = (front - rear) / 2.7
-			up = forward.cross(Vector3(side.x, (left - right) / 1.58, -side.y)).normalized()
-			elevation = _height_at(xy) + CITY_ROAD_OFFSET
-		var pose := Transform3D(Basis.looking_at(forward, up),
-			Vector3(xy.x, elevation, -xy.y) + up * TrafficVehicle.VEHICLE_ORIGIN_ABOVE_PAVEMENT)
-		_vehicles.set_instance_transform(index, pose)
+
+
+func clear_ground_forces() -> void:
+	if _light_motion:
+		_light_motion.hide()
+	if _cover != null:
+		_disturbance.clear()
+		_cover.apply_forces({}, null)
+
+
+func apply_ground_forces(view: Dictionary, actor: Node3D, delta: float) -> void:
+	if _light_motion:
+		_light_motion.update(view, actor, view_camera)
+	if _cover != null:
+		_cover.apply_forces(view, actor)
+		_disturbance.update(view, actor, delta, _cover.loose_soil, terrain_height_at)
+
+
+func set_conditions(conditions: StringName) -> void:
+	if _visual_environment:
+		_visual_environment.set_conditions(conditions)
+		_refresh_atmosphere()
 
 
 func set_lighting_mode(mode: StringName) -> void:
 	if _visual_environment == null:
 		return
 	_visual_environment.set_lighting_mode(mode)
+	var night := _visual_environment.get_night_amount()
+	for child in get_children():
+		if child is TerminalConcourse:
+			child.set_night_amount(night)
+	if is_instance_valid(_street_irradiance):
+		_street_irradiance.set_night(night)
+	_refresh_atmosphere()
+
+
+func _refresh_atmosphere() -> void:
 	var night := _visual_environment.get_night_amount()
 	var sunlight := _visual_environment.get_sun_direction()
 	var materials := {}
@@ -564,23 +633,52 @@ func set_lighting_mode(mode: StringName) -> void:
 				var shader := mesh.surface_get_material(index) as ShaderMaterial
 				if shader != null:
 					materials[shader] = true
+	_cloud_surfaces.clear()
+	# Shader defaults are not reliably returned until a value has been set.
+	# Resolve optional channels from the declaration once per shader, even
+	# when a newly instanced material has no explicit weather overrides.
+	var declarations := {}
 	for material: ShaderMaterial in materials:
-		if material.get_shader_parameter("night_amount") != null:
+		if material.shader == null:
+			continue
+		if not declarations.has(material.shader):
+			var names := {}
+			for uniform_info: Dictionary in material.shader.get_shader_uniform_list():
+				names[String(uniform_info.name)] = true
+			declarations[material.shader] = names
+		var uniforms: Dictionary = declarations[material.shader]
+		if uniforms.has("cloud_fraction"):
+			_visual_environment.bind_clouds(material)
+			_cloud_surfaces.append(material)
+		if uniforms.has("air_density"):
+			material.set_shader_parameter("air_density", _visual_environment.air_density())
+		if uniforms.has("night_amount"):
 			material.set_shader_parameter("night_amount", night)
-		if material.get_shader_parameter("blue_hour") != null:
+		if uniforms.has("blue_hour"):
 			material.set_shader_parameter("blue_hour", _visual_environment.is_blue_hour())
-		if material.get_shader_parameter("sun_direction") != null:
+		if uniforms.has("sun_direction"):
 			material.set_shader_parameter("sun_direction", sunlight)
 
 
 func get_lighting_state() -> Dictionary:
-	return _visual_environment.get_graphics_quality_state() if is_instance_valid(_visual_environment) else {}
+	var state := _visual_environment.get_graphics_quality_state() if is_instance_valid(_visual_environment) else {}
+	state["cloud_surfaces"] = _cloud_surfaces.size()
+	var receivers := {}
+	for material: ShaderMaterial in _cloud_surfaces:
+		receivers[material.shader.resource_path.get_file()] = {
+			"fraction": material.get_shader_parameter("cloud_fraction"),
+			"relief": material.get_shader_parameter("wind_uv_scale"),
+			"night": material.get_shader_parameter("night_amount")}
+	state["weather_surfaces"] = receivers
+	return state
 
 
 func _add_environment(lighting_mode: StringName) -> void:
 	_visual_environment = VaderlandEnvironment.new()
 	_visual_environment.set_lighting_mode(lighting_mode)
 	add_child(_visual_environment)
+	if MeridianLinks.supports(stats["world_id"], stats["world_sha256"]):
+		_visual_environment.add_city_air(_heights, _half)
 
 
 func _build_cathedral_speedway(data: Dictionary) -> bool:
@@ -599,6 +697,18 @@ func _build_cathedral_speedway(data: Dictionary) -> bool:
 	return true
 
 
+func _build_instruments(world: Dictionary) -> void:
+	var exhibit := InstrumentRoom.new()
+	if not exhibit.build(world, _visual_environment.get_night_amount()):
+		exhibit.free()
+		return
+	exhibit.name = "Parallax Instrument Room"
+	_instruments = exhibit
+	_authored_owned.merge(exhibit.owned_ids)
+	stats["instrument_room"] = exhibit.stats
+	add_child(exhibit)
+
+
 func _build_terminal(world: Dictionary) -> void:
 	var terminal := VaderlandTerminal.new()
 	if not terminal.build(world, _visual_environment.get_night_amount()):
@@ -614,17 +724,35 @@ func _build_terminal_concourse(world: Dictionary) -> void:
 	if not concourse.build(world, _visual_environment.get_night_amount()):
 		concourse.free()
 		return
+	_authored_owned.merge(concourse.owned_ids)
 	add_child(concourse)
 	stats["terminal_concourse"] = concourse.stats
 
 
+func set_arthur_tumbling(active: bool) -> void:
+	if is_instance_valid(_iris_office):
+		_iris_office.set_tumbling(active)
+
+
+func arthur_view() -> Dictionary:
+	return _iris_office.arthur_view() if is_instance_valid(_iris_office) else {}
+
+
 func _build_iris(world: Dictionary) -> void:
+	stats["tower_raymond"] = TowerRaymond.mount(self, world)
 	var exterior := IrisExterior.new()
 	if exterior.build(world, _visual_environment.get_night_amount()):
 		_iris_exterior = exterior
 		add_child(exterior)
 		_authored_owned.merge(exterior.owned_ids)
 		stats["iris_exterior"] = exterior.stats
+		var drive := IrisDrive.new()
+		if drive.build(world.vaderland.operations.annex, exterior.metal_finish):
+			_iris_drive = drive
+			add_child(drive)
+			stats["iris_drive_rollers"] = drive._drums.instance_count
+		else:
+			drive.free()
 	else:
 		exterior.free()
 	var office := IrisOffice.new()
@@ -632,6 +760,14 @@ func _build_iris(world: Dictionary) -> void:
 	add_child(office)
 	if office.build(world):
 		_iris_office = office
+		var gallery := Records.new()
+		if gallery.build(world, office, _visual_environment.get_night_amount()):
+			_records = gallery
+			add_child(gallery)
+			_authored_owned.merge(gallery.owned_ids)
+			stats["records_gallery"] = gallery.stats
+		else:
+			gallery.free()
 	else:
 		office.free()
 
@@ -700,12 +836,13 @@ func _build_alpine_scenery(world: Dictionary) -> void:
 		return
 	var resort := ALPINE_RESORT.instantiate() as Node3D
 	resort.name = "Surveyed East Ridge Ski Resort"
-	var resort_meshes := resort.find_children("*", "MeshInstance3D", true, false)
-	for instance: MeshInstance3D in resort_meshes:
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		EastRidgeStationMaterials.apply(instance.mesh)
-	stats["alpine_resort_batches"] = resort_meshes.size()
+	stats["alpine_resort_batches"] = EastRidgeStationMaterials.prepare(resort)
 	add_child(resort)
+	var sites := preload("res://world/vaderland_outlying_sites.gd").new()
+	sites.build(world, resort, _visual_environment.get_night_amount(), _miter_vectors, _height_at)
+	_authored_owned.merge(sites.owned_ids)
+	stats["outlying_sites"] = sites.stats
+	add_child(sites)
 	_twin_falls = VaderlandTwinFalls.new()
 	_twin_falls.name = "Surveyed Twin Falls"
 	add_child(_twin_falls)
@@ -759,6 +896,17 @@ func _build_falls_bridge(world: Dictionary) -> void:
 	stats["falls_bridge"] = bridge.stats
 
 
+func _build_vertical_loops(world: Dictionary) -> bool:
+	var loops := VerticalLoops.new()
+	if not loops.build(world, _visual_environment.get_night_amount()):
+		loops.free()
+		return false
+	_authored_owned.merge(loops.owned_ids)
+	stats["vertical_loops"] = loops.stats
+	add_child(loops)
+	return true
+
+
 func _build_proving_loop(streets: Dictionary, obstacles: Array) -> bool:
 	# The runtime publishes the measured profile in Vaderland and the exact hulls in obstacles.
 	var profile: Dictionary = streets["proving_loop"]
@@ -795,9 +943,10 @@ func _build_cirque_stage(world: Dictionary) -> void:
 	var rendered := {}
 	for obstacle: Dictionary in world.get("obstacles", []):
 		var id: String = obstacle.get("id", "")
-		if id != ledge_id and id != access.rock_step_id:
+		var launch_rock := id in ["harpie-north-ledge", "harpie-east-ledge", "harpie-rim-ledge"]
+		if id != ledge_id and id != access.rock_step_id and not launch_rock:
 			continue
-		# Use the same centre and half extents as the solver's two box contacts.
+		# Use the same centre and half extents as the solver's rock contacts.
 		var centre := to_scene(obstacle.center)
 		var half := Vector3(float(obstacle.half[0]), float(obstacle.half[2]), float(obstacle.half[1]))
 		var mesh := Triangles.new()
@@ -806,6 +955,9 @@ func _build_cirque_stage(world: Dictionary) -> void:
 		get_node(id).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		_authored_owned[id] = true
 		rendered[id] = {"center": obstacle.center, "half": obstacle.half}
+		if launch_rock:
+			for offset in [-0.85, 0.0, 0.85]:
+				_cirque_mark(ledge_marks, Rect2(centre.x + offset - 0.25, -centre.z - half.z + 0.14, 0.50, 0.09), centre.y + half.y + 0.009)
 		if id == ledge_id:
 			var top := centre.y + half.y + 0.025
 			var cx := centre.x
@@ -853,7 +1005,7 @@ func _cirque_mark(batch: Triangles, bounds: Rect2, height: float) -> void:
 		Vector3(bounds.position.x, height, -bounds.end.y), Color(0.69, 0.37, 0.13))
 
 
-func _terrain_steps(runway: Dictionary, course_cutout: Rect2) -> Array[Callable]:
+func _terrain_steps(runway: Dictionary, course_cutout: Rect2, use_courts := false) -> Array[Callable]:
 	var steps: Array[Callable] = []
 	_terrain_cutout = course_cutout
 	_terrain = Node3D.new()
@@ -868,6 +1020,19 @@ func _terrain_steps(runway: Dictionary, course_cutout: Rect2) -> Array[Callable]
 	var night := _visual_environment.get_night_amount()
 	var material := SurveyedSurfaces.terrain(Rect2(), 2.0 * _half, sun, night)
 	var runway_material := SurveyedSurfaces.terrain(clip, 2.0 * _half, sun, night)
+	_coast_ground.assign([material, runway_material])
+	if use_courts:
+		var field := FileAccess.get_file_as_bytes("res://world/meridian-courts.bin")
+		if field.size() != 825 * 450 * 4:
+			push_error("Missing Meridian court coverage")
+		else:
+			var coverage := ImageTexture.create_from_image(Image.create_from_data(825, 450, false, Image.FORMAT_RGBA8, field))
+			for surface in [material, runway_material]:
+				surface.set_shader_parameter("court_field", coverage)
+				surface.set_shader_parameter("forecourt_light", SurveyedAirfield.FORECOURT_LIGHT)
+				surface.set_shader_parameter("marina_survey", true)
+				surface.set_shader_parameter("city_light_density", FACADE_TEXTURES.city_light_density)
+				surface.set_shader_parameter("use_courts", true)
 	var course_material: ShaderMaterial
 	if course_cutout.has_area():
 		course_material = SurveyedSurfaces.terrain(Rect2(), 2.0 * _half, sun, night)
@@ -881,7 +1046,63 @@ func _terrain_steps(runway: Dictionary, course_cutout: Rect2) -> Array[Callable]
 			if course_material != null and bounds.intersects(course_cutout):
 				chosen = course_material
 			steps.append(_add_terrain_tile.bind(column, row, chosen))
+	# Only the non-playable backdrop extends beyond the measured rim.
+	if stats.get("world_id") == "vaderland-33-meridian":
+		steps.append(_mountain_backdrop.bind(material))
 	return steps
+
+
+func _mountain_backdrop(material: Material) -> void:
+	# Continue the authored relief into the haze. Stitch the first row to
+	# every survey vertex. The chart, surface queries and contacts end at
+	# the original boundary. Low foreshore falls below the sea horizon.
+	var last := _grid - 1
+	var offsets := [0, 1, 3, 7, 13, 21, 35, 55, 80, 116, 163, 224, 300]
+	for side in 4:
+		var vertices := PackedVector3Array()
+		var normals := PackedVector3Array()
+		var colors := PackedColorArray()
+		var indices := PackedInt32Array()
+		var width := last + 1
+		var origin: Vector2i = [Vector2i(0,last),Vector2i(last,last),Vector2i(last,0),Vector2i.ZERO][side]
+		var along: Vector2i = [Vector2i.RIGHT,Vector2i.UP,Vector2i.LEFT,Vector2i.DOWN][side]
+		var outward := Vector2i(-along.y, along.x)
+		for row in offsets.size():
+			var cells: int = offsets[row]
+			var weight := smoothstep(0.0, 180.0, float(cells))
+			for i in width:
+				var edge := origin + along * i
+				var outer := (Vector2(edge) - Vector2.ONE * (0.5 * last)) * (_step + 2.0 * _step * cells / last)
+				var inner := edge - outward * cells
+				var h0 := float(_heights[edge.y][edge.x])
+				var h1 := float(_heights[inner.y][inner.x])
+				if i == 0 or i == last:
+					h1 = h0
+				# Only mountains inherit inland relief. Reflecting a high inland
+				# sample across a low shoreline produces long parallel spits.
+				var relief := smoothstep(128.0, 320.0, h0)
+				var mountain := lerpf(h0, h1, smoothstep(0.0, 12.0, float(cells)) * 0.60)
+				var shelf_cells := lerpf(10.0, 25.0, smoothstep(0.0, 125.0, h0))
+				var headland := h0 * (1.0 - smoothstep(0.0, shelf_cells, float(cells)))
+				var h := lerpf(headland, mountain * (1.0 - weight), relief)
+				vertices.append(Vector3(outer.x, h, -outer.y))
+				colors.append(_ground_color(outer.x, outer.y, h, 0.9))
+				if row == 0 or i == 0:
+					continue
+				var a := row * width + i - width - 1
+				indices.append_array(PackedInt32Array([a,a+width+1,a+1,a,a+width,a+width+1]))
+		for row in offsets.size():
+			for i in width:
+				var k := row * width + i
+				var tangent := vertices[k+int(i<last)] - vertices[k-int(i>0)]
+				var across := vertices[k+width*int(row<offsets.size()-1)] - vertices[k-width*int(row>0)]
+				normals.append(tangent.cross(across).normalized())
+		if not indices.is_empty():
+			var rim := MeshInstance3D.new()
+			rim.name = "Distant relief %d" % side
+			rim.mesh = Triangles.make_surface(vertices, normals, colors, material, indices)
+			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(rim)
 
 
 func _add_terrain_tile(column: int, row: int, material: Material) -> void:
@@ -1013,24 +1234,49 @@ func _add_water(world: Dictionary) -> void:
 	var boundary := PackedVector2Array()
 	for chart in harbour["layout"].get("outer", []):
 		boundary.append(Vector2(float(origin[0]) + float(chart[0]), float(origin[1]) - float(chart[1])))
-	var indices := Geometry2D.triangulate_polygon(boundary)
-	if indices.is_empty():
-		return
 	var water := Triangles.new()
+	var banks := Triangles.new()
 	var height := float(harbour["waterLevelM"])
-	for index in range(0, indices.size(), 3):
-		var a := boundary[indices[index]]
-		var b := boundary[indices[index + 1]]
-		var c := boundary[indices[index + 2]]
-		if (b - a).cross(c - a) < 0.0:
-			var swap := b
-			b = c
-			c = swap
-		water.add(_road_point(a, height, 0.0), _road_point(b, height, 0.0),
-			_road_point(c, height, 0.0), Color(0.085, 0.18, 0.24))
-	_water_material = VaderlandWater.material(harbour, boundary, _heights, _half,
-		_visual_environment.get_night_amount(), _finished_piers)
-	_attach(water, "Surveyed coastal water", _water_material)
+	var night := _visual_environment.get_night_amount()
+	var sun := _visual_environment.get_sun_direction()
+	var rings := VaderlandWater.contours(harbour, boundary)
+	stats["coast"] = Coast.build(rings, _half, _step, height, _height_at, water, banks)
+	if water.points.is_empty():
+		return
+	_attach(banks, "Intertidal gneiss and shingle", Coast.bank_material(height, night, sun))
+	_water_material = VaderlandWater.material(harbour, rings, _heights, _half,
+		night, _finished_piers, world.get("obstacles", []), sun)
+	# The western and southern edges open to the sea. Take their ends
+	# from the chart, since the dry airfield corridor is also below tide.
+	var sea_limit := Vector2(-_half, -_half)
+	if stats.get("world_id") == "vaderland-33-meridian":
+		for point in boundary:
+			if is_equal_approx(point.x, -_half):
+				sea_limit.y = maxf(sea_limit.y, point.y)
+			if is_equal_approx(point.y, -_half):
+				sea_limit.x = maxf(sea_limit.x, point.x)
+		_water_material.set_shader_parameter("ocean_span", _half)
+	for terrain in _coast_ground:
+		terrain.set_shader_parameter("sea_limit", sea_limit)
+		terrain.set_shader_parameter("coast_field", _water_material.get_shader_parameter("bed_elevation"))
+		terrain.set_shader_parameter("coast_grid", _water_material.get_shader_parameter("bed_grid"))
+		terrain.set_shader_parameter("tide_level", height)
+	_breakers = VaderlandWater.breakers(_water_material)
+	var surface := MeshInstance3D.new()
+	surface.name = "Surveyed coastal water"
+	surface.mesh = water.make_mesh(_water_material)
+	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(surface)
+	# Share the surface vertices. Render the foam independently without
+	# lifting it off the contact line, even at a grazing angle.
+	var wash := MeshInstance3D.new()
+	wash.name = "Tidal wash"
+	wash.mesh = surface.mesh
+	wash.material_override = _breakers
+	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(wash)
+	_authored_owned.merge(VaderlandWater.attach_dock_details(self, harbour, world.get("vaderland", {}),
+		_visual_environment.get_night_amount(), world.get("obstacles", [])))
 
 
 func _build_airfield(world: Dictionary) -> void:
@@ -1055,6 +1301,8 @@ func _build_airfield_services(world: Dictionary) -> void:
 		services.free()
 		return
 	_airfield_services = services
+	for surface in _coast_ground:
+		SurveyedAirfield.bind_airside(world, surface)
 	_authored_owned.merge(services.owned_ids)
 	stats["surveyed_airport_services"] = services.stats
 	add_child(services)
@@ -1068,16 +1316,16 @@ func _build_runway(runway: Dictionary) -> void:
 	var centre := float(runway["yc"])
 	var half_width := float(runway["width"]) * 0.5
 	var shoulder := float(runway["shoulder_width"])
-	var height := float(runway["elevation_m"]) + 0.009
+	var height := float(runway["elevation_m"]) + 0.002
 	var slab := Triangles.new()
 	_add_strip(slab, Vector2(start, centre), Vector2(end, centre), (half_width + shoulder) * 2.0, Color(0.24, 0.26, 0.27), height)
-	_add_strip(slab, Vector2(start, centre), Vector2(end, centre), half_width * 2.0, Color(0.16, 0.18, 0.20), height + 0.013)
+	_add_strip(slab, Vector2(start, centre), Vector2(end, centre), half_width * 2.0, Color(0.16, 0.18, 0.20), height + CITY_ROAD_OFFSET)
 	var markings := Color(0.87, 0.89, 0.85, 0.0)
 	for x in range(int(start + 35.0), int(end - 75.0), 60):
-		_add_strip(slab, Vector2(float(x), centre), Vector2(float(x) + 31.0, centre), 0.62, markings, height + 0.026)
+		_add_strip(slab, Vector2(float(x), centre), Vector2(float(x) + 31.0, centre), 0.62, markings, height + CITY_PAINT_OFFSET)
 	for side in [-1.0, 1.0]:
 		var edge := centre + float(side) * (half_width - 0.6)
-		_add_strip(slab, Vector2(start + 2.0, edge), Vector2(end - 2.0, edge), 0.30, markings, height + 0.024)
+		_add_strip(slab, Vector2(start + 2.0, edge), Vector2(end - 2.0, edge), 0.30, markings, height + CITY_PAINT_OFFSET)
 		for x in range(int(start + 10.0), int(end - 5.0), 36):
 			_lamps.append(Vector3(float(x), height + 0.18, -(centre + float(side) * (half_width + 0.6))))
 	_attach(slab, "Runway 08-26", _surveyed_paving(SurveyedSurfaces.Paving.RUNWAY))
@@ -1090,7 +1338,7 @@ func _street_points(route: Dictionary) -> PackedVector2Array:
 	return points
 
 
-func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void:
+func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void:
 	var surveyed: Array[Dictionary] = []
 	for route in routes:
 		var name := str(route.get("name", ""))
@@ -1103,24 +1351,28 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		surveyed.append(route)
 	for route in MeridianStreets.ROUTES:
 		surveyed.append(route)
+	if MeridianLinks.supports(stats["world_id"], stats["world_sha256"]):
+		for link: Dictionary in MeridianLinks.ROUTES:
+			surveyed.append(link)
+		stats["city_links"] = MeridianLinks.ROUTES.size()
 	var ownership := RoadOwnership.new()
 	var airport_ownership := RoadOwnership.new(AIRPORT_LANDING_JUNCTION)
-	var alignments: Array[PackedVector2Array] = []
-	var mitres: Array[PackedVector2Array] = []
+	var merges := _merges
+	stats["road_merges"] = merges.plan(surveyed, routes, obstacles, _street_points, _miter_vectors)
 	for road_index in surveyed.size():
 		var road: Dictionary = surveyed[road_index]
-		var points := _street_points(road)
-		var joins := _miter_vectors(points) if points.size() >= 2 else PackedVector2Array()
+		var points: PackedVector2Array = merges.points[road_index]
+		var joins: PackedVector2Array = merges.joins[road_index]
 		if road.get("name") in AIRPORT_LANDING_ROADS:
 			airport_ownership.add(road_index, road, points, joins, ROAD_STEP)
 		else:
 			ownership.add(road_index, road, points, joins, ROAD_STEP)
-		alignments.append(points)
-		mitres.append(joins)
 	var roads := Triangles.new()
 	var city := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_ROAD_OFFSET)
 	var city_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET)
-	var race := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.186)
+	# Night Velocity shares four existing streets. Keep the race finish just
+	# above their paint while following the solver triangles through every turn.
+	var race := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET + 0.004)
 	var avenue := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_ROAD_OFFSET)
 	var avenue_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET)
 	var proving_apron := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.006)
@@ -1134,34 +1386,44 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 		var width := float(road.get("width_m", 0.0))
 		if width <= 0.0:
 			continue
-		var points := alignments[road_index]
+		var points: PackedVector2Array = merges.points[road_index]
 		if points.size() < 2:
 			continue
 		var default_tint: Color = ROAD_COLORS.get(kind, Color(0.16, 0.18, 0.20))
-		var tint := Color.from_string(str(road.get("surface_color", "")), default_tint) if detailed_city else default_tint
+		var tint := default_tint
+		if detailed_city:
+			tint = Color.from_string(str(road.get("surface_color", STREET_FINISH.get(kind, ""))), default_tint)
+			match kind:
+				"lane": tint.a = 0.65
+				"track", "cycleway": tint.a = 0.55
+				"street", "local", "boulevard": tint.a = 1.0
+				"arterial": tint.a = .73 if road.name in RoadCuts.SITES else 1.0
+				_: tint.a = 0.8
 		if road.get("name") == "Proving apron" and _authored_routes.has(PROVING_LOOP_ROUTES.approach):
 			for index in range(points.size() - 1):
 				_add_strip(proving_apron, points[index], points[index + 1], width, tint, INF)
 			stats["road_count"] += 1
 			continue
 		var elevated := road.has("deck_z_m")
-		var level := float(road.get("deck_z_m", 0.0)) + 0.24 if elevated else INF
+		# Match the cast viaducts to the support cylinders and to both road ties.
+		var viaduct: bool = elevated and road.get("name") in preload("res://world/vaderland_outlying_sites.gd").SPANS
+		var lift := CITY_ROAD_OFFSET if viaduct else 0.24
+		var level := float(road.get("deck_z_m", 0.0)) + lift if elevated else INF
 		var urban := kind in STREET_KINDS
 		var speedway := kind == "speedway" and detailed_city
 		var at_avenue: bool = detailed_city and not elevated and road.get("name") == "Meridian Avenue"
 		var draped_landing_access: bool = not elevated and road.get("name") in AIRPORT_LANDING_ROADS
 		var bridge_approach := Vector2.INF
-		var bridge_tangent := Vector2.ZERO
 		if _authored_routes.has(FallsBridge.ROAD):
 			if road.get("name") == "Scree pass":
 				bridge_approach = points[0]
-				bridge_tangent = (points[1] - points[0]).normalized()
 			elif road.get("name") == "Canyon climb":
 				bridge_approach = points[-1]
-				bridge_tangent = (points[-2] - points[-1]).normalized()
 		var junction := airport_ownership if draped_landing_access else ownership
+		if merges.gallery.has(road_index):
+			junction = merges.gallery
 		var marks := _road_markings(road, kind, width, urban) if detailed_city else []
-		var joins := mitres[road_index] if detailed_city or draped_landing_access else PackedVector2Array()
+		var joins: PackedVector2Array = merges.joins[road_index] if detailed_city or draped_landing_access or viaduct or merges.has(road_index) else PackedVector2Array()
 		var phase := 0.0
 		var next_lamp := 8.0
 		var next_mark := 0.0
@@ -1183,8 +1445,8 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 				var end := a.lerp(b, end_fraction)
 				var bridge_tie := bridge_approach.is_finite() and minf(
 					start.distance_squared_to(bridge_approach), end.distance_squared_to(bridge_approach)) < 900.0
-				if not detailed_city and not draped_landing_access and not bridge_tie:
-					_add_strip(roads, start, end, width, tint, level)
+				if not detailed_city and not draped_landing_access and not bridge_tie and not viaduct and not merges.has(road_index):
+					_add_strip(roads if elevated else city, start, end, width, tint, level)
 					continue
 				var left := before.lerp(after, start_fraction) * (width * 0.5)
 				var right := before.lerp(after, end_fraction) * (width * 0.5)
@@ -1198,24 +1460,27 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 						width * 0.5, station, station + piece_length, tint)
 					continue
 				var corners: Array[Vector3] = [near_left, far_left, far_right, near_right]
-				if bridge_tie:
-					for corner in corners.size():
-						var point := corners[corner]
-						var survey := Vector2(point.x, -point.z)
-						var distance := absf((survey - bridge_approach).dot(bridge_tangent))
-						point.y -= 0.166 * (1.0 - smoothstep(0.0, 18.0, distance))
-						corners[corner] = point
 				var footprint := _ground_polygon(corners)
 				var owned_surface := junction.has(road_index) and junction.covers_footprint(footprint)
 				if owned_surface:
 					var sheet := avenue if at_avenue else city
+					var first_surface := sheet.points.size()
 					_drape_owned(sheet, junction, road_index, footprint, tint, true)
+					if detailed_city:
+						merges.blend(sheet, first_surface, road_index, station, piece_length, tint)
 				else:
-					var sheet: Triangles = avenue if at_avenue else (city if draped_landing_access else roads)
+					var sheet: Triangles = avenue if at_avenue else (roads if elevated else city)
+					var first_surface := sheet.points.size()
 					sheet.quad(corners[0], corners[1], corners[2], corners[3], tint)
-				var paint: Triangles = avenue_paint if at_avenue else (city_paint if owned_surface or draped_landing_access else roads)
-				stats["road_paint_strips"] += _paint_road_piece(paint, corners, marks, width, station, piece_length,
-					junction if owned_surface else null, road_index, 0.014 if bridge_tie else 0.055)
+					if detailed_city:
+						merges.blend(sheet, first_surface, road_index, station, piece_length, tint)
+				var paint: Triangles = avenue_paint if at_avenue else (city_paint if owned_surface or not elevated else roads)
+				if detailed_city and merges.active(road_index, segment):
+					stats["road_paint_strips"] += merges.paint(paint, corners, marks, width, station, piece_length,
+						junction if owned_surface else null, road_index, segment, start_fraction, end_fraction, _drape_owned)
+				else:
+					stats["road_paint_strips"] += _paint_road_piece(paint, corners, marks, width, station, piece_length,
+						junction if owned_surface else null, road_index, 0.003)
 			if urban and width >= 12.0:
 				while not detailed_city and next_mark <= phase + length:
 					var mark_start := a.lerp(b, (next_mark - phase) / length)
@@ -1223,35 +1488,34 @@ func _build_streets(routes: Array, layer: Node3D, collect_traffic: bool) -> void
 					if draped_landing_access:
 						_add_strip(city_paint, mark_start, mark_end, 0.23, median_tint, level, 0.0, airport_ownership, road_index)
 					elif not bridge_approach.is_finite() or mark_end.distance_squared_to(bridge_approach) >= 484.0:
-						_add_strip(roads, mark_start, mark_end, 0.23, median_tint, level, 0.19)
+						_add_strip(roads if elevated else city_paint, mark_start, mark_end, 0.23, median_tint, level, 0.003)
 					next_mark += 11.0
 				while next_lamp <= phase + length:
-					var pole := a.lerp(b, (next_lamp - phase) / length)
-					if absf(pole.x) < 3600.0 and pole.y > 570.0 and pole.y < 4830.0 and _lamps.size() < LAMP_LIMIT:
-						var original_floor := float(road.get("deck_z_m", 0.0)) if elevated else _height_at(pole)
-						pole += ortho * (width * 0.52)
-						if not elevated and ownership.contains_pole(pole, STREET_POLE_CLEARANCE):
-							omitted_poles += 1
-							next_lamp += 42.0
-							continue
-						var floor_height := original_floor
-						if detailed_city:
-							floor_height = level if elevated else _height_at(pole)
-							_street_lamps[_lamps.size()] = {
-								"base": Vector3(pole.x, floor_height, -pole.y),
-								"inward": Vector3(-ortho.x, 0.0, ortho.y),
-								"yaw": atan2(b.x - a.x, a.y - b.y),
-								"level": level,
-								"cool": width >= 40.0 or kind == "boulevard",
-								"width": width,
-							}
-						_lamps.append(Vector3(pole.x, floor_height + 5.4, -pole.y))
+					var station := a.lerp(b, (next_lamp - phase) / length)
+					if absf(station.x) < 3600.0 and station.y > 570.0 and station.y < 4830.0:
+						# Pair lights on wide avenues. Both kerbs obey the junction exclusion.
+						for side in (2 if detailed_city and width >= 40.0 else 1):
+							if _lamps.size() >= LAMP_LIMIT:
+								break
+							var normal := ortho if side == 0 else -ortho
+							var actual_width := merges.width(road_index, segment, (next_lamp-phase)/length)
+							var pole := station + normal * (actual_width * 0.52)
+							if not elevated and ownership.contains_pole(pole, STREET_POLE_CLEARANCE):
+								omitted_poles += 1
+								continue
+							var floor_height := float(road["deck_z_m"]) if elevated else _height_at(station)
+							if detailed_city:
+								floor_height = level if elevated else _height_at(pole)
+								_street_lamps[_lamps.size()] = {
+									"base": Vector3(pole.x, floor_height, -pole.y),
+									"inward": Vector3(-normal.x, 0.0, normal.y),
+									"yaw": atan2(b.x - a.x, a.y - b.y),
+									"level": level,
+									"cool": width >= 40.0 or kind == "boulevard",
+									"width": width,
+								}
+							_lamps.append(Vector3(pole.x, floor_height + 5.4, -pole.y))
 					next_lamp += 42.0
-				if (collect_traffic and kind not in TRAFFIC_EXCLUDED_KINDS and length >= 28.0
-						and absf(a.x) < 3400.0 and a.y > 650.0 and a.y < 4770.0):
-					var tangent := (b - a) / length
-					_add_traffic(a + tangent * 2.7, b - tangent * 2.7, ortho * (width * 0.24),
-						elevated, float(road.get("deck_z_m", 0.0)))
 			phase += length
 		stats["road_count"] += 1
 	var finish: Material = _surveyed_paving(SurveyedSurfaces.Paving.STREET) if detailed_city else _paint()
@@ -1395,23 +1659,8 @@ func _add_strip(
 
 
 func _road_point(xy: Vector2, level: float, extra: float) -> Vector3:
-	var elevation := _height_at(xy) + 0.17 if is_inf(level) else level
+	var elevation := _height_at(xy) + CITY_ROAD_OFFSET if is_inf(level) else level
 	return Vector3(xy.x, elevation + extra, -xy.y)
-
-
-func _add_traffic(a: Vector2, b: Vector2, side: Vector2, elevated: bool, deck: float) -> void:
-	for direction in [-1.0, 1.0]:
-		if _traffic.size() >= TRAFFIC_LIMIT:
-			return
-		var offset := side * float(direction)
-		var start := a + offset if direction > 0.0 else b + offset
-		var end := b + offset if direction > 0.0 else a + offset
-		var speed := 8.5 + float(_traffic.size() % 9) * 0.45
-		var car: Dictionary = {"a": start, "b": end, "phase": fposmod(float(_traffic.size()) * 0.371, 1.0),
-			"rate": speed / start.distance_to(end)}
-		if elevated:
-			car["deck"] = deck
-		_traffic.append(car)
 
 
 func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, replaced: Dictionary) -> void:
@@ -1419,6 +1668,9 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var pier_finishes := Triangles.new()
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
+		if obstacle.get("role") == "station":
+			stats["structure_count"] += 1
+			continue
 		if _speedway != null and _speedway.owns_obstacle(str(obstacle.get("id", ""))):
 			stats["structure_count"] += 1
 			continue
@@ -1548,14 +1800,33 @@ func _cylinder(batch: Triangles, centre: Vector3, extent: Vector3, tint: Color) 
 		batch.add(top, top + right, top + left, tint)
 
 
+func _drape_footway(sheet: CourseRibbon, links: RoadOwnership, triangle: Array) -> void:
+	if links == null:
+		sheet.drape_triangle(triangle)
+		return
+	var footprint := PackedVector2Array()
+	for point in triangle:
+		footprint.append(Vector2(point[0], point[1]))
+	for piece in links.clip_footway(footprint):
+		sheet.drape_polygon(piece, Color(0.28, 0.29, 0.30))
+
+
 func _build_market(market: Dictionary, world_id: String, world_pin: String) -> void:
 	var source: Array = market.get("paving", [])
 	if not source.is_empty() and MeridianFootways.WORLD_PINS.get(world_id) == world_pin:
 		var pavements := CourseRibbon.new(_half, _step, _grid - 1, _height_at, 0.033)
+		var links: RoadOwnership
+		if MeridianLinks.supports(world_id, world_pin):
+			links = RoadOwnership.new()
+			for i in MeridianLinks.ROUTES.size():
+				var road: Dictionary = MeridianLinks.ROUTES[i]
+				var alignment := _street_points(road)
+				links.add(i, road, alignment, _miter_vectors(alignment), ROAD_STEP)
+			_merges.add_footway_exclusions(links)
 		for index: int in MeridianFootways.RETAINED:
-			pavements.drape_triangle(source[index])
+			_drape_footway(pavements, links, source[index])
 		for face: Array in MeridianFootways.CLIPPED:
-			pavements.drape_triangle([MeridianFootways.POINTS[face[0]], MeridianFootways.POINTS[face[1]],
+			_drape_footway(pavements, links, [MeridianFootways.POINTS[face[0]], MeridianFootways.POINTS[face[1]],
 				MeridianFootways.POINTS[face[2]]])
 		_attach(pavements, "Meridian surveyed footways", _surveyed_paving(SurveyedSurfaces.Paving.FOOTWAY))
 		stats["market_footway_faces"] = MeridianFootways.RETAINED.size() + MeridianFootways.CLIPPED.size()
@@ -1572,11 +1843,12 @@ func _build_market(market: Dictionary, world_id: String, world_pin: String) -> v
 			pavements.add(_road_point(a, INF, -0.081), _road_point(b, INF, -0.081),
 				_road_point(c, INF, -0.081), Color(0.28, 0.29, 0.30))
 		_attach(pavements, "Meridian surveyed footways", _surveyed_paving(SurveyedSurfaces.Paving.FOOTWAY))
-	var trees := PackedVector3Array()
-	for entry in market.get("trees", []):
-		var xy: Array = entry["xy"]
-		trees.append(Vector3(float(xy[0]), float(entry["z"]), -float(xy[1])))
-	_add_trees(trees)
+	if not Forecourts.planting(self, market.get("trees", [])):
+		var trees := PackedVector3Array()
+		for entry in market.get("trees", []):
+			var xy: Array = entry["xy"]
+			trees.append(Vector3(float(xy[0]), float(entry["z"]), -float(xy[1])))
+		_add_trees(trees)
 	stats["market_lots"] = market.get("lots", []).size()
 
 
@@ -1632,17 +1904,10 @@ func _build_city_lighting(layer: Node3D) -> void:
 		var pools := _new_instances(pool, _lamps.size(), "Oriented street light pools", true, layer)
 		var poles: MultiMesh = null
 		if not _street_lamps.is_empty():
-			var stem := CylinderMesh.new()
-			stem.top_radius = 0.065
-			stem.bottom_radius = 0.115
-			stem.height = 5.2
-			stem.radial_segments = 5
-			stem.rings = 0
-			var metal := StandardMaterial3D.new()
-			metal.albedo_color = Color(0.18, 0.21, 0.22)
-			metal.roughness = 0.75
-			stem.material = metal
-			poles = _new_instances(stem, _street_lamps.size(), "Street lighting poles", false, layer)
+			_street_irradiance = StreetIrradiance.new()
+			_street_irradiance.build(_street_lamps, _visual_environment.get_night_amount())
+			layer.add_child(_street_irradiance)
+			poles = _new_instances(Forecourts.street_lantern(), _street_lamps.size(), "Street lighting poles", true, layer)
 		var pole_slot := 0
 		for index in range(_lamps.size()):
 			var p := _lamps[index]
@@ -1657,16 +1922,26 @@ func _build_city_lighting(layer: Node3D) -> void:
 				var base: Vector3 = fixture["base"]
 				width = float(fixture["width"])
 				cool = fixture["cool"]
-				centre += Vector3(fixture["inward"]) * maxf(2.2, width * 0.22)
+				centre += Vector3(fixture["inward"]) * clampf(width * 0.18, 2.1, 5.2)
 				basis = Basis(Vector3.UP, float(fixture["yaw"]))
 				level = float(fixture["level"])
 				poles.set_instance_transform(pole_slot, Transform3D(Basis.IDENTITY, base + Vector3.UP * 2.6))
+				poles.set_instance_color(pole_slot, Forecourts.COOL if cool else Forecourts.WARM)
 				pole_slot += 1
-			var pool_size := Vector3(clampf(width * 1.24, 10.0, 24.0), 1.0, 42.0)
-			centre.y = _height_at(Vector2(centre.x, -centre.z)) + 0.27 if is_inf(level) else level + 0.35
+			var pool_size := Vector3(clampf(width * 0.94, 9.0, 17.0), 1.0, 36.0)
+			if is_inf(level):
+				var site := Vector2(centre.x, -centre.z)
+				centre.y = _height_at(site) + 0.07
+				# Fit the decal to both the crown and the longitudinal grade.
+				var across := Vector2(basis.x.x, -basis.x.z) * 4.0
+				var along := Vector2(basis.z.x, -basis.z.z) * 8.0
+				basis.x.y = (_height_at(site + across) - _height_at(site - across)) / 8.0
+				basis.z.y = (_height_at(site + along) - _height_at(site - along)) / 16.0
+			else:
+				centre.y = level + 0.07
 			bulbs.set_instance_color(index, Color(0.76, 0.85, 1.0) if cool else Color(1.0, 0.56, 0.21))
 			pools.set_instance_transform(index, Transform3D(basis * Basis.from_scale(pool_size), centre))
-			pools.set_instance_color(index, Color(0.44, 0.50, 0.56) if cool else Color(0.74, 0.38, 0.12))
+			pools.set_instance_color(index, Color(0.36, 0.48, 0.62) if cool else Color(0.67, 0.35, 0.16))
 		stats["lamp_count"] = _lamps.size()
 		stats["street_pole_count"] = pole_slot
 
@@ -1678,50 +1953,6 @@ func _street_light_material(shader: Shader) -> ShaderMaterial:
 	material.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
 	material.set_shader_parameter("blue_hour", _visual_environment.is_blue_hour())
 	return material
-
-
-func _build_city_traffic() -> void:
-	if not _traffic.is_empty():
-		var body := TrafficVehicle.build()
-		_vehicles = _new_instances(body, _traffic.size(), "Moving visual street traffic", true)
-		for index in range(_traffic.size()):
-			var hue := fposmod(float(index) * 0.269, 1.0)
-			var saturation := 0.23 + float(index % 4) * 0.05
-			var value := 0.25 + fposmod(float(index) * 0.739, 0.45)
-			_vehicles.set_instance_color(index, Color.from_hsv(hue, saturation, value))
-		stats["traffic_count"] = _traffic.size()
-		_build_traffic_lights()
-		set_simulation_time(0.0)
-
-
-func _build_traffic_lights() -> void:
-	_traffic_lights = ShaderMaterial.new()
-	_traffic_lights.shader = TRAFFIC_LIGHT_SHADER
-	_traffic_lights.set_shader_parameter("night_amount", _visual_environment.get_night_amount())
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(2.0, 2.0)
-	plane.material = _traffic_lights
-	var instances := MultiMesh.new()
-	instances.transform_format = MultiMesh.TRANSFORM_3D
-	instances.use_custom_data = true
-	instances.mesh = plane
-	instances.instance_count = _traffic.size()
-	for index in range(_traffic.size()):
-		var route := _traffic[index]
-		var a: Vector2 = route["a"]
-		var b: Vector2 = route["b"]
-		var deck := float(route["deck"]) if route.has("deck") else INF
-		var start := _road_point(a, deck, 0.52)
-		var finish := _road_point(b, deck, 0.52)
-		var span := finish - start
-		var basis := Basis(Vector3.UP.cross(span).normalized(), Vector3.UP, span)
-		instances.set_instance_transform(index, Transform3D(basis, start))
-		instances.set_instance_custom_data(index, Color(float(route["phase"]), float(route["rate"]), 0.0, 0.0))
-	var streams := MultiMeshInstance3D.new()
-	streams.name = "Meridian headlights and tail lights"
-	streams.multimesh = instances
-	streams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(streams)
 
 
 func _new_instances(mesh: Mesh, count: int, label: String, colors := false, layer: Node3D = null) -> MultiMesh:
@@ -1746,7 +1977,9 @@ func _paint() -> StandardMaterial3D:
 
 
 func _surveyed_paving(kind: SurveyedSurfaces.Paving) -> ShaderMaterial:
-	return SurveyedSurfaces.paving(kind, _storefront_lights, _visual_environment.get_night_amount(), _iris_bollards)
+	var finish := SurveyedSurfaces.paving(kind, _storefront_lights, _visual_environment.get_night_amount(), _iris_bollards)
+	finish.set_shader_parameter("city_light_density", FACADE_TEXTURES.city_light_density)
+	return finish
 
 
 func _attach(batch: Triangles, label: String, material: Material, layer: Node3D = null) -> void:

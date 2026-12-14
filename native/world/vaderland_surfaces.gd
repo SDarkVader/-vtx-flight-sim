@@ -4,8 +4,10 @@ extends RefCounted
 const TERRAIN_SHADER := preload("res://world/vaderland_terrain.gdshader")
 const PAVING_SHADER := preload("res://world/vaderland_paving.gdshader")
 const TERRAIN_MAPS := {
+	"soil_scan": preload("res://world/surface_textures/quarry-mud.webp"),
 	"upland": preload("res://world/surface_textures/upland.jpg"),
 	"gneiss": preload("res://world/surface_textures/gneiss.jpg"),
+	"court_stone": preload("res://world/surface_textures/meridian-paving.webp"),
 	"civic": preload("res://world/surface_textures/civic-meridian.png"),
 	"relief": preload("res://world/surface_textures/relief-market.png"),
 	"alpine": preload("res://world/alpine_assets/east-ridge-ground.tga"),

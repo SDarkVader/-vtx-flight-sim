@@ -3,17 +3,18 @@ extends Control
 
 const NavigationMap = preload("road_navigation_map.gd")
 const FlightInstrument = preload("road_flight_instrument.gd")
+const FlightStrip = preload("road_flight_strip.gd")
 const MissionPanel = preload("road_mission_panel.gd")
 const CockpitLayout = preload("road_cockpit_layout.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
 const InstrumentStyle = preload("road_instrument_style.gd")
 const MIN_SIDE := 220.0
 const GRIP_WIDTH := 7.0
-const PANEL_DARK := Color("#151b1b")
-const PANEL_BORDER := Color("#293131")
-const HEADING := Color("#d4f66a")
-const INK := Color("#eef2ed")
-const DIM := Color("#a2aea9")
+const PANEL_DARK := InstrumentStyle.RAIL
+const PANEL_BORDER := InstrumentStyle.BORDER
+const HEADING := InstrumentStyle.COMMAND
+const INK := InstrumentStyle.INK
+const DIM := InstrumentStyle.MUTED
 
 class ViewCompass extends Control:
 	# Bearing, tick spacing, and cardinal labels from public/phantom-primary-flight.js.
@@ -61,7 +62,6 @@ var mission_panel := MissionPanel.new()
 var look_controls := HBoxContainer.new()
 var viewport_tools := HFlowContainer.new()
 var quick_controls := VBoxContainer.new()
-var footer_readings := Label.new()
 var scene_viewport := SubViewport.new()
 var _floating_panels := CockpitLayout.new()
 var _cockpit_profile: StudioProfile
@@ -70,6 +70,7 @@ var is_arranging_cockpit: bool:
 		return is_instance_valid(_cockpit_profile) and _cockpit_profile.is_arranging()
 var _scene_surface := TextureRect.new()
 var _instrument := FlightInstrument.new()
+var _flight_strip := FlightStrip.new()
 var _view_compass := ViewCompass.new()
 var _left_width := 238.0
 var _right_width := 238.0
@@ -89,15 +90,15 @@ var _live_state: Label
 var _left_title: Label
 var _right_title: Label
 var _pages: Dictionary[String, ScrollContainer] = {}
-var _reading_values: Dictionary[String, Label] = {}
 var _next_readout_ms := 0
+var _last_frame_fresh := false
+var _last_mission_active := false
 var _map_pick := ""
 var _map_run: Variant = null
 var _set_a: Button
 var _set_b: Button
-var _runway_start_button: Button
-var _runway_start := Vector2.ZERO
 var _map_content := VBoxContainer.new()
+var _map_hint: Label
 var _map_popup := PopupPanel.new()
 var _map_popup_content := VBoxContainer.new()
 var _map_dock_index := 0
@@ -127,15 +128,18 @@ func _ready() -> void:
 	_add_page(_right_dock, "Airport views", airport_content)
 	_add_page(_right_dock, "Physics experiments", experiments_content)
 	mission_content.add_child(vehicle_card)
-	mission_content.add_child(_text("Mission map", 15, HEADING))
-	_runway_start_button = _map_button(mission_content, "Set A: runway west start", func() -> void: mission_panel.set_map_point(true, _runway_start))
-	_runway_start_button.disabled = true
+	mission_content.add_child(_text("Mission map", 12, HEADING))
 	mission_content.add_child(_map_content)
 	_map_content.add_child(_nav)
+	_map_hint = _text("", 11, HEADING)
+	_map_hint.hide()
+	_map_content.add_child(_map_hint)
 	var map_tools := HBoxContainer.new()
 	_map_content.add_child(map_tools)
 	_set_a = _make_map_pick(map_tools, "A")
 	_set_b = _make_map_pick(map_tools, "B")
+	_set_a.tooltip_text = "Click the map to place the departure"
+	_set_b.tooltip_text = "Use the next click for the destination"
 	var region := _map_button(map_tools, "Airport", _nav.toggle_region)
 	_nav.region_changed.connect(func(regional: bool) -> void: region.text = "Airport" if regional else "World")
 	_map_button(map_tools, "Expand", _expand_map).tooltip_text = "Expand map"
@@ -148,8 +152,14 @@ func _ready() -> void:
 	for control: Control in map_zoom.get_children():
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_nav.mission_point_selected.connect(func(point: Vector2) -> void:
-		mission_panel.set_map_point(_map_pick == "A", point))
-	mission_panel.locations_changed.connect(_nav.show_mission_points)
+		if _map_pick == "B":
+			mission_panel.set_map_point(false, point)
+			_set_map_pick("A")
+		elif _map_pick == "A":
+			mission_panel.set_map_point(true, point))
+	mission_panel.locations_changed.connect(func(a: Array, b: Array) -> void:
+		_nav.show_mission_points(a, b)
+		_nav.show_departure_heading(mission_panel.visible_heading()))
 	add_child(_map_popup)
 	_map_popup.add_child(_map_popup_content)
 	_map_popup_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -159,22 +169,11 @@ func _ready() -> void:
 		mission_content.move_child(_map_content, _map_dock_index)
 		_map_content.size_flags_vertical = Control.SIZE_FILL
 		_nav.size_flags_vertical = Control.SIZE_FILL)
-	_mission_label = _text("Waiting for the reviewed world", 14, DIM)
+	_mission_label = _text("Waiting for the reviewed world", 12, DIM)
 	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mission_content.add_child(_mission_label)
 	mission_content.add_child(mission_panel)
-	var readings := GridContainer.new()
-	readings.columns = 2
-	readings.add_theme_constant_override("h_separation", 8)
-	readings.add_theme_constant_override("v_separation", 7)
-	systems_content.add_child(readings)
-	for name: String in ["Heading", "Ground speed", "Altitude", "Vertical speed", "Clearance", "Pitch", "Roll", "Fuel"]:
-		readings.add_child(_text(name, 13, DIM))
-		var value := _text("—", 14, INK)
-		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		readings.add_child(value)
-		_reading_values[name] = value
+	mission_panel.heading_controls.reparent(_map_content)
 	_create_center_hud()
 	resized.connect(_reflow)
 	_reflow.call_deferred()
@@ -255,6 +254,11 @@ func cancel_cockpit_layout() -> void:
 		_cockpit_profile.cancel_arrangement()
 
 
+func use_root_camera(scene: World3D) -> void:
+	scene_viewport.world_3d = scene
+	_scene_surface.hide()
+
+
 func mount_camera(camera: Camera3D) -> void:
 	scene_viewport.world_3d = get_viewport().find_world_3d()
 	camera.reparent(scene_viewport)
@@ -263,8 +267,6 @@ func mount_camera(camera: Camera3D) -> void:
 
 func configure(world: Dictionary, scenario: Dictionary = {}) -> void:
 	_nav.configure(world)
-	var runway: Dictionary = world.get("runway", {})
-	_runway_start = Vector2(float(runway.get("x0", -3900.0)) + 15.0, float(runway.get("yc", 0.0)))
 	_mission_label.text = str(world.get("label", "Vaderland"))
 	mission_panel.configure(world, scenario)
 
@@ -277,13 +279,40 @@ func mission_options() -> Dictionary:
 	return mission_panel.mission_options()
 
 
+func set_mission_family(family: String) -> void:
+	mission_panel.set_family(family)
+
+
+func on_harbour_water(east_north: Vector2) -> bool:
+	return _nav.on_harbour_water(east_north)
+
+
 func set_mission_editable(enabled: bool) -> void:
 	mission_panel.set_editable(enabled)
+	_nav.show_departure_heading(mission_panel.visible_heading())
 	_set_a.disabled = not enabled
 	_set_b.disabled = not enabled
-	_runway_start_button.disabled = not enabled
 	if not enabled:
 		_set_map_pick("")
+	elif _map_pick.is_empty():
+		_set_map_pick("A")
+
+
+func map_pick_pending() -> bool:
+	return _nav.pick_pending()
+
+
+func show_placement_hint(draft_only: bool, waiting: bool) -> void:
+	_map_hint.visible = not _map_pick.is_empty()
+	if _map_pick == "B":
+		_map_hint.text = "Click to set destination B"
+	elif waiting or map_pick_pending():
+		_map_hint.text = "Setting departure…" if draft_only else "Checking placement…"
+	elif draft_only:
+		_map_hint.text = "Click to plan A · Drag to pan"
+	else:
+		_map_hint.text = "Click to place A · Drag to pan"
+	_nav.tooltip_text = _map_hint.text
 
 
 func update_recorded_view(frame: Dictionary, verified_terrain: bool) -> void:
@@ -294,8 +323,9 @@ func update_recorded_view(frame: Dictionary, verified_terrain: bool) -> void:
 	_map_run = null
 	_nav.set_chart_available(verified_terrain)
 	_nav.show_observation(recorded if verified_terrain else {}, false)
-	_read_telemetry(recorded)
+	_next_readout_ms = 0
 	_instrument.present(recorded)
+	_flight_strip.present(_instrument)
 	_live_state.text = "Flight replay"
 	_mission_label.text = "Flight replay" if verified_terrain else "Flight replay · Recorded world unavailable"
 	set_mission_editable(false)
@@ -305,9 +335,13 @@ func update_view(view: Dictionary, fresh: bool) -> void:
 	if not visible:
 		return
 	var now := Time.get_ticks_msec()
-	if now < _next_readout_ms:
+	var mission_active: bool = view.get("active", false)
+	if now < _next_readout_ms and _last_mission_active == mission_active and fresh == _last_frame_fresh \
+			and view.get("run_id") == _map_run:
 		return
-	_next_readout_ms = now + 150
+	_last_mission_active = mission_active
+	_last_frame_fresh = fresh
+	_next_readout_ms = now + 65
 	var environment: Dictionary = view.get("environment", {})
 	var label_text := str(environment.get("label", "Vaderland"))
 	var unselected: bool = view.get("vehicle_family") == "unselected"
@@ -323,15 +357,15 @@ func update_view(view: Dictionary, fresh: bool) -> void:
 	else:
 		label_text += "\nWaiting for current telemetry"
 	_mission_label.text = label_text
-	var obs: Dictionary = view.get("observation", {}) if fresh and not unselected else {}
+	var obs: Dictionary = view.get("observation", {}) if fresh and not unselected and view.get("active", false) else {}
 	_nav.set_chart_available(true)
 	if view.get("run_id") != _map_run:
 		_map_run = view.get("run_id")
 		_nav.clear_track()
 	_nav.show_observation(obs if view.get("active", false) else {})
-	_read_telemetry(obs)
-	_instrument.present(obs, view if fresh else {})
-	var life := "Live view" if view.get("active", false) else "Aircraft inspection"
+	_instrument.present(obs, view if fresh and view.get("active", false) else {})
+	_flight_strip.present(_instrument)
+	var life := "Live view" if fresh and mission_active else "Mission setup"
 	if unselected:
 		life = str(environment.get("label", "Vaderland Playgrounds"))
 	if view.get("paused", false):
@@ -340,49 +374,8 @@ func update_view(view: Dictionary, fresh: bool) -> void:
 	if fresh and not unselected and configuration is String and not configuration.is_empty():
 		life += "  ·  " + configuration.to_upper()
 	elif not fresh:
-		life += "  ·  Waiting for telemetry"
+		life = "Waiting for telemetry"
 	_live_state.text = life
-
-
-func _read_telemetry(obs: Dictionary) -> void:
-	var velocity: Array = obs.get("velocity_world_m_s", obs.get("gnss_velocity_mps", []))
-	var ground_speed: Variant = null
-	if velocity.size() >= 2 and NavigationMap._is_number(velocity[0]) and NavigationMap._is_number(velocity[1]):
-		ground_speed = Vector2(float(velocity[0]), float(velocity[1])).length()
-	var bearing: Variant = NavigationMap.heading_degrees(obs)
-	var pitch: Variant = null
-	var roll: Variant = null
-	var native_attitude: Variant = obs.get("attitude_deg")
-	var attitude_xyz: Variant = obs.get("roll_pitch_heading_deg", obs.get("attitude_xyz_deg"))
-	if native_attitude is Dictionary:
-		pitch = native_attitude.get("pitch")
-		roll = native_attitude.get("roll")
-	elif attitude_xyz is Array and attitude_xyz.size() >= 2:
-		roll = attitude_xyz[0]
-		pitch = attitude_xyz[1]
-	var fuel: Variant = obs.get("fuel_kg")
-	if fuel is Array and not fuel.is_empty() and fuel.all(NavigationMap._is_number):
-		var total := 0.0
-		for tank in fuel:
-			total += float(tank)
-		fuel = total
-	var clearance: Variant = obs.get("radar_clearance_m")
-	var radar: Variant = obs.get("radar_altimeter_m")
-	var parked_radar: Variant = obs.get("radar_altimeter_ground_reference_m")
-	if not NavigationMap._is_number(clearance) and NavigationMap._is_number(radar) and NavigationMap._is_number(parked_radar):
-		clearance = maxf(0.0, float(radar) - float(parked_radar))
-	_reading_values["Heading"].text = "%03d°" % (roundi(float(bearing)) % 360) if bearing != null else "—"
-	_reading_values["Ground speed"].text = _units(ground_speed, " m/s", 2)
-	_reading_values["Altitude"].text = _units(obs.get("baro_m"), " m")
-	_reading_values["Vertical speed"].text = _units(velocity[2] if velocity.size() >= 3 else null, " m/s", 2)
-	_reading_values["Clearance"].text = _units(clearance, " m", 2)
-	_reading_values["Pitch"].text = _units(pitch, "°")
-	_reading_values["Roll"].text = _units(roll, "°")
-	_reading_values["Fuel"].text = _units(fuel, " kg", 2)
-	footer_readings.text = "RADAR HEIGHT  %s     VERTICAL SPEED  %s     GROUND SPEED  %s     POWER  %s     FUEL  %s" % [
-		_reading_values["Clearance"].text, _reading_values["Vertical speed"].text, _reading_values["Ground speed"].text,
-		_units(obs.get("generator_kw", obs.get("engine_shaft_kw")), " kW", 0), _reading_values["Fuel"].text,
-	]
 
 
 func _make_dock(title: String, contents: VBoxContainer) -> PanelContainer:
@@ -392,15 +385,20 @@ func _make_dock(title: String, contents: VBoxContainer) -> PanelContainer:
 	frame.border_color = PANEL_BORDER
 	frame.set_border_width_all(1)
 	frame.set_corner_radius_all(0)
-	frame.content_margin_left = 9.0
-	frame.content_margin_right = 9.0
+	frame.content_margin_left = 6.0
+	frame.content_margin_right = 6.0
 	frame.content_margin_top = 8.0
 	frame.content_margin_bottom = 8.0
 	panel.add_theme_stylebox_override("panel", frame)
+	panel.draw.connect(InstrumentStyle.edge_light.bind(panel))
 	var body := VBoxContainer.new()
 	body.name = "DockBody"
 	panel.add_child(body)
-	var caption := _text(title, 15, HEADING)
+	var caption := _text(title, 14, INK)
+	caption.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	caption.add_theme_stylebox_override("normal", InstrumentStyle.inset(Color("#1b2f41")))
+	caption.add_theme_constant_override("shadow_offset_y", 1)
+	caption.add_theme_color_override("font_shadow_color", Color("#000000a8"))
 	caption.name = "Title"
 	body.add_child(caption)
 	_add_page(panel, "Controls" if title == "Aircraft systems" else title, contents)
@@ -414,7 +412,7 @@ func _add_page(panel: PanelContainer, name: String, contents: VBoxContainer) -> 
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_child(scroll)
 	contents.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	contents.add_theme_constant_override("separation", 8)
+	contents.add_theme_constant_override("separation", 4)
 	scroll.add_child(contents)
 	scroll.visible = name == _left_mode or name == _right_mode
 	_pages[name] = scroll
@@ -428,7 +426,11 @@ func _sync_pages() -> void:
 
 
 func _make_map_pick(host: Control, marker: String) -> Button:
-	var button := _map_button(host, "Set " + marker, func() -> void: _set_map_pick("" if _map_pick == marker else marker))
+	var button := _map_button(host, "Set " + marker, func() -> void:
+		var desired := "A" if _map_pick == marker else marker
+		# Choosing a tool resolves the previous single click in its original mode.
+		_nav.commit_pending_pick()
+		_set_map_pick(desired))
 	button.toggle_mode = true
 	button.disabled = true
 	return button
@@ -455,6 +457,8 @@ func _expand_map() -> void:
 
 
 func _set_map_pick(marker: String) -> void:
+	if marker != _map_pick:
+		_nav.cancel_pick()
 	_map_pick = marker
 	_nav.pick_enabled = not marker.is_empty()
 	_set_a.set_pressed_no_signal(marker == "A")
@@ -486,13 +490,24 @@ func _create_center_hud() -> void:
 	quick_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_center.add_child(_floating_panels)
 	_floating_panels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_center.add_child(_flight_strip)
+	_flight_strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_flight_strip.offset_top = -FlightStrip.HEIGHT
 	mount_cockpit_panel(&"pfd", _instrument)
+	_instrument.visibility_changed.connect(_sync_strip)
+	_sync_strip()
 	mount_cockpit_panel(&"quick", quick_controls)
 	viewport_tools.resized.connect(_reserve_cockpit_tools)
 	_center.resized.connect(_place_viewport_tools)
 	look_controls.resized.connect(_reserve_cockpit_tools)
 	look_controls.visibility_changed.connect(_reserve_cockpit_tools)
 	_place_viewport_tools.call_deferred()
+
+
+func _sync_strip() -> void:
+	# Keep the bar on the live surface. The control docks never own flight data.
+	_flight_strip.visible = _instrument.is_visible_in_tree()
+	_floating_panels.offset_bottom = -FlightStrip.HEIGHT + 7.0 if _flight_strip.visible else 0.0
 
 
 func _place_viewport_tools() -> void:
@@ -526,16 +541,21 @@ func _add_scene_surface() -> void:
 	scene_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	_scene_surface.add_child(scene_viewport)
 	_scene_surface.texture = scene_viewport.get_texture()
-	_scene_surface.resized.connect(_update_scene_size)
+	_scene_surface.resized.connect(_update_scene_size, CONNECT_DEFERRED)
+	# Same-aspect output changes can leave the logical HUD rectangle unchanged.
+	get_window().size_changed.connect(_update_scene_size, CONNECT_DEFERRED)
 	_update_scene_size.call_deferred()
 
 
 func _update_scene_size() -> void:
-	var logical := get_viewport().get_visible_rect().size
-	var output := Vector2(get_window().size)
-	var pixel_ratio := output / logical if logical.x > 0.0 and logical.y > 0.0 and output.x > 0.0 and output.y > 0.0 else Vector2.ONE
-	var resolution := Vector2i((_scene_surface.size * pixel_ratio).round())
-	scene_viewport.size = Vector2i(maxi(2, resolution.x), maxi(2, resolution.y))
+	if not is_inside_tree() or not _scene_surface.visible or get_window().mode == Window.MODE_MINIMIZED:
+		return
+	# Map just the live scene to client pixels, excluding docks and letterboxing.
+	var transform_px := get_viewport().get_final_transform() * _scene_surface.get_global_transform_with_canvas()
+	var bounds := transform_px * Rect2(Vector2.ZERO, _scene_surface.size)
+	var resolution := Vector2i(bounds.size.round())
+	if resolution.x >= 2 and resolution.y >= 2 and scene_viewport.size != resolution:
+		scene_viewport.size = resolution
 
 
 func _make_handle(left: bool) -> ColorRect:
@@ -593,7 +613,3 @@ static func _text(title: String, point_size: int, color: Color) -> Label:
 	label.add_theme_font_size_override("font_size", point_size)
 	label.add_theme_color_override("font_color", color)
 	return label
-
-
-static func _units(value: Variant, unit: String, digits := 1) -> String:
-	return ("%.*f" % [digits, float(value)]) + unit if NavigationMap._is_number(value) else "—"

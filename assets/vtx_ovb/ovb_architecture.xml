@@ -1,0 +1,1088 @@
+<mujoco model="vtx_ovb_architecture">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.0025" integrator="implicitfast" gravity="0 0 -9.80665" iterations="80"/>
+
+  <visual>
+    <global offwidth="1920" offheight="1080"/>
+    <headlight ambient="0.30 0.34 0.42" diffuse="0.72 0.78 0.88" specular="0.30 0.32 0.38"/>
+    <rgba haze="0.06 0.09 0.15 1"/>
+    <map znear="0.05" zfar="400"/>
+  </visual>
+
+  <default>
+    <geom type="box" condim="4" friction="0.85 0.02 0.002"
+          solref="0.008 1.0" solimp="0.90 0.95 0.001"/>
+    <equality solref="0.006 1.0" solimp="0.95 0.99 0.001"/>
+  </default>
+
+  <asset>
+    <texture name="grid_apron" type="2d" builtin="checker" rgb1="0.10 0.12 0.16" rgb2="0.14 0.16 0.21"
+             width="512" height="512" mark="edge" markrgb="0.22 0.26 0.34"/>
+    <material name="mat_ground_apron" texture="grid_apron" texrepeat="24 24" texuniform="true"
+              reflectance="0.08" roughness="0.85" metallic="0.05"/>
+    <material name="concrete_dark" rgba="0.050 0.060 0.080 1.000" specular="0.251" shininess="0.150" metallic="0.150" roughness="0.850" emission="0.000"/>
+    <material name="concrete_mid" rgba="0.110 0.130 0.170 1.000" specular="0.271" shininess="0.200" metallic="0.180" roughness="0.800" emission="0.000"/>
+    <material name="armor_plate" rgba="0.080 0.100 0.130 1.000" specular="0.411" shininess="0.450" metallic="0.450" roughness="0.550" emission="0.000"/>
+    <material name="steel_frame" rgba="0.200 0.250 0.320 1.000" specular="0.538" shininess="0.580" metallic="0.720" roughness="0.420" emission="0.000"/>
+    <material name="dark_steel" rgba="0.030 0.040 0.060 1.000" specular="0.509" shininess="0.520" metallic="0.750" roughness="0.480" emission="0.000"/>
+    <material name="gunmetal" rgba="0.080 0.100 0.130 1.000" specular="0.587" shininess="0.620" metallic="0.820" roughness="0.380" emission="0.000"/>
+    <material name="military_olive" rgba="0.070 0.100 0.080 1.000" specular="0.311" shininess="0.280" metallic="0.280" roughness="0.720" emission="0.000"/>
+    <material name="solar_panel" rgba="0.080 0.110 0.160 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000"/>
+    <material name="radar_dome" rgba="0.620 0.680 0.740 1.000" specular="0.400" shininess="0.550" metallic="0.200" roughness="0.450" emission="0.000"/>
+    <material name="hazard_yellow" rgba="0.750 0.350 0.020 1.000" specular="0.373" shininess="0.450" metallic="0.250" roughness="0.550" emission="0.000"/>
+    <material name="rubber_tire" rgba="0.020 0.020 0.030 1.000" specular="0.224" shininess="0.080" metallic="0.050" roughness="0.920" emission="0.000"/>
+    <material name="helipad_deck" rgba="0.040 0.050 0.070 1.000" specular="0.335" shininess="0.350" metallic="0.250" roughness="0.650" emission="0.000"/>
+    <material name="helipad_white" rgba="0.920 0.940 0.960 1.000" specular="0.393" shininess="0.600" metallic="0.100" roughness="0.400" emission="0.000"/>
+    <material name="window_glow" rgba="1.000 0.760 0.420 1.000" specular="0.498" shininess="0.820" metallic="0.200" roughness="0.180" emission="0.492"/>
+    <material name="window_soft" rgba="1.000 0.800 0.500 1.000" specular="0.457" shininess="0.750" metallic="0.150" roughness="0.250" emission="0.338"/>
+    <material name="red_led" rgba="1.000 0.100 0.220 1.000" specular="0.458" shininess="0.800" metallic="0.100" roughness="0.200" emission="1.000"/>
+    <material name="amber_led" rgba="0.980 0.680 0.100 1.000" specular="0.458" shininess="0.800" metallic="0.100" roughness="0.200" emission="0.769"/>
+    <material name="cyan_sensor" rgba="0.140 0.700 0.960 1.000" specular="0.474" shininess="0.800" metallic="0.150" roughness="0.200" emission="0.846"/>
+    <material name="mat_ais1018_plate" rgba="0.592 0.635 0.682 1.000" specular="0.694" shininess="0.760" metallic="0.880" roughness="0.240" emission="0.000"/>
+    <material name="mat_hiperco50a" rgba="0.149 0.196 0.267 1.000" specular="0.726" shininess="0.800" metallic="0.900" roughness="0.200" emission="0.000"/>
+    <material name="mat_ti6al4v" rgba="0.796 0.835 0.882 1.000" specular="0.687" shininess="0.750" metallic="0.880" roughness="0.250" emission="0.000"/>
+    <material name="mat_t1100g_cf" rgba="0.067 0.094 0.153 1.000" specular="0.448" shininess="0.580" metallic="0.350" roughness="0.420" emission="0.000"/>
+    <material name="mat_kapton_coil" rgba="0.851 0.467 0.024 1.000" specular="0.684" shininess="0.760" metallic="0.850" roughness="0.240" emission="0.000"/>
+    <material name="mat_dyneema_sk99" rgba="0.961 0.620 0.043 1.000" specular="0.400" shininess="0.520" metallic="0.250" roughness="0.480" emission="0.000"/>
+    <material name="mat_epm_flux_cyan" rgba="0.133 0.827 0.933 1.000" specular="0.458" shininess="0.800" metallic="0.100" roughness="0.200" emission="0.615"/>
+    <material name="mat_a10d_hull" rgba="0.086 0.114 0.161 1.000" specular="0.557" shininess="0.660" metallic="0.620" roughness="0.340" emission="0.000"/>
+    <material name="mat_a10d_canopy" rgba="0.055 0.647 0.914 0.700" specular="0.761" shininess="0.880" metallic="0.850" roughness="0.120" emission="0.000"/>
+    <material name="mat_cargo_ochre" rgba="0.776 0.471 0.129 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000"/>
+    <material name="mat_cargo_gray" rgba="0.318 0.365 0.424 1.000" specular="0.582" shininess="0.620" metallic="0.800" roughness="0.380" emission="0.000"/>
+    <material name="mat_cargo_blue" rgba="0.141 0.357 0.545 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000"/>
+    <material name="mat_cargo_green" rgba="0.267 0.435 0.290 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000"/>
+    <material name="mat_cargo_red" rgba="0.631 0.239 0.169 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000"/>
+    <material name="mat_int_spine" rgba="0.922 0.678 0.122 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000"/>
+    <material name="mat_int_strut" rgba="0.851 0.278 0.149 1.000" specular="0.491" shininess="0.620" metallic="0.450" roughness="0.380" emission="0.000"/>
+    <material name="mat_int_core" rgba="0.220 0.251 0.302 1.000" specular="0.533" shininess="0.580" metallic="0.700" roughness="0.420" emission="0.000"/>
+    <material name="mat_int_rib" rgba="0.180 0.627 0.690 1.000" specular="0.527" shininess="0.640" metallic="0.550" roughness="0.360" emission="0.000"/>
+    <material name="mat_concrete" rgba="0.278 0.333 0.412 1.000" specular="0.248" shininess="0.150" metallic="0.100" roughness="0.850" emission="0.000"/>
+    <material name="mat_steel_anvil" rgba="0.392 0.455 0.541 1.000" specular="0.595" shininess="0.650" metallic="0.780" roughness="0.350" emission="0.000"/>
+    <material name="mat_hazard_yellow" rgba="0.850 0.620 0.080 1.000" specular="0.337" shininess="0.400" metallic="0.150" roughness="0.600" emission="0.000"/>
+  </asset>
+
+  <worldbody>
+    <light name="moonlight_key" pos="45 -65 60" dir="-0.5 0.65 -0.65" diffuse="0.78 0.85 0.96" specular="0.3 0.35 0.4"/>
+    <light name="horizon_rim" pos="-55 50 35" dir="0.6 -0.5 -0.4" diffuse="0.55 0.35 0.22" specular="0.15 0.10 0.08"/>
+    <camera name="hero_overview" pos="42 -64 36" xyaxes="0.835 0.550 0.000 -0.250 0.379 0.891"/>
+    <camera name="castle_bridge_cam" pos="-2 -36 16" xyaxes="0.960 0.280 0.000 -0.100 0.340 0.935"/>
+    <camera name="courtyard_cargo_cam" pos="2 -4.5 3.6" xyaxes="1 0 0 0 0.42 0.91"/>
+
+    <geom name="ground" type="plane" size="140 140 0.1"
+          friction="0.90 0.02 0.002" material="mat_ground_apron"/>
+
+    <!-- Static Outer Perimeter Closure Walls -->
+    <geom name="static_wall_front_farW" type="box" pos="-33.480 -27.000 1.800" size="5.050 0.450 1.800" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    <geom name="static_wall_front_farE" type="box" pos="31.680 -27.000 1.800" size="6.850 0.450 1.800" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    <geom name="static_wall_west" type="box" pos="-41.000 -0.500 1.700" size="0.450 23.900 1.700" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    <geom name="static_wall_east" type="box" pos="41.000 -0.500 1.700" size="0.450 23.900 1.700" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    <geom name="static_wall_rear" type="box" pos="0.000 26.000 1.700" size="38.400 0.450 1.700" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+
+    <!-- Decomposed VTX OVB Fortress Infrastructure (100 Rigid Bodies) -->
+    <body name="C01_core_lo" pos="-24.0000 -10.0000 2.7900">
+      <freejoint name="fj_C01_core_lo"/>
+      <geom name="g_C01_core_lo" type="box" pos="0.0000 0.0000 0.0000" size="3.8000 3.8000 2.7900" density="450.0" friction="0.900 0.0200 0.0020" material="concrete_dark"/>
+    </body>
+    <body name="C01_core_hi" pos="-24.0000 -10.0000 8.8100">
+      <freejoint name="fj_C01_core_hi"/>
+      <geom name="g_C01_core_hi" type="box" pos="0.0000 0.0000 0.0000" size="3.8000 3.8000 2.5900" density="420.0" friction="0.900 0.0200 0.0020" material="concrete_dark"/>
+    </body>
+    <body name="C01_col_SW_lo" pos="-35.2000 -19.2000 2.7900">
+      <freejoint name="fj_C01_col_SW_lo"/>
+      <geom name="g_C01_col_SW_lo" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_col_SW_hi" pos="-35.2000 -19.2000 8.8100">
+      <freejoint name="fj_C01_col_SW_hi"/>
+      <geom name="g_C01_col_SW_hi" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_col_SE_lo" pos="-12.8000 -19.2000 2.7900">
+      <freejoint name="fj_C01_col_SE_lo"/>
+      <geom name="g_C01_col_SE_lo" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_col_SE_hi" pos="-12.8000 -19.2000 8.8100">
+      <freejoint name="fj_C01_col_SE_hi"/>
+      <geom name="g_C01_col_SE_hi" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_col_NW_lo" pos="-35.2000 -0.8000 2.7900">
+      <freejoint name="fj_C01_col_NW_lo"/>
+      <geom name="g_C01_col_NW_lo" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_col_NW_hi" pos="-35.2000 -0.8000 8.8100">
+      <freejoint name="fj_C01_col_NW_hi"/>
+      <geom name="g_C01_col_NW_hi" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_col_NE_lo" pos="-12.8000 -0.8000 2.7900">
+      <freejoint name="fj_C01_col_NE_lo"/>
+      <geom name="g_C01_col_NE_lo" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_col_NE_hi" pos="-12.8000 -0.8000 8.8100">
+      <freejoint name="fj_C01_col_NE_hi"/>
+      <geom name="g_C01_col_NE_hi" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_wall_S_lo" pos="-24.0000 -19.6000 2.7900">
+      <freejoint name="fj_C01_wall_S_lo"/>
+      <geom name="g_C01_wall_S_lo" type="box" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.7900" density="280.0" friction="0.900 0.0200 0.0020" material="concrete_dark"/>
+    </body>
+    <body name="C01_facade_S_hi" pos="-24.0000 -19.6000 8.8100">
+      <freejoint name="fj_C01_facade_S_hi"/>
+      <geom name="g_C01_facade_S_hi" type="box" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.5900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="C01_wall_N_lo" pos="-24.0000 -0.4000 2.7900">
+      <freejoint name="fj_C01_wall_N_lo"/>
+      <geom name="g_C01_wall_N_lo" type="box" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.7900" density="280.0" friction="0.900 0.0200 0.0020" material="concrete_dark"/>
+    </body>
+    <body name="C01_facade_N_hi" pos="-24.0000 -0.4000 8.8100">
+      <freejoint name="fj_C01_facade_N_hi"/>
+      <geom name="g_C01_facade_N_hi" type="box" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.5900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="C01_wall_W_lo" pos="-35.6000 -10.0000 2.7900">
+      <freejoint name="fj_C01_wall_W_lo"/>
+      <geom name="g_C01_wall_W_lo" type="box" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.7900" density="280.0" friction="0.900 0.0200 0.0020" material="concrete_dark"/>
+    </body>
+    <body name="C01_facade_W_hi" pos="-35.6000 -10.0000 8.8100">
+      <freejoint name="fj_C01_facade_W_hi"/>
+      <geom name="g_C01_facade_W_hi" type="box" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.5900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="C01_wall_E_lo" pos="-12.4000 -10.0000 2.7900">
+      <freejoint name="fj_C01_wall_E_lo"/>
+      <geom name="g_C01_wall_E_lo" type="box" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.7900" density="280.0" friction="0.900 0.0200 0.0020" material="concrete_dark"/>
+    </body>
+    <body name="C01_facade_E_hi" pos="-12.4000 -10.0000 8.8100">
+      <freejoint name="fj_C01_facade_E_hi"/>
+      <geom name="g_C01_facade_E_hi" type="box" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.5900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="C01_slab_mid_W" pos="-30.0100 -10.0000 5.9000">
+      <freejoint name="fj_C01_slab_mid_W"/>
+      <geom name="g_C01_slab_mid_W" type="box" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.3000" density="480.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+    <body name="C01_slab_mid_E" pos="-17.9900 -10.0000 5.9000">
+      <freejoint name="fj_C01_slab_mid_E"/>
+      <geom name="g_C01_slab_mid_E" type="box" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.3000" density="480.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+    <body name="C01_roof_W" pos="-30.0100 -10.0000 11.7100">
+      <freejoint name="fj_C01_roof_W"/>
+      <geom name="g_C01_roof_W" type="box" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.2900" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="C01_roof_E" pos="-17.9900 -10.0000 11.7100">
+      <freejoint name="fj_C01_roof_E"/>
+      <geom name="g_C01_roof_E" type="box" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.2900" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="D01_deck_SW" pos="-29.0100 -14.0100 12.2200">
+      <freejoint name="fj_D01_deck_SW"/>
+      <geom name="g_D01_deck_SW" type="box" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" friction="0.920 0.0200 0.0020" material="helipad_deck"/>
+    </body>
+    <body name="D01_deck_SE" pos="-18.9900 -14.0100 12.2200">
+      <freejoint name="fj_D01_deck_SE"/>
+      <geom name="g_D01_deck_SE" type="box" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" friction="0.920 0.0200 0.0020" material="helipad_deck"/>
+    </body>
+    <body name="D01_deck_NW" pos="-29.0100 -5.9900 12.2200">
+      <freejoint name="fj_D01_deck_NW"/>
+      <geom name="g_D01_deck_NW" type="box" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" friction="0.920 0.0200 0.0020" material="helipad_deck"/>
+    </body>
+    <body name="D01_deck_NE" pos="-18.9900 -5.9900 12.2200">
+      <freejoint name="fj_D01_deck_NE"/>
+      <geom name="g_D01_deck_NE" type="box" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" friction="0.920 0.0200 0.0020" material="helipad_deck"/>
+    </body>
+    <body name="W01_col_SW" pos="-3.4000 -15.4000 3.6900">
+      <freejoint name="fj_W01_col_SW"/>
+      <geom name="g_W01_col_SW" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W01_col_SE" pos="11.4000 -15.4000 3.6900">
+      <freejoint name="fj_W01_col_SE"/>
+      <geom name="g_W01_col_SE" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W01_col_NW" pos="-3.4000 -4.6000 3.6900">
+      <freejoint name="fj_W01_col_NW"/>
+      <geom name="g_W01_col_NW" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W01_col_NE" pos="11.4000 -4.6000 3.6900">
+      <freejoint name="fj_W01_col_NE"/>
+      <geom name="g_W01_col_NE" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W01_wall_S" pos="4.0000 -15.6500 3.6900">
+      <freejoint name="fj_W01_wall_S"/>
+      <geom name="g_W01_wall_S" type="box" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W01_wall_N" pos="4.0000 -4.3500 3.6900">
+      <freejoint name="fj_W01_wall_N"/>
+      <geom name="g_W01_wall_N" type="box" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W01_wall_W" pos="-3.6500 -10.0000 3.6900">
+      <freejoint name="fj_W01_wall_W"/>
+      <geom name="g_W01_wall_W" type="box" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W01_wall_E" pos="11.6500 -10.0000 3.6900">
+      <freejoint name="fj_W01_wall_E"/>
+      <geom name="g_W01_wall_E" type="box" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W01_roof_W" pos="-0.0100 -10.0000 7.7000">
+      <freejoint name="fj_W01_roof_W"/>
+      <geom name="g_W01_roof_W" type="box" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W01_roof_E" pos="8.0100 -10.0000 7.7000">
+      <freejoint name="fj_W01_roof_E"/>
+      <geom name="g_W01_roof_E" type="box" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W02_col_SW" pos="20.6000 -11.4000 3.6900">
+      <freejoint name="fj_W02_col_SW"/>
+      <geom name="g_W02_col_SW" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W02_col_SE" pos="35.4000 -11.4000 3.6900">
+      <freejoint name="fj_W02_col_SE"/>
+      <geom name="g_W02_col_SE" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W02_col_NW" pos="20.6000 -0.6000 3.6900">
+      <freejoint name="fj_W02_col_NW"/>
+      <geom name="g_W02_col_NW" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W02_col_NE" pos="35.4000 -0.6000 3.6900">
+      <freejoint name="fj_W02_col_NE"/>
+      <geom name="g_W02_col_NE" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W02_wall_S" pos="28.0000 -11.6500 3.6900">
+      <freejoint name="fj_W02_wall_S"/>
+      <geom name="g_W02_wall_S" type="box" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W02_wall_N" pos="28.0000 -0.3500 3.6900">
+      <freejoint name="fj_W02_wall_N"/>
+      <geom name="g_W02_wall_N" type="box" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W02_wall_W" pos="20.3500 -6.0000 3.6900">
+      <freejoint name="fj_W02_wall_W"/>
+      <geom name="g_W02_wall_W" type="box" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W02_wall_E" pos="35.6500 -6.0000 3.6900">
+      <freejoint name="fj_W02_wall_E"/>
+      <geom name="g_W02_wall_E" type="box" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W02_roof_W" pos="23.9900 -6.0000 7.7000">
+      <freejoint name="fj_W02_roof_W"/>
+      <geom name="g_W02_roof_W" type="box" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W02_roof_E" pos="32.0100 -6.0000 7.7000">
+      <freejoint name="fj_W02_roof_E"/>
+      <geom name="g_W02_roof_E" type="box" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W03_col_SW" pos="20.6000 8.6000 3.6900">
+      <freejoint name="fj_W03_col_SW"/>
+      <geom name="g_W03_col_SW" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W03_col_SE" pos="35.4000 8.6000 3.6900">
+      <freejoint name="fj_W03_col_SE"/>
+      <geom name="g_W03_col_SE" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W03_col_NW" pos="20.6000 19.4000 3.6900">
+      <freejoint name="fj_W03_col_NW"/>
+      <geom name="g_W03_col_NW" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W03_col_NE" pos="35.4000 19.4000 3.6900">
+      <freejoint name="fj_W03_col_NE"/>
+      <geom name="g_W03_col_NE" type="box" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W03_wall_S" pos="28.0000 8.3500 3.6900">
+      <freejoint name="fj_W03_wall_S"/>
+      <geom name="g_W03_wall_S" type="box" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W03_wall_N" pos="28.0000 19.6500 3.6900">
+      <freejoint name="fj_W03_wall_N"/>
+      <geom name="g_W03_wall_N" type="box" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W03_wall_W" pos="20.3500 14.0000 3.6900">
+      <freejoint name="fj_W03_wall_W"/>
+      <geom name="g_W03_wall_W" type="box" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W03_wall_E" pos="35.6500 14.0000 3.6900">
+      <freejoint name="fj_W03_wall_E"/>
+      <geom name="g_W03_wall_E" type="box" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="W03_roof_W" pos="23.9900 14.0000 7.7000">
+      <freejoint name="fj_W03_roof_W"/>
+      <geom name="g_W03_roof_W" type="box" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="W03_roof_E" pos="32.0100 14.0000 7.7000">
+      <freejoint name="fj_W03_roof_E"/>
+      <geom name="g_W03_roof_E" type="box" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="B01_deck_A" pos="-9.9900 -10.0000 3.2400">
+      <freejoint name="fj_B01_deck_A"/>
+      <geom name="g_B01_deck_A" type="box" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B01_deck_B" pos="-6.0100 -10.0000 3.2400">
+      <freejoint name="fj_B01_deck_B"/>
+      <geom name="g_B01_deck_B" type="box" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B01_truss_L" pos="-8.0000 -11.8000 5.0000">
+      <freejoint name="fj_B01_truss_L"/>
+      <geom name="g_B01_truss_L" type="box" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="B01_truss_R" pos="-8.0000 -8.2000 5.0000">
+      <freejoint name="fj_B01_truss_R"/>
+      <geom name="g_B01_truss_R" type="box" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="B01_canopy" pos="-8.0000 -10.0000 6.7500">
+      <freejoint name="fj_B01_canopy"/>
+      <geom name="g_B01_canopy" type="box" pos="0.0000 0.0000 0.0000" size="3.9600 1.9800 0.2300" density="380.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B02_deck_A" pos="14.0100 -8.0000 3.2400">
+      <freejoint name="fj_B02_deck_A"/>
+      <geom name="g_B02_deck_A" type="box" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B02_deck_B" pos="17.9900 -8.0000 3.2400">
+      <freejoint name="fj_B02_deck_B"/>
+      <geom name="g_B02_deck_B" type="box" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B02_truss_L" pos="16.0000 -9.8000 5.0000">
+      <freejoint name="fj_B02_truss_L"/>
+      <geom name="g_B02_truss_L" type="box" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="B02_truss_R" pos="16.0000 -6.2000 5.0000">
+      <freejoint name="fj_B02_truss_R"/>
+      <geom name="g_B02_truss_R" type="box" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="B02_canopy" pos="16.0000 -8.0000 6.7500">
+      <freejoint name="fj_B02_canopy"/>
+      <geom name="g_B02_canopy" type="box" pos="0.0000 0.0000 0.0000" size="3.9600 1.9800 0.2300" density="380.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B03_deck_A" pos="28.0000 2.0100 3.2400">
+      <freejoint name="fj_B03_deck_A"/>
+      <geom name="g_B03_deck_A" type="box" pos="0.0000 0.0000 0.0000" size="1.9800 1.9700 0.2400" density="550.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B03_deck_B" pos="28.0000 5.9900 3.2400">
+      <freejoint name="fj_B03_deck_B"/>
+      <geom name="g_B03_deck_B" type="box" pos="0.0000 0.0000 0.0000" size="1.9800 1.9700 0.2400" density="550.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="B03_truss_L" pos="29.8000 4.0000 5.0000">
+      <freejoint name="fj_B03_truss_L"/>
+      <geom name="g_B03_truss_L" type="box" pos="0.0000 0.0000 0.0000" size="0.1800 3.9600 1.5000" density="320.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="B03_truss_R" pos="26.2000 4.0000 5.0000">
+      <freejoint name="fj_B03_truss_R"/>
+      <geom name="g_B03_truss_R" type="box" pos="0.0000 0.0000 0.0000" size="0.1800 3.9600 1.5000" density="320.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="B03_canopy" pos="28.0000 4.0000 6.7500">
+      <freejoint name="fj_B03_canopy"/>
+      <geom name="g_B03_canopy" type="box" pos="0.0000 0.0000 0.0000" size="1.9800 3.9600 0.2300" density="380.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="TWR_base_truss" pos="-34.9000 -1.0000 14.0100">
+      <freejoint name="fj_TWR_base_truss"/>
+      <geom name="g_TWR_base_truss" type="box" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 1.9900" density="320.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="TWR_mid_truss" pos="-34.9000 -1.0000 18.0100">
+      <freejoint name="fj_TWR_mid_truss"/>
+      <geom name="g_TWR_mid_truss" type="box" pos="0.0000 0.0000 0.0000" size="0.6400 0.6400 1.9900" density="300.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="TWR_upper_mast" pos="-34.9000 -1.0000 21.7600">
+      <freejoint name="fj_TWR_upper_mast"/>
+      <geom name="g_TWR_upper_mast" type="box" pos="0.0000 0.0000 0.0000" size="0.4800 0.4800 1.7400" density="280.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="TWR_radar_array" pos="-34.9000 -1.0000 24.3000">
+      <freejoint name="fj_TWR_radar_array"/>
+      <geom name="g_TWR_radar_array" type="box" pos="0.0000 0.0000 0.0000" size="2.3000 0.2250 0.7800" density="240.0" friction="0.600 0.0200 0.0050" material="radar_dome"/>
+    </body>
+    <body name="RAD_bunker_base" pos="-28.0000 11.0000 1.7900">
+      <freejoint name="fj_RAD_bunker_base"/>
+      <geom name="g_RAD_bunker_base" type="box" pos="0.0000 0.0000 0.0000" size="2.6000 2.6000 1.7900" density="700.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="RAD_pedestal_ring" pos="-28.0000 11.0000 4.2000">
+      <freejoint name="fj_RAD_pedestal_ring"/>
+      <geom name="g_RAD_pedestal_ring" type="box" pos="0.0000 0.0000 0.0000" size="2.1000 2.1000 0.6000" density="550.0" friction="0.720 0.0200 0.0020" material="gunmetal"/>
+    </body>
+    <body name="RAD_geodesic_dome" pos="-28.0000 11.0000 7.1700">
+      <freejoint name="fj_RAD_geodesic_dome"/>
+      <geom name="g_RAD_geodesic_dome" type="sphere" pos="0.0000 0.0000 0.0000" size="2.3500" density="160.0" friction="0.600 0.0200 0.0050" material="radar_dome"/>
+    </body>
+    <body name="CIWS_FL_base" pos="-41.0000 -27.0000 2.5900">
+      <freejoint name="fj_CIWS_FL_base"/>
+      <geom name="g_CIWS_FL_base" type="box" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="CIWS_FL_turret" pos="-41.0000 -27.0000 6.7000">
+      <freejoint name="fj_CIWS_FL_turret"/>
+      <geom name="g_CIWS_FL_turret" type="box" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" friction="0.720 0.0200 0.0020" material="gunmetal"/>
+    </body>
+    <body name="CIWS_FR_base" pos="41.0000 -27.0000 2.5900">
+      <freejoint name="fj_CIWS_FR_base"/>
+      <geom name="g_CIWS_FR_base" type="box" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="CIWS_FR_turret" pos="41.0000 -27.0000 6.7000">
+      <freejoint name="fj_CIWS_FR_turret"/>
+      <geom name="g_CIWS_FR_turret" type="box" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" friction="0.720 0.0200 0.0020" material="gunmetal"/>
+    </body>
+    <body name="CIWS_RL_base" pos="-41.0000 26.0000 2.5900">
+      <freejoint name="fj_CIWS_RL_base"/>
+      <geom name="g_CIWS_RL_base" type="box" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="CIWS_RL_turret" pos="-41.0000 26.0000 6.7000">
+      <freejoint name="fj_CIWS_RL_turret"/>
+      <geom name="g_CIWS_RL_turret" type="box" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" friction="0.720 0.0200 0.0020" material="gunmetal"/>
+    </body>
+    <body name="CIWS_RR_base" pos="41.0000 26.0000 2.5900">
+      <freejoint name="fj_CIWS_RR_base"/>
+      <geom name="g_CIWS_RR_base" type="box" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="CIWS_RR_turret" pos="41.0000 26.0000 6.7000">
+      <freejoint name="fj_CIWS_RR_turret"/>
+      <geom name="g_CIWS_RR_turret" type="box" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" friction="0.720 0.0200 0.0020" material="gunmetal"/>
+    </body>
+    <body name="SAM_pad_base" pos="9.5000 12.5000 0.2500">
+      <freejoint name="fj_SAM_pad_base"/>
+      <geom name="g_SAM_pad_base" type="box" pos="0.0000 0.0000 0.0000" size="3.1000 2.6000 0.2500" density="800.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+    <body name="SAM_pod_L" pos="8.0000 12.5000 1.8500">
+      <freejoint name="fj_SAM_pod_L"/>
+      <geom name="g_SAM_pod_L" type="box" pos="0.0000 0.0000 0.0000" size="1.1000 1.9000 0.7500" density="380.0" friction="0.800 0.0200 0.0020" material="military_olive"/>
+    </body>
+    <body name="SAM_pod_R" pos="11.0000 12.5000 1.8500">
+      <freejoint name="fj_SAM_pod_R"/>
+      <geom name="g_SAM_pod_R" type="box" pos="0.0000 0.0000 0.0000" size="1.1000 1.9000 0.7500" density="380.0" friction="0.800 0.0200 0.0020" material="military_olive"/>
+    </body>
+    <body name="PWR_gen_01" pos="-18.0000 9.5000 1.7000">
+      <freejoint name="fj_PWR_gen_01"/>
+      <geom name="g_PWR_gen_01" type="box" pos="0.0000 0.0000 0.0000" size="2.1000 1.6000 1.7000" density="550.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="PWR_gen_02" pos="-12.0000 11.5000 1.7000">
+      <freejoint name="fj_PWR_gen_02"/>
+      <geom name="g_PWR_gen_02" type="box" pos="0.0000 0.0000 0.0000" size="2.1000 1.6000 1.7000" density="550.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="GATE_pillar_L" pos="-4.5000 -27.0000 2.5000">
+      <freejoint name="fj_GATE_pillar_L"/>
+      <geom name="g_GATE_pillar_L" type="box" pos="0.0000 0.0000 0.0000" size="1.1000 1.1000 2.5000" density="800.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="GATE_pillar_R" pos="8.5000 -27.0000 2.5000">
+      <freejoint name="fj_GATE_pillar_R"/>
+      <geom name="g_GATE_pillar_R" type="box" pos="0.0000 0.0000 0.0000" size="1.1000 1.1000 2.5000" density="800.0" friction="0.780 0.0200 0.0020" material="armor_plate"/>
+    </body>
+    <body name="GATE_door_slab" pos="2.0000 -27.0000 1.9000">
+      <freejoint name="fj_GATE_door_slab"/>
+      <geom name="g_GATE_door_slab" type="box" pos="0.0000 0.0000 0.0000" size="5.3700 0.3000 1.9000" density="480.0" friction="0.780 0.0200 0.0020" material="dark_steel"/>
+    </body>
+    <body name="GATE_lintel_beam" pos="2.0000 -27.0000 4.4200">
+      <freejoint name="fj_GATE_lintel_beam"/>
+      <geom name="g_GATE_lintel_beam" type="box" pos="0.0000 0.0000 0.0000" size="5.3700 0.8000 0.5800" density="550.0" friction="0.750 0.0200 0.0020" material="steel_frame"/>
+    </body>
+    <body name="WALL_F_W1" pos="-9.4000 -27.0000 1.8000">
+      <freejoint name="fj_WALL_F_W1"/>
+      <geom name="g_WALL_F_W1" type="box" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+    <body name="WALL_F_W2" pos="-17.0000 -27.0000 1.8000">
+      <freejoint name="fj_WALL_F_W2"/>
+      <geom name="g_WALL_F_W2" type="box" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+    <body name="WALL_F_W3" pos="-24.6000 -27.0000 1.8000">
+      <freejoint name="fj_WALL_F_W3"/>
+      <geom name="g_WALL_F_W3" type="box" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+    <body name="WALL_F_E1" pos="13.4000 -27.0000 1.8000">
+      <freejoint name="fj_WALL_F_E1"/>
+      <geom name="g_WALL_F_E1" type="box" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+    <body name="WALL_F_E2" pos="21.0000 -27.0000 1.8000">
+      <freejoint name="fj_WALL_F_E2"/>
+      <geom name="g_WALL_F_E2" type="box" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" friction="0.850 0.0200 0.0020" material="concrete_mid"/>
+    </body>
+
+    <!-- Deployed C01..C06 Multi-Body Cargo Manifest (76 Rigid Bodies) -->
+    <!-- Cargo Asset C01_25kg_compact_crate (25.0 kg) -->
+    <body name="c01_MAGNETIC_PICKUP_PLATE" pos="0.200000 3.850000 0.246000">
+      <freejoint name="fj_c01_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="g_c01_MAGNETIC_PICKUP_PLATE_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" material="mat_ais1018_plate"/>
+      <site name="epm_pickup_c01" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45"/>
+    </body>
+    <body name="c01_spine_core" pos="0.200000 3.850000 0.120000">
+      <freejoint name="fj_c01_spine_core"/>
+      <geom name="g_c01_spine_core_0" type="box" pos="0.000000 0.000000 0.000000" size="0.016632 0.117800 0.097800" mass="3.846540" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+      <geom name="g_c01_spine_core_1" type="box" pos="0.000000 0.000000 0.000000" size="0.167800 0.016632 0.016632" mass="0.931800" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+    </body>
+    <body name="c01_strut_frame_L" pos="0.107284 3.850000 0.120000">
+      <freejoint name="fj_c01_strut_frame_L"/>
+      <geom name="g_c01_strut_frame_L_0" type="box" pos="0.000000 0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="-0.148168 0.000000 0.164336" mass="0.868790" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c01_strut_frame_L_1" type="box" pos="0.000000 -0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="0.148168 0.000000 0.164336" mass="0.868790" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c01_strut_frame_R" pos="0.292716 3.850000 0.120000">
+      <freejoint name="fj_c01_strut_frame_R"/>
+      <geom name="g_c01_strut_frame_R_0" type="box" pos="0.000000 0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="0.148168 0.000000 0.164336" mass="0.868790" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c01_strut_frame_R_1" type="box" pos="0.000000 -0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="-0.148168 0.000000 0.164336" mass="0.868790" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c01_payload_core_L" pos="0.107284 3.850000 0.120000">
+      <freejoint name="fj_c01_payload_core_L"/>
+      <geom name="g_c01_payload_core_L_0" type="box" pos="0.000000 0.000000 0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+      <geom name="g_c01_payload_core_L_1" type="box" pos="0.000000 0.000000 -0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c01_payload_core_R" pos="0.292716 3.850000 0.120000">
+      <freejoint name="fj_c01_payload_core_R"/>
+      <geom name="g_c01_payload_core_R_0" type="box" pos="0.000000 0.000000 0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+      <geom name="g_c01_payload_core_R_1" type="box" pos="0.000000 0.000000 -0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c01_panel_bot" pos="0.200000 3.850000 0.009600">
+      <freejoint name="fj_c01_panel_bot"/>
+      <geom name="g_c01_panel_bot_0" type="box" pos="0.000000 0.000000 0.000000" size="0.190000 0.140000 0.009600" mass="1.954770" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c01_panel_top" pos="0.200000 3.850000 0.230400">
+      <freejoint name="fj_c01_panel_top"/>
+      <geom name="g_c01_panel_top_0" type="box" pos="0.000000 0.000000 0.000000" size="0.190000 0.140000 0.009600" mass="1.954770" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c01_panel_L" pos="0.019600 3.850000 0.120000">
+      <freejoint name="fj_c01_panel_L"/>
+      <geom name="g_c01_panel_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.009600 0.140000 0.098800" mass="1.085980" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c01_panel_R" pos="0.380400 3.850000 0.120000">
+      <freejoint name="fj_c01_panel_R"/>
+      <geom name="g_c01_panel_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.009600 0.140000 0.098800" mass="1.085980" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c01_panel_F" pos="0.200000 3.980400 0.120000">
+      <freejoint name="fj_c01_panel_F"/>
+      <geom name="g_c01_panel_F_0" type="box" pos="0.000000 0.000000 0.000000" size="0.168800 0.009600 0.098800" mass="1.085980" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c01_panel_B" pos="0.200000 3.719600 0.120000">
+      <freejoint name="fj_c01_panel_B"/>
+      <geom name="g_c01_panel_B_0" type="box" pos="0.000000 0.000000 0.000000" size="0.168800 0.009600 0.098800" mass="1.085980" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <!-- Cargo Asset C02_50kg_steel_ballast (50.0 kg) -->
+    <body name="c02_MAGNETIC_PICKUP_PLATE" pos="2.000000 3.850000 0.127245">
+      <freejoint name="fj_c02_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="g_c02_MAGNETIC_PICKUP_PLATE_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" material="mat_ais1018_plate"/>
+      <site name="epm_pickup_c02" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45"/>
+    </body>
+    <body name="c02_shear_spine" pos="2.000000 3.850000 0.060622">
+      <freejoint name="fj_c02_shear_spine"/>
+      <geom name="g_c02_shear_spine_0" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.011000 0.043623" mass="4.220979" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+      <geom name="g_c02_shear_spine_1" type="box" pos="0.000000 0.000000 0.000000" size="0.011000 0.083000 0.043623" mass="3.243901" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+    </body>
+    <body name="c02_billet_q1" pos="2.060500 3.898000 0.060622">
+      <freejoint name="fj_c02_billet_q1"/>
+      <geom name="g_c02_billet_q1_0" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c02_billet_q2" pos="1.939500 3.898000 0.060622">
+      <freejoint name="fj_c02_billet_q2"/>
+      <geom name="g_c02_billet_q2_0" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c02_billet_q3" pos="1.939500 3.802000 0.060622">
+      <freejoint name="fj_c02_billet_q3"/>
+      <geom name="g_c02_billet_q3_0" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c02_billet_q4" pos="2.060500 3.802000 0.060622">
+      <freejoint name="fj_c02_billet_q4"/>
+      <geom name="g_c02_billet_q4_0" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c02_armor_bot" pos="2.000000 3.850000 0.007500">
+      <freejoint name="fj_c02_armor_bot"/>
+      <geom name="g_c02_armor_bot_0" type="box" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" friction="0.720 0.0100 0.0020" material="mat_cargo_gray"/>
+    </body>
+    <body name="c02_armor_top" pos="2.000000 3.850000 0.113745">
+      <freejoint name="fj_c02_armor_top"/>
+      <geom name="g_c02_armor_top_0" type="box" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" friction="0.720 0.0100 0.0020" material="mat_cargo_gray"/>
+    </body>
+    <body name="c02_armor_L" pos="1.882500 3.850000 0.060622">
+      <freejoint name="fj_c02_armor_L"/>
+      <geom name="g_c02_armor_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" friction="0.720 0.0100 0.0020" material="mat_cargo_gray"/>
+    </body>
+    <body name="c02_armor_R" pos="2.117500 3.850000 0.060622">
+      <freejoint name="fj_c02_armor_R"/>
+      <geom name="g_c02_armor_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" friction="0.720 0.0100 0.0020" material="mat_cargo_gray"/>
+    </body>
+    <body name="c02_armor_F" pos="2.000000 3.942500 0.060622">
+      <freejoint name="fj_c02_armor_F"/>
+      <geom name="g_c02_armor_F_0" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" friction="0.720 0.0100 0.0020" material="mat_cargo_gray"/>
+    </body>
+    <body name="c02_armor_B" pos="2.000000 3.757500 0.060622">
+      <freejoint name="fj_c02_armor_B"/>
+      <geom name="g_c02_armor_B_0" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" friction="0.720 0.0100 0.0020" material="mat_cargo_gray"/>
+    </body>
+    <!-- Cargo Asset C03_50kg_horizontal_pump (50.0 kg) -->
+    <body name="c03_MAGNETIC_PICKUP_PLATE" pos="3.800000 3.850000 0.416000">
+      <freejoint name="fj_c03_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="g_c03_MAGNETIC_PICKUP_PLATE_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" material="mat_ais1018_plate"/>
+      <site name="epm_pickup_c03" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45"/>
+    </body>
+    <body name="c03_saddle" pos="3.800000 3.850000 0.382000">
+      <freejoint name="fj_c03_saddle"/>
+      <geom name="g_c03_saddle_0" type="box" pos="0.000000 0.000000 0.000000" size="0.090000 0.090000 0.028000" mass="1.660060" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_impeller_shaft" pos="3.800000 3.850000 0.220000">
+      <freejoint name="fj_c03_impeller_shaft"/>
+      <geom name="g_c03_impeller_shaft_0" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.040000 0.040000" mass="6.514962" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+      <geom name="g_c03_impeller_shaft_1" type="box" pos="-0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" friction="0.550 0.0100 0.0020" material="mat_int_rib"/>
+      <geom name="g_c03_impeller_shaft_2" type="box" pos="0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" friction="0.550 0.0100 0.0020" material="mat_int_rib"/>
+    </body>
+    <body name="c03_tierod_upper" pos="3.800000 3.850000 0.315000">
+      <freejoint name="fj_c03_tierod_upper"/>
+      <geom name="g_c03_tierod_upper_0" type="box" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c03_tierod_upper_1" type="box" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c03_tierod_lower" pos="3.800000 3.850000 0.125000">
+      <freejoint name="fj_c03_tierod_lower"/>
+      <geom name="g_c03_tierod_lower_0" type="box" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c03_tierod_lower_1" type="box" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c03_endcap_L" pos="3.505000 3.850000 0.220000">
+      <freejoint name="fj_c03_endcap_L"/>
+      <geom name="g_c03_endcap_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_endcap_R" pos="4.095000 3.850000 0.220000">
+      <freejoint name="fj_c03_endcap_R"/>
+      <geom name="g_c03_endcap_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_casing_F" pos="3.800000 3.988000 0.220000">
+      <freejoint name="fj_c03_casing_F"/>
+      <geom name="g_c03_casing_F_0" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_casing_B" pos="3.800000 3.712000 0.220000">
+      <freejoint name="fj_c03_casing_B"/>
+      <geom name="g_c03_casing_B_0" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_casing_T" pos="3.800000 3.850000 0.358000">
+      <freejoint name="fj_c03_casing_T"/>
+      <geom name="g_c03_casing_T_0" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_casing_D" pos="3.800000 3.850000 0.082000">
+      <freejoint name="fj_c03_casing_D"/>
+      <geom name="g_c03_casing_D_0" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_skid_L" pos="3.580000 3.850000 0.030000">
+      <freejoint name="fj_c03_skid_L"/>
+      <geom name="g_c03_skid_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <body name="c03_skid_R" pos="4.020000 3.850000 0.030000">
+      <freejoint name="fj_c03_skid_R"/>
+      <geom name="g_c03_skid_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" friction="0.720 0.0100 0.0020" material="mat_cargo_blue"/>
+    </body>
+    <!-- Cargo Asset C04_100kg_long_beam (100.0 kg) -->
+    <body name="c04_MAGNETIC_PICKUP_PLATE" pos="0.200000 2.350000 0.226000">
+      <freejoint name="fj_c04_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="g_c04_MAGNETIC_PICKUP_PLATE_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" material="mat_ais1018_plate"/>
+      <site name="epm_pickup_c04" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45"/>
+    </body>
+    <body name="c04_center_bulkhead" pos="0.200000 2.350000 0.110000">
+      <freejoint name="fj_c04_center_bulkhead"/>
+      <geom name="g_c04_center_bulkhead_0" type="box" pos="0.000000 0.000000 0.000000" size="0.200000 0.024000 0.085000" mass="11.965558" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+      <geom name="g_c04_center_bulkhead_1" type="box" pos="-0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" friction="0.550 0.0100 0.0020" material="mat_int_rib"/>
+      <geom name="g_c04_center_bulkhead_2" type="box" pos="0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" friction="0.550 0.0100 0.0020" material="mat_int_rib"/>
+    </body>
+    <body name="c04_truss_L" pos="-0.240000 2.350000 0.110000">
+      <freejoint name="fj_c04_truss_L"/>
+      <geom name="g_c04_truss_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+      <geom name="g_c04_truss_L_1" type="box" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c04_truss_L_2" type="box" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c04_truss_R" pos="0.640000 2.350000 0.110000">
+      <freejoint name="fj_c04_truss_R"/>
+      <geom name="g_c04_truss_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+      <geom name="g_c04_truss_R_1" type="box" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c04_truss_R_2" type="box" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c04_flange_T_L" pos="-0.265000 2.350000 0.209000">
+      <freejoint name="fj_c04_flange_T_L"/>
+      <geom name="g_c04_flange_T_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_flange_B_L" pos="-0.265000 2.350000 0.011000">
+      <freejoint name="fj_c04_flange_B_L"/>
+      <geom name="g_c04_flange_B_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_flange_T_C" pos="0.200000 2.350000 0.209000">
+      <freejoint name="fj_c04_flange_T_C"/>
+      <geom name="g_c04_flange_T_C_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_flange_B_C" pos="0.200000 2.350000 0.011000">
+      <freejoint name="fj_c04_flange_B_C"/>
+      <geom name="g_c04_flange_B_C_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_flange_T_R" pos="0.665000 2.350000 0.209000">
+      <freejoint name="fj_c04_flange_T_R"/>
+      <geom name="g_c04_flange_T_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_flange_B_R" pos="0.665000 2.350000 0.011000">
+      <freejoint name="fj_c04_flange_B_R"/>
+      <geom name="g_c04_flange_B_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_skin_F_L" pos="-0.150000 2.459000 0.110000">
+      <freejoint name="fj_c04_skin_F_L"/>
+      <geom name="g_c04_skin_F_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_skin_B_L" pos="-0.150000 2.241000 0.110000">
+      <freejoint name="fj_c04_skin_B_L"/>
+      <geom name="g_c04_skin_B_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_skin_F_R" pos="0.550000 2.459000 0.110000">
+      <freejoint name="fj_c04_skin_F_R"/>
+      <geom name="g_c04_skin_F_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <body name="c04_skin_B_R" pos="0.550000 2.241000 0.110000">
+      <freejoint name="fj_c04_skin_B_R"/>
+      <geom name="g_c04_skin_B_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" friction="0.720 0.0100 0.0020" material="mat_cargo_green"/>
+    </body>
+    <!-- Cargo Asset C05_100kg_offset_step (100.0 kg) -->
+    <body name="c05_MAGNETIC_PICKUP_PLATE" pos="1.790000 2.350000 0.506000">
+      <freejoint name="fj_c05_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="g_c05_MAGNETIC_PICKUP_PLATE_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" material="mat_ais1018_plate"/>
+      <site name="epm_pickup_c05" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45"/>
+    </body>
+    <body name="c05_tower_spine" pos="1.790000 2.350000 0.350000">
+      <freejoint name="fj_c05_tower_spine"/>
+      <geom name="g_c05_tower_spine_0" type="box" pos="0.000000 0.000000 0.000000" size="0.045000 0.135000 0.125000" mass="15.459560" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+    </body>
+    <body name="c05_base_spine" pos="2.000000 2.350000 0.110000">
+      <freejoint name="fj_c05_base_spine"/>
+      <geom name="g_c05_base_spine_0" type="box" pos="0.000000 0.000000 0.000000" size="0.310000 0.055000 0.080000" mass="21.256900" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+    </body>
+    <body name="c05_knee_strut" pos="1.980000 2.350000 0.180000">
+      <freejoint name="fj_c05_knee_strut"/>
+      <geom name="g_c05_knee_strut_0" type="box" pos="0.000000 0.095000 0.000000" size="0.014000 0.014000 0.140000" zaxis="-0.180000 0.000000 0.180000" mass="3.864890" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c05_knee_strut_1" type="box" pos="0.000000 -0.095000 0.000000" size="0.014000 0.014000 0.140000" zaxis="-0.180000 0.000000 0.180000" mass="3.864890" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c05_toe_ballast" pos="2.160000 2.350000 0.110000">
+      <freejoint name="fj_c05_toe_ballast"/>
+      <geom name="g_c05_toe_ballast_0" type="box" pos="0.000000 0.105000 0.000000" size="0.125000 0.045000 0.075000" mass="8.696005" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+      <geom name="g_c05_toe_ballast_1" type="box" pos="0.000000 -0.105000 0.000000" size="0.125000 0.045000 0.075000" mass="8.696005" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c05_base_bot" pos="2.000000 2.350000 0.011000">
+      <freejoint name="fj_c05_base_bot"/>
+      <geom name="g_c05_base_bot_0" type="box" pos="0.000000 0.000000 0.000000" size="0.340000 0.180000 0.011000" mass="8.696000" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <body name="c05_base_toe" pos="2.130000 2.350000 0.209000">
+      <freejoint name="fj_c05_base_toe"/>
+      <geom name="g_c05_base_toe_0" type="box" pos="0.000000 0.000000 0.000000" size="0.205000 0.180000 0.011000" mass="4.831110" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <body name="c05_base_F" pos="2.000000 2.519000 0.110000">
+      <freejoint name="fj_c05_base_F"/>
+      <geom name="g_c05_base_F_0" type="box" pos="0.000000 0.000000 0.000000" size="0.315000 0.011000 0.085000" mass="4.831110" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <body name="c05_base_B" pos="2.000000 2.181000 0.110000">
+      <freejoint name="fj_c05_base_B"/>
+      <geom name="g_c05_base_B_0" type="box" pos="0.000000 0.000000 0.000000" size="0.315000 0.011000 0.085000" mass="4.831110" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <body name="c05_base_endR" pos="2.329000 2.350000 0.110000">
+      <freejoint name="fj_c05_base_endR"/>
+      <geom name="g_c05_base_endR_0" type="box" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.085000" mass="2.898670" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <body name="c05_up_top" pos="1.790000 2.350000 0.489000">
+      <freejoint name="fj_c05_up_top"/>
+      <geom name="g_c05_up_top_0" type="box" pos="0.000000 0.000000 0.000000" size="0.130000 0.180000 0.011000" mass="3.864890" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <body name="c05_up_L" pos="1.671000 2.350000 0.350000">
+      <freejoint name="fj_c05_up_L"/>
+      <geom name="g_c05_up_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.125000" mass="2.898670" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <body name="c05_up_R" pos="1.909000 2.350000 0.350000">
+      <freejoint name="fj_c05_up_R"/>
+      <geom name="g_c05_up_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.125000" mass="2.898670" friction="0.720 0.0100 0.0020" material="mat_cargo_red"/>
+    </body>
+    <!-- Cargo Asset C06_200kg_bulk_crate (200.0 kg) -->
+    <body name="c06_MAGNETIC_PICKUP_PLATE" pos="3.800000 2.350000 0.506000">
+      <freejoint name="fj_c06_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="g_c06_MAGNETIC_PICKUP_PLATE_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" material="mat_ais1018_plate"/>
+      <site name="epm_pickup_c06" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45"/>
+    </body>
+    <body name="c06_spine_core" pos="3.800000 2.350000 0.250000">
+      <freejoint name="fj_c06_spine_core"/>
+      <geom name="g_c06_spine_core_0" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.261000 0.211000" mass="36.115689" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+      <geom name="g_c06_spine_core_1" type="box" pos="0.000000 0.000000 0.000000" size="0.361000 0.024000 0.024000" mass="5.681871" friction="0.550 0.0100 0.0020" material="mat_int_spine"/>
+    </body>
+    <body name="c06_strut_frame_L" pos="3.607000 2.350000 0.250000">
+      <freejoint name="fj_c06_strut_frame_L"/>
+      <geom name="g_c06_strut_frame_L_0" type="box" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c06_strut_frame_L_1" type="box" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c06_strut_frame_R" pos="3.993000 2.350000 0.250000">
+      <freejoint name="fj_c06_strut_frame_R"/>
+      <geom name="g_c06_strut_frame_R_0" type="box" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+      <geom name="g_c06_strut_frame_R_1" type="box" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" material="mat_int_strut"/>
+    </body>
+    <body name="c06_payload_core_L" pos="3.607000 2.350000 0.250000">
+      <freejoint name="fj_c06_payload_core_L"/>
+      <geom name="g_c06_payload_core_L_0" type="box" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+      <geom name="g_c06_payload_core_L_1" type="box" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c06_payload_core_R" pos="3.993000 2.350000 0.250000">
+      <freejoint name="fj_c06_payload_core_R"/>
+      <geom name="g_c06_payload_core_R_0" type="box" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+      <geom name="g_c06_payload_core_R_1" type="box" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" material="mat_int_core"/>
+    </body>
+    <body name="c06_panel_bot" pos="3.800000 2.350000 0.018000">
+      <freejoint name="fj_c06_panel_bot"/>
+      <geom name="g_c06_panel_bot_0" type="box" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c06_panel_top" pos="3.800000 2.350000 0.482000">
+      <freejoint name="fj_c06_panel_top"/>
+      <geom name="g_c06_panel_top_0" type="box" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c06_panel_L" pos="3.418000 2.350000 0.250000">
+      <freejoint name="fj_c06_panel_L"/>
+      <geom name="g_c06_panel_L_0" type="box" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c06_panel_R" pos="4.182000 2.350000 0.250000">
+      <freejoint name="fj_c06_panel_R"/>
+      <geom name="g_c06_panel_R_0" type="box" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c06_panel_F" pos="3.800000 2.632000 0.250000">
+      <freejoint name="fj_c06_panel_F"/>
+      <geom name="g_c06_panel_F_0" type="box" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+    <body name="c06_panel_B" pos="3.800000 2.068000 0.250000">
+      <freejoint name="fj_c06_panel_B"/>
+      <geom name="g_c06_panel_B_0" type="box" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" material="mat_cargo_ochre"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <!-- Exclude initially-overlapping internal structural intersections inside C03/C04/C05 -->
+    <exclude name="ex_c03_casing_T_c03_saddle" body1="c03_casing_T" body2="c03_saddle"/>
+    <exclude name="ex_c03_impeller_shaft_c03_tierod_lower" body1="c03_impeller_shaft" body2="c03_tierod_lower"/>
+    <exclude name="ex_c03_impeller_shaft_c03_tierod_upper" body1="c03_impeller_shaft" body2="c03_tierod_upper"/>
+    <exclude name="ex_c04_flange_B_L_c04_truss_L" body1="c04_flange_B_L" body2="c04_truss_L"/>
+    <exclude name="ex_c04_flange_B_R_c04_truss_R" body1="c04_flange_B_R" body2="c04_truss_R"/>
+    <exclude name="ex_c04_flange_T_L_c04_truss_L" body1="c04_flange_T_L" body2="c04_truss_L"/>
+    <exclude name="ex_c04_flange_T_R_c04_truss_R" body1="c04_flange_T_R" body2="c04_truss_R"/>
+    <exclude name="ex_c05_base_toe_c05_knee_strut" body1="c05_base_toe" body2="c05_knee_strut"/>
+    <exclude name="ex_c05_knee_strut_c05_toe_ballast" body1="c05_knee_strut" body2="c05_toe_ballast"/>
+    <exclude name="ex_c05_knee_strut_c05_up_R" body1="c05_knee_strut" body2="c05_up_R"/>
+  </contact>
+
+  <equality>
+    <!-- Infrastructure Structural Welds (167 Breakable Welds) -->
+    <weld name="w_C01_coreLo_midW" body1="C01_core_lo" body2="C01_slab_mid_W"/>
+    <weld name="w_C01_coreLo_midE" body1="C01_core_lo" body2="C01_slab_mid_E"/>
+    <weld name="w_C01_coreHi_midW" body1="C01_slab_mid_W" body2="C01_core_hi"/>
+    <weld name="w_C01_coreHi_midE" body1="C01_slab_mid_E" body2="C01_core_hi"/>
+    <weld name="w_C01_coreHi_rfW" body1="C01_core_hi" body2="C01_roof_W"/>
+    <weld name="w_C01_coreHi_rfE" body1="C01_core_hi" body2="C01_roof_E"/>
+    <weld name="w_C01_midW_midE" body1="C01_slab_mid_W" body2="C01_slab_mid_E"/>
+    <weld name="w_C01_rfW_rfE" body1="C01_roof_W" body2="C01_roof_E"/>
+    <weld name="w_C01_colSWLo_midW" body1="C01_slab_mid_W" body2="C01_col_SW_lo"/>
+    <weld name="w_C01_colSWHi_midW" body1="C01_slab_mid_W" body2="C01_col_SW_hi"/>
+    <weld name="w_C01_colSWHi_rfW" body1="C01_roof_W" body2="C01_col_SW_hi"/>
+    <weld name="w_C01_colNWLo_midW" body1="C01_slab_mid_W" body2="C01_col_NW_lo"/>
+    <weld name="w_C01_colNWHi_midW" body1="C01_slab_mid_W" body2="C01_col_NW_hi"/>
+    <weld name="w_C01_colNWHi_rfW" body1="C01_roof_W" body2="C01_col_NW_hi"/>
+    <weld name="w_C01_colSELo_midE" body1="C01_slab_mid_E" body2="C01_col_SE_lo"/>
+    <weld name="w_C01_colSEHi_midE" body1="C01_slab_mid_E" body2="C01_col_SE_hi"/>
+    <weld name="w_C01_colSEHi_rfE" body1="C01_roof_E" body2="C01_col_SE_hi"/>
+    <weld name="w_C01_colNELo_midE" body1="C01_slab_mid_E" body2="C01_col_NE_lo"/>
+    <weld name="w_C01_colNEHi_midE" body1="C01_slab_mid_E" body2="C01_col_NE_hi"/>
+    <weld name="w_C01_colNEHi_rfE" body1="C01_roof_E" body2="C01_col_NE_hi"/>
+    <weld name="w_C01_wSLo_cSW" body1="C01_col_SW_lo" body2="C01_wall_S_lo"/>
+    <weld name="w_C01_wSLo_cSE" body1="C01_col_SE_lo" body2="C01_wall_S_lo"/>
+    <weld name="w_C01_wSLo_midW" body1="C01_slab_mid_W" body2="C01_wall_S_lo"/>
+    <weld name="w_C01_wSLo_midE" body1="C01_slab_mid_E" body2="C01_wall_S_lo"/>
+    <weld name="w_C01_wNLo_cNW" body1="C01_col_NW_lo" body2="C01_wall_N_lo"/>
+    <weld name="w_C01_wNLo_cNE" body1="C01_col_NE_lo" body2="C01_wall_N_lo"/>
+    <weld name="w_C01_wNLo_midW" body1="C01_slab_mid_W" body2="C01_wall_N_lo"/>
+    <weld name="w_C01_wNLo_midE" body1="C01_slab_mid_E" body2="C01_wall_N_lo"/>
+    <weld name="w_C01_wWLo_cSW" body1="C01_col_SW_lo" body2="C01_wall_W_lo"/>
+    <weld name="w_C01_wWLo_cNW" body1="C01_col_NW_lo" body2="C01_wall_W_lo"/>
+    <weld name="w_C01_wWLo_midW" body1="C01_slab_mid_W" body2="C01_wall_W_lo"/>
+    <weld name="w_C01_wELo_cSE" body1="C01_col_SE_lo" body2="C01_wall_E_lo"/>
+    <weld name="w_C01_wELo_cNE" body1="C01_col_NE_lo" body2="C01_wall_E_lo"/>
+    <weld name="w_C01_wELo_midE" body1="C01_slab_mid_E" body2="C01_wall_E_lo"/>
+    <weld name="w_C01_fSHi_cSW" body1="C01_col_SW_hi" body2="C01_facade_S_hi"/>
+    <weld name="w_C01_fSHi_cSE" body1="C01_col_SE_hi" body2="C01_facade_S_hi"/>
+    <weld name="w_C01_fSHi_rfW" body1="C01_roof_W" body2="C01_facade_S_hi"/>
+    <weld name="w_C01_fSHi_midE" body1="C01_slab_mid_E" body2="C01_facade_S_hi"/>
+    <weld name="w_C01_fNHi_cNW" body1="C01_col_NW_hi" body2="C01_facade_N_hi"/>
+    <weld name="w_C01_fNHi_cNE" body1="C01_col_NE_hi" body2="C01_facade_N_hi"/>
+    <weld name="w_C01_fNHi_rfW" body1="C01_roof_W" body2="C01_facade_N_hi"/>
+    <weld name="w_C01_fNHi_midE" body1="C01_slab_mid_E" body2="C01_facade_N_hi"/>
+    <weld name="w_C01_fWHi_cSW" body1="C01_col_SW_hi" body2="C01_facade_W_hi"/>
+    <weld name="w_C01_fWHi_cNW" body1="C01_col_NW_hi" body2="C01_facade_W_hi"/>
+    <weld name="w_C01_fWHi_rfW" body1="C01_roof_W" body2="C01_facade_W_hi"/>
+    <weld name="w_C01_fEHi_cSE" body1="C01_col_SE_hi" body2="C01_facade_E_hi"/>
+    <weld name="w_C01_fEHi_cNE" body1="C01_col_NE_hi" body2="C01_facade_E_hi"/>
+    <weld name="w_C01_fEHi_rfE" body1="C01_roof_E" body2="C01_facade_E_hi"/>
+    <weld name="w_D01_SW_roof" body1="C01_roof_W" body2="D01_deck_SW"/>
+    <weld name="w_D01_SE_roof" body1="C01_roof_E" body2="D01_deck_SE"/>
+    <weld name="w_D01_NW_roof" body1="C01_roof_W" body2="D01_deck_NW"/>
+    <weld name="w_D01_NE_roof" body1="C01_roof_E" body2="D01_deck_NE"/>
+    <weld name="w_D01_SW_SE" body1="D01_deck_SW" body2="D01_deck_SE"/>
+    <weld name="w_D01_NW_NE" body1="D01_deck_NW" body2="D01_deck_NE"/>
+    <weld name="w_D01_SW_NW" body1="D01_deck_SW" body2="D01_deck_NW"/>
+    <weld name="w_D01_SE_NE" body1="D01_deck_SE" body2="D01_deck_NE"/>
+    <weld name="w_W01_colSW_rfW" body1="W01_roof_W" body2="W01_col_SW"/>
+    <weld name="w_W01_colNW_rfW" body1="W01_roof_W" body2="W01_col_NW"/>
+    <weld name="w_W01_colSE_rfE" body1="W01_roof_E" body2="W01_col_SE"/>
+    <weld name="w_W01_colNE_rfE" body1="W01_roof_E" body2="W01_col_NE"/>
+    <weld name="w_W01_rfW_rfE" body1="W01_roof_W" body2="W01_roof_E"/>
+    <weld name="w_W01_wS_cSW" body1="W01_col_SW" body2="W01_wall_S"/>
+    <weld name="w_W01_wS_cSE" body1="W01_col_SE" body2="W01_wall_S"/>
+    <weld name="w_W01_wS_rfW" body1="W01_roof_W" body2="W01_wall_S"/>
+    <weld name="w_W01_wS_rfE" body1="W01_roof_E" body2="W01_wall_S"/>
+    <weld name="w_W01_wN_cNW" body1="W01_col_NW" body2="W01_wall_N"/>
+    <weld name="w_W01_wN_cNE" body1="W01_col_NE" body2="W01_wall_N"/>
+    <weld name="w_W01_wN_rfW" body1="W01_roof_W" body2="W01_wall_N"/>
+    <weld name="w_W01_wN_rfE" body1="W01_roof_E" body2="W01_wall_N"/>
+    <weld name="w_W01_wW_cSW" body1="W01_col_SW" body2="W01_wall_W"/>
+    <weld name="w_W01_wW_cNW" body1="W01_col_NW" body2="W01_wall_W"/>
+    <weld name="w_W01_wW_rfW" body1="W01_roof_W" body2="W01_wall_W"/>
+    <weld name="w_W01_wE_cSE" body1="W01_col_SE" body2="W01_wall_E"/>
+    <weld name="w_W01_wE_cNE" body1="W01_col_NE" body2="W01_wall_E"/>
+    <weld name="w_W02_colSW_rfW" body1="W02_roof_W" body2="W02_col_SW"/>
+    <weld name="w_W02_colNW_rfW" body1="W02_roof_W" body2="W02_col_NW"/>
+    <weld name="w_W02_colSE_rfE" body1="W02_roof_E" body2="W02_col_SE"/>
+    <weld name="w_W02_colNE_rfE" body1="W02_roof_E" body2="W02_col_NE"/>
+    <weld name="w_W02_rfW_rfE" body1="W02_roof_W" body2="W02_roof_E"/>
+    <weld name="w_W02_wS_cSW" body1="W02_col_SW" body2="W02_wall_S"/>
+    <weld name="w_W02_wS_cSE" body1="W02_col_SE" body2="W02_wall_S"/>
+    <weld name="w_W02_wS_rfW" body1="W02_roof_W" body2="W02_wall_S"/>
+    <weld name="w_W02_wS_rfE" body1="W02_roof_E" body2="W02_wall_S"/>
+    <weld name="w_W02_wN_cNW" body1="W02_col_NW" body2="W02_wall_N"/>
+    <weld name="w_W02_wN_cNE" body1="W02_col_NE" body2="W02_wall_N"/>
+    <weld name="w_W02_wN_rfW" body1="W02_roof_W" body2="W02_wall_N"/>
+    <weld name="w_W02_wN_rfE" body1="W02_roof_E" body2="W02_wall_N"/>
+    <weld name="w_W02_wW_cSW" body1="W02_col_SW" body2="W02_wall_W"/>
+    <weld name="w_W02_wW_cNW" body1="W02_col_NW" body2="W02_wall_W"/>
+    <weld name="w_W02_wW_rfW" body1="W02_roof_W" body2="W02_wall_W"/>
+    <weld name="w_W02_wE_cSE" body1="W02_col_SE" body2="W02_wall_E"/>
+    <weld name="w_W02_wE_cNE" body1="W02_col_NE" body2="W02_wall_E"/>
+    <weld name="w_W03_colSW_rfW" body1="W03_roof_W" body2="W03_col_SW"/>
+    <weld name="w_W03_colNW_rfW" body1="W03_roof_W" body2="W03_col_NW"/>
+    <weld name="w_W03_colSE_rfE" body1="W03_roof_E" body2="W03_col_SE"/>
+    <weld name="w_W03_colNE_rfE" body1="W03_roof_E" body2="W03_col_NE"/>
+    <weld name="w_W03_rfW_rfE" body1="W03_roof_W" body2="W03_roof_E"/>
+    <weld name="w_W03_wS_cSW" body1="W03_col_SW" body2="W03_wall_S"/>
+    <weld name="w_W03_wS_cSE" body1="W03_col_SE" body2="W03_wall_S"/>
+    <weld name="w_W03_wS_rfW" body1="W03_roof_W" body2="W03_wall_S"/>
+    <weld name="w_W03_wS_rfE" body1="W03_roof_E" body2="W03_wall_S"/>
+    <weld name="w_W03_wN_cNW" body1="W03_col_NW" body2="W03_wall_N"/>
+    <weld name="w_W03_wN_cNE" body1="W03_col_NE" body2="W03_wall_N"/>
+    <weld name="w_W03_wN_rfW" body1="W03_roof_W" body2="W03_wall_N"/>
+    <weld name="w_W03_wN_rfE" body1="W03_roof_E" body2="W03_wall_N"/>
+    <weld name="w_W03_wW_cSW" body1="W03_col_SW" body2="W03_wall_W"/>
+    <weld name="w_W03_wW_cNW" body1="W03_col_NW" body2="W03_wall_W"/>
+    <weld name="w_W03_wW_rfW" body1="W03_roof_W" body2="W03_wall_W"/>
+    <weld name="w_W03_wE_cSE" body1="W03_col_SE" body2="W03_wall_E"/>
+    <weld name="w_W03_wE_cNE" body1="W03_col_NE" body2="W03_wall_E"/>
+    <weld name="w_B01_deckA_up" body1="C01_wall_E_lo" body2="B01_deck_A"/>
+    <weld name="w_B01_deckB_dn" body1="W01_wall_W" body2="B01_deck_B"/>
+    <weld name="w_B01_trussL_up" body1="C01_facade_E_hi" body2="B01_truss_L"/>
+    <weld name="w_B01_trussR_dn" body1="W01_roof_W" body2="B01_truss_R"/>
+    <weld name="w_B01_canopy_up" body1="C01_facade_E_hi" body2="B01_canopy"/>
+    <weld name="w_B01_deckA_deckB" body1="B01_deck_A" body2="B01_deck_B"/>
+    <weld name="w_B01_trussL_deckA" body1="B01_deck_A" body2="B01_truss_L"/>
+    <weld name="w_B01_trussL_deckB" body1="B01_deck_B" body2="B01_truss_L"/>
+    <weld name="w_B01_trussR_deckA" body1="B01_deck_A" body2="B01_truss_R"/>
+    <weld name="w_B01_trussR_deckB" body1="B01_deck_B" body2="B01_truss_R"/>
+    <weld name="w_B01_canopy_trussL" body1="B01_truss_L" body2="B01_canopy"/>
+    <weld name="w_B01_canopy_trussR" body1="B01_truss_R" body2="B01_canopy"/>
+    <weld name="w_B02_deckA_up" body1="W01_wall_E" body2="B02_deck_A"/>
+    <weld name="w_B02_deckB_dn" body1="W02_wall_W" body2="B02_deck_B"/>
+    <weld name="w_B02_trussL_up" body1="W01_roof_E" body2="B02_truss_L"/>
+    <weld name="w_B02_trussR_dn" body1="W02_roof_W" body2="B02_truss_R"/>
+    <weld name="w_B02_canopy_up" body1="W01_roof_E" body2="B02_canopy"/>
+    <weld name="w_B02_deckA_deckB" body1="B02_deck_A" body2="B02_deck_B"/>
+    <weld name="w_B02_trussL_deckA" body1="B02_deck_A" body2="B02_truss_L"/>
+    <weld name="w_B02_trussL_deckB" body1="B02_deck_B" body2="B02_truss_L"/>
+    <weld name="w_B02_trussR_deckA" body1="B02_deck_A" body2="B02_truss_R"/>
+    <weld name="w_B02_trussR_deckB" body1="B02_deck_B" body2="B02_truss_R"/>
+    <weld name="w_B02_canopy_trussL" body1="B02_truss_L" body2="B02_canopy"/>
+    <weld name="w_B02_canopy_trussR" body1="B02_truss_R" body2="B02_canopy"/>
+    <weld name="w_B03_deckA_up" body1="W02_wall_N" body2="B03_deck_A"/>
+    <weld name="w_B03_deckB_dn" body1="W03_wall_S" body2="B03_deck_B"/>
+    <weld name="w_B03_trussL_up" body1="W02_roof_W" body2="B03_truss_L"/>
+    <weld name="w_B03_trussR_dn" body1="W03_roof_E" body2="B03_truss_R"/>
+    <weld name="w_B03_canopy_up" body1="W02_roof_W" body2="B03_canopy"/>
+    <weld name="w_B03_deckA_deckB" body1="B03_deck_A" body2="B03_deck_B"/>
+    <weld name="w_B03_trussL_deckA" body1="B03_deck_A" body2="B03_truss_L"/>
+    <weld name="w_B03_trussL_deckB" body1="B03_deck_B" body2="B03_truss_L"/>
+    <weld name="w_B03_trussR_deckA" body1="B03_deck_A" body2="B03_truss_R"/>
+    <weld name="w_B03_trussR_deckB" body1="B03_deck_B" body2="B03_truss_R"/>
+    <weld name="w_B03_canopy_trussL" body1="B03_truss_L" body2="B03_canopy"/>
+    <weld name="w_B03_canopy_trussR" body1="B03_truss_R" body2="B03_canopy"/>
+    <weld name="w_TWR_base_roofW" body1="C01_roof_W" body2="TWR_base_truss"/>
+    <weld name="w_TWR_mid_base" body1="TWR_base_truss" body2="TWR_mid_truss"/>
+    <weld name="w_TWR_up_mid" body1="TWR_mid_truss" body2="TWR_upper_mast"/>
+    <weld name="w_TWR_radar_up" body1="TWR_upper_mast" body2="TWR_radar_array"/>
+    <weld name="w_RAD_ped_base" body1="RAD_bunker_base" body2="RAD_pedestal_ring"/>
+    <weld name="w_RAD_dome_ped" body1="RAD_pedestal_ring" body2="RAD_geodesic_dome"/>
+    <weld name="w_CIWS_FL_ring" body1="CIWS_FL_base" body2="CIWS_FL_turret"/>
+    <weld name="w_CIWS_FR_ring" body1="CIWS_FR_base" body2="CIWS_FR_turret"/>
+    <weld name="w_CIWS_RL_ring" body1="CIWS_RL_base" body2="CIWS_RL_turret"/>
+    <weld name="w_CIWS_RR_ring" body1="CIWS_RR_base" body2="CIWS_RR_turret"/>
+    <weld name="w_SAM_podL_pad" body1="SAM_pad_base" body2="SAM_pod_L"/>
+    <weld name="w_SAM_podR_pad" body1="SAM_pad_base" body2="SAM_pod_R"/>
+    <weld name="w_GATE_door_pL" body1="GATE_pillar_L" body2="GATE_door_slab"/>
+    <weld name="w_GATE_door_pR" body1="GATE_pillar_R" body2="GATE_door_slab"/>
+    <weld name="w_GATE_lintel_pL" body1="GATE_pillar_L" body2="GATE_lintel_beam"/>
+    <weld name="w_GATE_lintel_pR" body1="GATE_pillar_R" body2="GATE_lintel_beam"/>
+    <weld name="w_WALL_FW1_pL" body1="GATE_pillar_L" body2="WALL_F_W1"/>
+    <weld name="w_WALL_FW2_FW1" body1="WALL_F_W1" body2="WALL_F_W2"/>
+    <weld name="w_WALL_FW3_FW2" body1="WALL_F_W2" body2="WALL_F_W3"/>
+    <weld name="w_WALL_FE1_pR" body1="GATE_pillar_R" body2="WALL_F_E1"/>
+    <weld name="w_WALL_FE2_FE1" body1="WALL_F_E1" body2="WALL_F_E2"/>
+
+    <!-- Cargo C01..C06 Structural Welds (77 Breakable Welds) -->
+    <weld name="c01_w_strut_L_spine" body1="c01_strut_frame_L" body2="c01_spine_core"/>
+    <weld name="c01_w_core_L_spine" body1="c01_payload_core_L" body2="c01_spine_core"/>
+    <weld name="c01_w_strut_R_spine" body1="c01_strut_frame_R" body2="c01_spine_core"/>
+    <weld name="c01_w_core_R_spine" body1="c01_payload_core_R" body2="c01_spine_core"/>
+    <weld name="c01_w_bot_anc" body1="c01_panel_bot" body2="c01_spine_core"/>
+    <weld name="c01_w_top_anc" body1="c01_panel_top" body2="c01_spine_core"/>
+    <weld name="c01_w_L_anc" body1="c01_panel_L" body2="c01_strut_frame_L"/>
+    <weld name="c01_w_R_anc" body1="c01_panel_R" body2="c01_strut_frame_R"/>
+    <weld name="c01_w_F_anc" body1="c01_panel_F" body2="c01_spine_core"/>
+    <weld name="c01_w_B_anc" body1="c01_panel_B" body2="c01_spine_core"/>
+    <weld name="c01_w_plate_top" body1="c01_MAGNETIC_PICKUP_PLATE" body2="c01_panel_top"/>
+    <weld name="c01_w_plate_spine" body1="c01_MAGNETIC_PICKUP_PLATE" body2="c01_spine_core"/>
+    <weld name="c02_w_q1_spine" body1="c02_billet_q1" body2="c02_shear_spine"/>
+    <weld name="c02_w_q2_spine" body1="c02_billet_q2" body2="c02_shear_spine"/>
+    <weld name="c02_w_q3_spine" body1="c02_billet_q3" body2="c02_shear_spine"/>
+    <weld name="c02_w_q4_spine" body1="c02_billet_q4" body2="c02_shear_spine"/>
+    <weld name="c02_w_bot_sp" body1="c02_armor_bot" body2="c02_shear_spine"/>
+    <weld name="c02_w_top_sp" body1="c02_armor_top" body2="c02_shear_spine"/>
+    <weld name="c02_w_L_sp" body1="c02_armor_L" body2="c02_shear_spine"/>
+    <weld name="c02_w_R_sp" body1="c02_armor_R" body2="c02_shear_spine"/>
+    <weld name="c02_w_F_sp" body1="c02_armor_F" body2="c02_shear_spine"/>
+    <weld name="c02_w_B_sp" body1="c02_armor_B" body2="c02_shear_spine"/>
+    <weld name="c02_w_plate_top" body1="c02_MAGNETIC_PICKUP_PLATE" body2="c02_armor_top"/>
+    <weld name="c02_w_plate_spine" body1="c02_MAGNETIC_PICKUP_PLATE" body2="c02_shear_spine"/>
+    <weld name="c03_w_endcap_L_anc" body1="c03_endcap_L" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_endcap_R_anc" body1="c03_endcap_R" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_F_anc" body1="c03_casing_F" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_B_anc" body1="c03_casing_B" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_T_anc" body1="c03_casing_T" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_D_anc" body1="c03_casing_D" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_skid_L_anc" body1="c03_skid_L" body2="c03_tierod_lower"/>
+    <weld name="c03_w_skid_R_anc" body1="c03_skid_R" body2="c03_tierod_lower"/>
+    <weld name="c03_w_plate_sad" body1="c03_MAGNETIC_PICKUP_PLATE" body2="c03_saddle"/>
+    <weld name="c03_w_plate_shf" body1="c03_MAGNETIC_PICKUP_PLATE" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_sad_shf" body1="c03_saddle" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_tieu_shf" body1="c03_tierod_upper" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_tied_shf" body1="c03_tierod_lower" body2="c03_impeller_shaft"/>
+    <weld name="c04_w_truss_L_ctr" body1="c04_truss_L" body2="c04_center_bulkhead"/>
+    <weld name="c04_w_truss_R_ctr" body1="c04_truss_R" body2="c04_center_bulkhead"/>
+    <weld name="c04_w_fT_L" body1="c04_flange_T_L" body2="c04_truss_L"/>
+    <weld name="c04_w_fB_L" body1="c04_flange_B_L" body2="c04_truss_L"/>
+    <weld name="c04_w_fT_C" body1="c04_flange_T_C" body2="c04_center_bulkhead"/>
+    <weld name="c04_w_fB_C" body1="c04_flange_B_C" body2="c04_center_bulkhead"/>
+    <weld name="c04_w_fT_R" body1="c04_flange_T_R" body2="c04_truss_R"/>
+    <weld name="c04_w_fB_R" body1="c04_flange_B_R" body2="c04_truss_R"/>
+    <weld name="c04_w_sF_L" body1="c04_skin_F_L" body2="c04_truss_L"/>
+    <weld name="c04_w_sB_L" body1="c04_skin_B_L" body2="c04_truss_L"/>
+    <weld name="c04_w_sF_R" body1="c04_skin_F_R" body2="c04_truss_R"/>
+    <weld name="c04_w_sB_R" body1="c04_skin_B_R" body2="c04_truss_R"/>
+    <weld name="c04_w_plate_fTC" body1="c04_MAGNETIC_PICKUP_PLATE" body2="c04_flange_T_C"/>
+    <weld name="c04_w_plate_ctr" body1="c04_MAGNETIC_PICKUP_PLATE" body2="c04_center_bulkhead"/>
+    <weld name="c05_w_base_bot_anc" body1="c05_base_bot" body2="c05_base_spine"/>
+    <weld name="c05_w_base_toe_anc" body1="c05_base_toe" body2="c05_base_spine"/>
+    <weld name="c05_w_base_F_anc" body1="c05_base_F" body2="c05_base_spine"/>
+    <weld name="c05_w_base_B_anc" body1="c05_base_B" body2="c05_base_spine"/>
+    <weld name="c05_w_base_endR_anc" body1="c05_base_endR" body2="c05_base_spine"/>
+    <weld name="c05_w_up_top_anc" body1="c05_up_top" body2="c05_tower_spine"/>
+    <weld name="c05_w_up_L_anc" body1="c05_up_L" body2="c05_tower_spine"/>
+    <weld name="c05_w_up_R_anc" body1="c05_up_R" body2="c05_tower_spine"/>
+    <weld name="c05_w_plate_utop" body1="c05_MAGNETIC_PICKUP_PLATE" body2="c05_up_top"/>
+    <weld name="c05_w_plate_tsp" body1="c05_MAGNETIC_PICKUP_PLATE" body2="c05_tower_spine"/>
+    <weld name="c05_w_tsp_bsp" body1="c05_tower_spine" body2="c05_base_spine"/>
+    <weld name="c05_w_knee_tsp" body1="c05_knee_strut" body2="c05_tower_spine"/>
+    <weld name="c05_w_knee_bsp" body1="c05_knee_strut" body2="c05_base_spine"/>
+    <weld name="c05_w_core_bsp" body1="c05_toe_ballast" body2="c05_base_spine"/>
+    <weld name="c06_w_strut_L_spine" body1="c06_strut_frame_L" body2="c06_spine_core"/>
+    <weld name="c06_w_core_L_spine" body1="c06_payload_core_L" body2="c06_spine_core"/>
+    <weld name="c06_w_strut_R_spine" body1="c06_strut_frame_R" body2="c06_spine_core"/>
+    <weld name="c06_w_core_R_spine" body1="c06_payload_core_R" body2="c06_spine_core"/>
+    <weld name="c06_w_bot_anc" body1="c06_panel_bot" body2="c06_spine_core"/>
+    <weld name="c06_w_top_anc" body1="c06_panel_top" body2="c06_spine_core"/>
+    <weld name="c06_w_L_anc" body1="c06_panel_L" body2="c06_strut_frame_L"/>
+    <weld name="c06_w_R_anc" body1="c06_panel_R" body2="c06_strut_frame_R"/>
+    <weld name="c06_w_F_anc" body1="c06_panel_F" body2="c06_spine_core"/>
+    <weld name="c06_w_B_anc" body1="c06_panel_B" body2="c06_spine_core"/>
+    <weld name="c06_w_plate_top" body1="c06_MAGNETIC_PICKUP_PLATE" body2="c06_panel_top"/>
+    <weld name="c06_w_plate_spine" body1="c06_MAGNETIC_PICKUP_PLATE" body2="c06_spine_core"/>
+  </equality>
+</mujoco>

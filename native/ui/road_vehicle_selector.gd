@@ -13,7 +13,9 @@ const BERTHS := {"ricochet-airport": "Airport Landing", "ricochet-marina": "Lant
 const PROFILES := {"rc01-planing-3pt-v1": "RC01-P1-R1 · Planing skis", "rc01-hydrofoil-ski-v1": "RC01-H1-R1 · Hydrofoil skis"}
 
 var _current := OptionButton.new()
-var _dialog := ConfirmationDialog.new()
+var _dialog := VBoxContainer.new()
+var _load := Button.new()
+var _cancel := Button.new()
 var _berth := OptionButton.new()
 var _profile := OptionButton.new()
 var _message := Label.new()
@@ -32,14 +34,11 @@ func _ready() -> void:
 	_current.allow_reselect = true
 	_current.item_selected.connect(_choose_main)
 	_current.disabled = true
-	_dialog.title = "Ricochet RC-01"
-	_dialog.ok_button_text = "Load Ricochet"
-	_dialog.get_cancel_button().text = "Close"
-	_dialog.dialog_hide_on_ok = false
+	_dialog.hide()
 	add_child(_dialog)
-	var content := VBoxContainer.new()
-	content.custom_minimum_size.x = 310.0
-	_dialog.add_child(content)
+	var content := _dialog
+	_berth.fit_to_longest_item = false
+	_profile.fit_to_longest_item = false
 	_labeled(content, "Berth", _berth, BERTHS)
 	_berth.name = "RicochetBerth"
 	_labeled(content, "Nine-surface profile", _profile, PROFILES, "Choose a profile")
@@ -47,7 +46,14 @@ func _ready() -> void:
 	_profile.item_selected.connect(func(_index: int) -> void: _update_dialog())
 	_message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(_message)
-	_dialog.confirmed.connect(_load_ricochet)
+	var actions := HBoxContainer.new()
+	content.add_child(actions)
+	_load.text = "Load Ricochet"
+	_cancel.text = "Cancel"
+	actions.add_child(_load)
+	actions.add_child(_cancel)
+	_load.pressed.connect(_load_ricochet)
+	_cancel.pressed.connect(_dialog.hide)
 
 
 func _open_ricochet() -> void:
@@ -55,7 +61,7 @@ func _open_ricochet() -> void:
 	_profile.select(0)
 	_message.text = "Changing aircraft saves the current flight in Flight records." if _active else ""
 	_update_dialog()
-	_dialog.popup_centered()
+	_dialog.show()
 
 
 func update_view(family: String, boat_id: String, active: bool, enabled: bool) -> void:
@@ -86,8 +92,10 @@ func _choose_main(index: int) -> void:
 		return
 	if family == "ricochet":
 		_open_ricochet()
-	elif family != _family:
-		vehicle_requested.emit(family, "", "")
+	else:
+		_dialog.hide()
+		if family != _family:
+			vehicle_requested.emit(family, "", "")
 
 
 func _load_ricochet() -> void:
@@ -102,7 +110,8 @@ func _load_ricochet() -> void:
 func _update_dialog() -> void:
 	_berth.disabled = not _enabled
 	_profile.disabled = not _enabled
-	_dialog.get_ok_button().disabled = not _enabled or _profile.selected <= 0
+	_cancel.disabled = not _enabled
+	_load.disabled = not _enabled or _profile.selected <= 0
 
 
 static func _labeled(parent: Control, title: String, control: OptionButton, items: Dictionary, placeholder := "") -> void:

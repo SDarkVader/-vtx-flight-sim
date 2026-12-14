@@ -7,12 +7,20 @@ signal quality_applied(quality: String)
 const GPUTrial = preload("res://graphics/gpu_trial.gd")
 const Settings = preload("res://graphics/graphics_settings.gd")
 const RenderSizeProbe = preload("res://graphics/render_size_probe.gd")
-const INK := Color("#e8f0ee")
-const SUBDUED := Color("#a5bab8")
-const ACCENT := Color("#94ebd1")
+const InstrumentStyle = preload("res://ui/road_instrument_style.gd")
+const INK := InstrumentStyle.INK
+const SUBDUED := InstrumentStyle.MUTED
+const ACCENT := InstrumentStyle.SELECTED
 
+const NvidiaPresentation = preload("res://graphics/nvidia_presentation.gd")
+var nvidia: NvidiaPresentation
+var _dlss: OptionButton
+var _generation: CheckButton
 var quality_picker: OptionButton
+var output_picker: OptionButton
+var _previous_window: Dictionary = {}
 var scale_slider: HSlider
+var light_motion_slider: HSlider
 var scale_method_picker: OptionButton
 var msaa_picker: OptionButton
 var anisotropy_picker: OptionButton
@@ -27,6 +35,7 @@ var gpu_next: Button
 var gpu_previous: Button
 
 var _target_viewport: Viewport
+var _target_camera: Camera3D
 var _probe: RenderSizeProbe
 var _has_render_device := false
 var _gpu_index_supported := false
@@ -50,12 +59,15 @@ var _quality_readout: Label
 var _measure_readout: Label
 var _gpu_note: Label
 var _scale_readout: Label
+var _light_motion_readout: Label
 var _status: Label
 var _close_button: Button
 var _content: VBoxContainer
 var _settings_scroll: ScrollContainer
 var _settings_body: VBoxContainer
 var _live_preview: TextureRect
+var _display_summary: VBoxContainer
+var _side_by_side: BoxContainer
 var _dock_end := Vector2.ZERO
 
 
@@ -72,15 +84,18 @@ static func apply_saved_adapter() -> bool:
 
 func configure(viewport: Viewport, camera: Camera3D = null) -> void:
 	_target_viewport = viewport
+	_target_camera = camera
 	_has_render_device = RenderingServer.get_rendering_device() != null
 	_gpu_index_supported = OS.get_name() == "Windows" and not OS.has_feature("editor") and _has_render_device and RenderingServer.get_current_rendering_driver_name().to_lower() == "vulkan"
 	if camera != null and _has_render_device:
 		_attach_probe(camera)
+		if not viewport.size_changed.is_connected(_probe.invalidate):
+			viewport.size_changed.connect(_probe.invalidate)
 	var saved := Settings.load_settings(settings_path)
 	_confirmed = saved.duplicate()
 	_launch_gpu_index = saved.gpu_index
 	_saved_gpu_index = saved.gpu_index
-	Settings.apply(viewport, saved)
+	_apply_display(saved)
 	_active_quality = saved.quality
 	for index in range(1, scale_method_picker.item_count):
 		scale_method_picker.set_item_disabled(index, not Settings.fsr_supported())
@@ -113,21 +128,74 @@ func toggle_panel() -> void:
 
 func mount_in_options(heading_color: Color) -> void:
 	_close_button.hide()
+	var studio := preload("res://tools/studio_window.gd")
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	(find_child("AdvancedGraphicsHeading", true, false) as Label).add_theme_color_override("font_color", heading_color)
+	var title := find_child("AdvancedGraphicsHeading", true, false) as Label
+	title.add_theme_color_override("font_color", heading_color)
+	title.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	title.add_theme_font_size_override("font_size", 30)
+	_content.add_theme_constant_override("separation", 12)
+	_settings_scroll.add_theme_stylebox_override("panel", studio._inspection_surface(InstrumentStyle.PANEL, InstrumentStyle.BORDER, 18, 14))
+	studio._primary_style(apply_button)
+	InstrumentStyle.style_axis(scale_slider)
+	_scale_readout.add_theme_font_override("font", InstrumentStyle.READOUT)
+	InstrumentStyle.style_axis(light_motion_slider)
+	_light_motion_readout.add_theme_font_override("font", InstrumentStyle.READOUT)
 	_settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_settings_scroll.custom_minimum_size.y = 0.0
-	if _target_viewport is SubViewport:
+	_side_by_side = BoxContainer.new()
+	_side_by_side.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_side_by_side.add_theme_constant_override("separation", 24)
+	_content.add_child(_side_by_side)
+	_content.move_child(_side_by_side, _settings_scroll.get_index())
+	_settings_scroll.reparent(_side_by_side, false)
+	_settings_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_display_summary = VBoxContainer.new()
+	_display_summary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_display_summary.add_theme_constant_override("separation", 10)
+	_side_by_side.add_child(_display_summary)
+	var output := _label("CURRENT OUTPUT", 13, ACCENT)
+	output.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	_display_summary.add_child(output)
+	for line: Label in [_device_readout, _appearance_readout, _buffer_readout, _quality_readout, _measure_readout]:
+		if line == _device_readout:
+			line.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+		elif line in [_buffer_readout, _measure_readout]:
+			line.add_theme_font_override("font", InstrumentStyle.READOUT)
+		line.reparent(_display_summary, false)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.y = 19
+	if _target_viewport is SubViewport or nvidia:
 		_live_preview = TextureRect.new()
 		_live_preview.name = "LiveGraphicsPreview"
-		_live_preview.texture = _target_viewport.get_texture()
+		if nvidia:
+			# The scene is already behind this transparent HUD. Open a window
+			# through the Options background without sampling our own render target.
+			var cutout := ColorRect.new()
+			cutout.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var material := ShaderMaterial.new()
+			material.shader = Shader.new()
+			material.shader.code = "shader_type canvas_item; render_mode blend_disabled; void fragment() { COLOR = vec4(0.0); }"
+			cutout.material = material
+			_live_preview.add_child(cutout)
+			cutout.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		else:
+			_live_preview.texture = _target_viewport.get_texture()
 		_live_preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		_live_preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		_live_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		_live_preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_live_preview.hide()
-		_content.add_child(_live_preview)
-		_content.move_child(_live_preview, _settings_scroll.get_index() + 1)
+		_display_summary.add_child(_live_preview)
+	get_viewport().size_changed.connect(_fit_display_summary)
+	_fit_display_summary()
+
+
+func _fit_display_summary() -> void:
+	if _side_by_side == null:
+		return
+	_side_by_side.vertical = get_viewport_rect().size.x < 1060.0
+	if _live_preview != null:
+		_live_preview.visible = not _side_by_side.vertical or not _trial.is_empty()
 
 
 func dock_at(end: Vector2, top_limit: float) -> void:
@@ -164,7 +232,7 @@ func effective_settings() -> Dictionary:
 	var viewport_size := Vector2i.ZERO
 	if DisplayServer.get_name() != "headless":
 		viewport_size = (_target_viewport as SubViewport).size if _target_viewport is SubViewport \
-			else Vector2i(_target_viewport.get_visible_rect().size)
+			else get_window().size
 	var measured_sizes := _probe.snapshot() if _probe != null else {}
 	var measured_output: Vector2i = measured_sizes.get("output", Vector2i.ZERO)
 	if measured_output.x > 0 and measured_output.y > 0:
@@ -183,12 +251,22 @@ func effective_settings() -> Dictionary:
 		"quality": _active_quality,
 		"detailed_city": _active_detailed_city,
 		"expanded_cockpit": _active_expanded_cockpit,
+		"window_px": get_window().size,
+		"fullscreen": get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN],
 		"viewport_px": viewport_size,
+		"reflex": str(nvidia.api.get_reflex_status()) if nvidia and nvidia.api.has_method("get_reflex_status") else "",
+		"dlss_status": str(nvidia.api.get_dlss_status()) if nvidia else "",
+		"reflex_mode": nvidia.reflex_mode() if nvidia else -1,
+		"frame_generation_available": nvidia.fg_available if nvidia else false,
+		"frame_generation_status": nvidia.fg_status if nvidia else "",
+		"hud_px": nvidia.hud_view.size if nvidia else get_window().size,
 		"internal_px": measured_sizes.get("internal", Vector2i.ZERO),
 		"scale": _target_viewport.scaling_3d_scale,
 		"scaling_mode": _target_viewport.scaling_3d_mode,
 		"measured_scaling_mode": measured_sizes.get("scaling_mode", -1),
 		"msaa": _target_viewport.msaa_3d,
+		"screen_space_aa": _target_viewport.screen_space_aa,
+		"use_taa": _target_viewport.use_taa,
 		"anisotropy": _target_viewport.anisotropic_filtering_level,
 		"vsync": vsync,
 		"frame_cap": Engine.max_fps,
@@ -202,7 +280,6 @@ func _build_panel() -> void:
 	style.bg_color = Color(0.025, 0.058, 0.075, 0.95)
 	style.border_color = Color(0.30, 0.47, 0.50, 0.55)
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(8)
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	style.content_margin_top = 11
@@ -243,18 +320,32 @@ func _build_panel() -> void:
 	_settings_scroll.add_child(_settings_body)
 
 	var options := GridContainer.new()
+	options.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	options.columns = 2
 	options.add_theme_constant_override("h_separation", 18)
-	options.add_theme_constant_override("v_separation", 4)
+	options.add_theme_constant_override("v_separation", 7)
 	_settings_body.add_child(options)
+	options.add_child(_label("Display", 14, SUBDUED))
+	output_picker = _picker(Settings.DisplayOutput.MODES.values())
+	options.add_child(output_picker)
 	options.add_child(_label("Quality preset", 14, SUBDUED))
 	var quality_names: Array[String] = []
 	for preset_name: String in Settings.QUALITY_PRESETS:
 		quality_names.append(preset_name.capitalize())
 	quality_picker = _picker(quality_names)
-	quality_picker.tooltip_text = "Sets scene effects and rendering defaults. Ultra uses 4× MSAA and adds indirect lighting on Forward+. You can adjust the render settings afterwards."
+	quality_picker.tooltip_text = "Sets scene effects and rendering defaults. Ultra requests 4× MSAA and adds indirect lighting on Forward+. You can adjust the render settings afterwards."
 	quality_picker.item_selected.connect(_quality_changed)
 	options.add_child(quality_picker)
+	if nvidia:
+		options.add_child(_label("NVIDIA DLSS", 14, SUBDUED))
+		_dlss = _picker(NvidiaPresentation.MODES)
+		options.add_child(_dlss)
+		_dlss.item_selected.connect(_on_nvidia_changed)
+		if nvidia.fg_available:
+			options.add_child(_label("Frame generation · 2×", 14, SUBDUED))
+			_generation = CheckButton.new()
+			options.add_child(_generation)
+			_generation.toggled.connect(_on_nvidia_changed)
 	options.add_child(_label("3D scaling method", 14, SUBDUED))
 	scale_method_picker = _picker(Settings.SCALE_NAMES.values())
 	scale_method_picker.tooltip_text = "Bilinear works on all renderers. FSR 1 and FSR 2 require Forward+."
@@ -262,6 +353,7 @@ func _build_panel() -> void:
 	options.add_child(scale_method_picker)
 	options.add_child(_label("3D render scale", 14, SUBDUED))
 	var scale_row := HBoxContainer.new()
+	scale_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scale_row.add_theme_constant_override("separation", 8)
 	options.add_child(scale_row)
 	scale_slider = HSlider.new()
@@ -279,9 +371,31 @@ func _build_panel() -> void:
 	_scale_readout.custom_minimum_size.x = 48
 	scale_row.add_child(_scale_readout)
 
-	options.add_child(_label("3D antialiasing", 14, SUBDUED))
+	options.add_child(_label("Light motion blur", 14, SUBDUED))
+	var motion_row := HBoxContainer.new()
+	motion_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	motion_row.add_theme_constant_override("separation", 8)
+	options.add_child(motion_row)
+	light_motion_slider = HSlider.new()
+	light_motion_slider.custom_minimum_size = Vector2(190, 20)
+	light_motion_slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	light_motion_slider.min_value = 0
+	light_motion_slider.max_value = 100
+	light_motion_slider.step = 1
+	light_motion_slider.scrollable = false
+	light_motion_slider.focus_mode = Control.FOCUS_ALL
+	light_motion_slider.tooltip_text = "Adjust motion blur on lights. Set to zero to turn it off."
+	motion_row.add_child(light_motion_slider)
+	_light_motion_readout = _label("", 14, INK)
+	_light_motion_readout.custom_minimum_size.x = 48
+	motion_row.add_child(_light_motion_readout)
+	light_motion_slider.value_changed.connect(_light_motion_changed)
+
+	options.add_child(_label("MSAA preference" if Settings.directx_msaa_fallback() else "3D antialiasing", 14, SUBDUED))
 	msaa_picker = _picker(Settings.MSAA_NAMES)
 	msaa_picker.tooltip_text = "Multisample antialiasing of 3D edges. FSR 2 includes temporal antialiasing."
+	if Settings.directx_msaa_fallback():
+		msaa_picker.tooltip_text = "DirectX 12 uses FXAA for either MSAA level unless temporal AA is active. Your selected sample count is saved for other drivers."
 	options.add_child(msaa_picker)
 	options.add_child(_label("Anisotropic limit", 14, SUBDUED))
 	anisotropy_picker = _picker(Settings.ANISOTROPY_NAMES)
@@ -368,6 +482,7 @@ func _button(value: String, callback: Callable) -> Button:
 func _picker(options: Array) -> OptionButton:
 	var picker := OptionButton.new()
 	picker.focus_mode = Control.FOCUS_ALL
+	picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	picker.add_theme_font_size_override("font_size", 14)
 	picker.get_popup().add_theme_font_size_override("font_size", 14)
 	for option: String in options:
@@ -377,11 +492,14 @@ func _picker(options: Array) -> OptionButton:
 
 
 func _read_controls(values: Dictionary) -> void:
+	output_picker.select(Settings.DisplayOutput.MODES.keys().find(values.output))
 	quality_picker.select(Settings.QUALITY_PRESETS.keys().find(values.quality))
 	scale_method_picker.select(Settings.SCALE_METHODS.keys().find(values.scale_method))
 	scale_slider.max_value = Settings.max_scale(values.scale_method)
 	scale_slider.set_value_no_signal(values.scale_percent)
 	_scale_readout.text = "%d%%" % int(scale_slider.value)
+	light_motion_slider.set_value_no_signal(values.light_motion_percent)
+	_light_motion_readout.text = _light_motion_label(values.light_motion_percent)
 	msaa_picker.select(values.msaa)
 	anisotropy_picker.select(values.anisotropy)
 	vsync_toggle.set_pressed_no_signal(values.vsync)
@@ -389,8 +507,30 @@ func _read_controls(values: Dictionary) -> void:
 	cap_picker.select(Settings.FRAME_CAPS.find(values.frame_cap))
 	city_picker.select(int(values.detailed_city))
 	cockpit_picker.select(int(values.expanded_cockpit))
+	if nvidia:
+		_dlss.select(values.dlss)
+		if _generation:
+			_generation.set_pressed_no_signal(values.frame_generation)
+		_update_nvidia_inputs()
 	_draft_gpu_index = values.gpu_index
 	_update_gpu_control()
+
+
+func _update_nvidia_inputs() -> void:
+	var enabled := _dlss.selected > 0
+	scale_method_picker.disabled = enabled
+	scale_slider.editable = not enabled
+	msaa_picker.disabled = enabled
+	if _generation:
+		_generation.disabled = not enabled
+		vsync_toggle.disabled = enabled and _generation.button_pressed
+		vsync_toggle.text = "Off during generation" if vsync_toggle.disabled else ("On" if vsync_toggle.button_pressed else "Off")
+		_generation.text = "Requested" if enabled and _generation.button_pressed else "Off"
+
+
+func _on_nvidia_changed(value: Variant) -> void:
+	_update_nvidia_inputs()
+	_setting_changed(value)
 
 
 func _quality_changed(index: int) -> void:
@@ -411,6 +551,15 @@ func _scale_method_changed(index: int) -> void:
 
 func _scale_changed(value: float) -> void:
 	_scale_readout.text = "%d%%" % int(value)
+	_setting_changed(value)
+
+
+static func _light_motion_label(percent: int) -> String:
+	return "Off" if percent == 0 else "%d%%" % percent
+
+
+func _light_motion_changed(value: float) -> void:
+	_light_motion_readout.text = _light_motion_label(int(value))
 	_setting_changed(value)
 
 
@@ -459,7 +608,11 @@ func _apply_or_keep() -> void:
 
 
 func _restore_defaults() -> void:
-	_read_controls(Settings.DEFAULTS)
+	var defaults := Settings.initial_settings(settings_path)
+	# Other drivers cannot start a Vulkan adapter trial. Preserve that preference.
+	if not _gpu_index_supported:
+		defaults.gpu_index = _confirmed.gpu_index
+	_read_controls(defaults)
 	_apply_controls()
 
 
@@ -467,9 +620,13 @@ func _apply_controls() -> void:
 	if not is_instance_valid(_target_viewport):
 		return
 	var settings := {
+		"output": Settings.DisplayOutput.MODES.keys()[output_picker.selected],
 		"quality": Settings.QUALITY_PRESETS.keys()[quality_picker.selected],
 		"scale_percent": int(scale_slider.value),
+		"light_motion_percent": int(light_motion_slider.value),
 		"scale_method": Settings.SCALE_METHODS.keys()[scale_method_picker.selected],
+		"dlss": _dlss.selected if _dlss else _confirmed.dlss,
+		"frame_generation": _generation.button_pressed if _generation else _confirmed.frame_generation,
 		"msaa": msaa_picker.selected,
 		"anisotropy": anisotropy_picker.selected,
 		"vsync": vsync_toggle.button_pressed,
@@ -481,7 +638,15 @@ func _apply_controls() -> void:
 	if not _trial.is_empty():
 		return
 	_trial = Settings.validated(settings)
-	if _trial == _confirmed:
+	# A window override or an external fullscreen toggle can leave the saved
+	# selection out of sync with the actual window. Allow an explicit reapply.
+	var resize: bool = _trial.output != _confirmed.output
+	if _trial == _confirmed and DisplayServer.get_name() != "headless":
+		var fullscreen := get_window().mode in [Window.MODE_FULLSCREEN, Window.MODE_EXCLUSIVE_FULLSCREEN]
+		resize = fullscreen != Settings.DisplayOutput.fullscreen_requested(get_window(), _trial.output)
+		if not fullscreen and Settings.DisplayOutput.SIZES.has(_trial.output):
+			resize = resize or get_window().size != Settings.DisplayOutput.SIZES[_trial.output]
+	if _trial == _confirmed and not resize:
 		_trial.clear()
 		_status.text = "These settings are already saved."
 		return
@@ -494,15 +659,37 @@ func _apply_controls() -> void:
 		if _gpu_trial.is_empty():
 			_revert("Could not start the Vulkan GPU check.")
 			return
+	if resize:
+		_previous_window = Settings.DisplayOutput.snapshot(get_window())
+		Settings.DisplayOutput.apply(get_window(), _trial.output)
 	_apply_runtime(_trial)
 	_show_trial()
 	_poll_trial(Time.get_ticks_msec())
 
 
+func _apply_display(settings: Dictionary) -> void:
+	if is_instance_valid(_target_camera):
+		_target_camera.set_meta(&"vtx_light_motion", float(settings.light_motion_percent) / 100.0)
+	if not nvidia:
+		Settings.apply(_target_viewport, settings)
+		return
+	var effective := settings.duplicate()
+	var generate: bool = settings.frame_generation and nvidia.fg_available and settings.dlss > 0
+	nvidia.apply(0, false)
+	if settings.dlss > 0:
+		effective.msaa = 0
+		effective.scale_method = "bilinear"
+		effective.scale_percent = 100
+		if generate:
+			effective.vsync = false
+	Settings.apply(_target_viewport, effective)
+	nvidia.apply(settings.dlss, generate, settings.vsync)
+
+
 func _apply_runtime(settings: Dictionary) -> void:
 	var previous_mode := _target_viewport.scaling_3d_mode
 	var previous_scale := _target_viewport.scaling_3d_scale
-	Settings.apply(_target_viewport, settings)
+	_apply_display(settings)
 	if _probe != null and (previous_mode != _target_viewport.scaling_3d_mode or not is_equal_approx(_target_viewport.scaling_3d_scale, previous_scale)):
 		_probe.invalidate()
 	appearance_applied.emit(settings.detailed_city, settings.expanded_cockpit)
@@ -515,7 +702,7 @@ func _show_trial() -> void:
 	var pending := not _trial.is_empty()
 	_settings_scroll.visible = not pending
 	if is_instance_valid(_live_preview):
-		_live_preview.visible = pending
+		_fit_display_summary()
 	defaults_button.text = "Revert" if pending else "Defaults"
 	apply_button.text = "Keep" if pending else "Apply"
 	apply_button.disabled = pending and not _gpu_trial.is_empty()
@@ -585,11 +772,13 @@ func _keep() -> void:
 func _revert(message: String) -> void:
 	if _trial.is_empty():
 		return
+	Settings.DisplayOutput.restore(get_window(), _previous_window)
 	_apply_runtime(_confirmed)
 	_finish_trial(message)
 
 
 func _finish_trial(message: String) -> void:
+	_previous_window = {}
 	_trial = {}
 	if not _gpu_trial.is_empty():
 		GPUTrial.cleanup(_gpu_trial.directory)
@@ -629,6 +818,7 @@ func _update_monitoring() -> void:
 		if is_instance_valid(_target_viewport):
 			RenderingServer.viewport_set_measure_render_time(_target_viewport.get_viewport_rid(), _monitoring)
 		if _probe != null:
+			_probe.invalidate()
 			_probe.enabled = _monitoring
 	set_process(page_visible or not _trial.is_empty())
 	if page_visible:
@@ -658,9 +848,26 @@ func _update_effective_values() -> void:
 	var filter: String = Settings.SCALE_NAMES.get(mode, "Unavailable")
 	if scale == 100:
 		filter = "FSR 2 temporal AA" if mode == Viewport.SCALING_3D_MODE_FSR2 else "Native"
-	_buffer_readout.text = "3D buffer %s   ·   Output %d×%d   ·   %d%% %s" % [size, output.x, output.y, scale, filter]
+	var window_size: Vector2i = info.window_px
+	var window_label := "Fullscreen" if info.fullscreen else "Window"
+	_buffer_readout.text = "%s %d×%d   ·   Flight %d×%d\n3D %s   ·   %d%% %s" % [
+		window_label, window_size.x, window_size.y, output.x, output.y, size, scale, filter]
 	var anisotropy: String = Settings.ANISOTROPY_NAMES[info.anisotropy] if _has_render_device else "unavailable"
-	_quality_readout.text = "%s scene   ·   MSAA %s   ·   Anisotropic limit %s" % [info.quality.capitalize(), Settings.MSAA_NAMES[info.msaa], anisotropy]
+	var aa := "MSAA %s" % Settings.MSAA_NAMES[info.msaa]
+	if info.screen_space_aa == Viewport.SCREEN_SPACE_AA_FXAA:
+		aa = "FXAA"
+	elif info.msaa == Viewport.MSAA_DISABLED:
+		if mode == Viewport.SCALING_3D_MODE_FSR2:
+			aa = "FSR 2 temporal AA"
+		elif info.use_taa:
+			aa = "TAA"
+	if nvidia and nvidia.api.dlss_enabled:
+		_buffer_readout.text = "%s %d×%d   ·   Flight %d×%d\nNVIDIA %s" % [
+			window_label, window_size.x, window_size.y, output.x, output.y, info.dlss_status]
+		aa = nvidia.fg_status if not nvidia.fg_status.is_empty() else "Frame generation off"
+	_quality_readout.text = "%s scene   ·   %s   ·   Anisotropic limit %s" % [info.quality.capitalize(), aa, anisotropy]
+	if not info.reflex.is_empty():
+		_quality_readout.text += "   ·   Reflex " + info.reflex
 	if scale_method_picker.selected > 0 and not Settings.fsr_supported():
 		_quality_readout.text += "   ·   Saved FSR requires Forward+"
 	var gpu_text := "%.2f ms viewport GPU" % info.gpu_ms if float(info.gpu_ms) > 0.0 else "Viewport GPU —"

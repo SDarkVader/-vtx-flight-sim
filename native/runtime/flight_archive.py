@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 from tempfile import NamedTemporaryFile, TemporaryDirectory
+from typing import NamedTuple
 
 from fastapi import APIRouter, HTTPException
 from starlette.routing import Mount
@@ -70,7 +71,8 @@ def check_prior_session(session: Path, scenario: dict) -> dict:
     empty = {"status": "empty"}
     if not scenario.get("multi_vehicle"):
         return empty
-    expected = {"schema": 1, "scenario": "playgrounds", "environment": scenario["environment"],
+    expected = {"schema": 1, "scenario": scenario.get("archive_scenario", "playgrounds"),
+                "environment": scenario["environment"],
                 "version": scenario["version"], "world_hash": scenario["world_hash"]}
     sources = []
     for root in session.parent.iterdir():
@@ -194,7 +196,37 @@ def claim_restore(session: Path, source: str, run_id: str):
                 pass
 
 
-def previous_saved(session: Path, records: list[dict]) -> list[dict]:
+class ImportIdentity(NamedTuple):
+    """Snapshot the current runtime and survey before reading history on a worker."""
+
+    runtime: str
+    key: str
+    world_id: str
+    version: str
+    seed: int
+    displayed_world: str
+
+    @classmethod
+    def current(cls, simulator, lab):
+        world = lab.world
+        return cls(simulator.RUNTIME_SOURCE_SHA256, world.environment_key, world.id,
+                   world.version, world.seed, lab._displayed_world_sha256)
+
+    def matches(self, record: dict) -> bool:
+        try:
+            mission = record["mission"]
+            fingerprint = mission["environment_identity"]
+            return (record["runtime_source_sha256"] == self.runtime
+                    and mission["environment_key"] == self.key
+                    and mission["environment"] == self.world_id
+                    and mission["environment_version"] == self.version
+                    and fingerprint["seed"] == self.seed
+                    and fingerprint["displayed_world_sha256"] == self.displayed_world)
+        except (KeyError, TypeError):
+            return False
+
+
+def previous_saved(session: Path, records: list[dict], destination: ImportIdentity | None = None) -> list[dict]:
     rows = []
     ended = {
         row["run_id"] for row in records
@@ -229,6 +261,8 @@ def previous_saved(session: Path, records: list[dict]) -> list[dict]:
             physics = state["plant"] if state["schema"] == "phantom-2" else state["physics"]
             time_s = physics["time"]
             valid = isinstance(request, dict) and isinstance(mission, dict)
+            if destination is not None:
+                valid = valid and destination.matches(state) and destination.matches(metadata)
         except (OSError, ValueError, TypeError, KeyError):
             time_s, valid = None, False
         rows.append({
@@ -297,14 +331,8 @@ def check_import_destination(simulator, lab, session: Path, run_id: str, state: 
         raise HTTPException(409, "End or park the active flight and resolve any current checkpoint first.")
     if os.path.lexists(session / "evidence/flights" / run_id) or os.path.lexists(lab.saved_flights_path / (run_id + ".json")):
         raise HTTPException(409, "This session already has evidence or a checkpoint for that run.")
-    world = lab.world
-    mission = state["mission"]
-    fingerprint = mission["environment_identity"]
-    if (state["runtime_source_sha256"] != simulator.RUNTIME_SOURCE_SHA256
-            or mission["environment_key"] != world.environment_key
-            or mission["environment"] != world.id or mission["environment_version"] != world.version
-            or fingerprint["seed"] != world.seed
-            or fingerprint["displayed_world_sha256"] != lab._displayed_world_sha256
+    destination = ImportIdentity.current(simulator, lab)
+    if (not destination.matches(state) or not destination.matches(metadata)
             or (not recovery and metadata["airframe"]["airframe_variant"] != lab.aircraft.provenance.get("airframe_variant"))):
         raise HTTPException(409, "Select the matching aircraft, terrain and runtime before restoring this flight.")
 
@@ -483,7 +511,8 @@ def install_flight_archive(simulator, session: Path) -> None:
         )
         flights = flight_directory(session)
         saved = [dict(row, source="current") for row in saved]
-        saved.extend(await asyncio.to_thread(previous_saved, session, previous))
+        destination = ImportIdentity.current(simulator, simulator.get_lab())
+        saved.extend(await asyncio.to_thread(previous_saved, session, previous, destination))
         records = previous
         for row in current:
             run_id = row.get("run_id")

@@ -5,6 +5,7 @@ extends Node3D
 
 const OFFICE: PackedScene = preload("res://world/office_assets/vaderland-rotating-office-5f58eb7.glb")
 const ARTHUR: PackedScene = preload("res://world/office_assets/arthur-finch.glb")
+const IrisTumble = preload("res://world/vaderland_iris_tumble.gd")
 const PERIOD := 12.0
 const LINER_RADIUS := 14.84
 const VISIBLE_RANGE := 245.0
@@ -71,6 +72,8 @@ var _seed := 0x41525448
 var _seconds := 0.0
 var _last_actor_seconds := -1.0
 var _lights: Array[OmniLight3D] = []
+var _motion := IrisTumble.new(LINER_RADIUS, PERIOD)
+var _tumbling := true
 
 
 func build(world: Dictionary) -> bool:
@@ -136,6 +139,9 @@ func build(world: Dictionary) -> bool:
 	_build_workstations()
 	_build_truss_lights()
 	_build_clip_planes()
+	# Match the original office's initial pose even before the first camera tick.
+	if is_inside_tree():
+		_update_actor()
 	hide()
 	return true
 
@@ -154,7 +160,8 @@ func update_view(eye: Vector3) -> void:
 	visible = eye.distance_squared_to(global_position) < VISIBLE_RANGE * VISIBLE_RANGE
 	if not visible:
 		return
-	_arthur.visible = eye.distance_squared_to(_room.global_position) < ARTHUR_RANGE * ARTHUR_RANGE
+	var subject := to_global(_motion.centre) if _tumbling else _room.global_position
+	_arthur.visible = eye.distance_squared_to(subject) < ARTHUR_RANGE * ARTHUR_RANGE
 	for lamp in _lights:
 		lamp.visible = eye.distance_squared_to(lamp.global_position) < 10000.0
 	_update_actor()
@@ -165,12 +172,48 @@ func set_simulation_time(seconds: float) -> void:
 		return
 	_seconds = seconds
 	_rotor.rotation.x = office_angle(seconds)
+	_motion.sample(seconds)
 	if visible:
 		_update_actor()
 
 
 static func office_angle(seconds: float) -> float:
 	return fposmod(seconds, PERIOD) * TAU / PERIOD
+
+
+func set_tumbling(active: bool) -> void:
+	if _tumbling == active or _arthur == null:
+		return
+	_tumbling = active
+	_last_actor_seconds = -INF
+	if active:
+		for i in _joints.size():
+			_rig.set_bone_pose_rotation(_joints[i], _rest[i])
+		_rig.force_update_all_bone_transforms()
+		for attachment in _attachments:
+			attachment.on_skeleton_update()
+	_update_actor()
+
+
+func arthur_view() -> Dictionary:
+	if _room == null:
+		return {}
+	if _tumbling:
+		var centre := _motion.centre
+		var eye := to_global(Vector3(centre.x + 3.9, centre.y * 0.95, centre.z * 0.95))
+		update_view(eye)
+		return {"eye": eye, "aim": to_global(centre), "up": Vector3.UP}
+	# Follow the original compliance desk around the axle. The old records
+	# camera is outside the liner and faces away from the moving department.
+	var point: Vector2 = sample_arthur(_seconds).point
+	var focus := Vector3(point.x, arthur_floor(point.y) + 0.84, -point.y)
+	var desk_eye := _room.to_global(Vector3(1.25, 1.54, 1.20))
+	update_view(desk_eye)
+	return {
+		"eye": desk_eye,
+		"aim": _room.to_global(focus),
+		"up": _room.global_basis.y,
+	}
 
 
 static func _ease(value: float) -> float:
@@ -281,6 +324,15 @@ func sample_arthur(seconds: float) -> Dictionary:
 func _update_actor() -> void:
 	if not _arthur.visible or _last_actor_seconds == _seconds:
 		return
+	if _tumbling:
+		# Undo the rotating desk parent for the single shared character. His
+		# centre and roll live in the fixed axle frame, with feet 0.63 m below.
+		var facing := Basis(Vector3.RIGHT, _motion.roll) * Basis(Vector3.UP, PI * 0.5)
+		var feet := _motion.centre - facing.y * (IrisTumble.CENTRE_HEIGHT - 0.006)
+		var axle_pose := Transform3D(facing, feet)
+		_arthur.transform = (_rotor.transform * _room.transform).affine_inverse() * axle_pose
+		_last_actor_seconds = _seconds
+		return
 	var sample := sample_arthur(_seconds)
 	var point: Vector2 = sample.point
 	var t: float = sample.activity_time
@@ -289,7 +341,7 @@ func _update_actor() -> void:
 	var typing: bool = sample.activity == &"type"
 	var analysing: bool = sample.activity == &"analyse"
 	_arthur.position = Vector3(point.x, arthur_floor(point.y), -point.y)
-	_arthur.rotation.y = sample.yaw
+	_arthur.rotation = Vector3(0.0, sample.yaw, 0.0)
 	var angles := [
 		work * (0.15 if typing else (0.035 if analysing else 0.22)) + sin(maxf(0.0, _seconds) * 1.2) * 0.019,
 		swing * 0.31, -swing * 0.31, maxf(0.0, -swing) * 0.19, maxf(0.0, swing) * 0.19,
@@ -540,10 +592,10 @@ func _build_truss_lights() -> void:
 			_ribbon(surfaces[channel], x, .061, 14.545, a + .018, b - .018)
 	var materials := [
 		_material(Color("#58636e"), .78, .33),
-		_material(Color("#bc6834"), .48, .37, Color("#ff9c48"), 3.8),
-		_material(Color("#764b8f"), .48, .37, Color("#9256ff"), 2.8),
+		_material(Color("#bc6834"), .48, .37, Color("#ffb468"), 2.35),
+		_material(Color("#815337"), .63, .39, Color("#ffb667"), 1.85),
 	]
-	var layers := ["housing", "amber", "violet"]
+	var layers := ["housing", "amber", "work"]
 	for index in surfaces.size():
 		materials[index].cull_mode = BaseMaterial3D.CULL_DISABLED
 		surfaces[index].generate_normals()

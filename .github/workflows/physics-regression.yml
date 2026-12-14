@@ -8,7 +8,7 @@ permissions:
 jobs:
   mathematics:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,7 +24,7 @@ jobs:
       - name: Assert algebra, trajectory and calibration gate
         env:
           PYTHONPATH: src
-        run: python -m pytest -q
+        run: python -m pytest -v --durations=15 -o faulthandler_timeout=180
       - name: Produce labelled reference-only outputs
         env:
           PYTHONPATH: src

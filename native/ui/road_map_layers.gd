@@ -1,6 +1,7 @@
 extends RefCounted
 ## Surveyed map geometry from Road's tactical-minimap and harbour-map renderers.
 
+const MeridianLinks = preload("res://world/meridian_links.gd")
 const MeridianStreets = preload("res://world/meridian_streets.gd")
 const BASE_WORLD_HASH := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
 const BACKGROUND := Color("#1c2826")
@@ -15,7 +16,7 @@ const STREET_COLORS := {
 	"viaduct": Color("#edb770"), "express": Color("#b99acb"), "boulevard": Color("#b9a48b"),
 	"lane": Color("#706e65"), "cycleway": Color("#a38471"),
 }
-const OVERVIEW_PLACES := ["Vaderland VTX", "Meridian Exchange", "Twin Falls", "Sound Crossing",
+const OVERVIEW_PLACES := ["F01 freight", "Outer West", "Outer East", "Vaderland VTX", "Meridian Exchange", "Twin Falls", "Sound Crossing",
 	"Lantern Gallery", "Proving grounds", "Sunset Circuit", "Crown Viaduct", "Crown Terrace"]
 
 var terrain: Texture2D
@@ -69,8 +70,11 @@ func configure(world: Dictionary) -> void:
 	if surveyed:
 		for road: Dictionary in MeridianStreets.ROUTES:
 			_street(road)
+		if MeridianLinks.supports(world.get("id", ""), world.get("displayed_world_sha256", "")):
+			for link: Dictionary in MeridianLinks.ROUTES:
+				_street(link)
 		_build_alpine()
-	if world.get("id") in ["vaderland-33-playgrounds", "vaderland-33-proving-east-access"]:
+	if world.get("id") in ["vaderland-33-playgrounds", "vaderland-33-proving-east-access", "vaderland-33-loop-approaches", "vaderland-33-meridian"]:
 		for route: Dictionary in land.get("cathedral_speedway", {}).get("routes", []):
 			if route.get("startable", false):
 				_trace(route.get("points", []), float(route.get("width_m", 4)), Color.from_string(str(route.get("color", "")), Color("#d4af84")), false, bool(route.get("closed", false)))
@@ -179,6 +183,18 @@ func draw_place_names(map: Control, origin: Vector2, metre_scale: float, exclusi
 			map.draw_string(font, baseline, entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, TEXT)
 
 
+func on_harbour_water(east_north: Vector2) -> bool:
+	# Use the same shoreline and holes the player sees. The harbour worker
+	# still has to accept the whole hull, including dock and craft clearance.
+	var point := Vector2(east_north.x, -east_north.y)
+	if _shoreline.size() < 3 or not Geometry2D.is_point_in_polygon(point, _shoreline):
+		return false
+	for island: Dictionary in _islands:
+		if island.bounds.has_point(point) and Geometry2D.is_point_in_polygon(point, island.points):
+			return false
+	return true
+
+
 func _build_harbour(harbour: Dictionary) -> void:
 	var layout: Dictionary = harbour.get("layout", {})
 	if not _coordinate(harbour.get("origin")) or not layout.has("outer"):
@@ -280,6 +296,10 @@ static func _point(point: Array) -> Vector2:
 static func _has_vaderland_33_layout(world: Dictionary, land: Dictionary) -> bool:
 	if world.get("id") == "vaderland-33":
 		return true
+	if world.get("id") == "vaderland-33-meridian":
+		return world.get("displayed_world_sha256") == "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
+	if world.get("id") == "vaderland-33-loop-approaches":
+		return world.get("displayed_world_sha256") == "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 	if world.get("id") == "vaderland-33-proving-east-access":
 		return world.get("displayed_world_sha256") == "cd77696c6b53276a1a63712acd3308ecc4e9f62c55c0b48d191f325465fa0fdf"
 	var base: Dictionary = land.get("base_environment", {})

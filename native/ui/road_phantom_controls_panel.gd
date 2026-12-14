@@ -12,10 +12,11 @@ const MODE_NAMES := ["Direct collective", "Rate damping", "Vertical-speed hold",
 const VS_COLLECTIVE_GATE := 0.05
 const CORNERS := ["Front left", "Front right", "Rear left", "Rear right"]
 const FLIGHT_AXES := [
+	["Collective", "collective", 0, 1, 0.01], ["VS target", "vertical_speed_m_s", -3, 3, 0.1],
 	["Pitch", "pitch", -1, 1, 0.02], ["Roll", "roll", -1, 1, 0.02],
-	["Yaw / steer", "yaw", -1, 1, 0.01], ["Engine", "engine", 0, 1, 0.05],
+	["Yaw", "yaw", -1, 1, 0.01], ["Engine", "engine", 0, 1, 0.05],
 ]
-const COCKPIT_AXES := ["pitch", "roll", "yaw", "aileron_trim_deg"]
+const COCKPIT_AXES := ["pitch", "roll", "yaw", "aileron_trim_deg", "vertical_speed_m_s", "collective"]
 const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg",
 	"canard_pitch_deg": "canard_pitch_deg", "pod_tilt_deg": "pod_tilt_deg", "leg_extension_m": "leg_extension_m"}
 
@@ -33,11 +34,15 @@ var _collective: HSlider
 var _collective_input: PrecisionAxis
 var _vertical_speed: HSlider
 var _collective_feedback: Label
-var _vs_feedback: Label
 var _ecu_state: Label
 var _banks: Array[GridContainer] = []
 var _rows: Array[Dictionary] = []
-var _feedback: Array[Label] = []
+var _mode := OptionButton.new()
+var _engage := Button.new()
+var _actions := GridContainer.new()
+var _buttons := {}
+var _deck: Control
+var _flap_warning := Label.new()
 var _view: Dictionary = {}
 var _held: Dictionary = {}
 var _enabled := false
@@ -59,46 +64,117 @@ func update_view(view: Dictionary, held: Dictionary, enabled: bool) -> void:
 
 
 func _build() -> void:
-	add_theme_constant_override("separation", 5)
+	add_theme_constant_override("separation", 2)
 	_build_ecu()
 	var heading := _label("PHANTOM A10-D · LIVE CONTROLS")
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.add_theme_font_override("font", InstrumentStyle.DISPLAY)
-	heading.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
+	heading.add_theme_color_override("font_color", InstrumentStyle.COMMAND)
 	add_child(heading)
 	move_child(heading, 0)
-	switch_host.name = "AircraftConfigurationSwitches"
-	add_child(switch_host)
-	move_child(switch_host, 1)
+	heading.add_theme_font_size_override("font_size", 11)
 	for title: String in BANKS:
-		var title_label := _label(title)
-		title_label.add_theme_font_override("font", InstrumentStyle.DISPLAY)
-		title_label.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
-		add_child(title_label)
 		var bank := GridContainer.new()
 		bank.columns = 2
-		bank.add_theme_constant_override("h_separation", 7)
-		bank.add_theme_constant_override("v_separation", 5)
+		bank.add_theme_constant_override("h_separation", 8)
+		bank.add_theme_constant_override("v_separation", 2)
 		add_child(bank)
 		_banks.append(bank)
-		var feedback := _label("")
-		feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		feedback.add_theme_color_override("font_color", Color("#a2aea9"))
-		add_child(feedback)
-		_feedback.append(feedback)
+		if title == "Flight":
+			_build_mode_and_switches()
+		if title == "Surfaces":
+			_flap_warning.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+			_flap_warning.add_theme_font_size_override("font_size", 11)
+			_flap_warning.add_theme_color_override("font_color", Color("#ffcf7b"))
+			_flap_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_flap_warning.hide()
+			add_child(_flap_warning)
 	for spec: Array in FLIGHT_AXES:
 		_add_row(0, spec[0], spec[1], spec[2], spec[3], spec[4])
-	for side in range(2):
-		var name_side := "Left" if side == 0 else "Right"
-		_add_row(1, name_side + " aileron trim", "aileron_trim_deg", -20, 20, 1, side, 2)
-		_add_row(1, name_side + " flap", "flap_deg", -5, 35, 1, side, 2)
-		_add_row(1, name_side + " canard", "canard_pitch_deg", -20, 25, 1, side, 2)
-		_add_row(4, name_side + " booster", "booster_throttle", 0, 1, 0.01, side, 2)
-	for i in range(4):
-		_add_row(2, CORNERS[i] + " wheel drive", "wheel_drive", -1, 1, 0.01, i, 4)
-		_add_row(2, CORNERS[i] + " brake", "brake", 0, 1, 0.01, i, 4)
-		_add_row(3, CORNERS[i] + " pod tilt", "pod_tilt_deg", 0, 90, 1, i, 4)
-		_add_row(3, CORNERS[i] + " leg extension", "leg_extension_m", 0, 0.52, 0.01, i, 4)
+	# Same ordering and ranges as Road's public/phantom-controls.js.
+	for side in 2:
+		_add_row(0, "Front %s surface" % ["L" if side == 0 else "R"], "canard_pitch_deg", -20, 25, 1, side, 2)
+	for spec: Array in [["aileron", "aileron_trim_deg", -20, 20], ["flap", "flap_deg", -5, 35], ["canard", "canard_pitch_deg", -20, 25]]:
+		for side in 2:
+			_add_row(1, ("Left " if side == 0 else "Right ") + spec[0], spec[1], spec[2], spec[3], 1, side, 2)
+	for i in 4:
+		var bank := 2 if i < 2 else 3
+		_add_row(bank, CORNERS[i] + " wheel drive", "wheel_drive", -1, 1, 0.01, i, 4)
+		_add_row(bank, CORNERS[i] + " brake", "brake", 0, 1, 0.01, i, 4)
+		_add_row(bank, CORNERS[i] + " pod tilt", "pod_tilt_deg", 0, 90, 1, i, 4)
+		_add_row(bank, CORNERS[i] + " leg extension", "leg_extension_m", 0, 0.52, 0.01, i, 4)
+	for side in 2:
+		_add_row(4, "Left booster" if side == 0 else "Right booster", "booster_throttle", 0, 1, 0.01, side, 2)
+	_add_row(4, "Steer / yaw", "yaw", -1, 1, 0.01)
+	_ecu.hide()
+
+
+func _build_mode_and_switches() -> void:
+	var mode_row := HBoxContainer.new()
+	add_child(mode_row)
+	mode_row.add_child(_label("Mode"))
+	_mode.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for caption: String in MODE_NAMES:
+		_mode.add_item(caption)
+	_mode.item_selected.connect(func(index: int) -> void:
+		if _enabled and _ecu_editable and not _mode.disabled and _mode.is_visible_in_tree() and index >= 0 and index < MODES.size():
+			_send({"stability_mode": MODES[index]}))
+	mode_row.add_child(_mode)
+	_actions.columns = 4
+	_actions.add_theme_constant_override("h_separation", 3)
+	_actions.add_theme_constant_override("v_separation", 3)
+	add_child(_actions)
+	for caption: String in ["Take", "Direct", "Pods", "Legs", "Brakes", "Wings", "Canards", "Air brake"]:
+		var button := _engage if caption == "Take" else Button.new()
+		button.text = caption
+		button.focus_mode = Control.FOCUS_NONE
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.add_theme_font_size_override("font_size", 10)
+		button.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+		for state: String in ["normal", "disabled", "hover", "pressed"]:
+			var face := InstrumentStyle.inset(InstrumentStyle.FIELD if state in ["normal","disabled"] else InstrumentStyle.ACTIVE)
+			face.set_border_width_all(1)
+			face.set_content_margin_all(2)
+			button.add_theme_stylebox_override(state, face)
+		_actions.add_child(button)
+		_buttons[caption] = button
+		button.pressed.connect(_side_button.bind(caption))
+	switch_host.name = "AircraftConfigurationSwitches"
+	add_child(switch_host)
+
+
+func _side_button(caption: String) -> void:
+	if not _enabled or not is_instance_valid(_deck) or not _actions.is_visible_in_tree() or _buttons[caption].disabled:
+		return
+	if caption == "Take":
+		_deck._take.pressed.emit()
+	elif caption == "Direct":
+		_request_direct_lift()
+	else:
+		_deck._switch(caption)
+	sync_actions(_deck)
+
+
+func sync_actions(deck: Control) -> void:
+	if _buttons.is_empty():
+		return
+	_deck = deck
+	var shown := deck.is_visible_in_tree()
+	_actions.visible = shown
+	switch_host.visible = not shown
+	_engage.text = "Lock" if deck.engaged else "Take"
+	_engage.disabled = not _enabled or deck._take.disabled
+	_engage.tooltip_text = deck._take.text
+	_buttons.Direct.disabled = not _enabled or not _ecu_editable
+	_buttons.Direct.tooltip_text = _direct_lift.tooltip_text
+	for key: String in deck._switches:
+		var source: Button = deck._switches[key]
+		var target: Button = _buttons[key]
+		target.disabled = not _enabled or source.disabled
+		target.tooltip_text = source.tooltip_text
+		target.add_theme_color_override("font_color", InstrumentStyle.COMMAND if source.button_pressed else InstrumentStyle.INK)
+	# Preserve the deck's V/S control if the entire right bank has been hidden.
+	_ecu.visible = _ecu.get_parent() != self and not is_visible_in_tree()
 
 
 func _build_ecu() -> void:
@@ -109,7 +185,7 @@ func _build_ecu() -> void:
 	_ecu.add_child(_ecu_header)
 	_ecu_title = _label("Lift and vertical speed")
 	_ecu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ecu_title.add_theme_color_override("font_color", Color("#d4f66a"))
+	_ecu_title.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
 	_ecu_header.add_child(_ecu_title)
 	_direct_lift.text = "Direct lift"
 	_direct_lift.tooltip_text = "Take direct control of lift and release air-braking"
@@ -131,7 +207,7 @@ func _build_ecu() -> void:
 			_send({"collective": value}))
 	_collective_input = _precision(_ecu_manual, _collective, "Collective", 0.1)
 	_collective_feedback = _readout(_ecu_manual)
-	_ecu_speed.add_child(_label("Vertical speed target"))
+	_ecu_speed.add_child(_label("VS target"))
 	_vertical_speed = _slider(-3, 3, 0.1)
 	_vertical_speed.tooltip_text = "Command climb (+) or descent (−) in metres per second"
 	_vertical_speed.value_changed.connect(_set_vertical_speed)
@@ -140,7 +216,6 @@ func _build_ecu() -> void:
 	speed_input.exact.get_line_edit().text_submitted.connect(func(value: String) -> void:
 		if value.is_valid_float() and value.to_float() == 0.0:
 			_request_v_s_hold())
-	_vs_feedback = _readout(_ecu_speed)
 	_ecu_state = _readout(_ecu)
 
 
@@ -171,11 +246,8 @@ func mount_ecu(host: Container, editable: bool) -> void:
 			_ecu_title.show()
 		if host == null:
 			move_child(_ecu, 0)
-		for row: Dictionary in _rows:
-			if row.field in COCKPIT_AXES:
-				row.container.visible = host == null
 	_ecu_editable = editable
-	_refresh_ecu(_view.get("rendering_truth", {}), _view.get("observation", {}))
+	_refresh_bank()
 
 
 func _request_direct_lift() -> void:
@@ -201,6 +273,8 @@ func _set_vertical_speed(value: float) -> void:
 
 func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	var selected := MODES.find(_held.get("stability_mode"))
+	_mode.disabled = not _enabled or not _ecu_editable or selected < 0
+	_mode.select(selected)
 	var vs: bool = _held.get("stability_mode") == "attitude_vs"
 	_direct_lift.visible = vs
 	_direct_lift.disabled = not _enabled or not _ecu_editable
@@ -220,9 +294,7 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	var fcc: Dictionary = truth.fcc if truth.get("fcc") is Dictionary else {}
 	var ecu: Dictionary = truth.get("phantom", {}).get("transition_ecu", {})
 	var applied: Variant = fcc.get("collective_applied", ecu.get("collective_applied"))
-	_collective_feedback.text = "Command %s   ·   FCC output %s" % [_fmt(collective), _fmt(applied)]
-	_vs_feedback.text = "Target %s   ·   Measured %s" % [_fmt(target, " m/s", 1),
-		_fmt(_at(observation.get("velocity_world_m_s"), 2), " m/s")]
+	_collective_feedback.text = "Cmd %s   ·   FCC %s" % [_fmt(collective), _fmt(applied)]
 	var actual_mode := MODES.find(fcc.get("mode", observation.get("stability_mode")))
 	var state := PackedStringArray()
 	if actual_mode >= 0:
@@ -231,6 +303,7 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 		state.append("V/S inhibited · collective ≤ 0.05")
 	_ecu_state.text = "\n".join(state)
 	_ecu_state.visible = not state.is_empty()
+	_mode.tooltip_text = _ecu_state.text
 
 
 func _label(caption: String) -> Label:
@@ -249,16 +322,50 @@ func _add_row(bank: int, caption: String, field: String, low: float, high: float
 	var short_caption := caption
 	for i: int in CORNERS.size():
 		short_caption = short_caption.replace(CORNERS[i], ["FL", "FR", "RL", "RR"][i])
+	short_caption = short_caption.replace("Left ", "L ").replace("Right ", "R ")
+	short_caption = short_caption.replace("leg extension", "leg ext")
 	var title := _label(short_caption)
-	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+	title.add_theme_font_size_override("font_size", 10)
+	title.add_theme_color_override("font_color", InstrumentStyle.INK)
+	title.mouse_filter = Control.MOUSE_FILTER_PASS
+	title.tooltip_text = caption
 	row.add_child(title)
+	# Keep the command and measured readback distinct. Both remain addressable
+	# by their existing Studio keys, with the measurement on the caption line.
+	var output := _readout(title)
+	output.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	output.anchor_left = 0.57 if bank == 0 else 0.5
+	output.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	output.autowrap_mode = TextServer.AUTOWRAP_OFF
+	output.add_theme_font_override("font", InstrumentStyle.READOUT)
+	output.add_theme_font_size_override("font_size", 10)
+	output.mouse_filter = Control.MOUSE_FILTER_PASS
 	var slider := _slider(low, high, step_size)
 	slider.tooltip_text = caption + " command"
-	slider.value_changed.connect(_edit.bind(field, index, count))
+	slider.value_changed.connect(_edit.bind(field, index, count, row))
 	var unit := "°" if field.ends_with("_deg") else ("m" if field.ends_with("_m") else "")
-	_precision(row, slider, caption, 1.0 if unit == "°" else (0.05 if unit == "m" else 0.1), unit)
-	var output := _readout(row)
-	_rows.append({"bank": bank, "field": field, "index": index, "count": count, "slider": slider, "output": output, "container": row})
+	var precision := _precision(row, slider, caption, 1.0 if unit == "°" else (0.05 if unit == "m" else 0.1), unit)
+	precision.compact_bank(output)
+	if field == "vertical_speed_m_s":
+		precision.zero.pressed.connect(func() -> void:
+			if row.is_visible_in_tree() and _enabled and _ecu_editable: _request_v_s_hold())
+		precision.exact.get_line_edit().text_submitted.connect(func(value: String) -> void:
+			if value.is_valid_float() and value.to_float() == 0 and row.is_visible_in_tree() and _enabled and _ecu_editable:
+				_request_v_s_hold())
+	var meter := ProgressBar.new()
+	meter.show_percentage = false
+	meter.min_value = low
+	meter.max_value = high
+	meter.step = 0.001
+	meter.custom_minimum_size.y = 2
+	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for part in ["background", "fill"]:
+		var strip := StyleBoxFlat.new()
+		strip.bg_color = InstrumentStyle.BORDER if part == "background" else InstrumentStyle.SELECTED
+		meter.add_theme_stylebox_override(part, strip)
+	row.add_child(meter)
+	_rows.append({"bank": bank, "field": field, "index": index, "count": count, "slider": slider, "meter": meter, "output": output, "container": row})
 
 
 func _precision(parent: Container, slider: HSlider, title: String, increment: float, unit := "") -> PrecisionAxis:
@@ -281,13 +388,16 @@ func _slider(low: float, high: float, step_size: float) -> HSlider:
 func _readout(parent: Control) -> Label:
 	var output := _label("")
 	output.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	output.add_theme_color_override("font_color", Color("#9fe6d6"))
+	output.add_theme_color_override("font_color", InstrumentStyle.HOVER)
 	parent.add_child(output)
 	return output
 
 
-func _edit(value: float, field: String, index: int, count: int) -> void:
-	if not _enabled or not is_finite(value) or (field in COCKPIT_AXES and _ecu.get_parent() != self):
+func _edit(value: float, field: String, index: int, count: int, row: Control) -> void:
+	if not _enabled or not row.is_visible_in_tree() or not is_finite(value) or (field in COCKPIT_AXES and not _ecu_editable):
+		return
+	if field == "vertical_speed_m_s":
+		_set_vertical_speed(value)
 		return
 	if index < 0:
 		_send({field: value})
@@ -317,10 +427,12 @@ func _refresh_bank() -> void:
 		var raw: Variant = _held.get(field)
 		var target: Variant = _at(raw, index) if index >= 0 else raw
 		var slider: HSlider = row.slider
-		slider.editable = _enabled and (_valid_array(raw, row.count) if index >= 0 else _number(target))
+		slider.editable = _enabled and (_ecu_editable or field not in COCKPIT_AXES) and (_valid_array(raw, row.count) if index >= 0 else _number(target))
 		if _number(target):
 			slider.set_value_no_signal(float(target))
-		(slider.get_parent() as PrecisionAxis).sync()
+		var precision := slider.get_parent() as PrecisionAxis
+		precision.set_target_available(_number(target))
+		precision.sync()
 		var unit := "°" if field.ends_with("_deg") else ""
 		if field == "leg_extension_m":
 			unit = " m"
@@ -334,61 +446,43 @@ func _refresh_bank() -> void:
 			label = "Spool"
 		elif index >= 0:
 			readback = _at(readback, index)
+		var meter: ProgressBar = row.meter
+		meter.visible = _number(readback)
+		if meter.visible:
+			meter.value = float(readback)
 		var output: Label = row.output
-		output.text = "%s %s" % [label, _fmt(readback, unit)]
+		output.text = _fmt(readback, unit, 1 if unit == "°" else 2)
+		if row.bank == 0:
+			output.text = _fmt(target, unit, 0 if unit == "°" else 2)
+			label = "Command"
+		if row.bank == 4 and field == "yaw":
+			var steer: Variant = truth.get("phantom", {}).get("steer_deg")
+			output.text = "%s/%s" % [_fmt(_at(steer, 0), "", 0), _fmt(_at(steer, 1), "°", 0)]
+		output.tooltip_text = "%s · %s %s · Click to set command" % [slider.tooltip_text.trim_suffix(" command"), label, output.text]
 	_refresh_ecu(truth, observation)
-	for index: int in _feedback.size():
-		_feedback[index].text = _telemetry(index, truth, observation, boosters)
-		_feedback[index].visible = not _feedback[index].text.is_empty()
+	var interlock: Variant = truth.get("phantom", {}).get("flap_interlock")
+	_flap_warning.text = _flap_limit(interlock)
+	_flap_warning.visible = not _flap_warning.text.is_empty()
 
 
-func _telemetry(bank: int, truth: Dictionary, observation: Dictionary, boosters: Array) -> String:
-	var ph: Dictionary = truth.get("phantom", {})
-	var joints: Dictionary = ph.get("joints", {})
-	match bank:
-		0:
-			var ecu: Dictionary = ph.get("transition_ecu", {})
-			if ecu.is_empty():
-				return ""
-			return "ECU air-brake %s\nWing-borne weight %s  ·  Wing lift %s\nAttitude command %s" % [
-				str(ecu.get("airbrake", "—")), _fmt(ecu.get("wing_borne_weight")),
-				_fmt(ecu.get("wing_lift_estimate_n"), " N", 0), _pair(ecu.get("attitude_cmd_deg"), "°")]
-		1:
-			var text := "Rudder %s   ·   DRS %s\nWing deployment L/R %s / %s\nCanards unfolded L/R %s / %s\nCanard fold L/R %s" % [
-				_fmt(ph.get("rudder_deg"), "°", 1), _fmt(ph.get("drs_deg"), "°", 1),
-				_travel(joints.get("wing_left"), 1.205), _travel(joints.get("wing_right"), 1.205),
-				_travel(joints.get("canard_left_fold"), PI / 2), _travel(joints.get("canard_right_fold"), PI / 2),
-				_pair(observation.get("canard_fold_deg"), "°")]
-			# Inspection snapshots have no scheduled flap interlock yet.
-			var interlock: Variant = ph.get("flap_interlock")
-			if not interlock is Dictionary:
-				return text
-			var reasons: Variant = interlock.get("reasons")
-			if not reasons is Array:
-				return text
-			if "airspeed_limit" in reasons:
-				var limit := _fmt(interlock.get("max_speed_m_s"), " m/s", 0)
-				text += "\nFlaps limited to zero by airspeed" + (" (" + limit + ")" if limit != "—" else "")
-			elif "wing_unlocked" in reasons:
-				text += "\nFlaps held at zero until the wing locks"
-			return text
-		2:
-			var speeds: Variant = ph.get("wheel_rad_s")
-			return "Front steering L/R %s\nWheel speed (rad/s)\nFront L/R %s   ·   Rear L/R %s" % [
-				_pair(ph.get("steer_deg"), "°"), _pair(speeds), _pair(speeds, "", 2)]
-		3:
-			return "Spring-seat setting %s\nFront suspension position L/R %s / %s" % [
-				_fmt(ph.get("nose_lift_m"), " m"), _fmt(joints.get("pod_FL_susp"), " m"), _fmt(joints.get("pod_FR_susp"), " m")]
-		4:
-			return "Vector pitch %s   ·   Yaw %s\nThrust L/R %s / %s" % [_fmt(ph.get("booster_vector_deg"), "°", 1),
-				_fmt(ph.get("booster_vector_yaw_deg"), "°", 1), _fmt(_booster(boosters, 0, "thrust_n"), " N", 0),
-				_fmt(_booster(boosters, 1, "thrust_n"), " N", 0)]
+static func _flap_limit(interlock: Variant) -> String:
+	if not interlock is Dictionary or not interlock.get("reasons") is Array:
+		return ""
+	if "airspeed_limit" in interlock.reasons:
+		var limit := _fmt(interlock.get("max_speed_m_s"), " m/s", 0)
+		return "Flaps limited to zero by airspeed" + (" (" + limit + ")" if limit != "—" else "")
+	if "wing_unlocked" in interlock.reasons:
+		return "Flaps held at zero until the wing locks"
 	return ""
 
 
 static func _booster(boosters: Array, index: int, field: String) -> Variant:
+	var side := "left" if index == 0 else "right"
+	for item: Variant in boosters:
+		if item is Dictionary and item.get("side") == side:
+			return item.get(field)
 	var booster: Variant = _at(boosters, index)
-	return booster.get(field) if booster is Dictionary else null
+	return booster.get(field) if booster is Dictionary and not booster.has("side") else null
 
 
 static func _at(values: Variant, index: int) -> Variant:
@@ -405,11 +499,3 @@ static func _valid_array(values: Variant, count: int) -> bool:
 
 static func _fmt(value: Variant, unit: String = "", digits: int = 2) -> String:
 	return ("%.*f" % [digits, float(value)]) + unit if _number(value) else "—"
-
-
-static func _pair(values: Variant, unit: String = "", offset: int = 0) -> String:
-	return _fmt(_at(values, offset), unit) + " / " + _fmt(_at(values, offset + 1), unit)
-
-
-static func _travel(angle: Variant, folded: float) -> String:
-	return _fmt(rad_to_deg(maxf(0.0, folded - absf(float(angle)))), "°", 1) if _number(angle) else "—"

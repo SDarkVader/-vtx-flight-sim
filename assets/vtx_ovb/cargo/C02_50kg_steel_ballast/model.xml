@@ -1,0 +1,102 @@
+<mujoco model="c02_50kg_steel_ballast">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true" autolimits="true"/>
+
+  <default>
+    <default class="visual">
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0"/>
+    </default>
+    <default class="collision">
+      <geom group="3" contype="1" conaffinity="1" condim="4"
+            solref="0.006 1.0" solimp="0.92 0.97 0.001"/>
+    </default>
+    <equality solref="0.005 1.0" solimp="0.95 0.99 0.001"/>
+  </default>
+
+  <asset>
+    <material name="mat_ais1018_plate" rgba="0.592 0.635 0.682 1.000" specular="0.694" shininess="0.760" metallic="0.880" roughness="0.240" emission="0.000"/>
+    <material name="mat_cargo_gray" rgba="0.318 0.365 0.424 1.000" specular="0.582" shininess="0.620" metallic="0.800" roughness="0.380" emission="0.000"/>
+    <material name="mat_int_core" rgba="0.220 0.251 0.302 1.000" specular="0.533" shininess="0.580" metallic="0.700" roughness="0.420" emission="0.000"/>
+    <material name="mat_int_spine" rgba="0.922 0.678 0.122 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000"/>
+  </asset>
+
+  <worldbody>
+    <body name="c02_MAGNETIC_PICKUP_PLATE" pos="0.000000 0.000000 0.127245">
+      <freejoint name="fj_c02_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="c02_MAGNETIC_PICKUP_PLATE_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" material="mat_ais1018_plate"/>
+      <geom name="c02_MAGNETIC_PICKUP_PLATE_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" rgba="0.90 0.80 0.15 0.50"/>
+      <site name="epm_pickup_c02" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.15 0.80 0.85 0.40"/>
+    </body>
+    <body name="c02_shear_spine" pos="0.000000 0.000000 0.060622">
+      <freejoint name="fj_c02_shear_spine"/>
+      <geom name="c02_shear_spine_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.011000 0.043623" material="mat_int_spine"/>
+      <geom name="c02_shear_spine_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.011000 0.043623" mass="4.220979" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+      <geom name="c02_shear_spine_vis_1" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.011000 0.083000 0.043623" material="mat_int_spine"/>
+      <geom name="c02_shear_spine_col_1" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.011000 0.083000 0.043623" mass="3.243901" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+    </body>
+    <body name="c02_billet_q1" pos="0.060500 0.048000 0.060622">
+      <freejoint name="fj_c02_billet_q1"/>
+      <geom name="c02_billet_q1_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" material="mat_int_core"/>
+      <geom name="c02_billet_q1_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+    </body>
+    <body name="c02_billet_q2" pos="-0.060500 0.048000 0.060622">
+      <freejoint name="fj_c02_billet_q2"/>
+      <geom name="c02_billet_q2_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" material="mat_int_core"/>
+      <geom name="c02_billet_q2_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+    </body>
+    <body name="c02_billet_q3" pos="-0.060500 -0.048000 0.060622">
+      <freejoint name="fj_c02_billet_q3"/>
+      <geom name="c02_billet_q3_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" material="mat_int_core"/>
+      <geom name="c02_billet_q3_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+    </body>
+    <body name="c02_billet_q4" pos="0.060500 -0.048000 0.060622">
+      <freejoint name="fj_c02_billet_q4"/>
+      <geom name="c02_billet_q4_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" material="mat_int_core"/>
+      <geom name="c02_billet_q4_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+    </body>
+    <body name="c02_armor_bot" pos="0.000000 0.000000 0.007500">
+      <freejoint name="fj_c02_armor_bot"/>
+      <geom name="c02_armor_bot_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" material="mat_cargo_gray"/>
+      <geom name="c02_armor_bot_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c02_armor_top" pos="0.000000 0.000000 0.113745">
+      <freejoint name="fj_c02_armor_top"/>
+      <geom name="c02_armor_top_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" material="mat_cargo_gray"/>
+      <geom name="c02_armor_top_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c02_armor_L" pos="-0.117500 0.000000 0.060622">
+      <freejoint name="fj_c02_armor_L"/>
+      <geom name="c02_armor_L_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" material="mat_cargo_gray"/>
+      <geom name="c02_armor_L_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c02_armor_R" pos="0.117500 0.000000 0.060622">
+      <freejoint name="fj_c02_armor_R"/>
+      <geom name="c02_armor_R_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" material="mat_cargo_gray"/>
+      <geom name="c02_armor_R_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c02_armor_F" pos="0.000000 0.092500 0.060622">
+      <freejoint name="fj_c02_armor_F"/>
+      <geom name="c02_armor_F_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" material="mat_cargo_gray"/>
+      <geom name="c02_armor_F_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c02_armor_B" pos="0.000000 -0.092500 0.060622">
+      <freejoint name="fj_c02_armor_B"/>
+      <geom name="c02_armor_B_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" material="mat_cargo_gray"/>
+      <geom name="c02_armor_B_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+  </worldbody>
+
+  <equality>
+    <weld name="c02_w_q1_spine" body1="c02_billet_q1" body2="c02_shear_spine"/>
+    <weld name="c02_w_q2_spine" body1="c02_billet_q2" body2="c02_shear_spine"/>
+    <weld name="c02_w_q3_spine" body1="c02_billet_q3" body2="c02_shear_spine"/>
+    <weld name="c02_w_q4_spine" body1="c02_billet_q4" body2="c02_shear_spine"/>
+    <weld name="c02_w_bot_sp" body1="c02_armor_bot" body2="c02_shear_spine"/>
+    <weld name="c02_w_top_sp" body1="c02_armor_top" body2="c02_shear_spine"/>
+    <weld name="c02_w_L_sp" body1="c02_armor_L" body2="c02_shear_spine"/>
+    <weld name="c02_w_R_sp" body1="c02_armor_R" body2="c02_shear_spine"/>
+    <weld name="c02_w_F_sp" body1="c02_armor_F" body2="c02_shear_spine"/>
+    <weld name="c02_w_B_sp" body1="c02_armor_B" body2="c02_shear_spine"/>
+    <weld name="c02_w_plate_top" body1="c02_MAGNETIC_PICKUP_PLATE" body2="c02_armor_top"/>
+    <weld name="c02_w_plate_spine" body1="c02_MAGNETIC_PICKUP_PLATE" body2="c02_shear_spine"/>
+  </equality>
+</mujoco>

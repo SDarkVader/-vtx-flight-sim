@@ -1,0 +1,121 @@
+<mujoco model="c03_50kg_horizontal_pump">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="true" autolimits="true"/>
+
+  <default>
+    <default class="visual">
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0"/>
+    </default>
+    <default class="collision">
+      <geom group="3" contype="1" conaffinity="1" condim="4"
+            solref="0.006 1.0" solimp="0.92 0.97 0.001"/>
+    </default>
+    <equality solref="0.005 1.0" solimp="0.95 0.99 0.001"/>
+  </default>
+
+  <asset>
+    <material name="mat_ais1018_plate" rgba="0.592 0.635 0.682 1.000" specular="0.694" shininess="0.760" metallic="0.880" roughness="0.240" emission="0.000"/>
+    <material name="mat_cargo_blue" rgba="0.141 0.357 0.545 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000"/>
+    <material name="mat_int_rib" rgba="0.180 0.627 0.690 1.000" specular="0.527" shininess="0.640" metallic="0.550" roughness="0.360" emission="0.000"/>
+    <material name="mat_int_spine" rgba="0.922 0.678 0.122 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000"/>
+    <material name="mat_int_strut" rgba="0.851 0.278 0.149 1.000" specular="0.491" shininess="0.620" metallic="0.450" roughness="0.380" emission="0.000"/>
+  </asset>
+
+  <worldbody>
+    <body name="c03_MAGNETIC_PICKUP_PLATE" pos="0.000000 0.000000 0.416000">
+      <freejoint name="fj_c03_MAGNETIC_PICKUP_PLATE"/>
+      <geom name="c03_MAGNETIC_PICKUP_PLATE_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" material="mat_ais1018_plate"/>
+      <geom name="c03_MAGNETIC_PICKUP_PLATE_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" rgba="0.90 0.80 0.15 0.50"/>
+      <site name="epm_pickup_c03" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.15 0.80 0.85 0.40"/>
+    </body>
+    <body name="c03_saddle" pos="0.000000 0.000000 0.382000">
+      <freejoint name="fj_c03_saddle"/>
+      <geom name="c03_saddle_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.090000 0.090000 0.028000" material="mat_cargo_blue"/>
+      <geom name="c03_saddle_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.090000 0.090000 0.028000" mass="1.660060" friction="0.720 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+    </body>
+    <body name="c03_impeller_shaft" pos="0.000000 0.000000 0.220000">
+      <freejoint name="fj_c03_impeller_shaft"/>
+      <geom name="c03_impeller_shaft_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.040000 0.040000" material="mat_int_spine"/>
+      <geom name="c03_impeller_shaft_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.040000 0.040000" mass="6.514962" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+      <geom name="c03_impeller_shaft_vis_1" class="visual" type="box" pos="-0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" material="mat_int_rib"/>
+      <geom name="c03_impeller_shaft_col_1" class="collision" type="box" pos="-0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+      <geom name="c03_impeller_shaft_vis_2" class="visual" type="box" pos="0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" material="mat_int_rib"/>
+      <geom name="c03_impeller_shaft_col_2" class="collision" type="box" pos="0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45"/>
+    </body>
+    <body name="c03_tierod_upper" pos="0.000000 0.000000 0.315000">
+      <freejoint name="fj_c03_tierod_upper"/>
+      <geom name="c03_tierod_upper_vis_0" class="visual" type="box" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" material="mat_int_strut"/>
+      <geom name="c03_tierod_upper_col_0" class="collision" type="box" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45"/>
+      <geom name="c03_tierod_upper_vis_1" class="visual" type="box" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" material="mat_int_strut"/>
+      <geom name="c03_tierod_upper_col_1" class="collision" type="box" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45"/>
+    </body>
+    <body name="c03_tierod_lower" pos="0.000000 0.000000 0.125000">
+      <freejoint name="fj_c03_tierod_lower"/>
+      <geom name="c03_tierod_lower_vis_0" class="visual" type="box" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" material="mat_int_strut"/>
+      <geom name="c03_tierod_lower_col_0" class="collision" type="box" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45"/>
+      <geom name="c03_tierod_lower_vis_1" class="visual" type="box" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" material="mat_int_strut"/>
+      <geom name="c03_tierod_lower_col_1" class="collision" type="box" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45"/>
+    </body>
+    <body name="c03_endcap_L" pos="-0.295000 0.000000 0.220000">
+      <freejoint name="fj_c03_endcap_L"/>
+      <geom name="c03_endcap_L_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" material="mat_cargo_blue"/>
+      <geom name="c03_endcap_L_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c03_endcap_R" pos="0.295000 0.000000 0.220000">
+      <freejoint name="fj_c03_endcap_R"/>
+      <geom name="c03_endcap_R_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" material="mat_cargo_blue"/>
+      <geom name="c03_endcap_R_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c03_casing_F" pos="0.000000 0.138000 0.220000">
+      <freejoint name="fj_c03_casing_F"/>
+      <geom name="c03_casing_F_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" material="mat_cargo_blue"/>
+      <geom name="c03_casing_F_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c03_casing_B" pos="0.000000 -0.138000 0.220000">
+      <freejoint name="fj_c03_casing_B"/>
+      <geom name="c03_casing_B_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" material="mat_cargo_blue"/>
+      <geom name="c03_casing_B_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c03_casing_T" pos="0.000000 0.000000 0.358000">
+      <freejoint name="fj_c03_casing_T"/>
+      <geom name="c03_casing_T_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" material="mat_cargo_blue"/>
+      <geom name="c03_casing_T_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c03_casing_D" pos="0.000000 0.000000 0.082000">
+      <freejoint name="fj_c03_casing_D"/>
+      <geom name="c03_casing_D_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" material="mat_cargo_blue"/>
+      <geom name="c03_casing_D_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c03_skid_L" pos="-0.220000 0.000000 0.030000">
+      <freejoint name="fj_c03_skid_L"/>
+      <geom name="c03_skid_L_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" material="mat_cargo_blue"/>
+      <geom name="c03_skid_L_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+    <body name="c03_skid_R" pos="0.220000 0.000000 0.030000">
+      <freejoint name="fj_c03_skid_R"/>
+      <geom name="c03_skid_R_vis_0" class="visual" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" material="mat_cargo_blue"/>
+      <geom name="c03_skid_R_col_0" class="collision" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45"/>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude name="ex_c03_casing_T_c03_saddle" body1="c03_casing_T" body2="c03_saddle"/>
+    <exclude name="ex_c03_impeller_shaft_c03_tierod_lower" body1="c03_impeller_shaft" body2="c03_tierod_lower"/>
+    <exclude name="ex_c03_impeller_shaft_c03_tierod_upper" body1="c03_impeller_shaft" body2="c03_tierod_upper"/>
+  </contact>
+
+  <equality>
+    <weld name="c03_w_endcap_L_anc" body1="c03_endcap_L" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_endcap_R_anc" body1="c03_endcap_R" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_F_anc" body1="c03_casing_F" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_B_anc" body1="c03_casing_B" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_T_anc" body1="c03_casing_T" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_casing_D_anc" body1="c03_casing_D" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_skid_L_anc" body1="c03_skid_L" body2="c03_tierod_lower"/>
+    <weld name="c03_w_skid_R_anc" body1="c03_skid_R" body2="c03_tierod_lower"/>
+    <weld name="c03_w_plate_sad" body1="c03_MAGNETIC_PICKUP_PLATE" body2="c03_saddle"/>
+    <weld name="c03_w_plate_shf" body1="c03_MAGNETIC_PICKUP_PLATE" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_sad_shf" body1="c03_saddle" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_tieu_shf" body1="c03_tierod_upper" body2="c03_impeller_shaft"/>
+    <weld name="c03_w_tied_shf" body1="c03_tierod_lower" body2="c03_impeller_shaft"/>
+  </equality>
+</mujoco>

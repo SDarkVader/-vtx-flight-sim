@@ -79,11 +79,19 @@ func covers_footprint(face: PackedVector2Array) -> bool:
 
 
 func clip(index: int, face: PackedVector2Array, paving: bool) -> Array[PackedVector2Array]:
+	return _clip(index, face, paving, false)
+
+
+func clip_footway(face: PackedVector2Array) -> Array[PackedVector2Array]:
+	return _clip(-1, face, false, true)
+
+
+func _clip(index: int, face: PackedVector2Array, paving: bool, footway: bool) -> Array[PackedVector2Array]:
 	var pieces: Array[PackedVector2Array] = []
 	if not _has_area(face):
 		return pieces
 	pieces.append(face)
-	if not has(index) or not covers_footprint(face):
+	if (not footway and not has(index)) or not covers_footprint(face):
 		return pieces
 	var footprint_bounds := _bounds(face)
 	for face_id: int in _nearby(footprint_bounds):

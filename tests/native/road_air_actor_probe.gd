@@ -37,7 +37,7 @@ func harpie_input(actor: Node) -> Dictionary:
 	for name_in_sim: String in actor._hinges:
 		angles[name_in_sim] = 0.0
 	var truth := {"variant": "harpie-zipline-concept", "position_enu_m": [2.0, -3.0, 4.0], "quaternion_wxyz": [1, 0, 0, 0],
-		"joint_rad": angles, "provenance": {"variant": "harpie-zipline-concept", "render_asset": "/assets/harpie-zipline-physics.glb",
+		"joint_rad": angles, "provenance": {"variant": "harpie-zipline-concept", "render_asset": "/assets/harpie-3d08e6f4.glb",
 			"render_asset_sha256": Actor.HARPIE_DISPLAY_SHA, "model_xml_sha256": Actor.HARPIE_XML_SHA, "revision": Actor.HARPIE_REVISION}}
 	return {"rendering_truth": truth}
 
@@ -63,6 +63,7 @@ func run() -> void:
 				check_r6(actor, camera)
 			else:
 				check_harpie(actor, camera)
+			check_mount(actor, camera)
 			if samples.has(family):
 				actor.update_from_view(samples[family], 0.0)
 				check(actor.pose_ready and actor.visible and actor.aim_cockpit(camera, 0.0, 0.0),
@@ -71,6 +72,38 @@ func run() -> void:
 	camera.free()
 	print("Road air actor checks: %d/%d passed" % [checks - failures, checks])
 	quit(0 if failures == 0 else 1)
+
+
+func check_mount(actor: Actor, camera: Camera3D) -> void:
+	var clock := preload("res://flight/pose_playback.gd").new()
+	var harpie := actor.family == "harpie"
+	var view := harpie_input(actor) if harpie else r6_input()
+	view.active = true
+	view.rendering_truth.t_s = 0.0
+	actor.update_from_view(view, 0.0)
+	clock.present(actor, view, 0.0)
+	actor.aim_cockpit(camera, 0, 0)
+	var start := camera.global_transform
+	var mount := actor.cockpit_mount()
+	var first := mount.transform
+	view.rendering_truth.t_s = 0.1
+	if harpie:
+		view.rendering_truth.joint_rad.neck_pitch = deg_to_rad(2.95)
+	else:
+		view.rendering_truth.body_poses.cabin.position[2] += 0.1
+	actor.update_from_view(view, 0.0)
+	var last := mount.transform
+	clock.present(actor, view, 0.0)
+	actor.aim_cockpit(camera, 0, 0)
+	check(start.is_equal_approx(camera.global_transform), actor.family + " packet cannot move the eye after draw setup")
+	actor.update_from_view(view, 0.18)
+	clock.present(actor, view, 0.18)
+	check(not first.is_equal_approx(mount.transform) and not last.is_equal_approx(mount.transform),
+		actor.family + " attached eye interpolates with the vehicle")
+	view.paused = true
+	actor.update_from_view(view, 0.0)
+	clock.present(actor, view, 0.0)
+	check(last.is_equal_approx(mount.transform), actor.family + " stopped eye follows the exact solver pose")
 
 
 func check_r6(actor: Actor, camera: Camera3D) -> void:
@@ -107,6 +140,37 @@ func check_harpie(actor: Actor, camera: Camera3D) -> void:
 	check(close_to(actor.global_position, Vector3(2, 4, 3)), "Harpie follows the measured release position")
 	check(actor.aim_cockpit(camera, 0, 0) and close_to(camera.global_position, actor._eye.global_position)
 		and close_to(-camera.global_basis.z, actor._eye.global_basis.x), "Harpie camera originates at the visor and faces along its anterior axis")
+	# Pin to the study's swept trailing edge. The art has a different local
+	# rest cant, so the expected rotation is expressed in the parent frame.
+	var half_span := 3.6 * 0.5
+	var tip := 2.0 * 1.9 / 3.6 - 0.92
+	var sweep := atan(tan(deg_to_rad(37.0)) - (0.92 - tip) / half_span)
+	for sign_side in [1.0, -1.0]:
+		var key := "elevon_" + ("left" if sign_side > 0 else "right") + "_hinge"
+		var part: Node3D = actor._hinges[key].node
+		var neutral := part.transform
+		var physical_axis := Vector3.BACK.rotated(Vector3.RIGHT, -float(sign_side) * sweep)
+		for deflection in [-25.0, -15.0, 15.0, 25.0, 0.0]:
+			truth.joint_rad[key] = deg_to_rad(deflection)
+			actor.update_from_view(state, 0.0)
+			var expected := Basis(physical_axis, deg_to_rad(deflection)) * neutral.basis
+			check(part.position.is_equal_approx(neutral.origin) and part.basis.is_equal_approx(expected),
+				key + " must follow the MuJoCo hinge at %s degrees" % deflection)
+	for side: String in ["left", "right"]:
+		var lateral := 1.0 if side == "left" else -1.0
+		var rail := actor._model.find_child("exo_skid_rail_" + side + "_vis", true, false) as MeshInstance3D
+		var boom := actor._model.find_child("exo_leg_boom_" + side + "_vis", true, false) as MeshInstance3D
+		check(rail != null and boom != null, "Standing supports present on " + side)
+		if not rail or not boom:
+			continue
+		var bounds := (actor.global_transform.affine_inverse() * rail.global_transform) * rail.get_aabb()
+		check(close_to(bounds.size, Vector3(0.48, 0.052, 0.048)) and
+			close_to(bounds.get_center(), Vector3(-0.04, lateral * 0.345, 0.024)),
+			"Study skid dimensions and sole plane on " + side)
+		var half := (boom.mesh.height / 2.0 - boom.mesh.radius) as float
+		check(close_to(actor.to_local(boom.to_global(Vector3.UP * half)), Vector3(-0.16, lateral * 0.22, 0.92))
+			and close_to(actor.to_local(boom.to_global(Vector3.DOWN * half)), Vector3(-0.16, lateral * 0.345, 0.048)),
+			"Study boom endpoints on " + side)
 	var previous_eye := camera.global_position
 	truth.joint_rad.neck_pitch = 0.4
 	actor.update_from_view(state, 0.02)

@@ -4,6 +4,8 @@ extends Node3D
 const FLOOR_SHADER := preload("res://world/vaderland_civic_plaza.gdshader")
 const METAL := preload("res://world/facade_textures/meridian-metal.webp")
 const SLATE := preload("res://world/facade_textures/slate-base.webp")
+const SLATE_NORMAL := preload("res://world/surface_textures/slate-normal.webp")
+const SLATE_ROUGHNESS := preload("res://world/surface_textures/slate-rough.webp")
 const DAY_SKY := preload("res://world/facade_textures/sky-day.webp")
 const NIGHT_SKY := preload("res://world/environment_textures/sky-night.webp")
 const PAVING_SIZE := Vector2(207.0, 127.0) # Matches the original district floor reveal.
@@ -124,6 +126,8 @@ static func _paving(vista: Dictionary, centre: Vector2, night: float) -> ShaderM
 	var material := ShaderMaterial.new()
 	material.shader = FLOOR_SHADER
 	material.set_shader_parameter("slate", SLATE)
+	material.set_shader_parameter("slate_normal", SLATE_NORMAL)
+	material.set_shader_parameter("slate_roughness", SLATE_ROUGHNESS)
 	material.set_shader_parameter("sky_day", DAY_SKY)
 	material.set_shader_parameter("sky_night", NIGHT_SKY)
 	material.set_shader_parameter("centre", Vector2(centre.x, -centre.y))

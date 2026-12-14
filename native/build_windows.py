@@ -1,4 +1,4 @@
-"""Export the native Vaderland Windows package and its verified offline runtime."""
+"""Export the native VTX Windows package and its verified offline runtime."""
 
 import argparse
 from hashlib import file_digest, sha256
@@ -53,7 +53,7 @@ def git_text(*args):
 def require_pinned_native_checkout(revision):
     if git_text("rev-parse", "HEAD") != revision:
         raise ValueError("The Windows source ref must be checked out at HEAD.")
-    if git_text("status", "--porcelain=v1", "--untracked-files=all", "--", "native", RUNTIME_LOCK, INSTALLER_SCRIPT):
+    if git_text("status", "--porcelain=v1", "--untracked-files=all", "--", "native", "packaging/workspaces", RUNTIME_LOCK, INSTALLER_SCRIPT):
         raise ValueError("The pinned native source has local changes. Build from a clean checkout.")
 
 
@@ -84,6 +84,9 @@ def copy_tracked_files(destination, revision, paths, prefix=None):
     for name in tracked.stdout.decode("utf-8").split("\0"):
         if not name:
             continue
+        if name == "public/assets/harpie-zipline-physics.glb":
+            # The legacy browser source stays available in Git for old replays.
+            continue
         relative = Path(name)
         source = ROOT / relative
         if source.is_symlink():
@@ -103,8 +106,14 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     shutil.copy2(native_source / "runtime" / "launch_backend.py", game / "launch_backend.py")
     shutil.copy2(native_source / "runtime" / "flight_archive.py", game / "flight_archive.py")
     shutil.copy2(native_source / "runtime" / "checkpoint_recovery.py", game / "checkpoint_recovery.py")
-    shutil.copy2(native_source / "runtime" / "proving_access.py", game / "proving_access.py")
+    if file_sha(game / "public/assets/harpie-3d08e6f4.glb") != "918dd1cd4749ad04f110c8f2a6bdc6b929a29ca4799881759eb28bf924166917":
+        raise ValueError("Harpie does not match the selected Blendstra version.")
+    for module in ("harpie_visual", "harpie_launch", "harpie_mission", "boat_mission",
+                   "r6_placement", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "mission_tours", "air_tours", "coastal_tours"):
+        shutil.copy2(native_source / "runtime" / (module + ".py"), game / (module + ".py"))
     shutil.copy2(native_source / "runtime" / "scenarios.json", game / "scenarios.json")
+    shutil.copy2(native_source / "runtime" / "station_contacts.json", game / "station_contacts.json")
+    shutil.copy2(native_source / "runtime" / "ovb_sites.json", game / "ovb_sites.json")
     shutil.copy2(native_source / "runtime" / "cirque_session.py", game / "cirque_session.py")
     if source_hash(game / "src" / "vtx") != runtime_sha256:
         raise ValueError("Packaged source bytes do not match the verified Windows runtime.")
@@ -146,6 +155,8 @@ from vtx.live_server import make_world, world_fingerprint
 
 identities = {}
 playgrounds_world = None
+approaches_world = None
+meridian_world = None
 for name, scenario in json.loads((game / "scenarios.json").read_text(encoding="utf-8")).items():
     environment = scenario["environment"]
     if environment not in identities:
@@ -153,6 +164,10 @@ for name, scenario in json.loads((game / "scenarios.json").read_text(encoding="u
         identities[environment] = (world.id, world.version, world_fingerprint(world))
         if environment == "vaderland-33-playgrounds":
             playgrounds_world = world
+        elif environment == "vaderland-33-meridian":
+            meridian_world = world
+        elif environment == "vaderland-33-loop-approaches":
+            approaches_world = world
     if identities[environment] != (environment, scenario["version"], scenario["world_hash"]):
         raise ValueError("The packaged world does not match the pin for " + name)
 if (game / "src/vtx/harpie_live.py").is_file():
@@ -161,6 +176,17 @@ if (game / "src/vtx/harpie_live.py").is_file():
     if playgrounds_world is None:
         raise ValueError("The packaged Harpie study requires the Playgrounds scenario.")
     prepare_flight(playgrounds_world, "calm")
+    if approaches_world is not None:
+        prepare_flight(approaches_world, "calm")
+    if meridian_world is None:
+        raise ValueError("Missing graded world")
+    import harpie_visual, meridian_grade, harpie_mission, mission_authority, mission_tours
+    harpie_visual.install()
+    meridian_grade.register_pin()
+    from harpie_launch import prepare_grounded, sites
+    if len(sites(meridian_world)) != 5:
+        raise ValueError("Missing Harpie launch site")
+    prepare_grounded(meridian_world, "calm", "tower")
 """, cwd=game)
 
 
@@ -210,12 +236,91 @@ def require_windows_application(path, *, embedded_pack=False):
             raise ValueError(f"The Windows application lacks an embedded Godot pack: {path}")
 
 
-def export_project(temp, output, godot, template, source_ref):
+# SHA-256 of the sorted SHA256SUMS lines for the original addon v1.0.0.
+# The pin covers both extension binaries, editor scripts and NVIDIA lockfile.
+RTX_ADDON_SHA256 = "8af0bff9c22c91720b41849cb3b15b2cd94e4f3f438bfb3474fbff9b8047a828"
+RTX_ADDON = "addons/latency_upscaling"
+RTX_EXTENSION = "godot_latency_upscaling.windows.template_release.x86_64.dll"
+
+
+def checked_rtx_addon(addon):
+    files = sorted(p.relative_to(addon).as_posix() for p in addon.rglob("*")
+                   if p.is_file() and not p.is_relative_to(addon / "bin/nvidia"))
+    sums = "".join(f"{file_sha(addon / name)}  {name}\n" for name in files)
+    if sha256(sums.encode()).hexdigest() != RTX_ADDON_SHA256:
+        raise ValueError("Expected the original Latency & Upscaling 1.0.0 addon and NVIDIA lockfile.")
+    return files
+
+
+def stage_local_rtx(project, source):
+    """Stage the pinned local test plugin without copying the owner's receipt."""
+    files = checked_rtx_addon(source)
+    meta = json.loads((source / "nvidia_runtime.json").read_text(encoding="utf-8"))
+    lock = json.loads((source / "nvidia_runtime.lock.json").read_text(encoding="utf-8"))
+    runtime = source / "bin/nvidia"
+    receipt = json.loads((runtime / meta["acceptance_record"]).read_text(encoding="utf-8"))
+    accepted = {row["file"]: row["sha256"] for row in receipt["licences"] if row["accepted"] is True}
+    if (not all(str(receipt.get(key) or "").strip() for key in ("accepted_by", "how", "accepted_on"))
+            or any(receipt.get(key) != meta[key] for key in ("repository", "tag", "asset", "commit"))
+            or receipt.get("sha256") != lock["sha256"]
+            or set(receipt["files"]) != set(lock["files"]) or set(meta["export_files"]) != set(lock["files"])
+            or any(accepted.get(row["file"]) != lock["files"][row["file"]]["sha256"]
+                   for row in meta["licences"] if row["acceptance"] == "required")):
+        raise ValueError("The local NVIDIA runtime requires an existing acceptance for the pinned licences.")
+    addon = project / RTX_ADDON
+    addon.mkdir(parents=True)
+    for name in files:
+        target = addon / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / name, target)
+    checked_rtx_addon(addon)
+    folder = addon / "bin/nvidia"
+    folder.mkdir()
+    (folder / ".gdignore").touch()
+    for name, expected in lock["files"].items():
+        target = folder / name
+        shutil.copyfile(runtime / name, target)
+        if target.stat().st_size != expected["size"] or file_sha(target) != expected["sha256"]:
+            raise ValueError(f"Local NVIDIA file differs from its lockfile: {name}")
+    # The addon's EditorExportPlugin places the verified runtime under nvidia/.
+    config = project / "project.godot"
+    contents = config.read_text(encoding="utf-8")
+    if "[editor_plugins]" in contents or "[latency_upscaling]" in contents:
+        raise ValueError("Review the existing plugin configuration before enabling the local RTX test.")
+    with config.open("a", encoding="utf-8") as stream:
+        # Streamline only loads the frame generation feature at process start.
+        # Permit it here. The flight graphics panel still controls activation.
+        stream.write("\n[latency_upscaling]\nfg/enabled=true\nfg/mode=1\ndlss/enabled=true\ndlss/quality=1\n")
+        stream.write(f'\n[editor_plugins]\nenabled=PackedStringArray("res://{RTX_ADDON}/plugin.cfg")\n')
+
+
+def verify_local_rtx(project, output):
+    addon = project / RTX_ADDON
+    lockfile = addon / "nvidia_runtime.lock.json"
+    lock = json.loads(lockfile.read_text(encoding="utf-8"))
+    exports = {f"nvidia/{name}": entry["sha256"] for name, entry in lock["files"].items()}
+    if {(p.relative_to(output).as_posix()) for p in (output / "nvidia").rglob("*") if p.is_file()} != set(exports):
+        raise ValueError("The Godot addon did not export exactly the locked NVIDIA runtime and notices.")
+    exports[RTX_EXTENSION] = file_sha(addon / "bin" / RTX_EXTENSION)
+    for name, expected in exports.items():
+        if file_sha(output / name) != expected:
+            raise ValueError(f"Invalid local RTX export: {name}")
+    notices = output / "licenses/latency_upscaling"
+    notices.mkdir(parents=True)
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+        shutil.copyfile(addon / name, notices / name)
+    return dict(scope="Local QA only. Do not distribute.", addon_sha256=RTX_ADDON_SHA256,
+                streamline=lock["tag"], lock_sha256=file_sha(lockfile), exports_sha256=exports)
+
+
+def export_project(temp, output, godot, template, source_ref, *, local_rtx_test=None):
     project = temp / "export-project"
     if source_ref:
         copy_tracked_files(project, source_ref, ("native",), prefix="native")
     else:
         shutil.copytree(SOURCE, project, ignore=shutil.ignore_patterns(".godot", "__pycache__"))
+    if local_rtx_test is not None:
+        stage_local_rtx(project, local_rtx_test)
     path = project / "export_presets.cfg"
     preset = path.read_text(encoding="utf-8")
     setting = 'custom_template/release=""'
@@ -288,13 +393,18 @@ def main():
     parser.add_argument("--godot", type=Path, required=True, help="Godot 4.7.2 console executable")
     parser.add_argument("--template", type=Path, required=True, help="Matching verified Windows x64 release template")
     parser.add_argument("--runtime-from", type=Path, required=True, help="Verified preview runtime folder")
+    parser.add_argument("--webview2-sdk", type=Path, help="Microsoft.Web.WebView2 1.0.3179.45 nupkg for embedded tools")
     parser.add_argument("--wine", type=Path, help="Wine launcher for the bundled Windows Python probes on Linux")
     parser.add_argument("--installer-compiler", type=Path, help="NSIS 3.13 makensis for the native installer")
     parser.add_argument("--source-ref", help="Build the exact checked-out commit and use its integrated runtime pin")
     parser.add_argument("--benchmark-data", type=Path, help="Verified Meridian world and replay data directory")
     parser.add_argument("--skip-zip", action="store_true", help="Stage an unpacked build for readiness checks.")
+    parser.add_argument("--local-rtx-test", type=Path,
+                        help="Local QA only. Path to the pinned latency_upscaling addon with accepted runtime.")
     parser.add_argument("--archive-name", default="VTX.zip", help="Filename for the Windows archive")
     args = parser.parse_args()
+    if args.local_rtx_test and (not args.skip_zip or args.installer_compiler):
+        parser.error("--local-rtx-test requires --skip-zip and cannot build an installer.")
     if not re.fullmatch(r"[A-Za-z0-9_-]+\.zip", args.archive_name):
         parser.error("Use a ZIP filename without a directory.")
     runner = ()
@@ -317,6 +427,8 @@ def main():
         game_paths = (*GAME_PATHS, RICOCHET_COMPONENT_REGISTER)
         if source_hash(ROOT / "src" / "vtx") != runtime_sha256:
             raise ValueError("Checkout source bytes do not match the integrated runtime pin.")
+    if args.source_ref and not args.webview2_sdk:
+        parser.error("Provide --webview2-sdk to include the offline developer workspaces.")
     workspace = args.output.resolve()
     workspace.mkdir()
     output = workspace / ("VTX Meridian Flight Update" if args.benchmark_data else "VTX Native Flight")
@@ -329,12 +441,19 @@ def main():
     template_sha256 = file_sha(template)
     if template_sha256 != WINDOWS_TEMPLATE_SHA256:
         parser.error("Expected the verified Godot 4.7.2 Windows x64 release template.")
+    if args.webview2_sdk:
+        run(sys.executable, "-B", str(ROOT / "packaging/workspaces/build.py"),
+            str(output / "devtools"), str(args.webview2_sdk.resolve(strict=True)), *runner)
     native_ref = revision if args.source_ref is not None else None
-    executable = export_project(workspace, output, godot, template, native_ref)
-    if native_ref:
+    executable = export_project(workspace, output, godot, template, native_ref,
+                                local_rtx_test=args.local_rtx_test.resolve(strict=True) if args.local_rtx_test else None)
+    local_rtx = verify_local_rtx(workspace / "export-project", output) if args.local_rtx_test else None
+    if native_ref or local_rtx:
         # Side-by-side releases get separate settings, saved flights and checkpoint ownership.
+        suffix = " RTX Test" if local_rtx else ""
+        flags = "\n[vtx]\nlocal_rtx_test=true\n" if local_rtx else ""
         (output / "override.cfg").write_text(
-            f'[application]\nconfig/custom_user_dir_name="VTX Road Native {revision[:12]}"\n',
+            f'[application]\nconfig/custom_user_dir_name="VTX Road Native {revision[:12]}{suffix}"\n{flags}',
             encoding="utf-8",
         )
     native_source = workspace / "export-project" if native_ref else SOURCE
@@ -343,10 +462,16 @@ def main():
     verify_staged_scenarios(output, runner)
     for name in ("README.md", "GODOT-LICENSE.txt", "Run VTX Mobile.cmd"):
         shutil.copy2(native_source / name, output / name)
+    if native_ref:
+        # In the bundle, documentation lives below game instead of beside native.
+        readme = output / "README.md"
+        text = readme.read_text(encoding="utf-8")
+        readme.write_text(text.replace("(../docs/AI_PILOT_CONNECTION.md)", "(game/docs/AI_PILOT_CONNECTION.md)"),
+                          encoding="utf-8")
     if file_sha(template) != template_sha256:
         raise ValueError("The Windows export template changed during the build.")
     identity = {
-        "type": "Local unsigned Vaderland native Windows x64 build",
+        "type": "Local unsigned VTX native Windows x64 build",
         "physics_source": revision, "physics_source_sha256": runtime_sha256,
         "godot": version, "python_runtime": runtime_versions,
         "runtime_validation": validation, "runtime_lock_sha256": file_sha(ROOT / RUNTIME_LOCK),
@@ -361,6 +486,8 @@ def main():
     if args.benchmark_data:
         identity["meridian_benchmark_sha256"] = stage_benchmark(output, args.benchmark_data.resolve(strict=True),
                                                                native_source)
+    if local_rtx:
+        identity["local_rtx_test"] = local_rtx
     identity["files"] = {path.relative_to(output).as_posix(): file_sha(path)
                          for path in sorted(output.rglob("*")) if path.is_file()}
     (output / "BUILD_MANIFEST.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")

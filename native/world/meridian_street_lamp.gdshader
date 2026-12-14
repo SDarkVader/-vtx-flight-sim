@@ -6,7 +6,7 @@ render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, 
 uniform float night_amount = 0.65;
 uniform bool blue_hour = true;
 
-varying vec3 lamp_tint;
+#include "res://world/vtx_palette.gdshaderinc"
 varying float air_transmission;
 varying float lamp_level;
 
@@ -17,18 +17,20 @@ void vertex() {
 	lamp_level = vtx_street_light_level(vtx_city_light_at(vec2(site.x, -site.z)).a);
 	float lit = blue_hour ? 0.85 : night_amount;
 	float spread = 1.0 + 0.38 * smoothstep(0.35, 1.0, lamp_level);
-	float size = max(0.55, -centre.z * 0.0021) * spread * lit * step(0.01, lamp_level);
+	float size = max(0.49, -centre.z * 0.00155) * spread * lit * step(0.01, lamp_level);
 	POSITION = PROJECTION_MATRIX * (centre + vec4(VERTEX.xy * size, 0.0, 0.0));
-	lamp_tint = COLOR.rgb;
-	air_transmission = mix(0.18, 1.0, exp(-length(centre.xyz) * 0.00007));
+	air_transmission = exp(-length(centre.xyz) * 0.00052);
 }
 
 void fragment() {
 	vec2 offset = UV * 2.0 - 1.0;
 	float radius_squared = dot(offset, offset);
 	float spread = 1.0 + 0.38 * smoothstep(0.35, 1.0, lamp_level);
-	float core = exp(-radius_squared * 3.2 * spread * spread) * 1.9;
-	float halo = 0.17 * exp(-radius_squared * 2.0) * smoothstep(0.35, 0.90, lamp_level);
-	ALBEDO = lamp_tint * (core + halo) * lamp_level * air_transmission;
+	// Keep the small source inside the actual housing at street level,
+	// retaining a wider low-energy halo and the original distant cue.
+	float close = 1.0 - smoothstep(0.020, 0.13, 1.0 - air_transmission);
+	float core = exp(-radius_squared * mix(3.2, 11.0, close) * spread * spread) * mix(1.62, 0.98, close);
+	float halo = 0.076 * exp(-radius_squared * 2.7) * smoothstep(0.35, 0.90, lamp_level);
+	ALBEDO = VTX_WORK_LIGHT * (core + halo) * lamp_level * air_transmission;
 	ALPHA = (1.0 - smoothstep(0.68, 1.0, radius_squared)) * (blue_hour ? 0.85 : night_amount);
 }

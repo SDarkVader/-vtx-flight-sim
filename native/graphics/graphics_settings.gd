@@ -1,6 +1,7 @@
 extends RefCounted
 ## Local VTX rendering settings. Adapter choice is a startup argument.
 
+const DisplayOutput = preload("res://graphics/display_output.gd")
 const PATH := "user://graphics_settings.cfg"
 const RESTART_MARKER := "--vtx-saved-gpu"
 const QUALITY_PRESETS := {
@@ -10,7 +11,9 @@ const QUALITY_PRESETS := {
 	"ultra": {"scale_percent": 100, "msaa": 2, "anisotropy": 4},
 }
 const DEFAULTS := {
+	"output": "window",
 	"quality": "high", "scale_percent": QUALITY_PRESETS.high.scale_percent, "scale_method": "bilinear",
+	"dlss": 0, "frame_generation": false, "light_motion_percent": 25,
 	"msaa": QUALITY_PRESETS.high.msaa, "anisotropy": QUALITY_PRESETS.high.anisotropy,
 	"vsync": true, "frame_cap": 0, "gpu_index": -1, "detailed_city": true, "expanded_cockpit": false,
 }
@@ -29,11 +32,24 @@ const MSAA_NAMES := ["Off", "2×", "4×"]
 const ANISOTROPY_NAMES := ["Off", "2×", "4×", "8×", "16×"]
 
 
+static func initial_settings(path := PATH) -> Dictionary:
+	var values := DEFAULTS.duplicate()
+	# Only the owner's isolated RTX export opts into this first-run profile.
+	if path == PATH and ProjectSettings.get_setting("vtx/local_rtx_test", false):
+		values.merge(QUALITY_PRESETS.ultra, true)
+		values.quality = "ultra"
+		values.output = "desktop"
+		values.detailed_city = true
+		values.expanded_cockpit = true
+		values.dlss = 1 # DLAA at native resolution on a supported Vulkan device.
+	return values
+
+
 static func load_settings(path := PATH) -> Dictionary:
 	var config := ConfigFile.new()
-	var values := DEFAULTS.duplicate()
 	if config.load(path) != OK:
-		return values
+		return initial_settings(path)
+	var values := DEFAULTS.duplicate()
 	for key in values:
 		values[key] = config.get_value("graphics", key, values[key])
 	return validated(values)
@@ -41,6 +57,9 @@ static func load_settings(path := PATH) -> Dictionary:
 
 static func validated(values: Dictionary) -> Dictionary:
 	var config := DEFAULTS.duplicate()
+	var output: Variant = values.get("output")
+	if output is String and DisplayOutput.MODES.has(output):
+		config.output = output
 	var quality: Variant = values.get("quality")
 	if quality is String and QUALITY_PRESETS.has(quality):
 		config.quality = quality
@@ -50,6 +69,15 @@ static func validated(values: Dictionary) -> Dictionary:
 	var scale: Variant = values.get("scale_percent")
 	if scale is int:
 		config.scale_percent = clampi(scale, 50, max_scale(config.scale_method))
+	var dlss: Variant = values.get("dlss")
+	if dlss is int and dlss >= 0 and dlss <= 5:
+		config.dlss = dlss
+	var generation: Variant = values.get("frame_generation")
+	if generation is bool and config.dlss > 0:
+		config.frame_generation = generation
+	var motion: Variant = values.get("light_motion_percent")
+	if motion is int:
+		config.light_motion_percent = clampi(motion, 0, 100)
 	var msaa: Variant = values.get("msaa")
 	if msaa is int and msaa >= 0 and msaa < MSAA_NAMES.size():
 		config.msaa = msaa
@@ -94,6 +122,10 @@ static func max_scale(method: String) -> int:
 	return 150 if method == "bilinear" else 100
 
 
+static func directx_msaa_fallback() -> bool:
+	return RenderingServer.get_current_rendering_driver_name().to_lower() == "d3d12"
+
+
 static func apply(viewport: Viewport, values: Dictionary) -> void:
 	var settings := validated(values)
 	var mode: Viewport.Scaling3DMode = SCALE_METHODS[settings.scale_method] if fsr_supported() else Viewport.SCALING_3D_MODE_BILINEAR
@@ -102,7 +134,15 @@ static func apply(viewport: Viewport, values: Dictionary) -> void:
 	viewport.scaling_3d_scale = float(settings.scale_percent) / 100.0
 	if mode != Viewport.SCALING_3D_MODE_BILINEAR:
 		viewport.scaling_3d_mode = mode
-	viewport.msaa_3d = settings.msaa
+	# Multisampled D3D12 resolves leave black patches on the city and terrain.
+	# Keep the requested sample count in the profile for other drivers.
+	if directx_msaa_fallback():
+		viewport.msaa_3d = Viewport.MSAA_DISABLED
+		var temporal := viewport.scaling_3d_mode == Viewport.SCALING_3D_MODE_FSR2 or viewport.use_taa
+		var use_fxaa := int(settings.msaa) != Viewport.MSAA_DISABLED and not temporal
+		viewport.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if use_fxaa else Viewport.SCREEN_SPACE_AA_DISABLED
+	else:
+		viewport.msaa_3d = settings.msaa
 	viewport.anisotropic_filtering_level = settings.anisotropy
 	if DisplayServer.get_name() != "headless":
 		var vsync := DisplayServer.VSYNC_ENABLED if settings.vsync else DisplayServer.VSYNC_DISABLED

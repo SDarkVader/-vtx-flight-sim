@@ -100,9 +100,28 @@ func run() -> void:
 	root.add_child(surface)
 	var app := Cockpit.new()
 	surface.add_child(app)
+	app.latest = {"active":true, "paused":true}
 	app.set_camera_mode(app.COCKPIT_CAMERA)
 	await settle()
 	var dialog := app.developer_studio
+	var sample := "Phantom A10-D · LIVE CONTROLS"
+	var fonts := preload("res://ui/road_instrument_style.gd")
+	check(fonts.MEDIUM.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		> fonts.SANS.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		and fonts.DISPLAY.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		> fonts.GROTESK.get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x,
+		"Both shipped typefaces render distinct weights instead of falling back to the light master")
+	check(dialog._wordmark.text == "VTX" and dialog._wordmark.visible
+		and dialog._wordmark.get_theme_color("font_color") == Color("#ebf1f6"),
+		"Options carries the VTX wordmark")
+	check(dialog._tabs[0].text == "VTX Studio"
+		and dialog._tabs[0].get_theme_stylebox("normal").get_corner_radius(CORNER_TOP_LEFT) == 0,
+		"VTX Studio uses the game navigation and square tabs")
+	check(dialog.get_theme_stylebox("panel").bg_color == Color("#0a111b")
+		and dialog._header_panel.get_theme_stylebox("panel").bg_color == Color("#0c1520")
+		and app.help_scroll.get_theme_stylebox("panel").bg_color == Color("#101c2a")
+		and app.graphics_panel._settings_scroll.get_theme_stylebox("panel").bg_color == Color("#101c2a"),
+		"Options, Controls and graphics use Engineering Inspection surfaces")
 	var workspace := app.cockpit_workspace
 	var layout := workspace._floating_panels
 	var displays = layout._panels[&"pfd"]
@@ -118,10 +137,66 @@ func run() -> void:
 	var floating_panels := workspace._floating_panels
 	var compass_bottom := workspace._view_compass.position.y + workspace._view_compass.size.y
 	check(absf(display_rect.get_center().x - floating_panels.size.x * 0.5) < 2.0
-		and display_rect.position.y >= compass_bottom and display_rect.end.y < floating_panels.size.y * 0.35
+		and display_rect.position.y >= compass_bottom and absf(display_rect.end.y - floating_panels.size.y + Layout.MARGIN) < 0.5
 		and not display_rect.intersects(Rect2(flight_controls.position, flight_controls.visual)),
-		"The forward instrument clears the compass, the windshield center and the flight controls")
+		"The instrument stays at the bottom center of the viewport clear of flight controls")
+	var anchor: Vector2 = displays.position
+	for show in [false, true]:
+		workspace.quick_controls.visible = show
+		app.radio.visible = not show
+		await settle()
+		check(displays.position.is_equal_approx(anchor), "Toggling radio and controls cannot move flight readings")
+	workspace._left_width = 366
+	workspace._reflow()
+	await settle()
+	check(absf(displays.position.x + displays.visual.x * 0.5 - floating_panels.size.x * 0.5) < 0.5,
+		"The display stays centered on the flight view with unequal docks")
+	workspace._left_width = 238
+	workspace._reflow()
+	await settle()
 
+	# Ground and vertical speed belong to the primary display even with both
+	# control areas closed. A stale source must clear the sample immediately.
+	var sample_view := {"vehicle_family":"phantom", "active":true, "run_id":"hud-test",
+		"observation":{"velocity_world_m_s":[3.0, 4.0, -1.25], "airspeed_m_s":9.5,
+		"radar_altimeter_m":12.4, "radar_altimeter_ground_reference_m":0.4,
+		"baro_m":143.0, "generator_kw":90.5, "fuel_kg":[61.83,61.83]}}
+	var pfd := workspace._instrument
+	var strip := workspace._flight_strip
+	var screen := workspace._center.get_global_rect()
+	var strip_bounds := strip.get_global_rect()
+	check(strip.is_visible_in_tree() and strip_bounds.end.is_equal_approx(screen.end)
+		and is_equal_approx(strip_bounds.position.x, screen.position.x)
+		and absf(strip._face.get_global_rect().get_center().x - screen.get_center().x) < 1.0
+		and not strip_bounds.intersects(displays.get_global_rect()), "Telemetry strip sits at the lower edge of the visual display only")
+	workspace.update_view(sample_view, true)
+	var observed: Array = strip._numbers.map(func(label: Label) -> String: return label.text)
+	check(observed == ["12.00","-1.25","5.00","90.5","123.66"], "All five original bar readings in order with signed sink and summed tanks")
+	check(pfd.values["Ground speed"].text == "5.00" and pfd.values["Vertical speed"].text == "-1.25"
+		and pfd.values["Altitude"].text == "ALT 143 m", "Instrument shows measured speeds and barometric altitude")
+	for digit: Label in pfd.values.values():
+		check(digit.get_parent() == pfd and not workspace.systems_content.is_ancestor_of(digit),
+			"Studio's telemetry belongs to the central instrument only")
+	for item: Node in workspace.systems_content.find_children("*", "Label", true, false):
+		check(item.text not in ["Ground speed","Vertical speed","Altitude","Clearance"]
+			and not item.text.contains("Wing-borne") and not item.text.contains("Steer L/R"),
+			"Controls must not regain a telemetry list")
+	check(is_equal_approx(pfd._ground, 5.0) and pfd._speed == 9.5 and pfd._vertical == -1.25
+		and is_equal_approx(pfd._height, 12.0) and pfd._power == 90.5 and is_equal_approx(pfd._fuel, 123.66),
+		"All five readings reach the instrument, including GS independent of airspeed")
+	workspace.update_view(sample_view, false)
+	check(strip._numbers.all(func(label: Label) -> bool: return label.text == "—"), "The bar blanks immediately on stale data")
+	check(pfd._ground == null and pfd._vertical == null and pfd._power == null and pfd._fuel == null,
+		"Signal loss blanks stale readings immediately")
+	workspace.update_view(sample_view, true)
+	check(pfd._ground == 5.0 and strip._numbers[2].text == "5.00", "Reacquisition restores measured values immediately")
+	workspace.update_view({"active":false, "observation":sample_view.observation}, true)
+	check(pfd._ground == null and pfd._vertical == null, "Ending the mission clears the display")
+	for mode in [0, app.ORBIT_CAMERA, app.COCKPIT_CAMERA]:
+		app.set_camera_mode(mode)
+		await settle()
+		check(strip.is_visible_in_tree() and pfd.is_visible_in_tree() and displays.position.is_equal_approx(anchor),
+			"Chase, orbit and cockpit keep the same bottom centre")
 	var menu := app.find_child("OpenDeveloperTools", true, false) as Button
 	menu.pressed.emit()
 	await settle()
@@ -141,6 +216,13 @@ func run() -> void:
 		await click(surface, controls_option)
 		check(app.help_panel.is_visible_in_tree() and dialog.visible and not app.graphics_panel.is_visible_in_tree(),
 			"Controls displays inside the same Options page")
+		app.guide_search.text = "brakes"
+		app.guide_search.text_changed.emit("brakes")
+		check(app.help_key_buttons.brakes.is_visible_in_tree() and not app.help_key_buttons.pitch_down.is_visible_in_tree(),
+			"Control search filters bindings")
+		app.guide_search.clear()
+		app.guide_search.text_changed.emit("")
+		check(app.help_key_buttons.pitch_down.is_visible_in_tree(), "Clearing search restores every binding")
 		await click(surface, graphics_option)
 		check(app.graphics_panel.is_visible_in_tree() and dialog.visible and not app.help_panel.is_visible_in_tree()
 			and not app.graphics_panel._close_button.visible, "Advanced graphics replaces the page content in place")
@@ -151,21 +233,23 @@ func run() -> void:
 
 	await click(surface, dialog._developer_toggle)
 	var options_height: float = dialog.size.y
-	check(dialog._tool_body.visible and dialog._picker.item_count == dialog.TOOLS.size() + 1
-		and dialog._picker.selected == dialog.TOOLS.size() and not workspace.is_arranging_cockpit,
-		"Developer tools offers the five tools while the cockpit stays locked until a tool is chosen")
+	check(dialog._tool_body.visible and dialog._tabs.size() == 6
+		and dialog._embedded.IDS == ["console", "workbench", "producer", "inspection", "sound", "blendstra"]
+		and dialog._embedded.visible and not dialog._transfer and not workspace.is_arranging_cockpit,
+		"Five local tools and online Blendstra open without unlocking cockpit arrangement")
 	check(not dialog._preview.selection_enabled, "Read-only developer previews do not select text")
-	dialog._picker.get_popup().index_pressed.emit(dialog.TOOLS.find("Console Studio"))
+	dialog._tabs[0].pressed.emit()
+	dialog._arrange_button.pressed.emit()
 	await settle()
 	check(workspace.is_arranging_cockpit and dialog.size.y < options_height
 		and displays.grip.visible and flight_controls.grip.visible and flight_controls.shield.visible,
-		"Selecting Console Studio opens the live editor and equips both panels for shielded dragging")
+		"Arrange in game opens the live editor and equips both panels for shielded dragging")
 	check(dialog._layout_name.text.is_empty() and dialog._layout_set.disabled,
 		"The authored layout requires a new name before Set is available")
-	await drag(surface, displays.grip, Vector2(85, 115))
+	await drag(surface, displays.grip, Vector2(85, -115))
 	await drag(surface, flight_controls.grip, Vector2(-110, -48))
 	var draft: Dictionary = profile.get_document()
-	check(draft.layers.get(Layout.LAYERS[&"pfd"], {}).get("y", 0.0) > 50.0
+	check(draft.layers.get(Layout.LAYERS[&"pfd"], {}).get("y", 0.0) < -50.0
 		and draft.layers.get(Layout.LAYERS[&"quick"], {}).get("x", 0.0) < -50.0,
 		"Viewport mouse input moves both the display and flight control panels")
 
@@ -175,9 +259,10 @@ func run() -> void:
 		and (flight_controls.position - flight_controls.home).is_equal_approx(default_controls_offset)
 		and profile.get_document().layers.is_empty(),
 		"Cancel restores both authored anchors without persisting the draft")
-	dialog._picker.get_popup().index_pressed.emit(dialog.TOOLS.find("Console Studio"))
+	dialog._tabs[0].pressed.emit()
+	dialog._arrange_button.pressed.emit()
 	await settle()
-	await drag(surface, displays.grip, Vector2(130, 140))
+	await drag(surface, displays.grip, Vector2(130, -140))
 	await drag(surface, flight_controls.grip, Vector2(-140, -125))
 	var original_display_scale: float = displays.scale.x
 	for index in dialog._panel_picker.item_count:
@@ -185,7 +270,7 @@ func run() -> void:
 			dialog._panel_picker.select(index)
 			dialog._panel_picker.item_selected.emit(index)
 			break
-	dialog._panel_values.native_scale_percent.value = 72
+	dialog._panel_values.native_scale_percent.value = 68
 	dialog._panel_values.opacity.value = 84
 	dialog._layout_font.text = "Segoe UI"
 	dialog._layout_font.text_submitted.emit("Segoe UI")
@@ -207,10 +292,12 @@ func run() -> void:
 	var reloaded := Profile.new()
 	check(reloaded.load_profiles() == OK and reloaded.get_document() == profile.get_document()
 		and reloaded.list_profiles().has(Profile.DEFAULT_NAME), "A second load retains both named layouts")
-	check(reloaded.get_document().layers[Layout.LAYERS[&"pfd"]].native_scale_percent == 72.0
+	check(reloaded.get_document().layers[Layout.LAYERS[&"pfd"]].native_scale_percent == 68.0
 		and reloaded.get_document().layers[Layout.LAYERS[&"pfd"]].opacity == 84.0
+		and reloaded.get_document().layers[Layout.LAYERS[&"pfd"]].native_bottom_anchor
 		and reloaded.get_theme_settings().font == "Segoe UI", "Set saves size, opacity and font in the selected layout")
 
+	dialog._transfer_button.pressed.emit()
 	dialog._file_import.pressed.emit()
 	dialog._open.file_selected.emit(fixture_path)
 	dialog._open.hide()
@@ -226,7 +313,8 @@ func run() -> void:
 	dialog._save.hide()
 	check(Profile.decode_document(FileAccess.get_file_as_bytes(export_path)) == fixture,
 		"Export preserves source theme and unmapped fields")
-	dialog._picker.get_popup().index_pressed.emit(dialog.TOOLS.find("Console Studio"))
+	dialog._tabs[0].pressed.emit()
+	dialog._arrange_button.pressed.emit()
 	await settle()
 	dialog.close_tool()
 	await settle()
@@ -234,11 +322,13 @@ func run() -> void:
 		and profile.get_document() == fixture, "Closing Options discards the unfinished draft")
 	dialog.set_developer_mode(false)
 	menu.pressed.emit()
+	await settle()
 	await click(surface, dialog._developer_toggle)
-	dialog._picker.item_selected.emit(dialog.TOOLS.find(dialog.ENGINEERING_TOOL))
+	dialog._tabs[3].pressed.emit()
+	dialog._transfer_button.pressed.emit()
 	await settle()
 	check(dialog.visible and dialog._tool_body.visible and dialog._bench.visible,
-		"Engineering Inspection opens through the VTX Sites picker in Options")
+		"Engineering Inspection opens with its cockpit transfer panel in Options")
 	var packaged_model := ProjectSettings.globalize_path("res://../public/assets/phantom-a10b-visual.glb").simplify_path()
 	dialog._file_import.pressed.emit()
 	dialog._open.file_selected.emit(packaged_model)
@@ -270,7 +360,8 @@ func run() -> void:
 	section_was_open = deck_section.button_pressed
 	await click(surface, deck_section)
 	check(deck_section.button_pressed == section_was_open, "A fully transparent aircraft deck cannot consume a mouse click")
-	dialog.open_tool("Console Studio")
+	dialog.open_tool("VTX Studio")
+	dialog._arrange_button.pressed.emit()
 	await settle()
 	check(flight_controls.grip.visible and flight_controls.outline.visible,
 		"Arrange exposes the fully transparent flight deck's placeholder and drag grip")
@@ -289,6 +380,6 @@ func run() -> void:
 		check(app.exit_requested and not dialog.visible, "Exit VTX dismisses Options and calls the graceful close path")
 	root.remove_child(surface)
 	surface.free()
-	print("Console Studio overlay, genuine mouse drag, lock and v2 import/export: ",
+	print("VTX Studio overlay, genuine mouse drag, lock and v2 import/export: ",
 		"PASS" if failures.is_empty() else str(failures))
 	quit(0 if failures.is_empty() else 1)

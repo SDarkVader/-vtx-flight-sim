@@ -10,12 +10,23 @@ config/custom_user_dir_name="VTX Vaderland Road Native"
 boot_splash/image="res://ui/vtx_loading_boot.png"
 boot_splash/bg_color=Color(0, 0, 0, 1)
 
+[debug]
+
+settings/profiler/max_timestamp_query_elements=1024
+
 [display]
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/window_width_override=1920
 window/size/window_height_override=1080
 window/stretch/mode="canvas_items"
+
+[shader_globals]
+
+vtx_air_light={
+"type": "vec3",
+"value": Vector3(1, 1, 1)
+}
 
 [rendering]
 renderer/rendering_method="forward_plus"

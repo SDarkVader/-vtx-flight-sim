@@ -18,10 +18,11 @@ void vertex() {
 
 void fragment() {
 	vec2 offset = UV * 2.0 - 1.0;
-	float falloff = 1.0 - min(dot(offset, offset), 1.0);
+	float radius = dot(offset, offset);
+	float falloff = exp(-3.9 * radius) * (1.0 - smoothstep(0.55, 1.0, radius));
 	vec3 to_viewer = CAMERA_POSITION_WORLD - ground_position;
 	float facing = smoothstep(0.05, 0.45, normalize(to_viewer).y);
-	float air = mix(0.18, 1.0, exp(-length(to_viewer) * 0.00007));
+	float air = exp(-length(to_viewer) * 0.0028);
 	ALBEDO = COLOR.rgb;
-	ALPHA = falloff * falloff * 0.46 * facing * air * pool_level * (blue_hour ? 0.85 : night_amount);
+	ALPHA = falloff * 0.089 * mix(0.32, 1.0, facing) * air * pool_level * (blue_hour ? 0.85 : night_amount);
 }

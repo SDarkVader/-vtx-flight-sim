@@ -37,6 +37,7 @@ vec3 liner_color(vec3 position, vec3 camera, float ceiling) {
 	float wash = exp(-station * 0.64);
 	vec3 violet = vec3(0.51, 0.26, 1.64);
 	vec3 amber = vec3(2.23, 0.91, 0.21);
+	vec3 cyan = vec3(0.047, 0.71, 1.0);
 	vec3 lamp = mix(violet, amber, smoothstep(-4.5, 4.5, z));
 	vec2 surface = vec2(x, mix(y, z, ceiling));
 	vec2 metal_uv = surface * vec2(11.0, 17.0);
@@ -51,7 +52,9 @@ vec3 liner_color(vec3 position, vec3 camera, float ceiling) {
 	vec3 wall = graphite * (0.98 + 0.23 * smoothstep(0.8, 1.1, y)) * (1.0 - 0.70 * groove);
 	wall *= 1.0 - 0.34 * collar;
 	wall += lamp * (0.087 * wash * exp(-abs(y - 4.9) * 0.57) + 0.61 * service * service_zone + 0.65 * beacon);
-	wall += vec3(0.16, 0.26, 0.39) * guard * (0.43 + 0.57 * wash);
+	wall += cyan * guard * (0.54 + 0.91 * wash);
+	wall += cyan * 0.074 * exp(-abs(y - 0.62) * 2.1);
+	wall += lamp * 0.13 * wash * (0.72 + 0.28 * texture_value);
 	wall += vec3(0.015, 0.024, 0.029) * smoothstep(0.52, 0.87, 1.0 - y / clear_height);
 	float coffer = line_profile(abs(fract(z / 2.40 + 0.5) - 0.5) * 2.40, 0.20);
 	float spine = 1.0 - smoothstep(0.52, 0.72, abs(z));
@@ -59,7 +62,7 @@ vec3 liner_color(vec3 position, vec3 camera, float ceiling) {
 	float fine = line_profile(station - 0.21, 0.046);
 	float socket = smoothstep(0.10, 0.15, abs(fract(z * 0.245 + 0.5) - 0.5));
 	vec3 roof = graphite * (0.99 - 0.59 * coffer) * (1.0 - 0.32 * collar);
-	roof += lamp * (0.095 * wash + 1.07 * tube * socket + 0.33 * fine);
+	roof += lamp * (0.095 * wash + 1.84 * tube * socket + 0.67 * fine);
 	roof += vec3(0.080, 0.128, 0.205) * spine * (0.27 + 0.44 * wash);
 	vec3 color = mix(wall, roof, ceiling);
 	float depth = max(0.0, distance(camera, position) - 18.0);
@@ -79,7 +82,7 @@ void fragment() {
 	} else if (finish > 0.60) {
 		vec3 light = finish > 0.80 ? vec3(0.65, 0.29, 2.04) : vec3(2.80, 1.21, 0.30);
 		ALBEDO = light * 0.18;
-		EMISSION = light * 0.84;
+		EMISSION = light * 1.30;
 	} else if (finish > 0.53) {
 		ALBEDO = liner_color(survey, CAMERA_POSITION_WORLD, step(0.6, abs(normal_world.y)));
 	} else {

@@ -7,13 +7,12 @@ const Engineering = preload("res://tools/engineering_client.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
 const InstrumentStyle = preload("res://ui/road_instrument_style.gd")
 const CockpitLayout = preload("res://ui/road_cockpit_layout.gd")
-const TOOLS := ["Console Studio", "Component Workbench", "Producer", "Engineering Inspection", "Blendstra"]
+const TOOLS := ["Console Studio", "Component Workbench", "Producer", "Engineering Inspection"]
 const FILE_FILTERS := [
-	["*.json ; Console Studio v2 design"],
+	["*.json ; VTX Studio v2 design"],
 	["*.json ; Assembly or component export"],
 	["*.json ; Producer project", "*.csv ; Foley cues", "*.wav,*.mp3,*.ogg ; Rendered audio", "*.mp4,*.webm ; Rendered film"],
 	["*.glb ; glTF 2 model", "*.json ; Assembly or solver receipt"],
-	["*.glb ; Blender or Blendstra export"],
 ]
 const ENGINEERING_TOOL := "Engineering Inspection"
 const COLORS := [Color("#94ebd1"), Color("#ffbf80"), Color("#92baff"), Color("#e6a5b3")]
@@ -47,6 +46,7 @@ class LoadPlot extends Control:
 		draw_string(font, bounds.position - Vector2(44, -5), "%.1f N" % peak, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 		draw_string(font, bounds.end - Vector2(46, -14), "%.3f s" % elapsed, HORIZONTAL_ALIGNMENT_LEFT, -1, 11)
 
+var catalog: Callable
 var _snapshot: Callable
 var _add_radio: Callable
 var _entries := {}
@@ -63,15 +63,17 @@ var _page_host := VBoxContainer.new()
 var _page_style: StyleBoxFlat
 var _arrange_style: StyleBoxFlat
 var _rail := PanelContainer.new()
-var _columns := BoxContainer.new()
+var _body := VBoxContainer.new()
+var _header := HBoxContainer.new()
+var _wordmark := Label.new()
 var _page_margin := MarginContainer.new()
 var _header_panel := PanelContainer.new()
 var _heading: Label
 var _exit_button: Button
 var _settings := BoxContainer.new()
-var _developer_toggle: CheckButton
+var _developer_toggle: Button
 var _tool_body: VBoxContainer
-var _tool_selector: HBoxContainer
+var _tool_selector: HFlowContainer
 var _files: HBoxContainer
 var _layout: VBoxContainer
 var _profiles: HBoxContainer
@@ -91,7 +93,14 @@ var _panel_shown := CheckButton.new()
 var _layout_font := LineEdit.new()
 var _file_import: Button
 var _import_tool := ""
-var _picker: OptionButton
+const Workspace = preload("res://tools/workspace.gd")
+const TABS := ["VTX Studio", "Component Workbench", "Producer Studio", "Engineering Inspection", "Sound & radio", "Blendstra · online"]
+var _embedded := Workspace.new()
+var _tabs: Array[Button] = []
+var _transfer := false
+var _bench_ticket := ""
+var _transfer_button: Button
+var _arrange_button: Button
 var _saving := {}
 var _open: FileDialog
 var _save: FileDialog
@@ -106,14 +115,14 @@ var _plot: LoadPlot
 var _client: Engineering
 var _running := false
 
-## Colors from the published VTX Engineering Inspection workspace.
-const INSPECTION_BG := Color("#0a111b")
-const INSPECTION_RAIL := Color("#0b1420")
-const INSPECTION_SURFACE := Color("#101c2a")
-const INSPECTION_BORDER := Color("#233344")
-const INSPECTION_TEXT := Color("#ebf1f6")
-const INSPECTION_MUTED := Color("#a1b2c4")
-const INSPECTION_ACCENT := Color("#75e5c7")
+## Shared with packaging/workspaces/vaderland.css and the original Road interface.
+const INSPECTION_BG := InstrumentStyle.PAGE
+const INSPECTION_RAIL := InstrumentStyle.RAIL
+const INSPECTION_SURFACE := InstrumentStyle.PANEL
+const INSPECTION_BORDER := InstrumentStyle.BORDER
+const INSPECTION_TEXT := InstrumentStyle.INK
+const INSPECTION_MUTED := InstrumentStyle.MUTED
+const INSPECTION_ACCENT := InstrumentStyle.SELECTED
 
 
 func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
@@ -131,51 +140,43 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	theme = _inspection_theme()
 	_arrange_style = frame_style
-	_page_style = _inspection_surface(INSPECTION_BG, INSPECTION_BG, 0, 0, 0)
+	_page_style = _inspection_surface(INSPECTION_BG, INSPECTION_BG, 0, 0)
 	add_theme_stylebox_override("panel", _page_style)
 
-	var body := VBoxContainer.new()
+	var body := _body
 	body.add_theme_constant_override("separation", 0)
 	add_child(body)
-	var header := HBoxContainer.new()
+	var header := _header
 	header.add_theme_constant_override("separation", 14)
-	_header_panel.add_theme_stylebox_override("panel", _inspection_surface(Color("#0c1520"), INSPECTION_BORDER, 0, 24, 10))
+	_header_panel.add_theme_stylebox_override("panel", _inspection_surface(InstrumentStyle.HEADER, INSPECTION_BORDER, 18, 10))
 	body.add_child(_header_panel)
 	_header_panel.add_child(header)
-	var brand := Label.new()
-	brand.text = "VTX"
-	var title_font := FontVariation.new()
-	title_font.base_font = InstrumentStyle.DISPLAY
-	title_font.variation_opentype = {"wght": 700}
-	brand.add_theme_font_override("font", title_font)
-	brand.add_theme_font_size_override("font_size", 23)
-	brand.add_theme_color_override("font_color", INSPECTION_ACCENT)
-	header.add_child(brand)
+	InstrumentStyle.style_wordmark(_wordmark, 24)
+	header.add_child(_wordmark)
 	_heading = Label.new()
 	_heading.text = "Options"
-	_heading.add_theme_font_override("font", title_font)
-	_heading.add_theme_font_size_override("font_size", 23)
-	_heading.add_theme_color_override("font_color", INSPECTION_ACCENT)
+	_heading.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+	_heading.add_theme_font_size_override("font_size", 16)
 	_heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(_heading)
+	_rail.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	header.add_child(_rail)
+	_rail.add_child(_settings)
+	_settings.add_theme_constant_override("separation", 5)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(spacer)
 	var back := _button(header, "Back to game", func() -> void: return_requested.emit())
 	back.name = "BackToGame"
-	back.add_theme_stylebox_override("normal", _inspection_surface(INSPECTION_ACCENT, INSPECTION_ACCENT, 6, 11, 6))
-	back.add_theme_color_override("font_color", Color("#0b251f"))
+	_primary_style(back)
 	if (_workspace_controls.get("exit", Callable()) as Callable).is_valid():
 		_exit_button = _button(header, "Exit VTX", _open_option.bind("exit"))
 		_exit_button.name = "ExitVTX"
+		_tab_style(_exit_button)
 		_exit_button.add_theme_color_override("font_color", Color("#ffc1b7"))
-	_columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_columns.add_theme_constant_override("separation", 0)
-	body.add_child(_columns)
-	_rail.add_theme_stylebox_override("panel", _inspection_surface(INSPECTION_RAIL, INSPECTION_BORDER, 0, 16, 16))
-	_columns.add_child(_rail)
-	_rail.add_child(_settings)
-	_settings.add_theme_constant_override("separation", 7)
 	_page_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_page_margin.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_columns.add_child(_page_margin)
+	body.add_child(_page_margin)
 	var pages := VBoxContainer.new()
 	pages.add_theme_constant_override("separation", 12)
 	_page_margin.add_child(pages)
@@ -187,43 +188,42 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 			var button := _button(_settings, spec[1], _open_option.bind(key))
 			button.name = spec[2]
 			button.toggle_mode = true
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			_tab_style(button)
 			_page_buttons[key] = button
 		if page is Control:
 			_pages[key] = page
 			page.hide()
 			page.reparent(_page_host, false)
 			page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_developer_toggle = CheckButton.new()
+	_developer_toggle = Button.new()
+	_developer_toggle.toggle_mode = true
+	_tab_style(_developer_toggle)
 	_developer_toggle.text = "Developer tools"
 	_developer_toggle.name = "OpenNativeDeveloperTools"
-	_developer_toggle.toggled.connect(set_developer_mode)
+	_developer_toggle.pressed.connect(set_developer_mode.bind(true))
 	_settings.add_child(_developer_toggle)
 	_page_host.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pages.add_child(_page_host)
 
 	_tool_body = VBoxContainer.new()
-	_tool_body.add_theme_constant_override("separation", 8)
+	_tool_body.add_theme_constant_override("separation", 5)
 	_tool_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pages.add_child(_tool_body)
-	_tool_selector = HBoxContainer.new()
+	_tool_selector = HFlowContainer.new()
+	_tool_selector.add_theme_constant_override("h_separation", 4)
 	_tool_body.add_child(_tool_selector)
-	var apps := Label.new()
-	apps.text = "VTX developer tools"
-	apps.add_theme_color_override("font_color", INSPECTION_ACCENT)
-	_tool_selector.add_child(apps)
-	_picker = OptionButton.new()
-	_picker.name = "VTXToolPicker"
-	_picker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_picker.fit_to_longest_item = false
-	_picker.allow_reselect = true
-	for tool: String in TOOLS:
-		_picker.add_item(tool)
-	_picker.add_item("Choose a developer tool")
-	_picker.set_item_disabled(TOOLS.size(), true)
-	_picker.select(TOOLS.size())
-	_picker.item_selected.connect(_select)
-	_tool_selector.add_child(_picker)
+	for index in TABS.size():
+		var tab := _button(_tool_selector, TABS[index], _select.bind(index))
+		tab.toggle_mode = true
+		_tab_style(tab)
+		tab.name = Workspace.IDS[index]
+		_tabs.append(tab)
+	_transfer_button = _button(_tool_selector, "Design profiles", _toggle_transfer)
+	_transfer_button.toggle_mode = true
+	_arrange_button = _button(_tool_selector, "Move HUD panels", _arrange)
+	_embedded.hide()
+	_tool_body.add_child(_embedded)
+	_embedded.received.connect(_from_workspace)
 
 	_files = HBoxContainer.new()
 	_tool_body.add_child(_files)
@@ -246,10 +246,12 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_tool_body.add_child(_notice)
 	_preview = RichTextLabel.new()
 	_preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_preview.add_theme_font_override("normal_font", InstrumentStyle.READOUT)
+	_preview.add_theme_font_size_override("normal_font_size", 14)
 	_preview.selection_enabled = false
 	_preview.scroll_active = true
 	_preview.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_preview.add_theme_stylebox_override("normal", _inspection_surface(INSPECTION_SURFACE, INSPECTION_BORDER, 9, 14, 12))
+	_preview.add_theme_stylebox_override("normal", _inspection_surface(INSPECTION_SURFACE, INSPECTION_BORDER, 14, 12))
 	_tool_body.add_child(_preview)
 
 	_plot = LoadPlot.new()
@@ -285,7 +287,13 @@ func mount_in_overlay() -> void:
 func open_tool(application_name: String = "", page_name: String = "") -> void:
 	if _profile.is_arranging():
 		return
-	var index := TOOLS.find(application_name)
+	var index := TABS.find(application_name)
+	if application_name == "Console Studio":
+		index = 0
+	if application_name == "Blendstra":
+		index = 5
+	if application_name == "Producer":
+		index = 2
 	if index >= 0:
 		set_developer_mode(true)
 	elif not page_name.is_empty():
@@ -344,12 +352,11 @@ func _profile_changed() -> void:
 		_refresh_layout()
 
 
-static func _inspection_surface(fill: Color, edge: Color, radius: int, x: int, y: int) -> StyleBoxFlat:
+static func _inspection_surface(fill: Color, edge: Color, x: int, y: int) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = edge
 	style.set_border_width_all(1)
-	style.set_corner_radius_all(radius)
 	style.content_margin_left = x
 	style.content_margin_right = x
 	style.content_margin_top = y
@@ -357,31 +364,71 @@ static func _inspection_surface(fill: Color, edge: Color, radius: int, x: int, y
 	return style
 
 
+static func _primary_style(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed"]:
+		var fill := InstrumentStyle.HOVER if state == "hover" else INSPECTION_ACCENT
+		button.add_theme_stylebox_override(state, _inspection_surface(fill, fill, 13, 7))
+	for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		button.add_theme_color_override(key, INSPECTION_BG)
+
+
+static func _tab_style(button: Button) -> void:
+	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
+		var active := state.contains("pressed")
+		var fill := InstrumentStyle.ACTIVE if active else (INSPECTION_SURFACE if state == "hover" else Color.TRANSPARENT)
+		var face := _inspection_surface(fill, INSPECTION_ACCENT, 12, 7)
+		face.set_border_width_all(0)
+		face.border_width_bottom = 2 if active else 0
+		button.add_theme_stylebox_override(state, face)
+	button.add_theme_color_override("font_color", INSPECTION_MUTED)
+	button.add_theme_font_override("font", InstrumentStyle.MEDIUM)
+
+
 static func _inspection_theme() -> Theme:
 	var result := Theme.new()
-	var family := SystemFont.new()
-	family.font_names = PackedStringArray(["Inter", "Segoe UI", "sans-serif"])
-	family.font_weight = 600
-	result.default_font = family
-	result.default_font_size = 14
+	result.default_font = InstrumentStyle.BODY
+	result.default_font_size = 16
+	result.set_font("font", "Button", InstrumentStyle.MEDIUM)
+	result.set_font("font", "OptionButton", InstrumentStyle.BODY)
+	for widget: String in ["Button", "CheckButton", "OptionButton", "SpinBox", "LineEdit"]:
+		result.set_font_size("font_size", widget, 14)
 	result.set_color("font_color", "Label", INSPECTION_TEXT)
 	result.set_color("font_color", "RichTextLabel", INSPECTION_TEXT)
-	result.set_color("separator", "HSeparator", INSPECTION_BORDER)
+	var divider := StyleBoxLine.new()
+	divider.color = INSPECTION_BORDER
+	divider.thickness = 1
+	result.set_stylebox("separator", "HSeparator", divider)
 	for type: String in ["Button", "OptionButton", "CheckButton"]:
-		result.set_stylebox("normal", type, _inspection_surface(Color("#172637"), Color("#314656"), 7, 11, 6))
-		result.set_stylebox("hover", type, _inspection_surface(Color("#213749"), Color("#3b7c73"), 7, 11, 6))
-		result.set_stylebox("pressed", type, _inspection_surface(Color("#112c31"), Color("#1b3e43"), 7, 11, 6))
+		result.set_stylebox("normal", type, _inspection_surface(InstrumentStyle.RAISED, INSPECTION_BORDER, 11, 6))
+		result.set_stylebox("hover", type, _inspection_surface(Color("#172637"), Color("#4b7c83"), 11, 6))
+		result.set_stylebox("pressed", type, _inspection_surface(InstrumentStyle.ACTIVE, Color("#35675e"), 11, 6))
 		result.set_stylebox("hover_pressed", type, result.get_stylebox("pressed", type))
-		result.set_stylebox("disabled", type, _inspection_surface(INSPECTION_RAIL, INSPECTION_BORDER, 7, 11, 6))
+		result.set_stylebox("disabled", type, _inspection_surface(INSPECTION_RAIL, INSPECTION_BORDER, 11, 6))
+		if type == "OptionButton":
+			for state: String in ["normal", "hover", "pressed", "disabled"]:
+				var face := result.get_stylebox(state, type) as StyleBoxFlat
+				face.set_border_width_all(0)
+				face.border_width_bottom = 1
+				face.content_margin_left = 9
 		result.set_color("font_color", type, INSPECTION_TEXT)
 		result.set_color("font_hover_color", type, INSPECTION_ACCENT)
 		result.set_color("font_pressed_color", type, INSPECTION_ACCENT)
 		result.set_color("font_hover_pressed_color", type, INSPECTION_ACCENT)
 		result.set_color("font_disabled_color", type, Color("#7e93a8"))
-	result.set_stylebox("normal", "LineEdit", _inspection_surface(INSPECTION_RAIL, INSPECTION_BORDER, 5, 8, 5))
+	result.set_stylebox("normal", "LineEdit", _inspection_surface(InstrumentStyle.FIELD, INSPECTION_BORDER, 8, 5))
 	result.set_color("font_color", "LineEdit", INSPECTION_TEXT)
 	result.set_color("font_placeholder_color", "LineEdit", INSPECTION_MUTED)
+	result.set_stylebox("panel", "PopupMenu", _inspection_surface(INSPECTION_SURFACE, INSPECTION_BORDER, 6, 5))
+	result.set_stylebox("hover", "PopupMenu", _inspection_surface(InstrumentStyle.ACTIVE, INSPECTION_BORDER, 6, 5))
+	result.set_color("font_color", "PopupMenu", INSPECTION_TEXT)
+	result.set_color("font_hover_color", "PopupMenu", INSPECTION_ACCENT)
+	result.set_font_size("font_size", "PopupMenu", 14)
 	return result
+
+
+static func page_margins(width: float, controls := false) -> Vector2:
+	var inset := clampf(roundf(width * 0.032), 12, 40)
+	return Vector2(maxf(inset, roundf((width - (760.0 if controls else 1260.0)) * 0.5)), inset)
 
 
 func _fit_overlay() -> void:
@@ -389,13 +436,16 @@ func _fit_overlay() -> void:
 		return
 	var arranging := _profile.is_arranging()
 	var width := get_viewport_rect().size.x
-	var narrow := width < 920.0
-	_columns.vertical = narrow and not arranging
-	_settings.vertical = not narrow
-	_rail.custom_minimum_size.x = 0.0 if narrow else 218.0
-	var inset := 10 if arranging else clampi(roundi(width * 0.0325), 18, 46)
+	var narrow := width < 980.0
+	var parent: Control = _body if narrow else _header
+	if _rail.get_parent() != parent:
+		_rail.reparent(parent, false)
+		parent.move_child(_rail, 1 if narrow else 2)
+	_settings.alignment = BoxContainer.ALIGNMENT_CENTER
+	var insets := Vector2(10, 10) if arranging else (Vector2(6, 6) if _developer_mode else page_margins(width, _current_page == "controls"))
 	for edge: String in ["left", "top", "right", "bottom"]:
-		_page_margin.add_theme_constant_override("margin_" + edge, inset)
+		var margin := insets.x if edge in ["left", "right"] else insets.y
+		_page_margin.add_theme_constant_override("margin_" + edge, roundi(margin))
 	var room: Callable = _workspace_controls.get("arrangement_clearance", Callable())
 	if arranging:
 		add_theme_stylebox_override("panel", _arrange_style)
@@ -416,7 +466,7 @@ func _build_layout_controls(body: Control) -> void:
 	_profiles = HBoxContainer.new()
 	_layout.add_child(_profiles)
 	var label := Label.new()
-	label.text = "Cockpit layout"
+	label.text = "Interface profile"
 	_profiles.add_child(label)
 	_profile_picker = OptionButton.new()
 	_profile_picker.fit_to_longest_item = false
@@ -434,7 +484,7 @@ func _build_layout_controls(body: Control) -> void:
 	controls.add_child(_layout_name)
 	_layout_apply = _button(controls, "Apply import", _apply_layout)
 	_layout_set = _button(controls, "Set", _set_layout)
-	_layout_set.add_theme_stylebox_override("normal", _inspection_surface(Color("#26331a"), InstrumentStyle.SELECTED, 7, 11, 6))
+	_layout_set.add_theme_stylebox_override("normal", _inspection_surface(InstrumentStyle.ACTIVE, InstrumentStyle.SELECTED, 11, 6))
 	_layout_set.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
 	_layout_name.text_changed.connect(func(_value: String) -> void: _refresh_set_availability())
 	_layout_cancel = _button(controls, "Cancel", _cancel_layout)
@@ -489,7 +539,8 @@ func _adjust_panel(value: Variant, key: String) -> void:
 	var id: StringName = _panel_picker.get_selected_metadata()
 	var layer_id: String = CockpitLayout.LAYERS[id]
 	var saved: Dictionary = _profile.get_layout([layer_id]).layers.get(layer_id, {})
-	_profile.set_layer_adjustments(layer_id, {key: value}, id == &"pfd" and CockpitLayout.takes_forward_anchor(saved))
+	_profile.set_layer_adjustments(layer_id, {key: value}, id == &"pfd" and CockpitLayout.takes_forward_anchor(saved),
+		id == &"pfd" and CockpitLayout.takes_bottom_anchor(saved))
 
 
 func _refresh_panel_editor() -> void:
@@ -515,14 +566,76 @@ func _button(parent: Control, caption: String, action: Callable) -> Button:
 
 
 func _select(index: int) -> void:
-	if index < 0 or index >= TOOLS.size():
+	if index < 0 or index >= TABS.size() or _profile.is_arranging():
 		return
-	_picker.select(index)
-	_selected = index
+	_embedded.select_tab(index)
+	_selected = 2 if index == 4 else (3 if index == 5 else index)
+	_transfer = false
 	_notice.text = ""
 	_show_entry()
-	if _layout_import.is_empty() and TOOLS[index] == "Console Studio":
-		_arrange()
+	_embedded._sync.call_deferred()
+
+
+func _toggle_transfer() -> void:
+	_transfer = not _transfer
+	_show_entry()
+
+
+func _from_workspace(kind: String, content: String) -> void:
+	if kind == "catalog" and _embedded.selected == 0:
+		var data: Dictionary = catalog.call() if catalog.is_valid() else {}
+		_embedded.send_catalog(data, _profile.get_document())
+	elif kind == "switch":
+		_select(Workspace.IDS.find(content))
+	elif kind == "layout" and _selected == 0:
+		var doc := StudioProfile.decode_document(content.to_utf8_buffer())
+		if doc.is_empty():
+			_notice.text = "This design is outside the supported interface limits."
+			return
+		_layout_import = doc
+		_layout_from = TABS[0]
+		_layout_name.text = doc.name
+		if doc.name in _profile.list_profiles() and doc != _profile.get_document():
+			var index := 2
+			var base := str(doc.name).left(90)
+			while ("%s %d" % [base, index]) in _profile.list_profiles():
+				index += 1
+			_layout_name.text = "%s %d" % [base, index]
+		_notice.text = "Name this design and choose Apply import. Keep the original by using a new name."
+		_transfer = true
+		_show_entry()
+	elif kind == "audio":
+		var fields := content.split("\n", false, 2)
+		if fields.size() != 3 or fields[0] not in ["producer", "sound"] or fields[1].length() != 36 \
+				or not fields[1].replace("-", "").is_valid_hex_number():
+			return
+		var extension := fields[2].get_extension().to_lower()
+		if extension not in ["wav","mp3","ogg"]:
+			return
+		var path := _embedded.inbox.path_join(fields[1] + "." + extension)
+		var accepted: bool = _embedded.is_visible_in_tree() and fields[0] == Workspace.IDS[_embedded.selected]
+		var audio := Exchange.open(path, "Producer") if accepted else {"error": "Transfer interrupted."}
+		DirAccess.remove_absolute(path)
+		_embedded.audio_result(fields[0], fields[1], not audio.has("error"))
+		if not audio.has("error"):
+			audio.name = fields[2].get_file()
+			_entries["Producer"] = audio
+			_transfer = true
+			_notice.text = "Review the track and choose Add to cockpit radio."
+			_show_entry()
+	elif kind == "snapshot" and _selected == 3:
+		_embedded.reply({"flight":_snapshot.call()})
+	elif kind == "assembly":
+		var ticket := content.get_slice(":", 0)
+		if ticket.length() != 36 or not ticket.replace("-", "").is_valid_hex_number():
+			return
+		var entry := Exchange.from_json("assembly.json", content.substr(37).to_utf8_buffer(), ENGINEERING_TOOL)
+		if not _embedded.is_visible_in_tree() or _selected != 3 or _running or entry.get("kind") != "bench assembly" or not _client.has_packaged_bench():
+			_embedded.reply({"ticket":ticket, "result":{"error":"Check the selected tool, assembly and bench availability."}})
+			return
+		_bench_ticket = ticket
+		_assembly = entry
+		_run_assembly()
 
 
 func _choose_import() -> void:
@@ -543,6 +656,8 @@ func _import(path: String) -> void:
 	if entry.has("error"):
 		_notice.text = entry.error
 		return
+	if _import_tool == ENGINEERING_TOOL:
+		_assembly = {}
 	_entries[_import_tool] = entry
 	if entry.kind == "bench assembly":
 		_assembly = entry
@@ -555,16 +670,16 @@ func _import_layout(path: String) -> void:
 	var file := FileAccess.open(path, FileAccess.READ)
 	var length := file.get_length() if file != null else 0
 	if length <= 0 or length > StudioProfile.MAX_IMPORT_BYTES:
-		_notice.text = "Choose a nonempty Console Studio JSON file of up to 2 MB."
+		_notice.text = "Choose a nonempty VTX Studio JSON file of up to 2 MB."
 		return
 	var document := StudioProfile.decode_document(file.get_buffer(length))
 	if document.is_empty():
-		_notice.text = "Expected a valid Vaderland Console Studio v2 design."
+		_notice.text = "Expected a valid VTX Studio v2 design."
 		return
 	_layout_import = document
 	_layout_from = path.get_file()
 	_layout_name.text = _layout_import.name
-	_notice.text = "Imported %s. Choose Apply import to use it in the cockpit." % _layout_from
+	_notice.text = "Imported %s. Choose Apply import to use it in the game." % _layout_from
 	_refresh_layout()
 
 
@@ -638,7 +753,7 @@ func _export_layout() -> void:
 	var document := _profile.get_document()
 	var bytes := StudioProfile.encode_document(document)
 	if bytes.is_empty():
-		_notice.text = "This layout cannot be exported as a 2 MB Console Studio v2 file."
+		_notice.text = "This layout cannot be exported as a 2 MB VTX Studio v2 file."
 		return
 	_saving = {"name": str(document.name).validate_filename() + ".json", "data": bytes, "layout": true}
 	_show_save_dialog()
@@ -674,7 +789,7 @@ func _refresh_layout() -> void:
 	_layout_status.visible = not working
 	_panel_editor.visible = working
 	_refresh_panel_editor()
-	_layout_status.text = "%s · Console Studio v2" % name if _layout_import.is_empty() \
+	_layout_status.text = "%s · VTX Studio v2" % name if _layout_import.is_empty() \
 		else "Ready to apply %s" % _layout_from
 
 
@@ -699,7 +814,7 @@ func _export(path: String) -> void:
 	if error != OK:
 		_notice.text = "Could not save the export. " + error_string(error)
 	elif _saving.get("layout", false):
-		_notice.text = "Exported the Console Studio v2 design."
+		_notice.text = "Exported the VTX Studio v2 design."
 	elif _saving.get("kind") == "GLB asset":
 		_notice.text = "Exported the original GLB model."
 	else:
@@ -718,6 +833,7 @@ func _read_snapshot() -> void:
 		_notice.text = "No flight snapshot is available yet."
 		return
 	var bytes := JSON.stringify(value, "  ").to_utf8_buffer()
+	_assembly = {}
 	_entries[ENGINEERING_TOOL] = Exchange.record("road-flight-snapshot.json", "flight snapshot", bytes, value)
 	_notice.text = "Captured the current read-only Road view."
 	_show_entry()
@@ -734,7 +850,10 @@ func _run_assembly() -> void:
 
 func _bench_finished(receipt: Dictionary, message: String) -> void:
 	_running = false
-	if not receipt.is_empty():
+	if not _bench_ticket.is_empty():
+		_embedded.reply({"ticket":_bench_ticket, "result":receipt.get("details", {"error":message})})
+		_bench_ticket = ""
+	if not receipt.is_empty() and not _assembly.is_empty():
 		_entries[ENGINEERING_TOOL] = receipt
 	if TOOLS[_selected] == ENGINEERING_TOOL:
 		_notice.text = message
@@ -744,10 +863,10 @@ func _bench_finished(receipt: Dictionary, message: String) -> void:
 func _show_entry() -> void:
 	var selection: String = TOOLS[_selected]
 	var entry: Dictionary = _entries.get(selection, {})
-	var tool_chosen := _picker.selected >= 0 and _picker.selected < TOOLS.size()
+	var tool_chosen := _transfer
 	var working := _developer_mode and _profile.is_arranging()
 	_heading.text = "Arrange cockpit layout" if working else "Options"
-	_heading.add_theme_color_override("font_color", InstrumentStyle.SELECTED if working else INSPECTION_ACCENT)
+	_heading.add_theme_color_override("font_color", InstrumentStyle.SELECTED if working else INSPECTION_MUTED)
 	if _exit_button != null:
 		_exit_button.visible = not working
 	_settings.visible = not working
@@ -755,6 +874,13 @@ func _show_entry() -> void:
 	_page_host.visible = not working and _current_page in _pages
 	_tool_body.visible = _developer_mode and _current_page == "developer"
 	_tool_selector.visible = not working
+	_embedded.visible = _developer_mode and not working and not _transfer
+	_transfer_button.set_pressed_no_signal(_transfer)
+	_transfer_button.text = "Design profiles" if _selected == 0 else "Cockpit transfer"
+	_transfer_button.visible = _embedded.selected != 5
+	_arrange_button.visible = _selected == 0
+	for index in _tabs.size():
+		_tabs[index].set_pressed_no_signal(_embedded.selected == index)
 	_files.visible = tool_chosen and not working
 	_preview.visible = tool_chosen and not working
 	_file_import.text = {"Console Studio": "Import JSON", "Engineering Inspection": "Import model or data", "Blendstra": "Import model"}.get(selection, "Import file")
@@ -764,14 +890,21 @@ func _show_entry() -> void:
 	_copy.text = "Export model" if entry.get("kind") == "GLB asset" else "Save copy"
 	_radio.visible = entry.get("kind") == "audio"
 	_bench.visible = tool_chosen and selection == ENGINEERING_TOOL and not working
-	_layout.visible = tool_chosen and selection == "Console Studio"
+	_layout.visible = working or (tool_chosen and selection == "Console Studio")
 	_run.disabled = _assembly.is_empty() or _running
+	_run.tooltip_text = "" if _assembly.is_empty() else "Run " + str(_assembly.name)
+	_file_import.disabled = _running and selection == ENGINEERING_TOOL
 	_plot.hide()
 	_preview.clear()
 	_fit_overlay.call_deferred()
 	if _layout.visible:
 		_refresh_layout()
-		_preview.add_text("Arrange cockpit panels or apply placement, size, visibility, opacity, and order from a Studio design. Export JSON to continue editing the complete design in Console Studio.")
+		_preview.add_text("VTX STUDIO     /     INTERFACE DESIGN\n\n")
+		var doc := _layout_import if not _layout_import.is_empty() else _profile.get_document()
+		_preview.add_text("%s     ·     %d × %d     ·     %d edited layers\n\n" % [doc.name, doc.canvas.w, doc.canvas.h, doc.layers.size()])
+		_preview.add_text("Use Game interface, Controls or Advanced graphics in Studio to edit the game. Choose a profile above to restore a saved layout.\n\n")
+		for key: String in doc.layers:
+			_preview.add_text("%s    %s\n" % [key.get_file(), JSON.stringify(doc.layers[key]).left(240)])
 		return
 	if entry.is_empty():
 		_preview.add_text("Import an exported file." if selection != ENGINEERING_TOOL else

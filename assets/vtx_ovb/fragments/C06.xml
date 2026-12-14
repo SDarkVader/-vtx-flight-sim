@@ -1,0 +1,96 @@
+<mujocoinclude>
+  <asset>
+    <material name="C06__mat_ais1018_plate" rgba="0.592 0.635 0.682 1.000" specular="0.694" shininess="0.760" metallic="0.880" roughness="0.240" emission="0.000" />
+    <material name="C06__mat_cargo_ochre" rgba="0.776 0.471 0.129 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="C06__mat_int_core" rgba="0.220 0.251 0.302 1.000" specular="0.533" shininess="0.580" metallic="0.700" roughness="0.420" emission="0.000" />
+    <material name="C06__mat_int_spine" rgba="0.922 0.678 0.122 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000" />
+    <material name="C06__mat_int_strut" rgba="0.851 0.278 0.149 1.000" specular="0.491" shininess="0.620" metallic="0.450" roughness="0.380" emission="0.000" />
+  </asset>
+  <worldbody>
+    <body name="C06__c06_MAGNETIC_PICKUP_PLATE" pos="0.000000 0.000000 0.506000">
+      <freejoint name="C06__fj_c06_MAGNETIC_PICKUP_PLATE" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_MAGNETIC_PICKUP_PLATE_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" material="C06__mat_ais1018_plate" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_MAGNETIC_PICKUP_PLATE_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" friction="0.950 0.0200 0.0050" rgba="0.90 0.80 0.15 0.50" />
+      <site name="C06__epm_pickup_c06" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.15 0.80 0.85 0.40" />
+    </body>
+    <body name="C06__c06_spine_core" pos="0.000000 0.000000 0.250000">
+      <freejoint name="C06__fj_c06_spine_core" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_spine_core_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.261000 0.211000" material="C06__mat_int_spine" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_spine_core_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.024000 0.261000 0.211000" mass="36.115689" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_spine_core_vis_1" type="box" pos="0.000000 0.000000 0.000000" size="0.361000 0.024000 0.024000" material="C06__mat_int_spine" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_spine_core_col_1" type="box" pos="0.000000 0.000000 0.000000" size="0.361000 0.024000 0.024000" mass="5.681871" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+    </body>
+    <body name="C06__c06_strut_frame_L" pos="-0.193000 0.000000 0.250000">
+      <freejoint name="C06__fj_c06_strut_frame_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_strut_frame_L_vis_0" type="box" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" material="C06__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_strut_frame_L_col_0" type="box" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_strut_frame_L_vis_1" type="box" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" material="C06__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_strut_frame_L_col_1" type="box" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+    </body>
+    <body name="C06__c06_strut_frame_R" pos="0.193000 0.000000 0.250000">
+      <freejoint name="C06__fj_c06_strut_frame_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_strut_frame_R_vis_0" type="box" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" material="C06__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_strut_frame_R_col_0" type="box" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_strut_frame_R_vis_1" type="box" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" material="C06__mat_int_strut" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_strut_frame_R_col_1" type="box" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" friction="0.550 0.0100 0.0020" rgba="0.95 0.55 0.15 0.45" />
+    </body>
+    <body name="C06__c06_payload_core_L" pos="-0.193000 0.000000 0.250000">
+      <freejoint name="C06__fj_c06_payload_core_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_payload_core_L_vis_0" type="box" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" material="C06__mat_int_core" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_payload_core_L_col_0" type="box" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_payload_core_L_vis_1" type="box" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" material="C06__mat_int_core" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_payload_core_L_col_1" type="box" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+    </body>
+    <body name="C06__c06_payload_core_R" pos="0.193000 0.000000 0.250000">
+      <freejoint name="C06__fj_c06_payload_core_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_payload_core_R_vis_0" type="box" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" material="C06__mat_int_core" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_payload_core_R_col_0" type="box" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_payload_core_R_vis_1" type="box" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" material="C06__mat_int_core" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_payload_core_R_col_1" type="box" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" friction="0.550 0.0100 0.0020" rgba="0.20 0.75 0.35 0.45" />
+    </body>
+    <body name="C06__c06_panel_bot" pos="0.000000 0.000000 0.018000">
+      <freejoint name="C06__fj_c06_panel_bot" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_panel_bot_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" material="C06__mat_cargo_ochre" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_panel_bot_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C06__c06_panel_top" pos="0.000000 0.000000 0.482000">
+      <freejoint name="C06__fj_c06_panel_top" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_panel_top_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" material="C06__mat_cargo_ochre" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_panel_top_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C06__c06_panel_L" pos="-0.382000 0.000000 0.250000">
+      <freejoint name="C06__fj_c06_panel_L" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_panel_L_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" material="C06__mat_cargo_ochre" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_panel_L_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C06__c06_panel_R" pos="0.382000 0.000000 0.250000">
+      <freejoint name="C06__fj_c06_panel_R" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_panel_R_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" material="C06__mat_cargo_ochre" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_panel_R_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C06__c06_panel_F" pos="0.000000 0.282000 0.250000">
+      <freejoint name="C06__fj_c06_panel_F" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_panel_F_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" material="C06__mat_cargo_ochre" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_panel_F_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+    <body name="C06__c06_panel_B" pos="0.000000 -0.282000 0.250000">
+      <freejoint name="C06__fj_c06_panel_B" />
+      <geom group="2" contype="0" conaffinity="0" density="0" mass="0" name="C06__c06_panel_B_vis_0" type="box" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" material="C06__mat_cargo_ochre" />
+      <geom group="3" contype="1" conaffinity="1" condim="4" solref="0.006 1.0" solimp="0.92 0.97 0.001" name="C06__c06_panel_B_col_0" type="box" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" friction="0.720 0.0100 0.0020" rgba="0.25 0.55 0.90 0.45" />
+    </body>
+  </worldbody>
+  <equality>
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_strut_L_spine" body1="C06__c06_strut_frame_L" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_core_L_spine" body1="C06__c06_payload_core_L" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_strut_R_spine" body1="C06__c06_strut_frame_R" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_core_R_spine" body1="C06__c06_payload_core_R" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_bot_anc" body1="C06__c06_panel_bot" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_top_anc" body1="C06__c06_panel_top" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_L_anc" body1="C06__c06_panel_L" body2="C06__c06_strut_frame_L" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_R_anc" body1="C06__c06_panel_R" body2="C06__c06_strut_frame_R" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_F_anc" body1="C06__c06_panel_F" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_B_anc" body1="C06__c06_panel_B" body2="C06__c06_spine_core" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_plate_top" body1="C06__c06_MAGNETIC_PICKUP_PLATE" body2="C06__c06_panel_top" />
+    <weld solref="0.005 1.0" solimp="0.95 0.99 0.001" name="C06__c06_w_plate_spine" body1="C06__c06_MAGNETIC_PICKUP_PLATE" body2="C06__c06_spine_core" />
+  </equality>
+</mujocoinclude>

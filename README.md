@@ -1,68 +1,62 @@
 # VTX · Vaderland
 
-**Flying cars. Big loops. Questionable landing decisions.**
+[![Meridian at dusk, looking down the avenue towards the towers and the mountain pass](docs/media/meridian/skyline.jpg)](docs/VADERLAND_MEDIA.md)
 
-Take a Phantom off the runway, skim the towers of Meridian, or see if you can make it round the Cathedral without the replay becoming an incident report. Swap the flying car for a Ricochet and take the rapids instead. **Vaderland is a playground.** The machines, the terrain and the physics get a vote in what happens next.
+**Native Windows · Meridian R02 · 13 December 2026** &nbsp; / &nbsp; [Build the cockpit](native/README.md) · [Explore Vaderland](docs/VADERLAND_MEDIA.md) · [Find all 45 loads](docs/VADERLAND_CITY_AND_FREIGHT.md)
 
-[![Phantom A10-D flying over Meridian at dusk, captured in Vaderland 32](docs/readme-images/vaderland/meridian-v32.jpg)](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight)
+Take the Phantom A10-D off the runway, follow the avenue through Meridian and pick out a rooftop from the cockpit. For a different view of the same mountains, take the Ricochet out of Lantern Marina. The Argon R6 and Harpie are also in the Windows build.
 
-[Open the browser cockpit](https://vtx-flight-sim.vercel.app/) · [Watch the Phantom flight](docs/VADERLAND_MEDIA.md#phantom-a10-d--manual-flight) · [See the world showcase](docs/VADERLAND_MEDIA.md#world-showcase) · [Follow the development timeline](docs/VADERLAND_DEVELOPMENT_LOG.md)
+## Start in Meridian
 
-## Watch it move
+Choose **Mission → Vehicle → Start location → Go**. The Argon R6 starts at **Airport · West bay W1** and keeps its departure separate from the Phantom. To explore before launching, open **Mission → Choose a viewpoint** and select F01, Outer West or Outer East.
 
-| Phantom A10-D · 49 seconds | Vaderland showcase · 96 seconds |
+| F01 freight deck | Argon R6 at W1 |
 | --- | --- |
-| [![Play the recorded Phantom flight](docs/readme-images/vaderland/a10d-manual-flight-poster.jpg)](docs/readme-images/vaderland/a10d-manual-flight-v32.mp4?raw=true) | [![Play the Vaderland showcase](docs/readme-images/vaderland/showcase-poster.jpg)](docs/readme-images/vaderland/vaderland-showcase.mp4?raw=true) |
-| A manual departure, approach and failed hover in Vaderland 32. | Argons on the apron, Phantoms over Meridian, Ricochets in the harbour, and the Grand Loop attempts that didn’t make it. |
+| ![F01 in the Meridian R02 world](docs/media/meridian/r02-f01.png) | ![Argon R6 parked on the airport west stand](docs/media/meridian/r02-argon.png) |
 
-The posters open the existing 720p videos without another encode. [Playback and replay provenance](docs/VADERLAND_MEDIA.md).
+## Through Meridian
 
-## Pick your trouble
-
-| | |
+| [▶ Daylight · 25 seconds](docs/media/meridian/day.mp4?raw=true) | [▶ Dusk · 25 seconds](docs/media/meridian/dusk.mp4?raw=true) |
 | --- | --- |
-| **Fly a car.** Take the Phantom through Meridian’s High Line or squeeze through Parallax Thread. Bring the Argon in for a rooftop approach. | **Find a loop.** Head for the Cathedral of Velocity and try the quarry, tunnel and Grand Loop. Two recorded stock Phantom A10-C attempts ended in DNFs. |
-| **Take the water route.** Leave Lantern Marina, run the marked channels or race the Islet Trial. The Vaderland 33 test world adds white water, eddies and floating ramps. | **Hand over the controls.** Fly manually or test an AI pilot working from live observations and control inputs. The flights are not scripted. AI-only competitions are still a development goal. |
+| [![Street level in Meridian by day](docs/media/meridian/boulevard-day.jpg)](docs/media/meridian/day.mp4?raw=true) | [![The same avenue at dusk, with warm storefronts reflected on the road](docs/media/meridian/boulevard-dusk.jpg)](docs/media/meridian/dusk.mp4?raw=true) |
 
-## Out in Vaderland
+Both films follow the same route in the native renderer. Watch the shop windows, road reflections and ridge beyond the last towers as the light changes. [Capture details and earlier flight films](docs/VADERLAND_MEDIA.md)
 
-| Meridian after dark | The Lantern Race | Falls Gorge |
+## From the runway to the waterfront
+
+| Airport approach | The Iris | East Ridge |
 | --- | --- | --- |
-| ![Vaderland 33: approach over the lit Meridian skyline](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/meridian-night-v33.jpg) | ![Vaderland 33: white water, rocks and ramps between two islands](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/lantern-race-v33.jpg) | ![Vaderland 33: waterfall descending into the gorge at dusk](https://raw.githubusercontent.com/SDarkVader/-vtx-flight-sim/3603f1927568ebcbc236c328a292f8fb3ce150e9/docs/readme-images/vaderland/falls-gorge-v33.jpg) |
+| ![The runway and control tower seen from above](docs/media/meridian/airport.jpg) | ![The circular mechanical entrance at the Iris](docs/media/meridian/iris.jpg) | ![Timber frames and recessed windows at the East Ridge lodge](docs/media/meridian/ridge.jpg) |
 
-*The hero is a retained Vaderland 32 manual flight. The gallery was captured in the pinned Vaderland 33 test snapshot. Showcase cuts are edited; the vehicle motion and outcomes come from recorded runs.*
+## Freight operations
 
-## Where things stand
+[![The six loads, including the offset step, pump, beam and bulk crate, arranged for inspection](docs/media/meridian/freight-deck.jpg)](docs/VADERLAND_CITY_AND_FREIGHT.md)
 
-| Build or workstream | What’s in it |
+The freight apron, Raymond ATC, Lantern Quarry control and Lantern Marina pier each have a complete set of six loads. F01, Outer West and Outer East each add another six. Three individual loads sit on the airport service apron and two roofs. Each design has its own mass, pickup plate and breakable joints.
+
+**First pickup** · Fly the Phantom manually to **E −100, N 82** and hover about **4 m** above the long beam. Press **V** when **Lift** appears, then **V** again to release. The [freight guide](docs/VADERLAND_CITY_AND_FREIGHT.md) covers alignment, precise locations, offline tests and the current limits of the load model.
+
+## F01 · Hillside freight depot
+
+| Transfer deck by day | Pilot’s approach at dusk |
 | --- | --- |
-| **GitHub `main`** | The Vaderland Road baseline includes the native Windows cockpit and the browser cockpit source. The native build opens in Vaderland Playgrounds and includes Phantom A10-D, Argon R6, Harpie and Ricochet. |
-| **Browser cockpit** | The production alias is deployed from a [separate V33 production commit](https://github.com/SDarkVader/-vtx-flight-sim/commit/760698508c7f00865553ac4d81eb1da6900d39c5), not from `main` or the V33 review snapshot below. A ready deployment is not live flight acceptance. |
-| **Vaderland 32** | [Reviewed environment snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/codex/vaderland-v32) and [field report](docs/VADERLAND_32_VERIFICATION.md). Includes a manual A10-D sortie, Shore Link drive and Islet Trial evidence. |
-| **Vaderland 33** | [Pinned test snapshot](https://github.com/SDarkVader/-vtx-flight-sim/tree/3603f1927568ebcbc236c328a292f8fb3ce150e9): Meridian rooftops, the Brake Line air course, Lantern Race, Falls Gorge and alpine routes. [PR #70](https://github.com/SDarkVader/-vtx-flight-sim/pull/70) closed without merging to `main`. |
-| **Harpie** | The native Road cockpit includes Harpie. Its [experimental model](https://github.com/SDarkVader/-vtx-flight-sim/blob/Harpie/inputs/harpie_pinned_model.json) is pinned independently. |
-| **Windows, cockpit audio and creator tools** | See the [native Windows build and cockpit guide](native/README.md), [browser radio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/cockpit-radio-20261125) and [Sound Studio](https://github.com/SDarkVader/-vtx-flight-sim/tree/claude/sound-studio-dev-20261125/tools/sound-studio). Console Studio opens inside the native Options page. The tiered vehicle creator is still a development goal. |
+| ![Cantilevered freight deck and gantry set into the hillside](docs/media/meridian/f01-deck.jpg) | ![Phantom cockpit aligned with the illuminated transfer deck](docs/media/meridian/f01-cockpit.jpg) |
 
-MuJoCo runs the vehicle and contact physics. The native Windows and browser clients draw the state and provide cockpit, chase and map views. Flight Records keeps the good landings and the bad ones. [Frame-pacing PR #67](https://github.com/SDarkVader/-vtx-flight-sim/pull/67) reports roughly 60 FPS in three short offline replay views; that is not a sustained real-time flight result. The project started with flying-car concept art and grew into the Argon, Phantom and Ricochet. The [development timeline](docs/VADERLAND_DEVELOPMENT_LOG.md) ties together vehicle revisions, world builds, live control, Windows clients, sound and the evidence behind them.
-
-## How the pieces fit
-
-**Choose a vehicle → take the controls → run the simulation → review what happened.**
-
-1. The launcher selects the vehicle and matching cockpit. Keep the exact model revision with the run so a Phantom result can’t be mistaken for an Argon or a different Phantom.
-2. A person drives or flies through the controls. In agent trials the pilot gets permitted observations and sends control inputs, not a prerecorded path.
-3. The simulation produces the movement and contact outcomes. The cockpit, chase camera and maps show that state; rendering speed isn’t the physics rate.
-4. Flight Records keeps the attempt. The finished films can change cameras and cut between moments, but the recorded outcomes stay recorded outcomes.
-
-The [vehicle test checklist](docs/MAIN_VEHICLE_TESTING.md) covers the Phantom, Argon and both Ricochet berths. The [pilot contract](docs/LIVE_FLY_BY_WIRE_PILOT_CONTRACT.md) sets out what counts as a live pilot run.
+The [F01 design study](design/freight-transfer-r01/README.md) puts the crane above the transfer deck and the truck route underneath it. These two inspection views show the original design. In R02, fly to **E −3340, N 5760** for the installed depot. The Phantom can lift freight from its deck. The crane remains static.
 
 ## Run VTX locally
 
 ### Native Windows
 
-Use the [native Windows build and cockpit guide](native/README.md). The approved Windows review build came from [`3e44a23`](https://github.com/SDarkVader/-vtx-flight-sim/commit/3e44a2376d721df2f6d015b746ad60df6d856325). The installer uses a versioned application directory and a separate flight-data profile.
+Start with the [Windows build and cockpit guide](native/README.md). **Run VTX Meridian.cmd** opens the continuous avenue. **Run Vaderland Playgrounds.cmd** opens the original Playgrounds survey. The local installer and browser can be on different revisions from this source tree.
+
+Godot Forward+ renders the world. MuJoCo advances the aircraft simulation at 400 Hz. Flight Records keeps the run for review. The [12 December source checkpoint](https://github.com/SDarkVader/-vtx-flight-sim/commit/68bade2b29f0f1cc29cbb099c7109c2677bc85d3) matched the earlier physics baseline byte for byte over 52,400 offline replay steps across North3, Gallery and Iris.
+
+[Development history](docs/VADERLAND_DEVELOPMENT_LOG.md) · [Vehicle testing](docs/MAIN_VEHICLE_TESTING.md) · [Flight model revisions](inputs/flight_revisions.json)
 
 ### Browser cockpit
+
+The [hosted browser cockpit](https://vtx-flight-sim.vercel.app/) runs a separate version. The images and videos above come from the Windows renderer.
 
 For an authorized Windows test, use Python 3.11 and a browser with WebGL 2. Run these commands from the repository root in PowerShell.
 
@@ -74,9 +68,9 @@ py -3.11 -m venv .venv
 
 The launcher opens the cockpit and reports its port and save directory. Pass `--check` to inspect configuration, or `--data-root` to choose a save directory. Use **Save flight & switch** before selecting another aircraft. Supported checkpoints open paused for review before resuming.
 
-## Reference
+## Engineering references
 
-- [Cockpit gallery](docs/COCKPIT_GALLERY.md) and [vehicle controls](docs/VEHICLE_CONTROLS_20261117.md)
+- [Archived cockpit fixtures](docs/COCKPIT_GALLERY.md) and [vehicle controls](docs/VEHICLE_CONTROLS_20261117.md)
 - [Main vehicle test checklist](docs/MAIN_VEHICLE_TESTING.md) and [unified runtime](docs/UNIFIED_RUNTIME.md)
 - [Phantom A10-D air-brake development](docs/phantom/A10C_AIRBRAKE_ECU_TEST_20261118.md#10-a10-d-test-aircraft) and [revision registry](inputs/flight_revisions.json)
 - [Physics baseline](docs/PHYSICS_AND_RESEARCH_BASELINE.md), [AI pilot contract](docs/LIVE_FLY_BY_WIRE_PILOT_CONTRACT.md) and [voice controls](docs/VOICE_PILOT.md)

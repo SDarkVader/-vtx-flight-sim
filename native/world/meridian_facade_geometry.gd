@@ -29,6 +29,7 @@ const DISTRICT_STYLES := {
 	"cabglass": [20, "7197a3"], "barrelglass": [20, "526d84"], "city17atrium": [21, "41515a"],
 	"gold": [22, "ffc566"],
 }
+const PLAZA_STYLES := {"walnut": [25, "8e6040"], "pavestone": [26, "918778"]}
 
 
 class Batch:
@@ -69,13 +70,560 @@ class Batch:
 		return mesh
 
 
+# Fold the straight part of a surveyed shop wall inward. The perimeter,
+# walkable cap, corner returns and planes of every adjacent lot remain fixed.
+class Frontage:
+	var mesh: Batch
+	var origin: Vector3
+	var axis: Vector3
+	var front: Vector3
+	var seed: float
+	var district: int
+	var finish: Color
+	var alloy: int
+
+	func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, kind: int, colour: Color, bay := 0) -> void:
+		var normal := (b - a).cross(c - a).normalized()
+		if normal.is_zero_approx():
+			return
+		var data := Vector4(kind, district, seed, 7.85)
+		if kind == 31:
+			data.w = a.distance_to(b)
+		var envelope := Vector4(district, 0, -1, 0)
+		var vertices := [a, b, c, d]
+		var corner := [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.DOWN]
+		for index in [0, 2, 1, 0, 3, 2]:
+			var uv: Vector2 = corner[index]
+			# Crop each pane just inside the photo opening. The surrounding
+			# structure and recession are modelled at full scale here.
+			if kind == 0:
+				uv = Vector2((bay + 0.057) * 3.34 - seed * 13.0, 0.91) + uv * Vector2(2.96, 5.92)
+			mesh.vertex(vertices[index], normal, uv, colour, data, envelope)
+
+	# Only the surveyed leaves are replaced. Use their actual trapezoids
+	# on both sides of the wall and retain every cap and free end.
+	func curtain(batch: Batch, corners: PackedVector3Array, faces: Array, centre: Vector3,
+			id: String, parcel_seed: float) -> Array[int]:
+		var removed: Array[int] = []
+		if corners.size() != 8:
+			return removed
+		var cab := id.begins_with("operations-cab-")
+		var index := int(id.get_slice("-", 2))
+		var angle := TAU * (index + 0.5) / (32.0 if cab else 64.0)
+		front = Vector3(cos(angle), 0, -sin(angle))
+		mesh = batch
+		seed = parcel_seed
+		var frames: Array[Array] = []
+		for direction: float in [1.0, -1.0]:
+			var ring: Array[int] = []
+			for n in faces.size():
+				var tri: Array = faces[n]
+				var a := corners[int(tri[0])]
+				var normal := (corners[int(tri[1])] - a).cross(corners[int(tri[2])] - a).normalized()
+				if normal.dot(front) * direction < 0.94:
+					continue
+				removed.append(n)
+				for v in tri:
+					if int(v) not in ring:
+						ring.append(int(v))
+			if ring.size() != 4:
+				removed.clear()
+				return removed
+			axis = Vector3.UP.cross(front) * direction
+			ring.sort_custom(func(i: int, j: int) -> bool:
+				return corners[i].dot(axis) < corners[j].dot(axis) if corners[i].y == corners[j].y else corners[i].y < corners[j].y)
+			frames.append([corners[ring[0]] + centre, corners[ring[1]] + centre,
+				corners[ring[3]] + centre, corners[ring[2]] + centre])
+		var panes := 1 if cab else 3
+		for side in 2:
+			var frame := frames[side]
+			var back := frames[1 - side]
+			district = index
+			var finish_colour := Color("71879b").srgb_to_linear()
+			for column in panes:
+				var l := float(column) / panes
+				var r := float(column + 1) / panes
+				var a: Vector3 = frame[0].lerp(frame[1], l)
+				var b: Vector3 = frame[0].lerp(frame[1], r)
+				var c: Vector3 = frame[3].lerp(frame[2], r)
+				var d: Vector3 = frame[3].lerp(frame[2], l)
+				var bottom := 0.087 if cab else 0.058
+				var top := 0.93 if cab else 0.945
+				var post := 0.043 if cab or column == 0 else 0.023
+				var cap := 0.957 if cab or column == panes - 1 else 0.977
+				var left := a.lerp(b, post)
+				var right := a.lerp(b, cap)
+				var left_top := d.lerp(c, post)
+				var right_top := d.lerp(c, cap)
+				var bl := left.lerp(left_top, bottom)
+				var br := right.lerp(right_top, bottom)
+				var tr := right.lerp(right_top, top)
+				var tl := left.lerp(left_top, top)
+				_face(a, left, left_top, d, 15, finish_colour)
+				_face(right, b, c, right_top, 15, finish_colour)
+				_face(left, right, br, bl, 16, finish_colour)
+				_face(tl, tr, right_top, left_top, 16, finish_colour)
+				# Lerp inward to the opposite shell to follow the sloping
+				# cab profile and keep both faces inside all clipping planes.
+				var deep := [bl, br, tr, tl]
+				var inset: Array[Vector3] = []
+				for k in 4:
+					var x := lerpf(l, r, post if k in [0,3] else cap)
+					var other: Vector3 = back[1].lerp(back[0], x).lerp(back[2].lerp(back[3], x), bottom if k < 2 else top)
+					inset.append(deep[k].lerp(other, 0.33))
+				for k in 4:
+					var nxt := (k + 1) % 4
+					_face(deep[k], deep[nxt], inset[nxt], inset[k], 14 if k == 2 else 16, finish_colour.darkened(0.38))
+				district = index * panes + (column if side == 0 else panes - 1 - column)
+				_face(inset[0], inset[1], inset[2], inset[3], 24 if cab else 23, finish_colour)
+		return removed
+
+	func _edge(a: Vector3, b: Vector3, c: Vector3, d: Vector3, part: int) -> void:
+		district = part
+		_face(a, b, c, d, 31, finish)
+
+	# Two points per front. The return to the next front is a structural
+	# facet. At the original square shoe and roof lip it closes to a point.
+	func _ward_ring(corners: PackedVector3Array, level: float, reveal: float,
+			cut: float, handed: float) -> PackedVector3Array:
+		var ring := PackedVector3Array()
+		for i in 4:
+			var start := corners[i]
+			var end := corners[(i+1)%4]
+			var run := (end-start).normalized()
+			var setback := -run.cross(Vector3.UP)*reveal
+			var bias := handed if i%2==0 else -handed
+			var left := origin + start + setback + run*(reveal+cut*(1.+bias))
+			var right := origin + end + setback - run*(reveal+cut*(1.-bias))
+			left.y = level
+			right.y = level
+			ring.append(left)
+			ring.append(right)
+		return ring
+
+	# Close a folded corner at each bearing with a single triangle. The
+	# tip is on the existing survey edge and the return stays inside it.
+	func _ward_corner(a: Vector3, b: Vector3, c: Vector3, d: Vector3, part: int) -> void:
+		if a != b and c != d:
+			_edge(a,b,c,d,part)
+		elif a != b or c != d:
+			var p := a if a != b else c
+			var q := b if a != b else d
+			var tip := c if a != b else a
+			var n := (q-p).cross(tip-p).normalized()
+			var data := Vector4(31,part,seed,p.distance_to(q))
+			var span := Vector4(part,0,-1,0)
+			mesh.vertex(p,n,Vector2.ZERO,finish,data,span)
+			mesh.vertex(tip,n,Vector2(.5,1.),finish,data,span)
+			mesh.vertex(q,n,Vector2.RIGHT,finish,data,span)
+
+	# The ward and courtyard survey contains no individual shop lots.
+	# Fold the space between the original bearing and landing planes into
+	# occupied bays, weather shoulders and an occasional open plant storey.
+	func ward(batch: Batch, corners: PackedVector3Array, centre: Vector3, datum: float,
+			tint: Color, style: Vector4, limits: Vector4, wall: PackedFloat32Array,
+			id: String) -> void:
+		mesh = batch
+		origin = centre
+		seed = style.z
+		finish = Color("44505c").srgb_to_linear()
+		var base := centre.y + corners[0].y
+		var height := corners[4].y - corners[0].y
+		var half := minf(absf(corners[0].x),absf(corners[0].z))
+		var podium := id.begins_with("ward-") and id.right(1).is_valid_int()
+		var crown := id.ends_with("-crown") or id.ends_with("-loft")
+		var family := floori(fposmod(seed*41.73,1.)*3.)
+		var hand := [-.37,.0,.37][family] as float
+		var breadth := minf(half*.28,2.3+2.2*seed)
+		var recess := minf(half*.12,1.14 if podium else .74)
+		var sill := base + clampf(height*.062,.28,.69)
+		var head := base + height - clampf(height*.066,.43,1.12)
+		var plant := minf(height*.22,4.65) if height>13. and family!=0 and not crown else 0.
+		var low := sill + minf(.45,height*.058)
+		var high := head - minf(1.2,height*.119)
+		var bottom := _ward_ring(corners,base,0.,0.,0.)
+		var shoe := _ward_ring(corners,sill,0.,0.,0.)
+		var foot := _ward_ring(corners,low,recess,breadth*(.94 if family==0 else .49),hand)
+		var spring := _ward_ring(corners,high-plant,recess*(.55 if podium else .82),
+				breadth*(.47 if family==0 else 1.),-hand)
+		var shoulder := spring
+		if plant>0.:
+			shoulder = _ward_ring(corners,high,recess*1.36,breadth*.67,-hand)
+		var lip := _ward_ring(corners,head,0.,0.,0.)
+		var cap := _ward_ring(corners,base+height,0.,0.,0.)
+		for side in 4:
+			var i := 2*side
+			var j := i+1
+			var k := (j+1)%8
+			_edge(bottom[i],bottom[j],shoe[j],shoe[i],0)
+			_edge(shoe[i],shoe[j],foot[j],foot[i],0)
+			_ward_corner(shoe[j],shoe[k],foot[k],foot[j],0)
+			# Occupied walls keep their surveyed chainage, tenancy,
+			# original height above grade and continuous parcel seed.
+			var run := (shoe[j]-shoe[i]).normalized()
+			var normal := run.cross(Vector3.UP)
+			var pane := [foot[i],foot[j],spring[j],spring[i]]
+			for index in [0,2,1,0,3,2]:
+				var point: Vector3 = pane[index]
+				var along := wall[side]+(point-shoe[i]).dot(run)
+				mesh.vertex(point,normal,Vector2(along,point.y-datum),tint,style,limits)
+			_edge(foot[j],foot[k],spring[k],spring[j],0)
+			if plant>0.:
+				_edge(spring[i],spring[j],shoulder[j],shoulder[i],1)
+				_edge(spring[j],spring[k],shoulder[k],shoulder[j],3)
+			_edge(shoulder[i],shoulder[j],lip[j],lip[i],3)
+			_ward_corner(shoulder[j],shoulder[k],lip[k],lip[j],3)
+			_edge(lip[i],lip[j],cap[j],cap[i],4 if podium or crown else 0)
+			# Two substantial steel haunches carry the canopy back to the
+			# shoe. Side returns close each rib into the recessed curtain.
+			var span := foot[i].distance_to(foot[j])
+			if crown or span<13. or (side+family)%2==1:
+				continue
+			var girth := clampf(span*.049,.68,1.64)
+			var runout := minf(.26*span,(high-low)*(.52 if family==1 else .32))
+			for end in 2:
+				var offset := i+end
+				var inward := run if end==0 else -run
+				var heel := foot[offset]+inward*(girth+runout)
+				var collar := shoulder[offset]+inward*girth
+				if family==2:
+					heel -= inward*runout
+					collar += inward*runout
+				var toe := heel+normal*(shoe[i]-heel).dot(normal)
+				var seat := collar+normal*(lip[i]-collar).dot(normal)
+				toe.y = sill
+				seat.y = head
+				var edge := run*girth*.5
+				_edge(toe-edge,toe+edge,seat+edge,seat-edge,2)
+				_edge(toe-edge,seat-edge,collar-edge,heel-edge,3)
+				_edge(toe+edge,heel+edge,collar+edge,seat+edge,3)
+
+	# A folded top storey hangs below the measured landing surface. Keep
+	# both perimeter rings and every original contact triangle on the roof.
+	# The intervening walls, steel yokes and clerestory all fold inward.
+	func gallery(batch: Batch, points: PackedVector3Array, faces: Array, centre: Vector3,
+			datum: float, tint: Color, style: Vector4, limits: Vector4, wall: PackedFloat32Array,
+			tower: bool) -> Array[int]:
+		var removed: Array[int] = []
+		if points.size() < 16:
+			return removed
+		var bottom: Array[int] = []
+		var top: Array[int] = []
+		var base := points[0].y
+		var peak := -INF
+		for p in points:
+			base = minf(base, p.y)
+			peak = maxf(peak, p.y)
+		if peak - base < 8.0:
+			return removed
+		for i in points.size():
+			if is_equal_approx(points[i].y, base):
+				bottom.append(i)
+			elif is_equal_approx(points[i].y, peak):
+				top.append(i)
+		if top.size() != bottom.size() or bottom.size() * 2 != points.size():
+			return removed
+		var winding := func(i: int, j: int) -> bool:
+			return atan2(-points[i].z, points[i].x) < atan2(-points[j].z, points[j].x)
+		bottom.sort_custom(winding)
+		top.sort_custom(winding)
+		var count := top.size()
+		# Pair corresponding corners across the polar seam of a tapered
+		# section. The lower and upper rings may straddle the branch cut.
+		var offset := 0
+		var best := INF
+		for candidate in range(-2,3):
+			var score := 0.0
+			for i in count:
+				score += points[bottom[i]].distance_squared_to(points[top[posmod(i+candidate,count)]])
+			if score < best:
+				best = score
+				offset = candidate
+		for n in faces.size():
+			var tri: Array = faces[n]
+			var a := points[int(tri[0])]
+			if a.y != points[int(tri[1])].y or a.y != points[int(tri[2])].y:
+				removed.append(n)
+		if removed.size() != count * 2:
+			removed.clear()
+			return removed
+		mesh = batch
+		seed = style.z
+		finish = Color("44505c").srgb_to_linear()
+		var form := floori(fposmod(seed * 37.31, 1.0) * 3.0)
+		var rise := peak - base
+		var depth := minf(0.32 * rise, (8.4 if tower else 3.1) + form * (2.35 if tower else 0.87))
+		var fraction := 1.0 - depth / rise
+		var fold := 0.76 if tower else 0.55
+		for i in count:
+			var j := (i + 1) % count
+			var a := points[bottom[i]]
+			var b := points[bottom[j]]
+			var c := points[top[posmod(j+offset,count)]]
+			var d := points[top[posmod(i+offset,count)]]
+			var toe_a := a.lerp(d, fraction)
+			var toe_b := b.lerp(c, fraction)
+			var u := wall[bottom[i]]
+			var v := wall[bottom[j]]
+			if v < u:
+				v += limits.z
+			var normal := (b - a).cross(toe_b - a).normalized()
+			for k in [0,2,1,0,3,2]:
+				var point: Vector3 = centre + [a,b,toe_b,toe_a][k]
+				mesh.vertex(point, normal, Vector2(u if k in [0,3] else v, point.y-datum), tint, style, limits)
+			var back_l := -Vector3(toe_a.x,0,toe_a.z).normalized() * fold
+			var back_r := -Vector3(toe_b.x,0,toe_b.z).normalized() * fold
+			var l := centre + toe_a
+			var r := centre + toe_b
+			var p := centre + d
+			var q := centre + c
+			var lip_l := l.lerp(p, 0.87)
+			var lip_r := r.lerp(q, 0.87)
+			var s := l.lerp(p, 0.105) + back_l
+			var t := r.lerp(q, 0.105) + back_r
+			var m := l.lerp(p, 0.78) + back_l
+			var n := r.lerp(q, 0.78) + back_r
+			_edge(l,r,t,s,0)
+			_edge(s,t,n,m,1)
+			_edge(m,n,lip_r,lip_l,3)
+			_edge(lip_l,lip_r,q,p,4)
+			var span := l.distance_to(r)
+			# The clear face of the deeper plant galleries takes a 1.1 m
+			# folded steel guard. Its top and foot stay between the retained
+			# leading edge and the recessed clerestory, clear of roof contact.
+			if span>6.0 and depth>3.3 and (tower or style.x==2.0):
+				var level := 0.105 + 1.1/depth
+				var edge_l := l.lerp(p,level)+back_l*0.35
+				var edge_r := r.lerp(q,level)+back_r*0.35
+				var underside := Vector3.DOWN*0.112
+				_edge(edge_l,edge_r,edge_r+back_r*0.26,edge_l+back_l*0.26,0)
+				_edge(edge_l+underside,edge_r+underside,edge_r,edge_l,2)
+				_edge(edge_l+back_l*0.26,edge_r+back_r*0.26,
+					edge_r+back_r*0.26+underside,edge_l+back_l*0.26+underside,3)
+				var uprights := ceili(span/2.1)
+				for j_post in uprights:
+					var u_post := (j_post+0.5)/uprights
+					var width := (r-l)*(0.044/span)
+					var head := edge_l.lerp(edge_r,u_post)+underside
+					var shoe := l.lerp(r,u_post).lerp(s.lerp(t,u_post),0.44)
+					var return_depth := back_l.lerp(back_r,u_post)*0.18
+					_edge(shoe-width,shoe+width,head+width,head-width,0)
+					_edge(shoe-width+return_depth,shoe-width,head-width,head-width+return_depth,3)
+			if span < 2.7 or (span < 5.2 and (i + form) % 2 == 1):
+				continue
+			var bays := maxi(1,roundi(span / (5.9 if tower else 4.8)))
+			for k in bays:
+				var reverse := (k + i + form) % 2 == 0
+				var left := 0.10 if reverse else 0.71
+				var right := 0.68 if reverse else 0.05
+				if form == 2:
+					right = 0.33 if reverse else 0.48
+				var u0 := float(k + left) / bays
+				var u1 := float(k + left + 0.15) / bays
+				var v0 := float(k + right) / bays
+				var v1 := float(k + right + 0.22) / bays
+				var foot_l := l.lerp(r,u0)
+				var foot_r := l.lerp(r,u1)
+				var end_l := lip_l.lerp(lip_r,v0)
+				var end_r := lip_l.lerp(lip_r,v1)
+				_edge(foot_l,foot_r,end_r,end_l,2)
+				_edge(foot_l,end_l,m.lerp(n,v0),s.lerp(t,u0),3)
+				_edge(foot_r,s.lerp(t,u1),m.lerp(n,v1),end_r,3)
+		return removed
+
+	func _panel(x0: float, x1: float, z0: float, z1: float, kind: int, colour: Color) -> void:
+		if x1 <= x0 or z1 <= z0:
+			return
+		var a := origin + axis * x0 + Vector3.UP * z0
+		var b := origin + axis * x1 + Vector3.UP * z0
+		var up := Vector3.UP * (z1 - z0)
+		_face(a, b, b + up, a + up, kind, colour)
+
+	func _windows(x0: float, x1: float, head: float, bay: int) -> int:
+		var width := x1 - x0
+		var sill := [0.34, 0.47, 0.65, 0.78][district] as float
+		var inset: Vector3 = -front * [0.52, 0.47, 0.27, 0.32][district]
+		var post := [0.135, 0.165, 0.09, 0.15][district] as float
+		var count := maxi(1, roundi(width / [3.78, 3.22, 3.56, 2.88][district]))
+		if width < 1.0:
+			_panel(x0, x1, 0, head, alloy, finish)
+			return 0
+		_panel(x0, x1, 0, sill, 19, Color("72675b").srgb_to_linear())
+		# Adjacent bays share the same inclined pier. End jambs stay plumb
+		# where they meet the door and the wraparound survey corners.
+		var lean: float = [0.84, 0.52, 0.29, 0.0][district]
+		var shoulder := Vector3.ZERO
+		for i in count:
+			var left := x0 + i * width / count
+			var right := x0 + (i + 1) * width / count
+			var x_shift := axis * lean * (-1.0 if i % 2 == 0 else 1.0) if i < count - 1 else Vector3.ZERO
+			var a := origin + axis * (left + post) + Vector3.UP * sill
+			var b := origin + axis * (right - post) + Vector3.UP * sill
+			var c := b + Vector3.UP * (head - sill) + x_shift
+			var d := a + Vector3.UP * (head - sill) + shoulder
+			shoulder = x_shift
+			_face(a - axis * post, a, d, d - axis * post, alloy, finish)
+			_face(b, b + axis * post, c + axis * post, c, alloy, finish)
+			var lining := finish.darkened(0.32)
+			_face(a, a + inset, d + inset, d, alloy, lining)
+			_face(b + inset, b, c, c + inset, alloy, lining)
+			_face(a, b, b + inset, a + inset, alloy, finish)
+			_face(d + inset, c + inset, c, d, 16, lining)
+			_face(a + inset, b + inset, c + inset, d + inset, 0, finish, bay + i)
+			# A continuous waist rail with a returned top edge intersects
+			# the sloping jambs, 76 mm clear of the display glazing.
+			var rail_fraction := (1.10 - sill) / (head - sill)
+			var stop := inset + front * 0.076
+			var l := a.lerp(d, rail_fraction) + stop
+			var r := b.lerp(c, rail_fraction) + stop
+			var rise := Vector3.UP * 0.078
+			_face(l, r, r + rise, l + rise, 15, Color("626e71").srgb_to_linear())
+			_face(l + rise, r + rise, r + rise - front * 0.072, l + rise - front * 0.072, 14, finish)
+		return count
+
+	# Fold the underside of the actual sloping awning into a fan of
+	# bronze ribs. Every fold is above the existing lower clearance plane.
+	func soffit(batch: Batch, corners: PackedVector3Array, faces: Array, centre: Vector3,
+			lot: Dictionary, parcel_seed: float) -> Array[int]:
+		var removed: Array[int] = []
+		if corners.size() != 8:
+			return removed
+		var bottom := {}
+		for i in corners.size():
+			var plan := Vector2(corners[i].x, corners[i].z)
+			if not bottom.has(plan) or corners[i].y < corners[bottom[plan]].y:
+				bottom[plan] = i
+		if bottom.size() != 4:
+			return removed
+		var pair: Array[int] = []
+		pair.assign(bottom.values())
+		for n in faces.size():
+			var tri: Array = faces[n]
+			if int(tri[0]) in pair and int(tri[1]) in pair and int(tri[2]) in pair:
+				removed.append(n)
+		if removed.size() != 2:
+			removed.clear()
+			return removed
+		mesh = batch
+		seed = parcel_seed
+		front = Vector3(lot.front[0], 0, -lot.front[1]).normalized()
+		axis = Vector3.UP.cross(front)
+		pair.sort_custom(func(i: int, j: int) -> bool: return corners[i].dot(front) < corners[j].dot(front))
+		var rear := [corners[pair[0]] + centre, corners[pair[1]] + centre]
+		var lip := [corners[pair[2]] + centre, corners[pair[3]] + centre]
+		if axis.dot(rear[1] - rear[0]) < 0.0:
+			rear.reverse()
+		if axis.dot(lip[1] - lip[0]) < 0.0:
+			lip.reverse()
+		var bronze := Color("bc8757").srgb_to_linear()
+		var lining := Color("574334").srgb_to_linear()
+		var rise := Vector3.UP * 0.095
+		var count := maxi(4, roundi(lip[0].distance_to(lip[1]) / 2.45))
+		var a: Vector3 = rear[0]
+		var d: Vector3 = lip[0]
+		for i in range(1, count + 1):
+			var t := float(i) / count
+			var b: Vector3 = rear[0].lerp(rear[1], t + 0.031 * sin(TAU * t))
+			var c: Vector3 = lip[0].lerp(lip[1], t)
+			var l := a.lerp(d, 0.88)
+			var r := b.lerp(c, 0.88)
+			var inner := a.lerp(b, 0.067) + rise
+			var outer := l.lerp(r, 0.049) + rise
+			_face(a, inner, outer, l, 14, bronze)
+			_face(inner, b + rise, r + rise, outer, 16, lining)
+			_face(b + rise, b, r, r + rise, 14, bronze)
+			_face(l, outer, r + rise, r, 14, bronze)
+			_face(l, r, r.lerp(c, 0.4), l.lerp(d, 0.4), 17, bronze)
+			_face(l.lerp(d, 0.4), r.lerp(c, 0.4), c, d, 14, bronze)
+			a = b
+			d = c
+		return removed
+
+	func cut(batch: Batch, corners: PackedVector3Array, faces: Array, centre: Vector3,
+			lot: Dictionary, terrain_height: Callable, parcel_seed: float, entries: Dictionary) -> Array[int]:
+		var removed: Array[int] = []
+		mesh = batch
+		seed = parcel_seed
+		var street: String = lot.street
+		district = 0 if street == "Meridian Avenue" else 1 if street == "Exchange Boulevard" else 2 if street.begins_with("North") else 3
+		alloy = 14 if district in [0, 3] else 15
+		finish = Color(["7c6757", "637583", "49626d", "795644"][district]).srgb_to_linear()
+		var door := Vector2(lot.door[0], lot.door[1])
+		front = Vector3(lot.front[0], 0, -lot.front[1]).normalized()
+		axis = Vector3.UP.cross(front)
+		origin = Vector3(door.x, lot.datum, -door.y)
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		var edge: Array[int] = []
+		var depth := 0.0
+		for i in corners.size():
+			var delta := centre + corners[i] - origin
+			# Door markers are 35 mm ahead of the surveyed glass line.
+			var offset := delta.dot(front)
+			if absf(offset + 0.035) > 0.002:
+				continue
+			var point := Vector2(delta.dot(axis), delta.y)
+			lo = lo.min(point)
+			hi = hi.max(point)
+			edge.append(i)
+			depth += offset
+		# In particular, never fill the open Instrument Room or modify a
+		# clipped shell, an existing arcade, or a differently shaped survey.
+		if edge.size() != 4 or hi.y < 7.6 or lo.y > 0.05 or minf(hi.x, -lo.x) < 1.85:
+			return removed
+		for n in faces.size():
+			var tri: Array = faces[n]
+			if tri[0] in edge and tri[1] in edge and tri[2] in edge:
+				removed.append(n)
+		if removed.size() != 2:
+			removed.clear()
+			return removed
+		var ground := float(terrain_height.call(door)) if terrain_height.is_valid() else origin.y
+		var threshold := ground + 0.045 - origin.y
+		origin += front * (depth * 0.25) + Vector3.UP * threshold
+		var half: float = [1.53, 1.39, 1.12, 1.20][district]
+		var height: float = [3.02, 2.89, 2.63, 2.76][district]
+		var opening := half + 0.14
+		var top := hi.y - threshold
+		var head: float = top - [0.66, 0.96, 0.78, 1.12][district]
+		_panel(lo.x, hi.x, minf(lo.y - threshold, -0.08), 0.0, 19, Color("645e57").srgb_to_linear())
+		var bays := _windows(lo.x, -opening, head, 0)
+		bays += _windows(opening, hi.x, head, bays + 1)
+		# The spandrel above the doors carries a shadowed return and deep
+		# vertical fins. No false room is projected through its backplate.
+		var lower := height + 0.15
+		var side := axis * opening
+		var foot := origin + Vector3.UP * lower
+		var crown := origin + Vector3.UP * head
+		var recess := front * -0.16
+		var back := finish.darkened(0.47)
+		_face(foot - side + recess, foot + side + recess, crown + side + recess, crown - side + recess, 16, back)
+		_face(foot - side, foot + side, foot + side + recess, foot - side + recess, alloy, finish)
+		_face(crown - side + recess, crown + side + recess, crown + side, crown - side, alloy, back)
+		for i in 7:
+			var pos := axis * lerpf(-opening + 0.043, opening - 0.043, float(i) / 6.0)
+			var blade := axis * 0.043
+			var a := foot + pos - blade
+			var b := foot + pos + blade
+			var c := crown + pos + blade
+			var d := crown + pos - blade
+			_face(a, b, c, d, alloy, finish)
+			_face(a, a + recess, d + recess, d, 16, back)
+			_face(b + recess, b, c, c + recess, 16, back)
+		_panel(lo.x, hi.x, head, top - 0.112, 16, finish.darkened(0.33))
+		_panel(lo.x, hi.x, top - 0.112, top, alloy, finish)
+		entries[lot.id] = {"origin":origin, "front":front, "axis":axis, "half":half,
+			"height":height, "district":district, "bays":bays, "seed":seed, "span":Vector2(lo.x, hi.x)}
+		return removed
+
+
 static func build(world: Dictionary, tile_metres: float, terrain_height := Callable(), excluded := {}) -> Dictionary:
 	var survey: Dictionary = world.get("vaderland", {})
 	var quarter: Dictionary = survey.get("quarter", {})
 	var city_lights: bool = not survey.get("city_lights", {}).is_empty()
 	var obstacles: Array = world.get("obstacles", [])
 	var meshes: Array[ArrayMesh] = []
-	var result := {"meshes": meshes, "ids": {}, "stats": {}, "signs": null}
+	var result := {"meshes": meshes, "ids": {}, "stats": {}, "signs": null, "entrances":{}}
 	if quarter.is_empty() or tile_metres <= 0.0:
 		return result
 
@@ -84,7 +632,17 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 		retained[id] = true
 	var parcel_names := {}
 	var parcels := {}
+	var lots := {}
 	if city_lights:
+		# Meridian grades the lot and all its solids together, while datum_m
+		# remains the historical pre-grade survey. The finished entrance is
+		# the origin for an entire stack, including its wrapped side walls.
+		var finished_floors := {}
+		for lot: Dictionary in quarter.get("lots", []):
+			if lot.has_all(["id", "datum"]):
+				finished_floors[str(lot.id).trim_suffix("-shops")] = float(lot.datum)
+				if lot.has_all(["street", "front", "door"]):
+					lots[lot.id] = lot
 		var parcel_pattern := RegEx.create_from_string("^(market-block-\\d+|ward-\\d+-\\d+-\\d+|courtyard-\\d+-\\d+-\\d+)(?:-|$)")
 		var crown_pattern := RegEx.create_from_string("-(?:body|crown)$")
 		for obstacle: Dictionary in obstacles:
@@ -103,7 +661,7 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 			var parcel: Vector3 = parcels[parcel_id]
 			var centre_height: float = obstacle["center"][2]
 			var half_height: float = obstacle["half"][2]
-			parcel.y = minf(parcel.y, float(obstacle.get("datum_m", centre_height - half_height)))
+			parcel.y = minf(parcel.y, float(finished_floors.get(parcel_id, obstacle.get("datum_m", centre_height - half_height))))
 			parcel.z = maxf(parcel.z, centre_height + half_height)
 			parcels[parcel_id] = parcel
 
@@ -123,14 +681,17 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 	var geometry_groups := {"avenue": 0, "market": 0, "authored": 0}
 	for obstacle: Dictionary in obstacles:
 		var id: String = obstacle["id"]
-		if excluded.has(id) or obstacle.has("motion") or obstacle.has("source_visual"):
+		var motion: Dictionary = obstacle.get("motion", {})
+		var vesper: bool = id.begins_with("vesper-") and motion.get("name") == "vesper-sunshade" and float(motion.get("period_s", 0.0)) > 0.0
+		if excluded.has(id) or (obstacle.has("motion") and not vesper) or obstacle.has("source_visual"):
 			continue
 		var parcel_id: String = parcel_names.get(id, "")
 		var market := bool(obstacle.get("city", false)) or retained.has(id)
 		var avenue := not parcel_id.is_empty()
 		var skin: String = obstacle.get("skin", "")
 		var authored := not avenue and not market
-		if authored and (not DISTRICT_STYLES.has(skin) or obstacle.get("kind") != "mesh"):
+		var plaza := id.begins_with("plaza-") and PLAZA_STYLES.has(skin)
+		if authored and (not (DISTRICT_STYLES.has(skin) or plaza) or obstacle.get("kind") != "mesh"):
 			continue
 
 		var centre_world: Array = obstacle["center"]
@@ -144,7 +705,7 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 		var tile_width: float
 		var group: String
 		if authored:
-			var finish: Array = DISTRICT_STYLES[skin]
+			var finish: Array = PLAZA_STYLES[skin] if plaza else DISTRICT_STYLES[skin]
 			kind = finish[0]
 			tint = Color(finish[1]).srgb_to_linear()
 			tile_width = tile_metres
@@ -177,7 +738,27 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 			Vector2(float(centre_world[2]) - float(half[2]), float(centre_world[2]) + float(half[2])))
 		var envelope := Vector4(span.x, span.y, 2.0 * maxf(half[0], half[1]),
 			_parcel_seed(stack) if not stack.is_empty() else seed)
-		_append_shell(batch, obstacle, centre, datum, tint, style, envelope, avenue, authored)
+		# Avenue walls already carry their parcel seed in CUSTOM0.z. Keep Road's
+		# ward discriminator separate so the tenancy and seed stay unchanged.
+		if avenue:
+			envelope.w = 1.0 if parcel_id.begins_with("ward-") else 0.0
+		elif vesper:
+			# The Vesper vanes share the timed pivot from district.js, including
+			# the steel turntable. Only the 37 surveyed moving solids rotate.
+			var pivot := _to_scene(motion.origin)
+			envelope = Vector4(pivot.x, pivot.z, pivot.y, float(motion.period_s))
+			style.x = 27 if skin == "city17brass" else 28 if skin == "city17titanium" else 29
+		elif plaza:
+			envelope = Vector4(centre.x, centre.z, centre.y, float(half[2]))
+			style.y = 1.0 if id == "plaza-compass" or id.begins_with("plaza-canopy-") else 0.0
+		elif id.begins_with("court-column-"):
+			style.x = 30
+		var frontage_id := str(obstacle.get("parent", "")) if id.ends_with("-awning") else id
+		if id.ends_with("-upper") or id.ends_with("-shaft") or id.ends_with("-lantern") \
+				or id.ends_with("-podium") or id.ends_with("-twin-1") or id.ends_with("-twin1"):
+			frontage_id = parcel_id + "-shops"
+		_append_shell(batch, obstacle, centre, datum, tint, style, envelope, avenue, authored,
+			lots.get(frontage_id, {}), terrain_height, result.entrances)
 		if batch.positions.size() > before:
 			ids[id] = true
 			kinds[kind] = int(kinds.get(kind, 0)) + 1
@@ -222,14 +803,19 @@ static func _to_scene(point: Array) -> Vector3:
 
 static func _append_shell(
 	batch: Batch, obstacle: Dictionary, centre: Vector3, datum: float,
-	tint: Color, style: Vector4, envelope: Vector4, avenue: bool, authored: bool
+	tint: Color, style: Vector4, envelope: Vector4, avenue: bool, authored: bool,
+	lot: Dictionary, terrain_height: Callable, entries: Dictionary
 ) -> void:
 	var shell_kind: String = obstacle.get("kind", "")
 	var vertices: Array = obstacle.get("vertices", [])
 	var faces: Array = obstacle.get("faces", [])
 	var half: Array = obstacle["half"]
+	var id := str(obstacle.id)
+	var folded: bool = avenue and shell_kind=="box" and lot.is_empty() \
+		and (id.begins_with("ward-") or id.begins_with("courtyard-")) \
+		and minf(half[0],half[1])>4. and half[2]>2.
 	if shell_kind == "box" or shell_kind == "cylinder":
-		var shell := _prism(half, shell_kind == "box")
+		var shell := _prism(half, shell_kind == "box", id if avenue and not folded else "", style.z)
 		vertices = shell[0]
 		faces = shell[1]
 	if vertices.is_empty() or faces.is_empty():
@@ -246,6 +832,8 @@ static func _append_shell(
 		perimeter = projected[0]
 		wall = projected[1]
 		envelope.z = perimeter
+		if style.x == 6.0:
+			envelope = Vector4(centre.x, centre.z, half[0], half[1])
 	elif use_round_uv:
 		for point: Array in vertices:
 			wall.append(atan2(float(point[1]) / maxf(0.001, half[1]), float(point[0]) / maxf(0.001, half[0])))
@@ -261,7 +849,27 @@ static func _append_shell(
 			for index: int in face:
 				average[index] += normal
 
+	var openings: Array[int] = []
+	if folded:
+		Frontage.new().ward(batch,corners,centre,datum,tint,style,envelope,wall,id)
+		for n in faces.size():
+			var tri: Array = faces[n]
+			if corners[int(tri[0])].y != corners[int(tri[2])].y:
+				openings.append(n)
+	elif authored and (str(obstacle.id).begins_with("operations-facade-") or str(obstacle.id).begins_with("operations-cab-")):
+		openings = Frontage.new().curtain(batch, corners, faces, centre, obstacle.id, style.z)
+	elif not lot.is_empty() and str(obstacle.id).ends_with("-awning"):
+		openings = Frontage.new().soffit(batch, corners, faces, centre, lot, style.z)
+	elif not lot.is_empty() and obstacle.id != lot.id:
+		var tower := style.x == 5.0
+		var trade: bool = obstacle.get("skin","") in ["workrooms","masonry"]
+		if trade or tower or obstacle.id.ends_with("-podium") or lot.street in ["Meridian Avenue","Exchange Boulevard"] or style.z > 0.72:
+			openings = Frontage.new().gallery(batch, corners, faces, centre, datum, tint, style, envelope, wall, tower)
+	elif not lot.is_empty():
+		openings = Frontage.new().cut(batch, corners, faces, centre, lot, terrain_height, style.z, entries)
 	for face_number in range(faces.size()):
+		if face_number in openings:
+			continue
 		var face: Array = faces[face_number]
 		var normal := normals[face_number] if smooth else _face_normal(corners, face)
 		if normal.is_zero_approx():
@@ -303,7 +911,7 @@ static func _face_normal(corners: PackedVector3Array, face: Array) -> Vector3:
 	return (corners[int(face[1])] - a).cross(corners[int(face[2])] - a).normalized()
 
 
-static func _prism(half: Array, box: bool) -> Array:
+static func _prism(half: Array, box: bool, id := "", seed := 0.0) -> Array:
 	var a: float = half[0]
 	var b: float = half[1]
 	var c: float = half[2]
@@ -311,20 +919,39 @@ static func _prism(half: Array, box: bool) -> Array:
 	var faces := []
 	var count := 4 if box else 32
 	var rectangle := [[-a, -b], [a, -b], [a, b], [-a, b]]
-	for h: float in [-c, c]:
+	# Recess clerestories below the original landable footprint. Keep
+	# the exact cap, base and every leading corner of the collision hull.
+	var profile := [Vector2(-c, 0), Vector2(c, 0)]
+	var court := id.begins_with("courtyard-")
+	var crown := id.ends_with("-crown") or id.ends_with("-loft")
+	var ward := id.begins_with("ward-")
+	if (court or ward or crown) and minf(a, b) > 1.5 and c > 1.1:
+		var drop := minf(c * 0.67, 1.45 + seed * 2.05)
+		var inset := 0.20 if court else 0.32 if crown else 0.26
+		profile = [Vector2(-c, 0), Vector2(c - drop, 0), Vector2(c - drop + 0.16, inset),
+			Vector2(c - 0.39, inset), Vector2(c - 0.22, 0), Vector2(c, 0)]
+		if box and minf(a,b)>5.0 and c>2.4:
+			# A chamfered bearing and a recessed two-part weather ledge
+			# keep the original lower corners, landing cap and roof edge.
+			profile = [Vector2(-c,0),Vector2(-c+0.45,0),Vector2(-c+0.59,0.19),
+				Vector2(-c+0.78,0.19),Vector2(-c+0.84,0)]+profile.slice(1)
+	for ring: Vector2 in profile:
+		var h := ring.x
 		for i in range(count):
 			if box:
-				vertices.append([rectangle[i][0], rectangle[i][1], h])
+				vertices.append([signf(rectangle[i][0]) * (a - ring.y), signf(rectangle[i][1]) * (b - ring.y), h])
 			else:
 				var angle := TAU * i / count
-				vertices.append([a * cos(angle), a * sin(angle), h])
+				vertices.append([(a - ring.y) * cos(angle), (a - ring.y) * sin(angle), h])
+	var top := count * (profile.size() - 1)
 	for i in range(count):
 		var j := (i + 1) % count
-		faces.append([i, j, count + j])
-		faces.append([i, count + j, count + i])
+		for base in range(0, top, count):
+			faces.append([base + i, base + j, base + count + j])
+			faces.append([base + i, base + count + j, base + count + i])
 		if i > 0 and i < count - 1:
 			faces.append([0, i + 1, i])
-			faces.append([count, count + i, count + i + 1])
+			faces.append([top, top + i, top + i + 1])
 	return [vertices, faces]
 
 

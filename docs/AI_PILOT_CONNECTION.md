@@ -1,50 +1,100 @@
 # Connecting an AI pilot (Claude, ChatGPT/Codex, Gemini, others)
 
-The simulator server owns the MuJoCo engine and the flight. An AI pilot is any assistant that can read
-`GET /api/observe` and send `POST /api/action` to that server. This is how Colin's sessions flew the R6 and the
-Phantom: the assistant's own app handles speech; the assistant observes, decides, commands and reads telemetry back.
+VTX runs the MuJoCo simulation. Your assistant supplies the pilot decisions through a local Model Context Protocol (MCP) connection. The connector uses standard input and output. It starts no simulator, chooses no aircraft and supplies no AI model. Your assistant handles conversation and speech.
 
-`tools/vtx_pilot_mcp.py` exposes that same interface as Model Context Protocol tools, so an assistant can fly in
-conversation without writing scripts. It holds no aircraft state and starts no simulator.
+## Native Windows game
 
-| Tool | Simulator endpoint |
+Use the connector shipped with the same build you play. In these examples `C:\VTX` is the folder containing **VTX Native Flight.exe**. Replace it with your actual folder, keeping each path as one argument. Register the following command and arguments as a local stdio server in the assistant.
+
+```text
+command   C:\VTX\runtime\python.exe
+argument  C:\VTX\game\tools\vtx_pilot_mcp.py
+argument  --native-build
+```
+
+The equivalent PowerShell command is shown below. Normally the assistant launches it. Running it in a terminal leaves it waiting for MCP messages.
+
+```powershell
+& 'C:\VTX\runtime\python.exe' 'C:\VTX\game\tools\vtx_pilot_mcp.py' --native-build
+```
+
+`--native-build` reads the package's dedicated Windows profile from `override.cfg`. On the first tool call it requires exactly one ready session in that profile without a stop flag. It never picks a session by age. If the profile is shared, the session root is customised, or more than one candidate exists, specify the exact session instead.
+
+```powershell
+$session = Join-Path $env:APPDATA 'VTX Road Native <12-character build ID>\sessions\<32-character session ID>'
+& 'C:\VTX\runtime\python.exe' 'C:\VTX\game\tools\vtx_pilot_mcp.py' --native-session $session
+```
+
+For an MCP configuration, replace `--native-build` with two arguments, `--native-session` and the absolute session directory. Use only one switch. For the local RTX package append ` RTX Test` to the profile name after the 12-character build ID. The selected directory contains `ready.json`. The default shared profile uses `%APPDATA%\VTX Vaderland Road Native\sessions`. A custom `VTX_NATIVE_DATA_ROOT` replaces the sessions root. The connector reads the loopback port and token locally. Keep the readiness file and token private. After closing VTX, restart the connector for the next session.
+
+## Start, transfer and interrupt
+
+1. Open **Mission** and choose the vehicle and departure. Set **Pilot** to **Colin · AI pilot** before starting, or choose **Manual operator** and select **Hand to Colin** during the run. VTX remembers the choice separately for each vehicle during play. **Ride** and **Take control** in the guided tour list are separate from the AI pilot connection.
+2. Ask the assistant to call `vtx_status`. Check the vehicle, run ID, authority, owner and `pilot_epoch`. **Awaiting pilot** means Colin has authority and the pilot seat is vacant. Call `vtx_take_seat` for the reviewed mission. A new assignment can displace the previous owner. Check `this_pilot_holds_seat` through `vtx_status`. In an R6 fallback transfer, `this_pilot_pending` indicates that the first valid command is needed before ownership changes. **Pilot assigned** reports ownership only. It does not prove a continuing connection or a recent decision.
+3. In-flight transfers pause Phantom, R6 and Harpie. Select **Resume** when ready. **Pause** and **Resume** keep the current pilot. To interrupt the AI, select **Take control** on the toolbar, check the measured controls, then **Resume**. Use **Hand to Colin** to return the same run to the assistant and have it take the seat again. A native assistant cannot claim manual authority by requesting the seat.
+4. Ricochet transfers immediately while underway. The boat has no pause state. Check throttle before and after transfer. **End run** cuts propulsion and saves the fleet.
+
+The physics clock can advance while an assistant is thinking or reconnecting. You can pause an aircraft while arranging the connection. If pilot status is delayed, check the current run and assignment before resuming.
+
+### How the connector checks a handover
+
+Call `vtx_status` before `vtx_take_seat` or `vtx_set_objective`. The connector checks the seat before and after reading instruments. It refuses a mixed sample during a change of assignment. Pass the reviewed `run_id` and integer `pilot_epoch` on either tool to bind the decision explicitly. When omitted, the connector still rechecks the last reviewed identity. A seat request sends that epoch to VTX and verifies the resulting assignment and incremented epoch. An objective request records the text against the reviewed run.
+
+After a change, refusal or missing reply, review `vtx_status` again. After a transfer, take a fresh observation with `vtx_status` or `vtx_observe` before commanding. A pending R6 pilot must also do this. An instrument reading alone never authorises a new seat claim.
+
+## One pilot decision
+
+| Tool | Simulator endpoint | Purpose |
+|---|---|---|
+| `vtx_status` | `/api/pilot/status`, `/api/observe` | Check the current mission, vehicle, seat and telemetry. |
+| `vtx_take_seat` | `/api/pilot/handover` | Claim the current Colin seat for this run and pilot epoch. |
+| `vtx_observe` | `/api/observe` | Read fresh permitted instruments after taking the seat. |
+| `vtx_command` | `/api/action`, then `/api/observe` | Issue one control decision and read back telemetry. |
+| `vtx_set_objective` | `/api/objective` | Record the operator's goal. It does not move the vehicle. |
+
+Use the owner’s objective and current pilot instruments. The navigation chart and renderer poses belong to the cockpit display. For each `vtx_command`, supply the current `run_id`, integer `observation_id`, vehicle-specific `controls` and a `reason` based on what you measured. Observe again after taking the seat and before each new decision. The server rejects superseded observations and stale pilot identities.
+
+The default readback delay is one second. `observe_after_s` accepts 0.1 to 10 seconds. `accepted` acknowledges the request. `input_observed` confirms the matching input sequence in a later sample. Compare actuator feedback and motion before reporting a physical result. If the reply was lost or readback is pending, superseded or unavailable, inspect status and fresh telemetry before deciding again. Never resend the previous command blindly.
+
+## Vehicle limits
+
+| Vehicle | Controls and timing |
 |---|---|
-| `vtx_status` | `/api/pilot/status`, `/api/observe` |
-| `vtx_observe` | `/api/observe` |
-| `vtx_take_seat` | `/api/pilot/handover` (run-scoped; the previous pilot is fenced off) |
-| `vtx_command` | `/api/action` (phantom-fbw-1), then `/api/observe` |
-| `vtx_set_objective` | `/api/objective` |
+| Phantom A10-D | Uses `phantom-fbw-1`. Accepted settings hold until changed. |
+| Argon R6 | Each command needs `engine`, four `collective_deg` values and four X/Y `tilt_deg` pairs. After five simulated seconds without a new accepted command the collective feathers to zero. Engine and servos remain available. Watch `command_lease_remaining_s`. Readback and assistant response time both consume this interval while running. |
+| Harpie | Choose a surveyed ridge or the Meridian East Crown for **Ground launch**. Colin starts grounded with 0.18 throttle and direct controls. Give an explicit command to launch. Launch assistance is available on a manual start and ends on explicit stick input or authority transfer. The external pilot’s controls hold between decisions. Monitor `fuel_kg` from the shared tank. A lost manual input link pauses Harpie after one second of wall time. |
+| Ricochet RC-01 | Select the berth and profile. Place the entire hull on clear water. Use only the current `surface_limits`. The helm retains its command between decisions, including throttle. |
 
-## Set-up on the PC
+The [Harpie regression](harpy/NATIVE_HARPIE.md) uses in-process decisions at 12.5 and 25 Hz of simulator time. A conversational assistant with the minimum 0.1 s readback plus response latency cannot reproduce that cadence at full speed. Tool access and a confirmed seat alone cannot guarantee a safe departure.
 
-Start the simulator, then register the connector with the assistant. The command is the same for each client:
+### Phantom A10-D vertical arrival
+
+For a transition from a road start, the vertical fans and the landing legs have separate controls.
+The airbrake can rotate all four wheel pods without moving the legs. Before a vertical descent,
+command `leg_extension_m` to `[0.52, 0.52, 0.52, 0.52]` and observe each measured length.
+The connector reports `vtol_legs` as `extended` only when all four transducers read at least
+0.519 m. Partial travel, retraction and missing readings remain distinct. No command is issued automatically.
+
+The radar ground reference was calibrated at spawn. The change in gear configuration alters the contact height.
+At touchdown check `weight_on_wheels`, `leg_compression_m`, attitude and drift over successive samples.
+The aggregate support indication includes feet and tyres. Individual `tyre_contact` flags can all be false
+while the feet carry weight. Keep observing after reducing lift. A settled landing requires the simulator's
+own sustained support, level, load, speed and collision checks.
+
+## Native evidence
+
+Look inside the selected session folder. Phantom and R6 record flight events in `evidence\flights\<run_id>\events.jsonl`. Harpie records its launch and flight in `evidence\harpie-flights\<run_id>\events.jsonl`. Ricochet's fleet journal is under `pilot\harbour-journal`. For Harpie and Ricochet, `pilot-decisions.jsonl` at the session root records pilot observations, handovers, objectives, requests and readbacks. Use the run ID and pilot epoch to match entries.
+
+## Separate simulator server
+
+For the existing standalone simulator, start that server separately and point the assistant's stdio configuration at its actual URL. The example below uses port 18911.
 
 ```text
-command: .\.venv\Scripts\python.exe
-args:    <path-to-this-checkout>\tools\vtx_pilot_mcp.py
-env:     VTX_LAB_URL=http://127.0.0.1:18911      (the port the simulator is running on)
+command   <checkout>\.venv\Scripts\python.exe
+argument  <checkout>\tools\vtx_pilot_mcp.py
+env       VTX_LAB_URL=http://127.0.0.1:18911
 ```
 
-* Claude Code: `claude mcp add vtx-pilot --env VTX_LAB_URL=http://127.0.0.1:18911 -- <python> <path>\tools\vtx_pilot_mcp.py`
-* Claude Desktop, Codex CLI and Gemini CLI: add the same command, args and env to their MCP server settings.
+Claude Code can register it with `claude mcp add vtx-pilot --env VTX_LAB_URL=http://127.0.0.1:18911 -- <python> <checkout>\tools\vtx_pilot_mcp.py`. In Claude Desktop, Codex CLI and Gemini CLI, configure the same command, argument and environment in the client's MCP settings.
 
-An assistant running on the PC reaches `127.0.0.1` directly. An assistant running in the cloud or on a phone needs
-the simulator reachable over HTTPS with `VTX_CLOUD_ACCESS_TOKEN` set on both sides (see `R6_MOBILE_RUNTIME.md`).
-
-### Native Windows game
-
-Select **Colin · live external controls** in Mission. Start the mission, then configure the assistant's MCP server with the packaged Python and connector:
-
-```text
-command: <install folder>\runtime\python.exe
-args:    <install folder>\game\tools\vtx_pilot_mcp.py --native-session <running session folder>
-```
-
-Choose the folder for this launch inside `%APPDATA%\VTX Vaderland Road Native\sessions`. Use the separate profile's `sessions` folder if the installation uses a dedicated profile. The connector reads the chosen session's loopback port and access token locally. Pause the mission and select **Take control**, then **Resume** to return to manual flight.
-
-## Rules the connector keeps
-
-* Authority, run ID, pilot ownership and schema checks are the server's own; a refused command returns the server's reason.
-* The simulator holds the last accepted command, so the aircraft keeps flying while the conversation continues or reconnects.
-* Read the instruments, then pass their `run_id` and `observation_id` with each `vtx_command`. The navigation chart belongs to the cockpit display.
-* Every decision is recorded in the flight's `events.jsonl` with its reason and the observation it used.
+An assistant on the PC can reach loopback directly. A cloud or phone client needs a separately configured HTTPS endpoint and matching `VTX_CLOUD_ACCESS_TOKEN` on both sides. See [R6 mobile runtime](R6_MOBILE_RUNTIME.md). The packaged native session stays on loopback.

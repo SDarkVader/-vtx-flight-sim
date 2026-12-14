@@ -103,7 +103,7 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
     os.environ["VTX_DEFAULT_ENVIRONMENT"] = scenario["environment"]
     os.environ["VTX_ENFORCE_RELEASE"] = "0"
     os.environ.pop("VTX_UNIFIED_VADERLAND", None)
-    if scenario.get("multi_vehicle") and scenario["environment"] == "vaderland-33-playgrounds":
+    if scenario.get("multi_vehicle") and scenario["environment"] in ("vaderland-33-playgrounds", "vaderland-33-loop-approaches", "vaderland-33-meridian"):
         os.environ["VTX_UNIFIED_VADERLAND"] = "1"
     os.environ.pop("VERCEL", None)
     from proving_access import register
@@ -190,7 +190,26 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
 
                 from flight_archive import check_prior_session, install_flight_archive
 
+                import harpie_visual
+                import r6_placement
+                harpie_visual.install()
+                r6_placement.install(simulator)
                 app = simulator.app
+                if scenario["environment"] == "vaderland-33-meridian":
+                    import meridian_grade
+                    if scenario["world_hash"] != meridian_grade.PIN or simulator.lab is not None:
+                        raise ValueError("An idle verified Meridian session is required")
+                    meridian_grade.register_pin()
+                    simulator._UNIFIED_WORLD = meridian_grade.ENVIRONMENT
+                    import ovb_service
+                    ovb_service.install(simulator, root)
+                fleet = None
+                if scenario.get("multi_vehicle") and not diagnostic_preview:
+                    import boat_mission, harpie_mission, mission_authority, mission_tours
+                    harpie_mission.install(simulator)
+                    boat_mission.install(simulator)
+                    mission_authority.install(simulator, session)
+                    fleet = mission_tours.install(simulator, root, scenario, session)
                 install_flight_archive(simulator, session)
                 install_dashboard_data(app, session)
                 candidate_lifespan = app.router.lifespan_context
@@ -218,7 +237,11 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     world = await simulator.world()
                     async with candidate_lifespan(app), publish_readiness(
                             identity, world, unselected, previous.get("status", "empty")):
-                        yield
+                        try:
+                            yield
+                        finally:
+                            if fleet is not None:
+                                await fleet.close()
 
                 app.router.lifespan_context = native_lifespan
 
@@ -230,7 +253,8 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                 use_colors=False,
                 timeout_graceful_shutdown=5,
             ))
-            server.run(sockets=[listener])
+            # Use the Windows proactor for the four subprocess pipes.
+            asyncio.run(server.serve(sockets=[listener]))
             if not server.started:
                 raise RuntimeError("The local simulator failed to start. See backend.log.")
     finally:
@@ -264,6 +288,14 @@ def main():
             write_json(session / "error.json", {"message": str(error)})
             return 1
     return 0
+
+
+if __name__ == "__mp_main__":
+    # multiprocessing.spawn imports this launcher in the harbour worker.
+    # Recreate the same survey registry before deserializing a named world.
+    import proving_access, boat_mission
+    proving_access.register()
+    boat_mission.install_worker()
 
 
 if __name__ == "__main__":

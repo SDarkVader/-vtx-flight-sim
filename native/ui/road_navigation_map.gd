@@ -27,18 +27,29 @@ var _span := _world_span
 var _regional := true
 var _dragging := false
 var _press_start: Variant = null
+var _press_action := ""
 var _last_pointer := Vector2.ZERO
+var _click := Timer.new()
+var _candidate := Vector2.ZERO
 var pick_enabled := false
 var _point_a: Variant = null
 var _point_b: Variant = null
+var _departure_heading: Variant = null
 
 
 func _ready() -> void:
 	name = "RoadMissionMap"
 	clip_contents = true
 	focus_mode = Control.FOCUS_CLICK
-	custom_minimum_size = Vector2(170.0, 184.0)
-	tooltip_text = "Scroll to zoom or drag to pan. Double-click to switch between World and Airport."
+	custom_minimum_size = Vector2(170.0, 136.0)
+	tooltip_text = "Click to place A or choose Set B for the destination. Drag to pan, scroll to zoom, double-click to change region."
+	# A double-click starts with a complete first click. Keep it local until
+	# we can distinguish the region shortcut from a departure edit.
+	_click.one_shot = true
+	_click.wait_time = 0.45
+	add_child(_click)
+	_click.timeout.connect(_commit_pick)
+	visibility_changed.connect(cancel_pick)
 	_chart.name = "SurveyedMapLayers"
 	_chart.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_chart.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -64,6 +75,7 @@ func configure(world: Dictionary) -> void:
 func set_chart_available(available: bool) -> void:
 	var shown := available and _layers.terrain != null
 	if shown != _chart_available:
+		cancel_pick()
 		_chart_available = shown
 		_redraw_map()
 
@@ -96,11 +108,47 @@ func show_mission_points(a: Array, b: Array) -> void:
 	queue_redraw()
 
 
+func on_harbour_water(east_north: Vector2) -> bool:
+	return _layers.on_harbour_water(east_north)
+
+
+func show_departure_heading(bearing: Variant) -> void:
+	if bearing != _departure_heading:
+		_departure_heading = bearing
+		queue_redraw()
+
+
+func cancel_pick() -> void:
+	if pick_pending():
+		queue_redraw()
+	_click.stop()
+	_press_start = null
+	_press_action = ""
+	_dragging = false
+
+
+func pick_pending() -> bool:
+	return not _click.is_stopped()
+
+
+func commit_pending_pick() -> void:
+	if pick_pending():
+		_click.stop()
+		_commit_pick()
+
+
+func _commit_pick() -> void:
+	queue_redraw()
+	if pick_enabled and _chart_available and is_visible_in_tree():
+		mission_point_selected.emit(_candidate)
+
+
 func toggle_region() -> void:
 	_set_region(not _regional)
 
 
 func _set_region(regional: bool) -> void:
+	cancel_pick()
 	_regional = regional
 	_span = _world_span if regional else _airport_span
 	_center = Vector2.ZERO if regional else _airport_center
@@ -111,6 +159,7 @@ func _set_region(regional: bool) -> void:
 func zoom_at(factor: float, display_point: Vector2) -> void:
 	if not _chart_available or not is_finite(factor) or factor <= 0.0:
 		return
+	cancel_pick()
 	var focus := _unproject(display_point)
 	_span = clampf(_span * factor, 100.0, _world_span * 1.1)
 	_center = focus - (display_point - size * 0.5) / _map_scale()
@@ -133,16 +182,28 @@ func _gui_input(event: InputEvent) -> void:
 			_redraw_map()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
+			var double_pending: bool = event.double_click and (pick_pending() or not pick_enabled)
+			if not event.double_click:
+				commit_pending_pick()
+			cancel_pick()
 			_last_pointer = event.position
-			_press_start = null if event.double_click else event.position
-			_dragging = false
-			if event.double_click:
-				toggle_region()
+			_press_start = event.position
+			if double_pending:
+				_press_action = "region"
+			elif not event.double_click and pick_enabled:
+				_press_action = "point"
 		else:
-			if _press_start != null and not _dragging and pick_enabled and Rect2(Vector2.ZERO, size).has_point(event.position):
+			if _press_start != null and not _dragging and _press_start.distance_to(event.position) < 5.0 \
+					and Rect2(Vector2.ZERO, size).has_point(event.position):
 				var point := _unproject(event.position)
-				mission_point_selected.emit(Vector2(point.x, -point.y).snapped(Vector2(0.1, 0.1)))
+				if _press_action == "region":
+					toggle_region()
+				elif _press_action == "point" and pick_enabled and _layers.bounds.has_point(point):
+					_candidate = Vector2(point.x, -point.y).snapped(Vector2(0.1, 0.1))
+					_click.start()
+					queue_redraw()
 			_press_start = null
+			_press_action = ""
 			_dragging = false
 	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 		zoom_at(0.8 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25, event.position)
@@ -184,8 +245,17 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO)
 	_layers.draw_place_names(self, origin, metres, exclusions)
 	_draw_runway_names(origin, metres)
+	if _point_a != null and _departure_heading != null:
+		var at: Vector2 = origin + _point_a * metres
+		var nose := Vector2.UP.rotated(deg_to_rad(_departure_heading))
+		var side := nose.orthogonal() * 5.0
+		draw_colored_polygon(PackedVector2Array([at + nose * 21.0,
+			at + nose * 9.0 - side, at + nose * 9.0 + side]), DEPARTURE)
 	_draw_waypoint(_point_a, "A", DEPARTURE, origin, metres)
 	_draw_waypoint(_point_b, "B", DESTINATION, origin, metres)
+	if pick_pending():
+		var candidate := origin + Vector2(_candidate.x, -_candidate.y) * metres
+		draw_circle(candidate, 10.0, CHART_INK, false, 1.5, true)
 	if _position != null:
 		_draw_aircraft(origin + _position * metres, metres)
 	_draw_scale_bar(scale_bar)

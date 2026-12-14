@@ -73,13 +73,39 @@ func _add_layer(label: String, recipe: Dictionary, material: Material, paint: bo
 	return floori(count / 3.0)
 
 
+static func bind_airside(world: Dictionary, material: ShaderMaterial) -> void:
+	const Services = preload("res://world/vaderland_airfield_services.gd")
+	var bounds := PackedVector4Array()
+	var heights := PackedFloat32Array()
+	bounds.resize(Services.IDS.size())
+	heights.resize(Services.IDS.size())
+	var count := 0
+	for building: Dictionary in world.get("obstacles", []):
+		var index := Services.IDS.find(building.get("id",""))
+		if index < 0 or building.get("kind") != "box":
+			continue
+		var c: Array = building.center
+		var h: Array = building.half
+		bounds[index] = Vector4(c[0], c[1], h[0], h[1])
+		heights[index] = c[2] + h[2]
+		count += 1
+		if count == Services.IDS.size():
+			break
+	if count:
+		material.set_shader_parameter("service_bounds", bounds)
+		material.set_shader_parameter("service_height", heights)
+		material.set_shader_parameter("service_yard", true)
+
+
 static func _pavement(world: Dictionary, night: float, paint := false) -> ShaderMaterial:
 	var runway: Dictionary = world["runway"]
 	var finish := ShaderMaterial.new()
 	finish.shader = SURFACE
+	bind_airside(world, finish)
 	finish.set_shader_parameter("map_span", 2.0 * float(world["half_m"]))
 	finish.set_shader_parameter("asphalt", Surfaces.PAVING_MAPS["asphalt"])
 	finish.set_shader_parameter("asphalt_normal", Surfaces.PAVING_MAPS["asphalt_normal"])
+	finish.set_shader_parameter("asphalt_roughness", Surfaces.PAVING_MAPS["asphalt_roughness"])
 	finish.set_shader_parameter("slate", SLATE)
 	finish.set_shader_parameter("slate_normal", SLATE_NORMAL)
 	finish.set_shader_parameter("sky_day", Surfaces.PAVING_MAPS["sky_day"])
@@ -141,8 +167,13 @@ func _add_signs() -> void:
 		label.modulate = Color(face[1])
 		label.outline_size = 0
 		label.font_size = 160
-		label.pixel_size = float(face[3]) * 0.60 / float(label.font_size)
+		label.font = ThemeDB.fallback_font
+		label.pixel_size = float(face[3]) * 0.75 / float(label.font_size)
 		label.position = Vector3(face[4][0], face[4][1], face[4][2])
-		label.basis = Basis(Vector3.UP, float(face[5])) * Basis(Vector3.RIGHT, -PI * 0.5)
+		# Label3D's +Y is the top of the lettering. The runway designation
+		# must read into the landing direction, east for 08 and west for 26.
+		label.basis = Basis(Vector3.UP, -float(face[5])) * Basis(Vector3.RIGHT, -PI * 0.5)
+		var advance := label.font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.font_size).x
+		label.scale.x = 0.80 * float(face[2]) / maxf(advance * label.pixel_size, 0.01)
 		label.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(label)

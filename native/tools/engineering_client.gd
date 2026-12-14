@@ -35,8 +35,14 @@ func run(port: int, assembly: Dictionary) -> void:
 		_finish({}, "Could not connect to the isolated Engineering Inspection service.")
 
 
+func _installation() -> String:
+	if OS.has_feature("editor") and OS.get_environment("VTX_STUDIO_QA_ROOT") != "":
+		return OS.get_environment("VTX_STUDIO_QA_ROOT")
+	return OS.get_executable_path().get_base_dir()
+
+
 func has_packaged_bench() -> bool:
-	var installation := OS.get_executable_path().get_base_dir()
+	var installation := _installation()
 	var bench := installation.path_join(BENCH_DIRECTORY)
 	return FileAccess.file_exists(installation.path_join("runtime/pythonw.exe")) \
 		and FileAccess.file_exists(bench.path_join("run_component_assembly.py")) \
@@ -58,7 +64,7 @@ func _run_packaged_bench() -> void:
 	if DirAccess.make_dir_recursive_absolute(_bench_directory) != OK or Exchange.save_copy(input, _assembly.data) != OK:
 		_finish({}, "Could not prepare the isolated bench input.")
 		return
-	var installation := OS.get_executable_path().get_base_dir()
+	var installation := _installation()
 	var bench := installation.path_join(BENCH_DIRECTORY)
 	var args := PackedStringArray(["-B", bench.path_join("run_component_assembly.py"),
 		"--model", bench.path_join("engineering_bench.xml"), "--assembly", input,

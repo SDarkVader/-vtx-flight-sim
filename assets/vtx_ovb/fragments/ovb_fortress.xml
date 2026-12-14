@@ -1,0 +1,1021 @@
+<mujocoinclude>
+  <asset>
+    <material name="ovb_fortress__concrete_dark" rgba="0.050 0.060 0.080 1.000" specular="0.251" shininess="0.150" metallic="0.150" roughness="0.850" emission="0.000" />
+    <material name="ovb_fortress__concrete_mid" rgba="0.110 0.130 0.170 1.000" specular="0.271" shininess="0.200" metallic="0.180" roughness="0.800" emission="0.000" />
+    <material name="ovb_fortress__armor_plate" rgba="0.080 0.100 0.130 1.000" specular="0.411" shininess="0.450" metallic="0.450" roughness="0.550" emission="0.000" />
+    <material name="ovb_fortress__steel_frame" rgba="0.200 0.250 0.320 1.000" specular="0.538" shininess="0.580" metallic="0.720" roughness="0.420" emission="0.000" />
+    <material name="ovb_fortress__dark_steel" rgba="0.030 0.040 0.060 1.000" specular="0.509" shininess="0.520" metallic="0.750" roughness="0.480" emission="0.000" />
+    <material name="ovb_fortress__gunmetal" rgba="0.080 0.100 0.130 1.000" specular="0.587" shininess="0.620" metallic="0.820" roughness="0.380" emission="0.000" />
+    <material name="ovb_fortress__military_olive" rgba="0.070 0.100 0.080 1.000" specular="0.311" shininess="0.280" metallic="0.280" roughness="0.720" emission="0.000" />
+    <material name="ovb_fortress__radar_dome" rgba="0.620 0.680 0.740 1.000" specular="0.400" shininess="0.550" metallic="0.200" roughness="0.450" emission="0.000" />
+    <material name="ovb_fortress__helipad_deck" rgba="0.040 0.050 0.070 1.000" specular="0.335" shininess="0.350" metallic="0.250" roughness="0.650" emission="0.000" />
+    <material name="ovb_fortress__mat_ais1018_plate" rgba="0.592 0.635 0.682 1.000" specular="0.694" shininess="0.760" metallic="0.880" roughness="0.240" emission="0.000" />
+    <material name="ovb_fortress__mat_cargo_ochre" rgba="0.776 0.471 0.129 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_fortress__mat_cargo_gray" rgba="0.318 0.365 0.424 1.000" specular="0.582" shininess="0.620" metallic="0.800" roughness="0.380" emission="0.000" />
+    <material name="ovb_fortress__mat_cargo_blue" rgba="0.141 0.357 0.545 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_fortress__mat_cargo_green" rgba="0.267 0.435 0.290 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_fortress__mat_cargo_red" rgba="0.631 0.239 0.169 1.000" specular="0.423" shininess="0.580" metallic="0.250" roughness="0.420" emission="0.000" />
+    <material name="ovb_fortress__mat_int_spine" rgba="0.922 0.678 0.122 1.000" specular="0.532" shininess="0.650" metallic="0.550" roughness="0.350" emission="0.000" />
+    <material name="ovb_fortress__mat_int_strut" rgba="0.851 0.278 0.149 1.000" specular="0.491" shininess="0.620" metallic="0.450" roughness="0.380" emission="0.000" />
+    <material name="ovb_fortress__mat_int_core" rgba="0.220 0.251 0.302 1.000" specular="0.533" shininess="0.580" metallic="0.700" roughness="0.420" emission="0.000" />
+    <material name="ovb_fortress__mat_int_rib" rgba="0.180 0.627 0.690 1.000" specular="0.527" shininess="0.640" metallic="0.550" roughness="0.360" emission="0.000" />
+  </asset>
+  <worldbody>
+    <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__static_wall_front_farW" pos="-33.480 -27.000 1.800" size="5.050 0.450 1.800" material="ovb_fortress__concrete_mid" />
+    <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__static_wall_front_farE" pos="31.680 -27.000 1.800" size="6.850 0.450 1.800" material="ovb_fortress__concrete_mid" />
+    <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__static_wall_west" pos="-41.000 -0.500 1.700" size="0.450 23.900 1.700" material="ovb_fortress__concrete_mid" />
+    <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__static_wall_east" pos="41.000 -0.500 1.700" size="0.450 23.900 1.700" material="ovb_fortress__concrete_mid" />
+    <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__static_wall_rear" pos="0.000 26.000 1.700" size="38.400 0.450 1.700" material="ovb_fortress__concrete_mid" />
+    <body name="ovb_fortress__C01_core_lo" pos="-24.0000 -10.0000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_core_lo" />
+      <geom type="box" condim="4" friction="0.900 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_core_lo" pos="0.0000 0.0000 0.0000" size="3.8000 3.8000 2.7900" density="450.0" material="ovb_fortress__concrete_dark" />
+    </body>
+    <body name="ovb_fortress__C01_core_hi" pos="-24.0000 -10.0000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_core_hi" />
+      <geom type="box" condim="4" friction="0.900 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_core_hi" pos="0.0000 0.0000 0.0000" size="3.8000 3.8000 2.5900" density="420.0" material="ovb_fortress__concrete_dark" />
+    </body>
+    <body name="ovb_fortress__C01_col_SW_lo" pos="-35.2000 -19.2000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_col_SW_lo" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_SW_lo" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_col_SW_hi" pos="-35.2000 -19.2000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_col_SW_hi" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_SW_hi" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_col_SE_lo" pos="-12.8000 -19.2000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_col_SE_lo" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_SE_lo" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_col_SE_hi" pos="-12.8000 -19.2000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_col_SE_hi" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_SE_hi" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_col_NW_lo" pos="-35.2000 -0.8000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_col_NW_lo" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_NW_lo" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_col_NW_hi" pos="-35.2000 -0.8000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_col_NW_hi" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_NW_hi" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_col_NE_lo" pos="-12.8000 -0.8000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_col_NE_lo" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_NE_lo" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.7900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_col_NE_hi" pos="-12.8000 -0.8000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_col_NE_hi" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_col_NE_hi" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 2.5900" density="780.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_wall_S_lo" pos="-24.0000 -19.6000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_wall_S_lo" />
+      <geom type="box" condim="4" friction="0.900 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_wall_S_lo" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.7900" density="280.0" material="ovb_fortress__concrete_dark" />
+    </body>
+    <body name="ovb_fortress__C01_facade_S_hi" pos="-24.0000 -19.6000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_facade_S_hi" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_facade_S_hi" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.5900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__C01_wall_N_lo" pos="-24.0000 -0.4000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_wall_N_lo" />
+      <geom type="box" condim="4" friction="0.900 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_wall_N_lo" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.7900" density="280.0" material="ovb_fortress__concrete_dark" />
+    </body>
+    <body name="ovb_fortress__C01_facade_N_hi" pos="-24.0000 -0.4000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_facade_N_hi" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_facade_N_hi" pos="0.0000 0.0000 0.0000" size="10.3600 0.4000 2.5900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__C01_wall_W_lo" pos="-35.6000 -10.0000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_wall_W_lo" />
+      <geom type="box" condim="4" friction="0.900 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_wall_W_lo" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.7900" density="280.0" material="ovb_fortress__concrete_dark" />
+    </body>
+    <body name="ovb_fortress__C01_facade_W_hi" pos="-35.6000 -10.0000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_facade_W_hi" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_facade_W_hi" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.5900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__C01_wall_E_lo" pos="-12.4000 -10.0000 2.7900">
+      <freejoint name="ovb_fortress__fj_C01_wall_E_lo" />
+      <geom type="box" condim="4" friction="0.900 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_wall_E_lo" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.7900" density="280.0" material="ovb_fortress__concrete_dark" />
+    </body>
+    <body name="ovb_fortress__C01_facade_E_hi" pos="-12.4000 -10.0000 8.8100">
+      <freejoint name="ovb_fortress__fj_C01_facade_E_hi" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_facade_E_hi" pos="0.0000 0.0000 0.0000" size="0.4000 8.3600 2.5900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__C01_slab_mid_W" pos="-30.0100 -10.0000 5.9000">
+      <freejoint name="ovb_fortress__fj_C01_slab_mid_W" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_slab_mid_W" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.3000" density="480.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__C01_slab_mid_E" pos="-17.9900 -10.0000 5.9000">
+      <freejoint name="ovb_fortress__fj_C01_slab_mid_E" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_slab_mid_E" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.3000" density="480.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__C01_roof_W" pos="-30.0100 -10.0000 11.7100">
+      <freejoint name="ovb_fortress__fj_C01_roof_W" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_roof_W" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.2900" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__C01_roof_E" pos="-17.9900 -10.0000 11.7100">
+      <freejoint name="ovb_fortress__fj_C01_roof_E" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_C01_roof_E" pos="0.0000 0.0000 0.0000" size="5.9900 10.0000 0.2900" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__D01_deck_SW" pos="-29.0100 -14.0100 12.2200">
+      <freejoint name="ovb_fortress__fj_D01_deck_SW" />
+      <geom type="box" condim="4" friction="0.920 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_D01_deck_SW" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" material="ovb_fortress__helipad_deck" />
+    </body>
+    <body name="ovb_fortress__D01_deck_SE" pos="-18.9900 -14.0100 12.2200">
+      <freejoint name="ovb_fortress__fj_D01_deck_SE" />
+      <geom type="box" condim="4" friction="0.920 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_D01_deck_SE" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" material="ovb_fortress__helipad_deck" />
+    </body>
+    <body name="ovb_fortress__D01_deck_NW" pos="-29.0100 -5.9900 12.2200">
+      <freejoint name="ovb_fortress__fj_D01_deck_NW" />
+      <geom type="box" condim="4" friction="0.920 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_D01_deck_NW" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" material="ovb_fortress__helipad_deck" />
+    </body>
+    <body name="ovb_fortress__D01_deck_NE" pos="-18.9900 -5.9900 12.2200">
+      <freejoint name="ovb_fortress__fj_D01_deck_NE" />
+      <geom type="box" condim="4" friction="0.920 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_D01_deck_NE" pos="0.0000 0.0000 0.0000" size="4.9800 3.9800 0.2000" density="500.0" material="ovb_fortress__helipad_deck" />
+    </body>
+    <body name="ovb_fortress__W01_col_SW" pos="-3.4000 -15.4000 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_col_SW" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_col_SW" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W01_col_SE" pos="11.4000 -15.4000 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_col_SE" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_col_SE" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W01_col_NW" pos="-3.4000 -4.6000 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_col_NW" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_col_NW" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W01_col_NE" pos="11.4000 -4.6000 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_col_NE" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_col_NE" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W01_wall_S" pos="4.0000 -15.6500 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_wall_S" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_wall_S" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W01_wall_N" pos="4.0000 -4.3500 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_wall_N" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_wall_N" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W01_wall_W" pos="-3.6500 -10.0000 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_wall_W" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_wall_W" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W01_wall_E" pos="11.6500 -10.0000 3.6900">
+      <freejoint name="ovb_fortress__fj_W01_wall_E" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_wall_E" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W01_roof_W" pos="-0.0100 -10.0000 7.7000">
+      <freejoint name="ovb_fortress__fj_W01_roof_W" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_roof_W" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W01_roof_E" pos="8.0100 -10.0000 7.7000">
+      <freejoint name="ovb_fortress__fj_W01_roof_E" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W01_roof_E" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W02_col_SW" pos="20.6000 -11.4000 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_col_SW" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_col_SW" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W02_col_SE" pos="35.4000 -11.4000 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_col_SE" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_col_SE" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W02_col_NW" pos="20.6000 -0.6000 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_col_NW" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_col_NW" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W02_col_NE" pos="35.4000 -0.6000 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_col_NE" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_col_NE" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W02_wall_S" pos="28.0000 -11.6500 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_wall_S" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_wall_S" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W02_wall_N" pos="28.0000 -0.3500 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_wall_N" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_wall_N" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W02_wall_W" pos="20.3500 -6.0000 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_wall_W" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_wall_W" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W02_wall_E" pos="35.6500 -6.0000 3.6900">
+      <freejoint name="ovb_fortress__fj_W02_wall_E" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_wall_E" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W02_roof_W" pos="23.9900 -6.0000 7.7000">
+      <freejoint name="ovb_fortress__fj_W02_roof_W" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_roof_W" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W02_roof_E" pos="32.0100 -6.0000 7.7000">
+      <freejoint name="ovb_fortress__fj_W02_roof_E" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W02_roof_E" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W03_col_SW" pos="20.6000 8.6000 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_col_SW" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_col_SW" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W03_col_SE" pos="35.4000 8.6000 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_col_SE" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_col_SE" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W03_col_NW" pos="20.6000 19.4000 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_col_NW" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_col_NW" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W03_col_NE" pos="35.4000 19.4000 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_col_NE" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_col_NE" pos="0.0000 0.0000 0.0000" size="0.6000 0.6000 3.6900" density="750.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W03_wall_S" pos="28.0000 8.3500 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_wall_S" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_wall_S" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W03_wall_N" pos="28.0000 19.6500 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_wall_N" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_wall_N" pos="0.0000 0.0000 0.0000" size="6.7600 0.3500 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W03_wall_W" pos="20.3500 14.0000 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_wall_W" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_wall_W" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W03_wall_E" pos="35.6500 14.0000 3.6900">
+      <freejoint name="ovb_fortress__fj_W03_wall_E" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_wall_E" pos="0.0000 0.0000 0.0000" size="0.3500 4.7600 3.6900" density="280.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__W03_roof_W" pos="23.9900 14.0000 7.7000">
+      <freejoint name="ovb_fortress__fj_W03_roof_W" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_roof_W" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__W03_roof_E" pos="32.0100 14.0000 7.7000">
+      <freejoint name="ovb_fortress__fj_W03_roof_E" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_W03_roof_E" pos="0.0000 0.0000 0.0000" size="3.9800 6.0000 0.3000" density="460.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__B01_deck_A" pos="-9.9900 -10.0000 3.2400">
+      <freejoint name="ovb_fortress__fj_B01_deck_A" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B01_deck_A" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B01_deck_B" pos="-6.0100 -10.0000 3.2400">
+      <freejoint name="ovb_fortress__fj_B01_deck_B" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B01_deck_B" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B01_truss_L" pos="-8.0000 -11.8000 5.0000">
+      <freejoint name="ovb_fortress__fj_B01_truss_L" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B01_truss_L" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__B01_truss_R" pos="-8.0000 -8.2000 5.0000">
+      <freejoint name="ovb_fortress__fj_B01_truss_R" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B01_truss_R" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__B01_canopy" pos="-8.0000 -10.0000 6.7500">
+      <freejoint name="ovb_fortress__fj_B01_canopy" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B01_canopy" pos="0.0000 0.0000 0.0000" size="3.9600 1.9800 0.2300" density="380.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B02_deck_A" pos="14.0100 -8.0000 3.2400">
+      <freejoint name="ovb_fortress__fj_B02_deck_A" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B02_deck_A" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B02_deck_B" pos="17.9900 -8.0000 3.2400">
+      <freejoint name="ovb_fortress__fj_B02_deck_B" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B02_deck_B" pos="0.0000 0.0000 0.0000" size="1.9700 1.9800 0.2400" density="550.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B02_truss_L" pos="16.0000 -9.8000 5.0000">
+      <freejoint name="ovb_fortress__fj_B02_truss_L" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B02_truss_L" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__B02_truss_R" pos="16.0000 -6.2000 5.0000">
+      <freejoint name="ovb_fortress__fj_B02_truss_R" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B02_truss_R" pos="0.0000 0.0000 0.0000" size="3.9600 0.1800 1.5000" density="320.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__B02_canopy" pos="16.0000 -8.0000 6.7500">
+      <freejoint name="ovb_fortress__fj_B02_canopy" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B02_canopy" pos="0.0000 0.0000 0.0000" size="3.9600 1.9800 0.2300" density="380.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B03_deck_A" pos="28.0000 2.0100 3.2400">
+      <freejoint name="ovb_fortress__fj_B03_deck_A" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B03_deck_A" pos="0.0000 0.0000 0.0000" size="1.9800 1.9700 0.2400" density="550.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B03_deck_B" pos="28.0000 5.9900 3.2400">
+      <freejoint name="ovb_fortress__fj_B03_deck_B" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B03_deck_B" pos="0.0000 0.0000 0.0000" size="1.9800 1.9700 0.2400" density="550.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__B03_truss_L" pos="29.8000 4.0000 5.0000">
+      <freejoint name="ovb_fortress__fj_B03_truss_L" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B03_truss_L" pos="0.0000 0.0000 0.0000" size="0.1800 3.9600 1.5000" density="320.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__B03_truss_R" pos="26.2000 4.0000 5.0000">
+      <freejoint name="ovb_fortress__fj_B03_truss_R" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B03_truss_R" pos="0.0000 0.0000 0.0000" size="0.1800 3.9600 1.5000" density="320.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__B03_canopy" pos="28.0000 4.0000 6.7500">
+      <freejoint name="ovb_fortress__fj_B03_canopy" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_B03_canopy" pos="0.0000 0.0000 0.0000" size="1.9800 3.9600 0.2300" density="380.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__TWR_base_truss" pos="-34.9000 -1.0000 14.0100">
+      <freejoint name="ovb_fortress__fj_TWR_base_truss" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_TWR_base_truss" pos="0.0000 0.0000 0.0000" size="0.8000 0.8000 1.9900" density="320.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__TWR_mid_truss" pos="-34.9000 -1.0000 18.0100">
+      <freejoint name="ovb_fortress__fj_TWR_mid_truss" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_TWR_mid_truss" pos="0.0000 0.0000 0.0000" size="0.6400 0.6400 1.9900" density="300.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__TWR_upper_mast" pos="-34.9000 -1.0000 21.7600">
+      <freejoint name="ovb_fortress__fj_TWR_upper_mast" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_TWR_upper_mast" pos="0.0000 0.0000 0.0000" size="0.4800 0.4800 1.7400" density="280.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__TWR_radar_array" pos="-34.9000 -1.0000 24.3000">
+      <freejoint name="ovb_fortress__fj_TWR_radar_array" />
+      <geom type="box" condim="4" friction="0.600 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_TWR_radar_array" pos="0.0000 0.0000 0.0000" size="2.3000 0.2250 0.7800" density="240.0" material="ovb_fortress__radar_dome" />
+    </body>
+    <body name="ovb_fortress__RAD_bunker_base" pos="-28.0000 11.0000 1.7900">
+      <freejoint name="ovb_fortress__fj_RAD_bunker_base" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_RAD_bunker_base" pos="0.0000 0.0000 0.0000" size="2.6000 2.6000 1.7900" density="700.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__RAD_pedestal_ring" pos="-28.0000 11.0000 4.2000">
+      <freejoint name="ovb_fortress__fj_RAD_pedestal_ring" />
+      <geom type="box" condim="4" friction="0.720 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_RAD_pedestal_ring" pos="0.0000 0.0000 0.0000" size="2.1000 2.1000 0.6000" density="550.0" material="ovb_fortress__gunmetal" />
+    </body>
+    <body name="ovb_fortress__RAD_geodesic_dome" pos="-28.0000 11.0000 7.1700">
+      <freejoint name="ovb_fortress__fj_RAD_geodesic_dome" />
+      <geom type="sphere" condim="4" friction="0.600 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_RAD_geodesic_dome" pos="0.0000 0.0000 0.0000" size="2.3500" density="160.0" material="ovb_fortress__radar_dome" />
+    </body>
+    <body name="ovb_fortress__CIWS_FL_base" pos="-41.0000 -27.0000 2.5900">
+      <freejoint name="ovb_fortress__fj_CIWS_FL_base" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_FL_base" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__CIWS_FL_turret" pos="-41.0000 -27.0000 6.7000">
+      <freejoint name="ovb_fortress__fj_CIWS_FL_turret" />
+      <geom type="box" condim="4" friction="0.720 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_FL_turret" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" material="ovb_fortress__gunmetal" />
+    </body>
+    <body name="ovb_fortress__CIWS_FR_base" pos="41.0000 -27.0000 2.5900">
+      <freejoint name="ovb_fortress__fj_CIWS_FR_base" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_FR_base" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__CIWS_FR_turret" pos="41.0000 -27.0000 6.7000">
+      <freejoint name="ovb_fortress__fj_CIWS_FR_turret" />
+      <geom type="box" condim="4" friction="0.720 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_FR_turret" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" material="ovb_fortress__gunmetal" />
+    </body>
+    <body name="ovb_fortress__CIWS_RL_base" pos="-41.0000 26.0000 2.5900">
+      <freejoint name="ovb_fortress__fj_CIWS_RL_base" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_RL_base" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__CIWS_RL_turret" pos="-41.0000 26.0000 6.7000">
+      <freejoint name="ovb_fortress__fj_CIWS_RL_turret" />
+      <geom type="box" condim="4" friction="0.720 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_RL_turret" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" material="ovb_fortress__gunmetal" />
+    </body>
+    <body name="ovb_fortress__CIWS_RR_base" pos="41.0000 26.0000 2.5900">
+      <freejoint name="ovb_fortress__fj_CIWS_RR_base" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_RR_base" pos="0.0000 0.0000 0.0000" size="2.4000 2.4000 2.5900" density="800.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__CIWS_RR_turret" pos="41.0000 26.0000 6.7000">
+      <freejoint name="ovb_fortress__fj_CIWS_RR_turret" />
+      <geom type="box" condim="4" friction="0.720 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_CIWS_RR_turret" pos="0.0000 0.0000 0.0000" size="1.2000 1.4000 1.5000" density="480.0" material="ovb_fortress__gunmetal" />
+    </body>
+    <body name="ovb_fortress__SAM_pad_base" pos="9.5000 12.5000 0.2500">
+      <freejoint name="ovb_fortress__fj_SAM_pad_base" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_SAM_pad_base" pos="0.0000 0.0000 0.0000" size="3.1000 2.6000 0.2500" density="800.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__SAM_pod_L" pos="8.0000 12.5000 1.8500">
+      <freejoint name="ovb_fortress__fj_SAM_pod_L" />
+      <geom type="box" condim="4" friction="0.800 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_SAM_pod_L" pos="0.0000 0.0000 0.0000" size="1.1000 1.9000 0.7500" density="380.0" material="ovb_fortress__military_olive" />
+    </body>
+    <body name="ovb_fortress__SAM_pod_R" pos="11.0000 12.5000 1.8500">
+      <freejoint name="ovb_fortress__fj_SAM_pod_R" />
+      <geom type="box" condim="4" friction="0.800 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_SAM_pod_R" pos="0.0000 0.0000 0.0000" size="1.1000 1.9000 0.7500" density="380.0" material="ovb_fortress__military_olive" />
+    </body>
+    <body name="ovb_fortress__PWR_gen_01" pos="-18.0000 9.5000 1.7000">
+      <freejoint name="ovb_fortress__fj_PWR_gen_01" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_PWR_gen_01" pos="0.0000 0.0000 0.0000" size="2.1000 1.6000 1.7000" density="550.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__PWR_gen_02" pos="-12.0000 11.5000 1.7000">
+      <freejoint name="ovb_fortress__fj_PWR_gen_02" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_PWR_gen_02" pos="0.0000 0.0000 0.0000" size="2.1000 1.6000 1.7000" density="550.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__GATE_pillar_L" pos="-4.5000 -27.0000 2.5000">
+      <freejoint name="ovb_fortress__fj_GATE_pillar_L" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_GATE_pillar_L" pos="0.0000 0.0000 0.0000" size="1.1000 1.1000 2.5000" density="800.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__GATE_pillar_R" pos="8.5000 -27.0000 2.5000">
+      <freejoint name="ovb_fortress__fj_GATE_pillar_R" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_GATE_pillar_R" pos="0.0000 0.0000 0.0000" size="1.1000 1.1000 2.5000" density="800.0" material="ovb_fortress__armor_plate" />
+    </body>
+    <body name="ovb_fortress__GATE_door_slab" pos="2.0000 -27.0000 1.9000">
+      <freejoint name="ovb_fortress__fj_GATE_door_slab" />
+      <geom type="box" condim="4" friction="0.780 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_GATE_door_slab" pos="0.0000 0.0000 0.0000" size="5.3700 0.3000 1.9000" density="480.0" material="ovb_fortress__dark_steel" />
+    </body>
+    <body name="ovb_fortress__GATE_lintel_beam" pos="2.0000 -27.0000 4.4200">
+      <freejoint name="ovb_fortress__fj_GATE_lintel_beam" />
+      <geom type="box" condim="4" friction="0.750 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_GATE_lintel_beam" pos="0.0000 0.0000 0.0000" size="5.3700 0.8000 0.5800" density="550.0" material="ovb_fortress__steel_frame" />
+    </body>
+    <body name="ovb_fortress__WALL_F_W1" pos="-9.4000 -27.0000 1.8000">
+      <freejoint name="ovb_fortress__fj_WALL_F_W1" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_WALL_F_W1" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__WALL_F_W2" pos="-17.0000 -27.0000 1.8000">
+      <freejoint name="ovb_fortress__fj_WALL_F_W2" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_WALL_F_W2" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__WALL_F_W3" pos="-24.6000 -27.0000 1.8000">
+      <freejoint name="ovb_fortress__fj_WALL_F_W3" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_WALL_F_W3" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__WALL_F_E1" pos="13.4000 -27.0000 1.8000">
+      <freejoint name="ovb_fortress__fj_WALL_F_E1" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_WALL_F_E1" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__WALL_F_E2" pos="21.0000 -27.0000 1.8000">
+      <freejoint name="ovb_fortress__fj_WALL_F_E2" />
+      <geom type="box" condim="4" friction="0.850 0.0200 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_WALL_F_E2" pos="0.0000 0.0000 0.0000" size="3.7700 0.4500 1.8000" density="620.0" material="ovb_fortress__concrete_mid" />
+    </body>
+    <body name="ovb_fortress__c01_MAGNETIC_PICKUP_PLATE" pos="0.200000 3.850000 0.246000">
+      <freejoint name="ovb_fortress__fj_c01_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_fortress__mat_ais1018_plate" />
+      <site name="ovb_fortress__epm_pickup_c01" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_fortress__c01_spine_core" pos="0.200000 3.850000 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_spine_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_spine_core_0" pos="0.000000 0.000000 0.000000" size="0.016632 0.117800 0.097800" mass="3.846540" material="ovb_fortress__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_spine_core_1" pos="0.000000 0.000000 0.000000" size="0.167800 0.016632 0.016632" mass="0.931800" material="ovb_fortress__mat_int_spine" />
+    </body>
+    <body name="ovb_fortress__c01_strut_frame_L" pos="0.107284 3.850000 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_strut_frame_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_strut_frame_L_0" pos="0.000000 0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="-0.148168 0.000000 0.164336" mass="0.868790" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_strut_frame_L_1" pos="0.000000 -0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="0.148168 0.000000 0.164336" mass="0.868790" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c01_strut_frame_R" pos="0.292716 3.850000 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_strut_frame_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_strut_frame_R_0" pos="0.000000 0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="0.148168 0.000000 0.164336" mass="0.868790" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_strut_frame_R_1" pos="0.000000 -0.066528 0.000000" size="0.007904 0.007904 0.094027" zaxis="-0.148168 0.000000 0.164336" mass="0.868790" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c01_payload_core_L" pos="0.107284 3.850000 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_payload_core_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_payload_core_L_0" pos="0.000000 0.000000 0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_fortress__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_payload_core_L_1" pos="0.000000 0.000000 -0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c01_payload_core_R" pos="0.292716 3.850000 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_payload_core_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_payload_core_R_0" pos="0.000000 0.000000 0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_fortress__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_payload_core_R_1" pos="0.000000 0.000000 -0.048212" size="0.048155 0.049896 0.029580" mass="1.520380" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c01_panel_bot" pos="0.200000 3.850000 0.009600">
+      <freejoint name="ovb_fortress__fj_c01_panel_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_panel_bot_0" pos="0.000000 0.000000 0.000000" size="0.190000 0.140000 0.009600" mass="1.954770" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c01_panel_top" pos="0.200000 3.850000 0.230400">
+      <freejoint name="ovb_fortress__fj_c01_panel_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_panel_top_0" pos="0.000000 0.000000 0.000000" size="0.190000 0.140000 0.009600" mass="1.954770" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c01_panel_L" pos="0.019600 3.850000 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_panel_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_panel_L_0" pos="0.000000 0.000000 0.000000" size="0.009600 0.140000 0.098800" mass="1.085980" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c01_panel_R" pos="0.380400 3.850000 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_panel_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_panel_R_0" pos="0.000000 0.000000 0.000000" size="0.009600 0.140000 0.098800" mass="1.085980" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c01_panel_F" pos="0.200000 3.980400 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_panel_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_panel_F_0" pos="0.000000 0.000000 0.000000" size="0.168800 0.009600 0.098800" mass="1.085980" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c01_panel_B" pos="0.200000 3.719600 0.120000">
+      <freejoint name="ovb_fortress__fj_c01_panel_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c01_panel_B_0" pos="0.000000 0.000000 0.000000" size="0.168800 0.009600 0.098800" mass="1.085980" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c02_MAGNETIC_PICKUP_PLATE" pos="2.000000 3.850000 0.127245">
+      <freejoint name="ovb_fortress__fj_c02_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_fortress__mat_ais1018_plate" />
+      <site name="ovb_fortress__epm_pickup_c02" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_fortress__c02_shear_spine" pos="2.000000 3.850000 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_shear_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_shear_spine_0" pos="0.000000 0.000000 0.000000" size="0.108000 0.011000 0.043623" mass="4.220979" material="ovb_fortress__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_shear_spine_1" pos="0.000000 0.000000 0.000000" size="0.011000 0.083000 0.043623" mass="3.243901" material="ovb_fortress__mat_int_spine" />
+    </body>
+    <body name="ovb_fortress__c02_billet_q1" pos="2.060500 3.898000 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_billet_q1" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_billet_q1_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c02_billet_q2" pos="1.939500 3.898000 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_billet_q2" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_billet_q2_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c02_billet_q3" pos="1.939500 3.802000 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_billet_q3" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_billet_q3_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c02_billet_q4" pos="2.060500 3.802000 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_billet_q4" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_billet_q4_0" pos="0.000000 0.000000 0.000000" size="0.047500 0.035000 0.042623" mass="6.531750" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c02_armor_bot" pos="2.000000 3.850000 0.007500">
+      <freejoint name="ovb_fortress__fj_c02_armor_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_armor_bot_0" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" material="ovb_fortress__mat_cargo_gray" />
+    </body>
+    <body name="ovb_fortress__c02_armor_top" pos="2.000000 3.850000 0.113745">
+      <freejoint name="ovb_fortress__fj_c02_armor_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_armor_top_0" pos="0.000000 0.000000 0.000000" size="0.125000 0.100000 0.007500" mass="3.732430" material="ovb_fortress__mat_cargo_gray" />
+    </body>
+    <body name="ovb_fortress__c02_armor_L" pos="1.882500 3.850000 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_armor_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_armor_L_0" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" material="ovb_fortress__mat_cargo_gray" />
+    </body>
+    <body name="ovb_fortress__c02_armor_R" pos="2.117500 3.850000 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_armor_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_armor_R_0" pos="0.000000 0.000000 0.000000" size="0.007500 0.100000 0.043623" mass="1.866210" material="ovb_fortress__mat_cargo_gray" />
+    </body>
+    <body name="ovb_fortress__c02_armor_F" pos="2.000000 3.942500 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_armor_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_armor_F_0" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" material="ovb_fortress__mat_cargo_gray" />
+    </body>
+    <body name="ovb_fortress__c02_armor_B" pos="2.000000 3.757500 0.060622">
+      <freejoint name="ovb_fortress__fj_c02_armor_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c02_armor_B_0" pos="0.000000 0.000000 0.000000" size="0.108000 0.007500 0.043623" mass="1.399660" material="ovb_fortress__mat_cargo_gray" />
+    </body>
+    <body name="ovb_fortress__c03_MAGNETIC_PICKUP_PLATE" pos="3.800000 3.850000 0.416000">
+      <freejoint name="ovb_fortress__fj_c03_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_fortress__mat_ais1018_plate" />
+      <site name="ovb_fortress__epm_pickup_c03" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_fortress__c03_saddle" pos="3.800000 3.850000 0.382000">
+      <freejoint name="ovb_fortress__fj_c03_saddle" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_saddle_0" pos="0.000000 0.000000 0.000000" size="0.090000 0.090000 0.028000" mass="1.660060" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_impeller_shaft" pos="3.800000 3.850000 0.220000">
+      <freejoint name="ovb_fortress__fj_c03_impeller_shaft" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_impeller_shaft_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.040000 0.040000" mass="6.514962" material="ovb_fortress__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_impeller_shaft_1" pos="-0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" material="ovb_fortress__mat_int_rib" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_impeller_shaft_2" pos="0.140000 0.000000 0.000000" size="0.015000 0.110000 0.110000" mass="2.737189" material="ovb_fortress__mat_int_rib" />
+    </body>
+    <body name="ovb_fortress__c03_tierod_upper" pos="3.800000 3.850000 0.315000">
+      <freejoint name="ovb_fortress__fj_c03_tierod_upper" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_tierod_upper_0" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_tierod_upper_1" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c03_tierod_lower" pos="3.800000 3.850000 0.125000">
+      <freejoint name="ovb_fortress__fj_c03_tierod_lower" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_tierod_lower_0" pos="0.000000 0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_tierod_lower_1" pos="0.000000 -0.055000 0.000000" size="0.260000 0.012000 0.012000" mass="1.475610" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c03_endcap_L" pos="3.505000 3.850000 0.220000">
+      <freejoint name="ovb_fortress__fj_c03_endcap_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_endcap_L_0" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_endcap_R" pos="4.095000 3.850000 0.220000">
+      <freejoint name="ovb_fortress__fj_c03_endcap_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_endcap_R_0" pos="0.000000 0.000000 0.000000" size="0.024000 0.150000 0.150000" mass="4.426840" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_casing_F" pos="3.800000 3.988000 0.220000">
+      <freejoint name="ovb_fortress__fj_c03_casing_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_casing_F_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_casing_B" pos="3.800000 3.712000 0.220000">
+      <freejoint name="ovb_fortress__fj_c03_casing_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_casing_B_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.021000 0.110000" mass="3.689030" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_casing_T" pos="3.800000 3.850000 0.358000">
+      <freejoint name="ovb_fortress__fj_c03_casing_T" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_casing_T_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_casing_D" pos="3.800000 3.850000 0.082000">
+      <freejoint name="ovb_fortress__fj_c03_casing_D" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_casing_D_0" pos="0.000000 0.000000 0.000000" size="0.270000 0.110000 0.021000" mass="3.227900" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_skid_L" pos="3.580000 3.850000 0.030000">
+      <freejoint name="ovb_fortress__fj_c03_skid_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_skid_L_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c03_skid_R" pos="4.020000 3.850000 0.030000">
+      <freejoint name="ovb_fortress__fj_c03_skid_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c03_skid_R_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.190000 0.030000" mass="2.674550" material="ovb_fortress__mat_cargo_blue" />
+    </body>
+    <body name="ovb_fortress__c04_MAGNETIC_PICKUP_PLATE" pos="0.200000 2.350000 0.226000">
+      <freejoint name="ovb_fortress__fj_c04_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_fortress__mat_ais1018_plate" />
+      <site name="ovb_fortress__epm_pickup_c04" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_fortress__c04_center_bulkhead" pos="0.200000 2.350000 0.110000">
+      <freejoint name="ovb_fortress__fj_c04_center_bulkhead" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_center_bulkhead_0" pos="0.000000 0.000000 0.000000" size="0.200000 0.024000 0.085000" mass="11.965558" material="ovb_fortress__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_center_bulkhead_1" pos="-0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" material="ovb_fortress__mat_int_rib" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_center_bulkhead_2" pos="0.180000 0.000000 0.000000" size="0.017500 0.095000 0.085000" mass="4.144321" material="ovb_fortress__mat_int_rib" />
+    </body>
+    <body name="ovb_fortress__c04_truss_L" pos="-0.240000 2.350000 0.110000">
+      <freejoint name="ovb_fortress__fj_c04_truss_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_truss_L_0" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" material="ovb_fortress__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_truss_L_1" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_truss_L_2" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c04_truss_R" pos="0.640000 2.350000 0.110000">
+      <freejoint name="ovb_fortress__fj_c04_truss_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_truss_R_0" pos="0.000000 0.000000 0.000000" size="0.220000 0.017000 0.085000" mass="13.403867" material="ovb_fortress__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_truss_R_1" pos="-0.100000 0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="0.180000 0.000000 0.140000" mass="0.663236" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_truss_R_2" pos="0.100000 -0.055000 0.000000" size="0.011000 0.011000 0.130000" zaxis="-0.180000 0.000000 0.140000" mass="0.663236" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c04_flange_T_L" pos="-0.265000 2.350000 0.209000">
+      <freejoint name="ovb_fortress__fj_c04_flange_T_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_flange_T_L_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_flange_B_L" pos="-0.265000 2.350000 0.011000">
+      <freejoint name="ovb_fortress__fj_c04_flange_B_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_flange_B_L_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_flange_T_C" pos="0.200000 2.350000 0.209000">
+      <freejoint name="ovb_fortress__fj_c04_flange_T_C" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_flange_T_C_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_flange_B_C" pos="0.200000 2.350000 0.011000">
+      <freejoint name="ovb_fortress__fj_c04_flange_B_C" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_flange_B_C_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_flange_T_R" pos="0.665000 2.350000 0.209000">
+      <freejoint name="ovb_fortress__fj_c04_flange_T_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_flange_T_R_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_flange_B_R" pos="0.665000 2.350000 0.011000">
+      <freejoint name="ovb_fortress__fj_c04_flange_B_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_flange_B_R_0" pos="0.000000 0.000000 0.000000" size="0.230000 0.120000 0.011000" mass="5.523880" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_skin_F_L" pos="-0.150000 2.459000 0.110000">
+      <freejoint name="ovb_fortress__fj_c04_skin_F_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_skin_F_L_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_skin_B_L" pos="-0.150000 2.241000 0.110000">
+      <freejoint name="ovb_fortress__fj_c04_skin_B_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_skin_B_L_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_skin_F_R" pos="0.550000 2.459000 0.110000">
+      <freejoint name="ovb_fortress__fj_c04_skin_F_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_skin_F_R_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c04_skin_B_R" pos="0.550000 2.241000 0.110000">
+      <freejoint name="ovb_fortress__fj_c04_skin_B_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c04_skin_B_R_0" pos="0.000000 0.000000 0.000000" size="0.345000 0.011000 0.086000" mass="3.682580" material="ovb_fortress__mat_cargo_green" />
+    </body>
+    <body name="ovb_fortress__c05_MAGNETIC_PICKUP_PLATE" pos="1.790000 2.350000 0.506000">
+      <freejoint name="ovb_fortress__fj_c05_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_fortress__mat_ais1018_plate" />
+      <site name="ovb_fortress__epm_pickup_c05" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_fortress__c05_tower_spine" pos="1.790000 2.350000 0.350000">
+      <freejoint name="ovb_fortress__fj_c05_tower_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_tower_spine_0" pos="0.000000 0.000000 0.000000" size="0.045000 0.135000 0.125000" mass="15.459560" material="ovb_fortress__mat_int_spine" />
+    </body>
+    <body name="ovb_fortress__c05_base_spine" pos="2.000000 2.350000 0.110000">
+      <freejoint name="ovb_fortress__fj_c05_base_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_base_spine_0" pos="0.000000 0.000000 0.000000" size="0.310000 0.055000 0.080000" mass="21.256900" material="ovb_fortress__mat_int_spine" />
+    </body>
+    <body name="ovb_fortress__c05_knee_strut" pos="1.980000 2.350000 0.180000">
+      <freejoint name="ovb_fortress__fj_c05_knee_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_knee_strut_0" pos="0.000000 0.095000 0.000000" size="0.014000 0.014000 0.140000" zaxis="-0.180000 0.000000 0.180000" mass="3.864890" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_knee_strut_1" pos="0.000000 -0.095000 0.000000" size="0.014000 0.014000 0.140000" zaxis="-0.180000 0.000000 0.180000" mass="3.864890" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c05_toe_ballast" pos="2.160000 2.350000 0.110000">
+      <freejoint name="ovb_fortress__fj_c05_toe_ballast" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_toe_ballast_0" pos="0.000000 0.105000 0.000000" size="0.125000 0.045000 0.075000" mass="8.696005" material="ovb_fortress__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_toe_ballast_1" pos="0.000000 -0.105000 0.000000" size="0.125000 0.045000 0.075000" mass="8.696005" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c05_base_bot" pos="2.000000 2.350000 0.011000">
+      <freejoint name="ovb_fortress__fj_c05_base_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_base_bot_0" pos="0.000000 0.000000 0.000000" size="0.340000 0.180000 0.011000" mass="8.696000" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c05_base_toe" pos="2.130000 2.350000 0.209000">
+      <freejoint name="ovb_fortress__fj_c05_base_toe" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_base_toe_0" pos="0.000000 0.000000 0.000000" size="0.205000 0.180000 0.011000" mass="4.831110" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c05_base_F" pos="2.000000 2.519000 0.110000">
+      <freejoint name="ovb_fortress__fj_c05_base_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_base_F_0" pos="0.000000 0.000000 0.000000" size="0.315000 0.011000 0.085000" mass="4.831110" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c05_base_B" pos="2.000000 2.181000 0.110000">
+      <freejoint name="ovb_fortress__fj_c05_base_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_base_B_0" pos="0.000000 0.000000 0.000000" size="0.315000 0.011000 0.085000" mass="4.831110" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c05_base_endR" pos="2.329000 2.350000 0.110000">
+      <freejoint name="ovb_fortress__fj_c05_base_endR" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_base_endR_0" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.085000" mass="2.898670" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c05_up_top" pos="1.790000 2.350000 0.489000">
+      <freejoint name="ovb_fortress__fj_c05_up_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_up_top_0" pos="0.000000 0.000000 0.000000" size="0.130000 0.180000 0.011000" mass="3.864890" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c05_up_L" pos="1.671000 2.350000 0.350000">
+      <freejoint name="ovb_fortress__fj_c05_up_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_up_L_0" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.125000" mass="2.898670" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c05_up_R" pos="1.909000 2.350000 0.350000">
+      <freejoint name="ovb_fortress__fj_c05_up_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c05_up_R_0" pos="0.000000 0.000000 0.000000" size="0.011000 0.180000 0.125000" mass="2.898670" material="ovb_fortress__mat_cargo_red" />
+    </body>
+    <body name="ovb_fortress__c06_MAGNETIC_PICKUP_PLATE" pos="3.800000 2.350000 0.506000">
+      <freejoint name="ovb_fortress__fj_c06_MAGNETIC_PICKUP_PLATE" />
+      <geom type="box" condim="4" friction="0.950 0.0200 0.0050" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_MAGNETIC_PICKUP_PLATE_0" pos="0.000000 0.000000 0.000000" size="0.080000 0.080000 0.006000" mass="2.411520" material="ovb_fortress__mat_ais1018_plate" />
+      <site name="ovb_fortress__epm_pickup_c06" group="4" type="box" pos="0 0 0.006" size="0.08 0.08 0.002" rgba="0.13 0.83 0.93 0.45" />
+    </body>
+    <body name="ovb_fortress__c06_spine_core" pos="3.800000 2.350000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_spine_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_spine_core_0" pos="0.000000 0.000000 0.000000" size="0.024000 0.261000 0.211000" mass="36.115689" material="ovb_fortress__mat_int_spine" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_spine_core_1" pos="0.000000 0.000000 0.000000" size="0.361000 0.024000 0.024000" mass="5.681871" material="ovb_fortress__mat_int_spine" />
+    </body>
+    <body name="ovb_fortress__c06_strut_frame_L" pos="3.607000 2.350000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_strut_frame_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_strut_frame_L_0" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_strut_frame_L_1" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c06_strut_frame_R" pos="3.993000 2.350000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_strut_frame_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_strut_frame_R_0" pos="0.000000 0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="0.334000 0.000000 0.376000" mass="7.599555" material="ovb_fortress__mat_int_strut" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_strut_frame_R_1" pos="0.000000 -0.146720 0.000000" size="0.014000 0.014000 0.213752" zaxis="-0.334000 0.000000 0.376000" mass="7.599555" material="ovb_fortress__mat_int_strut" />
+    </body>
+    <body name="ovb_fortress__c06_payload_core_L" pos="3.607000 2.350000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_payload_core_L" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_payload_core_L_0" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_fortress__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_payload_core_L_1" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c06_payload_core_R" pos="3.993000 2.350000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_payload_core_R" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_payload_core_R_0" pos="0.000000 0.000000 0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_fortress__mat_int_core" />
+      <geom type="box" condim="4" friction="0.550 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_payload_core_R_1" pos="0.000000 0.000000 -0.093680" size="0.108550 0.110040 0.067680" mass="13.299225" material="ovb_fortress__mat_int_core" />
+    </body>
+    <body name="ovb_fortress__c06_panel_bot" pos="3.800000 2.350000 0.018000">
+      <freejoint name="ovb_fortress__fj_c06_panel_bot" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_panel_bot_0" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c06_panel_top" pos="3.800000 2.350000 0.482000">
+      <freejoint name="ovb_fortress__fj_c06_panel_top" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_panel_top_0" pos="0.000000 0.000000 0.000000" size="0.400000 0.300000 0.018000" mass="17.099000" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c06_panel_L" pos="3.418000 2.350000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_panel_L" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_panel_L_0" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c06_panel_R" pos="4.182000 2.350000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_panel_R" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_panel_R_0" pos="0.000000 0.000000 0.000000" size="0.018000 0.300000 0.212000" mass="9.499450" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c06_panel_F" pos="3.800000 2.632000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_panel_F" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_panel_F_0" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+    <body name="ovb_fortress__c06_panel_B" pos="3.800000 2.068000 0.250000">
+      <freejoint name="ovb_fortress__fj_c06_panel_B" />
+      <geom type="box" condim="4" friction="0.720 0.0100 0.0020" solref="0.008 1.0" solimp="0.90 0.95 0.001" name="ovb_fortress__g_c06_panel_B_0" pos="0.000000 0.000000 0.000000" size="0.362000 0.018000 0.212000" mass="9.499450" material="ovb_fortress__mat_cargo_ochre" />
+    </body>
+  </worldbody>
+  <contact>
+    <exclude name="ovb_fortress__ex_c03_casing_T_c03_saddle" body1="ovb_fortress__c03_casing_T" body2="ovb_fortress__c03_saddle" />
+    <exclude name="ovb_fortress__ex_c03_impeller_shaft_c03_tierod_lower" body1="ovb_fortress__c03_impeller_shaft" body2="ovb_fortress__c03_tierod_lower" />
+    <exclude name="ovb_fortress__ex_c03_impeller_shaft_c03_tierod_upper" body1="ovb_fortress__c03_impeller_shaft" body2="ovb_fortress__c03_tierod_upper" />
+    <exclude name="ovb_fortress__ex_c04_flange_B_L_c04_truss_L" body1="ovb_fortress__c04_flange_B_L" body2="ovb_fortress__c04_truss_L" />
+    <exclude name="ovb_fortress__ex_c04_flange_B_R_c04_truss_R" body1="ovb_fortress__c04_flange_B_R" body2="ovb_fortress__c04_truss_R" />
+    <exclude name="ovb_fortress__ex_c04_flange_T_L_c04_truss_L" body1="ovb_fortress__c04_flange_T_L" body2="ovb_fortress__c04_truss_L" />
+    <exclude name="ovb_fortress__ex_c04_flange_T_R_c04_truss_R" body1="ovb_fortress__c04_flange_T_R" body2="ovb_fortress__c04_truss_R" />
+    <exclude name="ovb_fortress__ex_c05_base_toe_c05_knee_strut" body1="ovb_fortress__c05_base_toe" body2="ovb_fortress__c05_knee_strut" />
+    <exclude name="ovb_fortress__ex_c05_knee_strut_c05_toe_ballast" body1="ovb_fortress__c05_knee_strut" body2="ovb_fortress__c05_toe_ballast" />
+    <exclude name="ovb_fortress__ex_c05_knee_strut_c05_up_R" body1="ovb_fortress__c05_knee_strut" body2="ovb_fortress__c05_up_R" />
+  </contact>
+  <equality>
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_coreLo_midW" body1="ovb_fortress__C01_core_lo" body2="ovb_fortress__C01_slab_mid_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_coreLo_midE" body1="ovb_fortress__C01_core_lo" body2="ovb_fortress__C01_slab_mid_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_coreHi_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_core_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_coreHi_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_core_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_coreHi_rfW" body1="ovb_fortress__C01_core_hi" body2="ovb_fortress__C01_roof_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_coreHi_rfE" body1="ovb_fortress__C01_core_hi" body2="ovb_fortress__C01_roof_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_midW_midE" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_slab_mid_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_rfW_rfE" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__C01_roof_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colSWLo_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_col_SW_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colSWHi_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_col_SW_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colSWHi_rfW" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__C01_col_SW_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colNWLo_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_col_NW_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colNWHi_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_col_NW_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colNWHi_rfW" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__C01_col_NW_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colSELo_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_col_SE_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colSEHi_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_col_SE_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colSEHi_rfE" body1="ovb_fortress__C01_roof_E" body2="ovb_fortress__C01_col_SE_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colNELo_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_col_NE_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colNEHi_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_col_NE_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_colNEHi_rfE" body1="ovb_fortress__C01_roof_E" body2="ovb_fortress__C01_col_NE_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wSLo_cSW" body1="ovb_fortress__C01_col_SW_lo" body2="ovb_fortress__C01_wall_S_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wSLo_cSE" body1="ovb_fortress__C01_col_SE_lo" body2="ovb_fortress__C01_wall_S_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wSLo_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_wall_S_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wSLo_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_wall_S_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wNLo_cNW" body1="ovb_fortress__C01_col_NW_lo" body2="ovb_fortress__C01_wall_N_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wNLo_cNE" body1="ovb_fortress__C01_col_NE_lo" body2="ovb_fortress__C01_wall_N_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wNLo_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_wall_N_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wNLo_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_wall_N_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wWLo_cSW" body1="ovb_fortress__C01_col_SW_lo" body2="ovb_fortress__C01_wall_W_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wWLo_cNW" body1="ovb_fortress__C01_col_NW_lo" body2="ovb_fortress__C01_wall_W_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wWLo_midW" body1="ovb_fortress__C01_slab_mid_W" body2="ovb_fortress__C01_wall_W_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wELo_cSE" body1="ovb_fortress__C01_col_SE_lo" body2="ovb_fortress__C01_wall_E_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wELo_cNE" body1="ovb_fortress__C01_col_NE_lo" body2="ovb_fortress__C01_wall_E_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_wELo_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_wall_E_lo" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fSHi_cSW" body1="ovb_fortress__C01_col_SW_hi" body2="ovb_fortress__C01_facade_S_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fSHi_cSE" body1="ovb_fortress__C01_col_SE_hi" body2="ovb_fortress__C01_facade_S_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fSHi_rfW" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__C01_facade_S_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fSHi_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_facade_S_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fNHi_cNW" body1="ovb_fortress__C01_col_NW_hi" body2="ovb_fortress__C01_facade_N_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fNHi_cNE" body1="ovb_fortress__C01_col_NE_hi" body2="ovb_fortress__C01_facade_N_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fNHi_rfW" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__C01_facade_N_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fNHi_midE" body1="ovb_fortress__C01_slab_mid_E" body2="ovb_fortress__C01_facade_N_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fWHi_cSW" body1="ovb_fortress__C01_col_SW_hi" body2="ovb_fortress__C01_facade_W_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fWHi_cNW" body1="ovb_fortress__C01_col_NW_hi" body2="ovb_fortress__C01_facade_W_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fWHi_rfW" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__C01_facade_W_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fEHi_cSE" body1="ovb_fortress__C01_col_SE_hi" body2="ovb_fortress__C01_facade_E_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fEHi_cNE" body1="ovb_fortress__C01_col_NE_hi" body2="ovb_fortress__C01_facade_E_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_C01_fEHi_rfE" body1="ovb_fortress__C01_roof_E" body2="ovb_fortress__C01_facade_E_hi" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_SW_roof" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__D01_deck_SW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_SE_roof" body1="ovb_fortress__C01_roof_E" body2="ovb_fortress__D01_deck_SE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_NW_roof" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__D01_deck_NW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_NE_roof" body1="ovb_fortress__C01_roof_E" body2="ovb_fortress__D01_deck_NE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_SW_SE" body1="ovb_fortress__D01_deck_SW" body2="ovb_fortress__D01_deck_SE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_NW_NE" body1="ovb_fortress__D01_deck_NW" body2="ovb_fortress__D01_deck_NE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_SW_NW" body1="ovb_fortress__D01_deck_SW" body2="ovb_fortress__D01_deck_NW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_D01_SE_NE" body1="ovb_fortress__D01_deck_SE" body2="ovb_fortress__D01_deck_NE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_colSW_rfW" body1="ovb_fortress__W01_roof_W" body2="ovb_fortress__W01_col_SW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_colNW_rfW" body1="ovb_fortress__W01_roof_W" body2="ovb_fortress__W01_col_NW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_colSE_rfE" body1="ovb_fortress__W01_roof_E" body2="ovb_fortress__W01_col_SE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_colNE_rfE" body1="ovb_fortress__W01_roof_E" body2="ovb_fortress__W01_col_NE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_rfW_rfE" body1="ovb_fortress__W01_roof_W" body2="ovb_fortress__W01_roof_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wS_cSW" body1="ovb_fortress__W01_col_SW" body2="ovb_fortress__W01_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wS_cSE" body1="ovb_fortress__W01_col_SE" body2="ovb_fortress__W01_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wS_rfW" body1="ovb_fortress__W01_roof_W" body2="ovb_fortress__W01_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wS_rfE" body1="ovb_fortress__W01_roof_E" body2="ovb_fortress__W01_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wN_cNW" body1="ovb_fortress__W01_col_NW" body2="ovb_fortress__W01_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wN_cNE" body1="ovb_fortress__W01_col_NE" body2="ovb_fortress__W01_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wN_rfW" body1="ovb_fortress__W01_roof_W" body2="ovb_fortress__W01_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wN_rfE" body1="ovb_fortress__W01_roof_E" body2="ovb_fortress__W01_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wW_cSW" body1="ovb_fortress__W01_col_SW" body2="ovb_fortress__W01_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wW_cNW" body1="ovb_fortress__W01_col_NW" body2="ovb_fortress__W01_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wW_rfW" body1="ovb_fortress__W01_roof_W" body2="ovb_fortress__W01_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wE_cSE" body1="ovb_fortress__W01_col_SE" body2="ovb_fortress__W01_wall_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W01_wE_cNE" body1="ovb_fortress__W01_col_NE" body2="ovb_fortress__W01_wall_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_colSW_rfW" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__W02_col_SW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_colNW_rfW" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__W02_col_NW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_colSE_rfE" body1="ovb_fortress__W02_roof_E" body2="ovb_fortress__W02_col_SE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_colNE_rfE" body1="ovb_fortress__W02_roof_E" body2="ovb_fortress__W02_col_NE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_rfW_rfE" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__W02_roof_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wS_cSW" body1="ovb_fortress__W02_col_SW" body2="ovb_fortress__W02_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wS_cSE" body1="ovb_fortress__W02_col_SE" body2="ovb_fortress__W02_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wS_rfW" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__W02_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wS_rfE" body1="ovb_fortress__W02_roof_E" body2="ovb_fortress__W02_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wN_cNW" body1="ovb_fortress__W02_col_NW" body2="ovb_fortress__W02_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wN_cNE" body1="ovb_fortress__W02_col_NE" body2="ovb_fortress__W02_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wN_rfW" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__W02_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wN_rfE" body1="ovb_fortress__W02_roof_E" body2="ovb_fortress__W02_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wW_cSW" body1="ovb_fortress__W02_col_SW" body2="ovb_fortress__W02_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wW_cNW" body1="ovb_fortress__W02_col_NW" body2="ovb_fortress__W02_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wW_rfW" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__W02_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wE_cSE" body1="ovb_fortress__W02_col_SE" body2="ovb_fortress__W02_wall_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W02_wE_cNE" body1="ovb_fortress__W02_col_NE" body2="ovb_fortress__W02_wall_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_colSW_rfW" body1="ovb_fortress__W03_roof_W" body2="ovb_fortress__W03_col_SW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_colNW_rfW" body1="ovb_fortress__W03_roof_W" body2="ovb_fortress__W03_col_NW" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_colSE_rfE" body1="ovb_fortress__W03_roof_E" body2="ovb_fortress__W03_col_SE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_colNE_rfE" body1="ovb_fortress__W03_roof_E" body2="ovb_fortress__W03_col_NE" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_rfW_rfE" body1="ovb_fortress__W03_roof_W" body2="ovb_fortress__W03_roof_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wS_cSW" body1="ovb_fortress__W03_col_SW" body2="ovb_fortress__W03_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wS_cSE" body1="ovb_fortress__W03_col_SE" body2="ovb_fortress__W03_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wS_rfW" body1="ovb_fortress__W03_roof_W" body2="ovb_fortress__W03_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wS_rfE" body1="ovb_fortress__W03_roof_E" body2="ovb_fortress__W03_wall_S" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wN_cNW" body1="ovb_fortress__W03_col_NW" body2="ovb_fortress__W03_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wN_cNE" body1="ovb_fortress__W03_col_NE" body2="ovb_fortress__W03_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wN_rfW" body1="ovb_fortress__W03_roof_W" body2="ovb_fortress__W03_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wN_rfE" body1="ovb_fortress__W03_roof_E" body2="ovb_fortress__W03_wall_N" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wW_cSW" body1="ovb_fortress__W03_col_SW" body2="ovb_fortress__W03_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wW_cNW" body1="ovb_fortress__W03_col_NW" body2="ovb_fortress__W03_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wW_rfW" body1="ovb_fortress__W03_roof_W" body2="ovb_fortress__W03_wall_W" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wE_cSE" body1="ovb_fortress__W03_col_SE" body2="ovb_fortress__W03_wall_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_W03_wE_cNE" body1="ovb_fortress__W03_col_NE" body2="ovb_fortress__W03_wall_E" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_deckA_up" body1="ovb_fortress__C01_wall_E_lo" body2="ovb_fortress__B01_deck_A" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_deckB_dn" body1="ovb_fortress__W01_wall_W" body2="ovb_fortress__B01_deck_B" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_trussL_up" body1="ovb_fortress__C01_facade_E_hi" body2="ovb_fortress__B01_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_trussR_dn" body1="ovb_fortress__W01_roof_W" body2="ovb_fortress__B01_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_canopy_up" body1="ovb_fortress__C01_facade_E_hi" body2="ovb_fortress__B01_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_deckA_deckB" body1="ovb_fortress__B01_deck_A" body2="ovb_fortress__B01_deck_B" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_trussL_deckA" body1="ovb_fortress__B01_deck_A" body2="ovb_fortress__B01_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_trussL_deckB" body1="ovb_fortress__B01_deck_B" body2="ovb_fortress__B01_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_trussR_deckA" body1="ovb_fortress__B01_deck_A" body2="ovb_fortress__B01_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_trussR_deckB" body1="ovb_fortress__B01_deck_B" body2="ovb_fortress__B01_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_canopy_trussL" body1="ovb_fortress__B01_truss_L" body2="ovb_fortress__B01_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B01_canopy_trussR" body1="ovb_fortress__B01_truss_R" body2="ovb_fortress__B01_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_deckA_up" body1="ovb_fortress__W01_wall_E" body2="ovb_fortress__B02_deck_A" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_deckB_dn" body1="ovb_fortress__W02_wall_W" body2="ovb_fortress__B02_deck_B" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_trussL_up" body1="ovb_fortress__W01_roof_E" body2="ovb_fortress__B02_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_trussR_dn" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__B02_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_canopy_up" body1="ovb_fortress__W01_roof_E" body2="ovb_fortress__B02_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_deckA_deckB" body1="ovb_fortress__B02_deck_A" body2="ovb_fortress__B02_deck_B" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_trussL_deckA" body1="ovb_fortress__B02_deck_A" body2="ovb_fortress__B02_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_trussL_deckB" body1="ovb_fortress__B02_deck_B" body2="ovb_fortress__B02_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_trussR_deckA" body1="ovb_fortress__B02_deck_A" body2="ovb_fortress__B02_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_trussR_deckB" body1="ovb_fortress__B02_deck_B" body2="ovb_fortress__B02_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_canopy_trussL" body1="ovb_fortress__B02_truss_L" body2="ovb_fortress__B02_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B02_canopy_trussR" body1="ovb_fortress__B02_truss_R" body2="ovb_fortress__B02_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_deckA_up" body1="ovb_fortress__W02_wall_N" body2="ovb_fortress__B03_deck_A" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_deckB_dn" body1="ovb_fortress__W03_wall_S" body2="ovb_fortress__B03_deck_B" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_trussL_up" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__B03_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_trussR_dn" body1="ovb_fortress__W03_roof_E" body2="ovb_fortress__B03_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_canopy_up" body1="ovb_fortress__W02_roof_W" body2="ovb_fortress__B03_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_deckA_deckB" body1="ovb_fortress__B03_deck_A" body2="ovb_fortress__B03_deck_B" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_trussL_deckA" body1="ovb_fortress__B03_deck_A" body2="ovb_fortress__B03_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_trussL_deckB" body1="ovb_fortress__B03_deck_B" body2="ovb_fortress__B03_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_trussR_deckA" body1="ovb_fortress__B03_deck_A" body2="ovb_fortress__B03_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_trussR_deckB" body1="ovb_fortress__B03_deck_B" body2="ovb_fortress__B03_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_canopy_trussL" body1="ovb_fortress__B03_truss_L" body2="ovb_fortress__B03_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_B03_canopy_trussR" body1="ovb_fortress__B03_truss_R" body2="ovb_fortress__B03_canopy" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_TWR_base_roofW" body1="ovb_fortress__C01_roof_W" body2="ovb_fortress__TWR_base_truss" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_TWR_mid_base" body1="ovb_fortress__TWR_base_truss" body2="ovb_fortress__TWR_mid_truss" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_TWR_up_mid" body1="ovb_fortress__TWR_mid_truss" body2="ovb_fortress__TWR_upper_mast" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_TWR_radar_up" body1="ovb_fortress__TWR_upper_mast" body2="ovb_fortress__TWR_radar_array" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_RAD_ped_base" body1="ovb_fortress__RAD_bunker_base" body2="ovb_fortress__RAD_pedestal_ring" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_RAD_dome_ped" body1="ovb_fortress__RAD_pedestal_ring" body2="ovb_fortress__RAD_geodesic_dome" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_CIWS_FL_ring" body1="ovb_fortress__CIWS_FL_base" body2="ovb_fortress__CIWS_FL_turret" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_CIWS_FR_ring" body1="ovb_fortress__CIWS_FR_base" body2="ovb_fortress__CIWS_FR_turret" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_CIWS_RL_ring" body1="ovb_fortress__CIWS_RL_base" body2="ovb_fortress__CIWS_RL_turret" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_CIWS_RR_ring" body1="ovb_fortress__CIWS_RR_base" body2="ovb_fortress__CIWS_RR_turret" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_SAM_podL_pad" body1="ovb_fortress__SAM_pad_base" body2="ovb_fortress__SAM_pod_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_SAM_podR_pad" body1="ovb_fortress__SAM_pad_base" body2="ovb_fortress__SAM_pod_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_GATE_door_pL" body1="ovb_fortress__GATE_pillar_L" body2="ovb_fortress__GATE_door_slab" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_GATE_door_pR" body1="ovb_fortress__GATE_pillar_R" body2="ovb_fortress__GATE_door_slab" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_GATE_lintel_pL" body1="ovb_fortress__GATE_pillar_L" body2="ovb_fortress__GATE_lintel_beam" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_GATE_lintel_pR" body1="ovb_fortress__GATE_pillar_R" body2="ovb_fortress__GATE_lintel_beam" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_WALL_FW1_pL" body1="ovb_fortress__GATE_pillar_L" body2="ovb_fortress__WALL_F_W1" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_WALL_FW2_FW1" body1="ovb_fortress__WALL_F_W1" body2="ovb_fortress__WALL_F_W2" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_WALL_FW3_FW2" body1="ovb_fortress__WALL_F_W2" body2="ovb_fortress__WALL_F_W3" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_WALL_FE1_pR" body1="ovb_fortress__GATE_pillar_R" body2="ovb_fortress__WALL_F_E1" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__w_WALL_FE2_FE1" body1="ovb_fortress__WALL_F_E1" body2="ovb_fortress__WALL_F_E2" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_strut_L_spine" body1="ovb_fortress__c01_strut_frame_L" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_core_L_spine" body1="ovb_fortress__c01_payload_core_L" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_strut_R_spine" body1="ovb_fortress__c01_strut_frame_R" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_core_R_spine" body1="ovb_fortress__c01_payload_core_R" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_bot_anc" body1="ovb_fortress__c01_panel_bot" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_top_anc" body1="ovb_fortress__c01_panel_top" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_L_anc" body1="ovb_fortress__c01_panel_L" body2="ovb_fortress__c01_strut_frame_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_R_anc" body1="ovb_fortress__c01_panel_R" body2="ovb_fortress__c01_strut_frame_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_F_anc" body1="ovb_fortress__c01_panel_F" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_B_anc" body1="ovb_fortress__c01_panel_B" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_plate_top" body1="ovb_fortress__c01_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c01_panel_top" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c01_w_plate_spine" body1="ovb_fortress__c01_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c01_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_q1_spine" body1="ovb_fortress__c02_billet_q1" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_q2_spine" body1="ovb_fortress__c02_billet_q2" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_q3_spine" body1="ovb_fortress__c02_billet_q3" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_q4_spine" body1="ovb_fortress__c02_billet_q4" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_bot_sp" body1="ovb_fortress__c02_armor_bot" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_top_sp" body1="ovb_fortress__c02_armor_top" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_L_sp" body1="ovb_fortress__c02_armor_L" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_R_sp" body1="ovb_fortress__c02_armor_R" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_F_sp" body1="ovb_fortress__c02_armor_F" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_B_sp" body1="ovb_fortress__c02_armor_B" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_plate_top" body1="ovb_fortress__c02_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c02_armor_top" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c02_w_plate_spine" body1="ovb_fortress__c02_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c02_shear_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_endcap_L_anc" body1="ovb_fortress__c03_endcap_L" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_endcap_R_anc" body1="ovb_fortress__c03_endcap_R" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_casing_F_anc" body1="ovb_fortress__c03_casing_F" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_casing_B_anc" body1="ovb_fortress__c03_casing_B" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_casing_T_anc" body1="ovb_fortress__c03_casing_T" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_casing_D_anc" body1="ovb_fortress__c03_casing_D" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_skid_L_anc" body1="ovb_fortress__c03_skid_L" body2="ovb_fortress__c03_tierod_lower" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_skid_R_anc" body1="ovb_fortress__c03_skid_R" body2="ovb_fortress__c03_tierod_lower" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_plate_sad" body1="ovb_fortress__c03_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c03_saddle" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_plate_shf" body1="ovb_fortress__c03_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_sad_shf" body1="ovb_fortress__c03_saddle" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_tieu_shf" body1="ovb_fortress__c03_tierod_upper" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c03_w_tied_shf" body1="ovb_fortress__c03_tierod_lower" body2="ovb_fortress__c03_impeller_shaft" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_truss_L_ctr" body1="ovb_fortress__c04_truss_L" body2="ovb_fortress__c04_center_bulkhead" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_truss_R_ctr" body1="ovb_fortress__c04_truss_R" body2="ovb_fortress__c04_center_bulkhead" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_fT_L" body1="ovb_fortress__c04_flange_T_L" body2="ovb_fortress__c04_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_fB_L" body1="ovb_fortress__c04_flange_B_L" body2="ovb_fortress__c04_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_fT_C" body1="ovb_fortress__c04_flange_T_C" body2="ovb_fortress__c04_center_bulkhead" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_fB_C" body1="ovb_fortress__c04_flange_B_C" body2="ovb_fortress__c04_center_bulkhead" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_fT_R" body1="ovb_fortress__c04_flange_T_R" body2="ovb_fortress__c04_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_fB_R" body1="ovb_fortress__c04_flange_B_R" body2="ovb_fortress__c04_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_sF_L" body1="ovb_fortress__c04_skin_F_L" body2="ovb_fortress__c04_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_sB_L" body1="ovb_fortress__c04_skin_B_L" body2="ovb_fortress__c04_truss_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_sF_R" body1="ovb_fortress__c04_skin_F_R" body2="ovb_fortress__c04_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_sB_R" body1="ovb_fortress__c04_skin_B_R" body2="ovb_fortress__c04_truss_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_plate_fTC" body1="ovb_fortress__c04_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c04_flange_T_C" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c04_w_plate_ctr" body1="ovb_fortress__c04_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c04_center_bulkhead" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_base_bot_anc" body1="ovb_fortress__c05_base_bot" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_base_toe_anc" body1="ovb_fortress__c05_base_toe" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_base_F_anc" body1="ovb_fortress__c05_base_F" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_base_B_anc" body1="ovb_fortress__c05_base_B" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_base_endR_anc" body1="ovb_fortress__c05_base_endR" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_up_top_anc" body1="ovb_fortress__c05_up_top" body2="ovb_fortress__c05_tower_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_up_L_anc" body1="ovb_fortress__c05_up_L" body2="ovb_fortress__c05_tower_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_up_R_anc" body1="ovb_fortress__c05_up_R" body2="ovb_fortress__c05_tower_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_plate_utop" body1="ovb_fortress__c05_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c05_up_top" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_plate_tsp" body1="ovb_fortress__c05_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c05_tower_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_tsp_bsp" body1="ovb_fortress__c05_tower_spine" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_knee_tsp" body1="ovb_fortress__c05_knee_strut" body2="ovb_fortress__c05_tower_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_knee_bsp" body1="ovb_fortress__c05_knee_strut" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c05_w_core_bsp" body1="ovb_fortress__c05_toe_ballast" body2="ovb_fortress__c05_base_spine" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_strut_L_spine" body1="ovb_fortress__c06_strut_frame_L" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_core_L_spine" body1="ovb_fortress__c06_payload_core_L" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_strut_R_spine" body1="ovb_fortress__c06_strut_frame_R" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_core_R_spine" body1="ovb_fortress__c06_payload_core_R" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_bot_anc" body1="ovb_fortress__c06_panel_bot" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_top_anc" body1="ovb_fortress__c06_panel_top" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_L_anc" body1="ovb_fortress__c06_panel_L" body2="ovb_fortress__c06_strut_frame_L" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_R_anc" body1="ovb_fortress__c06_panel_R" body2="ovb_fortress__c06_strut_frame_R" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_F_anc" body1="ovb_fortress__c06_panel_F" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_B_anc" body1="ovb_fortress__c06_panel_B" body2="ovb_fortress__c06_spine_core" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_plate_top" body1="ovb_fortress__c06_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c06_panel_top" />
+    <weld solref="0.006 1.0" solimp="0.95 0.99 0.001" name="ovb_fortress__c06_w_plate_spine" body1="ovb_fortress__c06_MAGNETIC_PICKUP_PLATE" body2="ovb_fortress__c06_spine_core" />
+  </equality>
+</mujocoinclude>

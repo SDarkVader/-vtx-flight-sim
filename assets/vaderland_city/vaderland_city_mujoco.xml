@@ -1,0 +1,133 @@
+<!-- VTX Vaderland City Slice — 1:1 Z-Up MuJoCo 3.17.0 Collision Manifest -->
+<mujoco model="vaderland_city_slice">
+  <compiler angle="degree" coordinate="local"/>
+  <option timestep="0.0025" gravity="0 0 -9.81"/>
+  <visual>
+    <global offwidth="1920" offheight="1080"/>
+    <headlight ambient="0.32 0.36 0.44" diffuse="0.78 0.82 0.90" specular="0.35 0.38 0.44"/>
+    <rgba haze="0.05 0.08 0.14 1"/>
+    <map znear="0.2" zfar="1400"/>
+  </visual>
+  <asset>
+    <texture name="skybox" type="skybox" builtin="gradient" rgb1="0.08 0.13 0.24" rgb2="0.02 0.03 0.06" width="512" height="512"/>
+    <texture name="basin_grid" type="2d" builtin="checker" rgb1="0.07 0.08 0.11" rgb2="0.10 0.12 0.16" width="512" height="512" mark="edge" markrgb="0.18 0.22 0.28"/>
+    <material name="mat_basin_ground" texture="basin_grid" texrepeat="60 60" texuniform="true" reflectance="0.06" roughness="0.82" metallic="0.05"/>
+  </asset>
+  <worldbody>
+    <light name="city_key" pos="180 -240 340" dir="-0.4 0.5 -0.75" diffuse="0.82 0.86 0.96" specular="0.30 0.34 0.42"/>
+    <light name="city_rim" pos="-240 220 220" dir="0.6 -0.5 -0.45" diffuse="0.65 0.40 0.22" specular="0.18 0.12 0.08"/>
+    <camera name="canyon_hero" pos="215 -395 190" xyaxes="0.868 0.496 0.000 -0.140 0.245 0.959"/>
+    <camera name="canyon_approach" pos="0 -145 58" xyaxes="1.000 0.000 0.000 0.000 0.200 0.980"/>
+    <camera name="valley_arch_cam" pos="95 -285 68" xyaxes="0.740 0.673 0.000 -0.105 0.116 0.988"/>
+    <geom name="basin_ground" type="plane" pos="0 0 0" size="500 500 0.1" material="mat_basin_ground"/>
+    <body name="OCULUS_01" pos="0.000 140.000 0.000" euler="0 0 0.00">
+      <geom name="OCULUS_01_podium_0" type="box" pos="0.000 0.000 19.000" size="23.500 23.500 19.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.24 0.27 0.32 1"/>
+      <geom name="OCULUS_01_shaft_1" type="box" pos="0.000 0.000 111.000" size="16.750 16.750 73.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.17 0.22 1"/>
+      <geom name="OCULUS_01_ring_cradle_2" type="box" pos="-15.500 0.000 191.000" size="7.000 2.300 9.055" quat="0.70602 0.03910 -0.03910 -0.70602" rgba="0.28 0.33 0.40 1"/>
+      <geom name="OCULUS_01_ring_cradle_3" type="box" pos="15.500 0.000 191.000" size="7.000 2.300 9.055" quat="0.70602 0.03910 0.03910 0.70602" rgba="0.28 0.33 0.40 1"/>
+      <geom name="OCULUS_01_oculus_ring_4" type="box" pos="15.872 0.000 215.157" size="8.000 2.700 3.219" quat="0.70370 0.06931 -0.06931 -0.70370" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_5" type="box" pos="13.456 0.000 220.991" size="8.000 2.700 3.219" quat="0.67666 0.20526 -0.20526 -0.67666" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_6" type="box" pos="8.991 0.000 225.456" size="8.000 2.700 3.219" quat="0.62361 0.33333 -0.33333 -0.62361" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_7" type="box" pos="3.157 0.000 227.872" size="8.000 2.700 3.219" quat="0.54660 0.44858 -0.44858 -0.54660" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_8" type="box" pos="-3.157 0.000 227.872" size="8.000 2.700 3.219" quat="0.44858 0.54660 -0.54660 -0.44858" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_9" type="box" pos="-8.991 0.000 225.456" size="8.000 2.700 3.219" quat="0.33333 0.62361 -0.62361 -0.33333" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_10" type="box" pos="-13.456 0.000 220.991" size="8.000 2.700 3.219" quat="0.20526 0.67666 -0.67666 -0.20526" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_11" type="box" pos="-15.872 0.000 215.157" size="8.000 2.700 3.219" quat="0.06931 0.70370 -0.70370 -0.06931" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_12" type="box" pos="-15.872 0.000 208.843" size="8.000 2.700 3.219" quat="0.06931 0.70370 0.70370 0.06931" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_13" type="box" pos="-13.456 0.000 203.009" size="8.000 2.700 3.219" quat="0.20526 0.67666 0.67666 0.20526" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_14" type="box" pos="-8.991 0.000 198.544" size="8.000 2.700 3.219" quat="0.33333 0.62361 0.62361 0.33333" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_15" type="box" pos="-3.157 0.000 196.128" size="8.000 2.700 3.219" quat="0.44858 0.54660 0.54660 0.44858" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_16" type="box" pos="3.157 0.000 196.128" size="8.000 2.700 3.219" quat="0.54660 0.44858 0.44858 0.54660" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_17" type="box" pos="8.991 0.000 198.544" size="8.000 2.700 3.219" quat="0.62361 0.33333 0.33333 0.62361" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_18" type="box" pos="13.456 0.000 203.009" size="8.000 2.700 3.219" quat="0.67666 0.20526 0.20526 0.67666" rgba="0.18 0.72 0.88 1"/>
+      <geom name="OCULUS_01_oculus_ring_19" type="box" pos="15.872 0.000 208.843" size="8.000 2.700 3.219" quat="0.70370 0.06931 0.06931 0.70370" rgba="0.18 0.72 0.88 1"/>
+    </body>
+    <body name="SPIRE_01" pos="-95.000 95.000 0.000" euler="0 0 0.00">
+      <geom name="SPIRE_01_podium_0" type="box" pos="0.000 0.000 22.000" size="25.250 25.250 22.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.24 0.27 0.32 1"/>
+      <geom name="SPIRE_01_shaft_tier_1" type="box" pos="0.000 0.000 81.000" size="19.500 19.500 37.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.16 0.20 0.26 1"/>
+      <geom name="SPIRE_01_shaft_tier_2" type="box" pos="0.000 0.000 153.000" size="15.500 15.500 35.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.16 0.20 0.26 1"/>
+      <geom name="SPIRE_01_shaft_tier_3" type="box" pos="0.000 0.000 216.500" size="11.500 11.500 28.500" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.16 0.20 0.26 1"/>
+      <geom name="SPIRE_01_vtx_fin_4" type="box" pos="-10.500 0.000 276.000" size="2.100 4.500 32.558" quat="0.70407 0.06544 -0.06544 -0.70407" rgba="0.95 0.60 0.16 1"/>
+      <geom name="SPIRE_01_vtx_fin_5" type="box" pos="10.500 0.000 276.000" size="2.100 4.500 32.558" quat="0.70407 0.06544 0.06544 0.70407" rgba="0.95 0.60 0.16 1"/>
+    </body>
+    <body name="VALLEY_ARCH_01" pos="0.000 -180.000 0.000" euler="0 0 0.00">
+      <geom name="VALLEY_ARCH_01_abutment_0" type="box" pos="-64.000 0.000 33.000" size="12.000 11.000 45.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.20 0.22 0.26 1"/>
+      <geom name="VALLEY_ARCH_01_abutment_1" type="box" pos="64.000 0.000 33.000" size="12.000 11.000 45.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.20 0.22 0.26 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_2" type="box" pos="-48.286 -7.200 12.755" size="2.000 2.200 9.510" quat="0.69293 0.14091 0.14091 0.69293" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_3" type="box" pos="-48.286 7.200 12.755" size="2.000 2.200 9.510" quat="0.69293 0.14091 0.14091 0.69293" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_4" type="box" pos="-40.857 -7.200 28.918" size="2.000 2.200 8.287" quat="0.68810 0.16284 0.16284 0.68810" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_5" type="box" pos="-40.857 7.200 28.918" size="2.000 2.200 8.287" quat="0.68810 0.16284 0.16284 0.68810" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_6" type="box" pos="-33.429 -7.200 42.388" size="2.000 2.200 7.109" quat="0.68056 0.19194 0.19194 0.68056" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_7" type="box" pos="-33.429 7.200 42.388" size="2.000 2.200 7.109" quat="0.68056 0.19194 0.19194 0.68056" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_8" type="box" pos="-26.000 -7.200 53.163" size="2.000 2.200 6.002" quat="0.66811 0.23158 0.23158 0.66811" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_9" type="box" pos="-26.000 7.200 53.163" size="2.000 2.200 6.002" quat="0.66811 0.23158 0.23158 0.66811" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_10" type="box" pos="-18.571 -7.200 61.245" size="2.000 2.200 5.013" quat="0.64646 0.28651 0.28651 0.64646" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_11" type="box" pos="-18.571 7.200 61.245" size="2.000 2.200 5.013" quat="0.64646 0.28651 0.28651 0.64646" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_12" type="box" pos="-11.143 -7.200 66.633" size="2.000 2.200 4.228" quat="0.60783 0.36130 0.36130 0.60783" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_13" type="box" pos="-11.143 7.200 66.633" size="2.000 2.200 4.228" quat="0.60783 0.36130 0.36130 0.60783" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_14" type="box" pos="-3.714 -7.200 69.327" size="2.000 2.200 3.775" quat="0.54277 0.45321 0.45321 0.54277" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_15" type="box" pos="-3.714 7.200 69.327" size="2.000 2.200 3.775" quat="0.54277 0.45321 0.45321 0.54277" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_16" type="box" pos="3.714 -7.200 69.327" size="2.000 2.200 3.775" quat="0.45321 0.54277 0.54277 0.45321" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_17" type="box" pos="3.714 7.200 69.327" size="2.000 2.200 3.775" quat="0.45321 0.54277 0.54277 0.45321" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_18" type="box" pos="11.143 -7.200 66.633" size="2.000 2.200 4.228" quat="0.36130 0.60783 0.60783 0.36130" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_19" type="box" pos="11.143 7.200 66.633" size="2.000 2.200 4.228" quat="0.36130 0.60783 0.60783 0.36130" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_20" type="box" pos="18.571 -7.200 61.245" size="2.000 2.200 5.013" quat="0.28651 0.64646 0.64646 0.28651" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_21" type="box" pos="18.571 7.200 61.245" size="2.000 2.200 5.013" quat="0.28651 0.64646 0.64646 0.28651" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_22" type="box" pos="26.000 -7.200 53.163" size="2.000 2.200 6.002" quat="0.23158 0.66811 0.66811 0.23158" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_23" type="box" pos="26.000 7.200 53.163" size="2.000 2.200 6.002" quat="0.23158 0.66811 0.66811 0.23158" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_24" type="box" pos="33.429 -7.200 42.388" size="2.000 2.200 7.109" quat="0.19194 0.68056 0.68056 0.19194" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_25" type="box" pos="33.429 7.200 42.388" size="2.000 2.200 7.109" quat="0.19194 0.68056 0.68056 0.19194" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_26" type="box" pos="40.857 -7.200 28.918" size="2.000 2.200 8.287" quat="0.16284 0.68810 0.68810 0.16284" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_27" type="box" pos="40.857 7.200 28.918" size="2.000 2.200 8.287" quat="0.16284 0.68810 0.68810 0.16284" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_28" type="box" pos="48.286 -7.200 12.755" size="2.000 2.200 9.510" quat="0.14091 0.69293 0.69293 0.14091" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_arch_rib_29" type="box" pos="48.286 7.200 12.755" size="2.000 2.200 9.510" quat="0.14091 0.69293 0.69293 0.14091" rgba="0.78 0.56 0.24 1"/>
+      <geom name="VALLEY_ARCH_01_viaduct_deck_30" type="box" pos="0.000 0.000 76.500" size="76.000 10.300 1.700" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.18 0.21 0.26 1"/>
+    </body>
+    <body name="TOWER_A_W1" pos="-39.000 0.000 0.000" euler="0 0 0.00">
+      <geom name="TOWER_A_W1_tier_0_0" type="box" pos="0.000 0.000 16.000" size="18.300 18.300 16.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.26 0.29 0.34 1"/>
+      <geom name="TOWER_A_W1_tier_1_1" type="box" pos="0.000 0.000 78.000" size="15.300 15.300 46.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.19 0.23 0.29 1"/>
+      <geom name="TOWER_A_W1_tier_2_2" type="box" pos="0.000 0.000 152.000" size="11.300 12.300 28.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.15 0.19 0.26 1"/>
+      <geom name="TOWER_A_W1_penthouse_3" type="box" pos="0.000 0.000 183.000" size="8.000 9.000 3.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.34 0.22 0.24 1"/>
+    </body>
+    <body name="TOWER_A_E1" pos="39.000 0.000 0.000" euler="0 0 180.00">
+      <geom name="TOWER_A_E1_tier_0_0" type="box" pos="0.000 0.000 16.000" size="18.300 18.300 16.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.26 0.29 0.34 1"/>
+      <geom name="TOWER_A_E1_tier_1_1" type="box" pos="0.000 0.000 78.000" size="15.300 15.300 46.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.19 0.23 0.29 1"/>
+      <geom name="TOWER_A_E1_tier_2_2" type="box" pos="0.000 0.000 152.000" size="11.300 12.300 28.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.15 0.19 0.26 1"/>
+      <geom name="TOWER_A_E1_penthouse_3" type="box" pos="0.000 0.000 183.000" size="8.000 9.000 3.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.34 0.22 0.24 1"/>
+    </body>
+    <body name="TOWER_B_W2" pos="-42.000 -68.000 0.000" euler="0 0 0.00">
+      <geom name="TOWER_B_W2_podium_0" type="box" pos="0.000 0.000 32.000" size="21.200 18.200 32.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.24 0.27 0.32 1"/>
+      <geom name="TOWER_B_W2_upper_slab_1" type="box" pos="0.000 9.500 94.500" size="18.200 8.200 30.500" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.18 0.24 0.32 1"/>
+      <geom name="TOWER_B_W2_helipad_2" type="box" pos="0.000 -8.500 64.440" size="8.648 8.648 0.440" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.94 0.72 0.18 1"/>
+    </body>
+    <body name="TOWER_B_E2" pos="42.000 -68.000 0.000" euler="0 0 0.00">
+      <geom name="TOWER_B_E2_podium_0" type="box" pos="0.000 0.000 32.000" size="21.200 18.200 32.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.24 0.27 0.32 1"/>
+      <geom name="TOWER_B_E2_upper_slab_1" type="box" pos="0.000 9.500 94.500" size="18.200 8.200 30.500" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.18 0.24 0.32 1"/>
+      <geom name="TOWER_B_E2_helipad_2" type="box" pos="0.000 -8.500 64.440" size="8.648 8.648 0.440" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.94 0.72 0.18 1"/>
+    </body>
+    <body name="SKYBRIDGE_01" pos="0.000 0.000 45.000" euler="0 0 0.00">
+      <geom name="SKYBRIDGE_01_skybridge_0" type="box" pos="0.000 0.000 2.600" size="21.000 3.200 2.600" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.52 0.36 0.86 1"/>
+    </body>
+    <body name="CAUSEWAY_W" pos="-48.000 210.000 12.000" euler="0 0 0.00">
+      <geom name="CAUSEWAY_W_causeway_deck_0" type="box" pos="0.000 0.000 -1.300" size="24.000 9.200 1.300" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.22 0.25 0.30 1"/>
+      <geom name="CAUSEWAY_W_pier_1" type="box" pos="-14.000 -5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_W_pier_2" type="box" pos="-14.000 5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_W_pier_3" type="box" pos="14.000 -5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_W_pier_4" type="box" pos="14.000 5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+    </body>
+    <body name="CAUSEWAY_C" pos="0.000 210.000 12.000" euler="0 0 0.00">
+      <geom name="CAUSEWAY_C_causeway_deck_0" type="box" pos="0.000 0.000 -1.300" size="24.000 9.200 1.300" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.22 0.25 0.30 1"/>
+      <geom name="CAUSEWAY_C_pier_1" type="box" pos="-14.000 -5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_C_pier_2" type="box" pos="-14.000 5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_C_pier_3" type="box" pos="14.000 -5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_C_pier_4" type="box" pos="14.000 5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+    </body>
+    <body name="CAUSEWAY_E" pos="48.000 210.000 12.000" euler="0 0 0.00">
+      <geom name="CAUSEWAY_E_causeway_deck_0" type="box" pos="0.000 0.000 -1.300" size="24.000 9.200 1.300" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.22 0.25 0.30 1"/>
+      <geom name="CAUSEWAY_E_pier_1" type="box" pos="-14.000 -5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_E_pier_2" type="box" pos="-14.000 5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_E_pier_3" type="box" pos="14.000 -5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+      <geom name="CAUSEWAY_E_pier_4" type="box" pos="14.000 5.600 -14.000" size="1.300 1.300 10.000" quat="1.00000 0.00000 0.00000 0.00000" rgba="0.14 0.16 0.19 1"/>
+    </body>
+  </worldbody>
+</mujoco>

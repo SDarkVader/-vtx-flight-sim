@@ -1,6 +1,7 @@
 extends Node3D
 ## Draw the same surveyed panels used for simulator contact.
 
+const Surfaces = preload("res://world/vaderland_surfaces.gd")
 const SURFACE := preload("res://world/cathedral_speedway.gdshader")
 const ASPHALT := preload("res://world/surface_textures/asphalt-base.webp")
 const SOIL := preload("res://world/surface_textures/upland.jpg")
@@ -401,8 +402,12 @@ func _surface_material(kind: String) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = SURFACE
 	material.set_shader_parameter("aggregate", ASPHALT if kind == "asphalt" else SOIL)
+	if kind == "asphalt":
+		material.set_shader_parameter("sealed_deck", true)
+		material.set_shader_parameter("asphalt_normal", Surfaces.PAVING_MAPS["asphalt_normal"])
+		material.set_shader_parameter("asphalt_roughness", Surfaces.PAVING_MAPS["asphalt_roughness"])
 	material.set_shader_parameter("surface_tint", PALETTE.get(kind, PALETTE["earth"]))
-	material.set_shader_parameter("detail_scale", 0.67 if kind == "asphalt" else 0.24)
+	material.set_shader_parameter("detail_scale", 1.0 / 3.17 if kind == "asphalt" else 0.24)
 	material.set_shader_parameter("roughness", 0.83 if kind == "asphalt" else 0.94)
 	return material
 

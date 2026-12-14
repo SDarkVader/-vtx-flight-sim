@@ -31,6 +31,18 @@ AIRBORNE_ROUTE = (
 )
 
 
+def align_survey_tree(world):
+    """Use the reviewed northing only in the two portable, hash-pinned derivatives.
+
+    Legacy worlds retain their original platform-specific coordinates. NumPy
+    sin can differ by two ULPs here. Never round unrelated survey geometry.
+    """
+    if world.seed == 41031:
+        for obstacle in world.obstacles:
+            if obstacle["id"] == "tree-9" and obstacle["center"][1] == -123.37121412333633:
+                obstacle["center"][1] = -123.37121412333636
+
+
 class CirqueStage(RooftopQuarter):
     """The unchanged 33.1 survey with a separate, versioned deployable ledge."""
 
@@ -44,6 +56,7 @@ class CirqueStage(RooftopQuarter):
         if seed != 41031:
             raise ValueError("The Northwest Cirque stage requires the surveyed Vaderland seed 41031")
         super().__init__(seed)
+        align_survey_tree(self)
         apply_cirque(self)
 
 

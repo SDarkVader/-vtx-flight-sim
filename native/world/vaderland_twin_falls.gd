@@ -5,7 +5,7 @@ const WATER := preload("res://world/vaderland_twin_falls.gdshader")
 const SKY_DAY := preload("res://world/facade_textures/sky-day.webp")
 const SKY_NIGHT := preload("res://world/environment_textures/sky-night.webp")
 const CURTAIN_STEP_M := 1.5
-const CURTAIN_STRIPS := 16
+const CURTAIN_STRIPS := 32 # Across-bank spacing below 1.5 m on the 46 m survey.
 const PARTICLES_PER_FALL := 576
 const SPRAY_START := 408
 const WET_BED_OFFSET_M := 0.024
@@ -59,7 +59,9 @@ func _build_reach(route: PackedVector3Array, width: float, height: Callable, dra
 			wet._drape(PackedVector4Array([previous[0], row[0], previous[1]]), Color.WHITE)
 			wet._drape(PackedVector4Array([row[0], row[1], previous[1]]), Color.WHITE)
 		previous = row
-	_attach("Twin Falls wet bed", wet.make_mesh(_material(0, night)))
+	var channel := _material(0, night)
+	channel.set_shader_parameter("channel_half_width_m", width * 0.5)
+	_attach("Twin Falls wet bed", wet.make_mesh(channel))
 
 	var spans := _fall_spans(route)
 	var positions := PackedVector3Array()
@@ -133,6 +135,7 @@ static func _append_curtain(route: PackedVector3Array, span: Vector2i, width: fl
 	var lip := route[span.x].y
 	var drop := lip - route[span.y].y
 	var first := positions.size()
+	var first_distance := -1.0
 	var path_index := 1
 	for row in range(floori(metres[-1] / CURTAIN_STEP_M) + 1):
 		var distance := float(row) * CURTAIN_STEP_M
@@ -145,6 +148,16 @@ static func _append_curtain(route: PackedVector3Array, span: Vector2i, width: fl
 		var fallen := lip - float(height.call(en))
 		if fallen < 0.4:
 			continue
+		if first_distance < 0.0:
+			first_distance = distance
+		# The local drop at either bank may already be several metres on the
+		# first visible row. Start the sheet at the bed and blend into free fall.
+		# Spread the standoff across three intervals so the shorter fall
+		# still descends as the sheet separates from the wet bed.
+		var entry := clampf((distance - first_distance) / (3.0 * CURTAIN_STEP_M), 0.0, 1.0)
+		var lift := lerpf(WET_BED_OFFSET_M, 0.20, entry)
+		# Keep the bed visible through the first, partly rock-bound interval.
+		var coverage := maxf(0.0, (entry * 3.0 - 1.0) * 0.5)
 		var fraction := clampf(fallen / drop, 0.0, 1.0)
 		var stand := 0.25 + 3.4 * pow(maxf(0.0, sin(PI * minf(1.0, fraction * 1.08))), 0.8)
 		var across := _across(a, b) * width * 0.5 * (0.9 + 0.14 * fraction)
@@ -156,10 +169,10 @@ static func _append_curtain(route: PackedVector3Array, span: Vector2i, width: fl
 			var surface_height := float(height.call(sample))
 			var normal := _terrain_normal(sample, height)
 			var local_fall := maxf(0.0, lip - surface_height)
-			positions.append(_scene(sample, surface_height + 0.20) + normal * stand)
+			positions.append(_scene(sample, surface_height + lift) + normal * stand * entry)
 			normals.append(normal)
 			uvs.append(Vector2(side, local_fall))
-			aeration.append(Color(clampf(local_fall / drop, 0.0, 1.0), 0.0, 0.0))
+			aeration.append(Color(clampf(local_fall / drop, 0.0, 1.0), coverage, 0.0))
 	const ROW_VERTICES := CURTAIN_STRIPS + 1
 	for row in range(first, positions.size() - ROW_VERTICES, ROW_VERTICES):
 		for strip in range(CURTAIN_STRIPS):
