@@ -1,6 +1,6 @@
 # VTX JS–Nevaldi (R0.1) — 400 Hz MuJoCo Physics Register
 
-**Authoritative compiled source:** `inputs/nevaldi/nevaldi_physics_register.json` (schema `nevaldi-physics-register-1`, generated `2026-12-13T16:54:45Z`), compiled under **MuJoCo 4.1.0** and **NumPy 2.5.5** from `src/vtx/nevaldi/{profiles,mjcf_builder,plant,gates,physics_register}.py`.
+**Authoritative compiled source:** `inputs/nevaldi/nevaldi_physics_register.json` (schema `nevaldi-physics-register-1`, generated `2026-12-13T16:54:45Z`), compiled under **MuJoCo 4.1.0** and **NumPy 2.5.5** from `src/nevaldi/{profiles,mjcf_builder,plant,gates,physics_register}.py`.
 
 Every numerical figure in this document is read directly from the compiled MuJoCo `MjModel`/`MjData` structures or verified 400 Hz simulation telemetry. Provisional assumptions are explicitly tagged (`SYNTHETIC_UNVALIDATED`, `PROPOSAL_R01`, `DERIVED`, or `MEASURED`).
 

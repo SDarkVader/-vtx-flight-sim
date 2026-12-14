@@ -64,7 +64,7 @@ The **VTX JS–Nevaldi (R0.1)** is a low-slung, dual-mode electric road/hover bi
 - **Machine-Readable Registers & Source Code:**
   - `inputs/nevaldi/nevaldi_physics_register.json` & `inputs/nevaldi/nevaldi_parameters_r01.json`
   - `assets/derived/nevaldi/asset_build_manifest.json`
-  - `src/vtx/nevaldi/{profiles,mjcf_builder,plant,gates,physics_register}.py`
+  - `src/nevaldi/{profiles,mjcf_builder,plant,gates,physics_register}.py`
   - `tests/nevaldi/test_nevaldi_physics.py`
 - **Reproducible Build & Inspection Tools:**
   - `tools/nevaldi/generate_textures.py` — generates all 12 1024² PBR textures and non-mirrored flank branding decal

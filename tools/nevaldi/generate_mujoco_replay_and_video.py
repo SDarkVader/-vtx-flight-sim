@@ -21,8 +21,8 @@ import numpy as np
 WORKTREE_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(WORKTREE_ROOT / "src"))
 
-from vtx.nevaldi.plant import ControlCommand, NevaldiController, NevaldiEnvironment, quat_to_euler_xyz
-from vtx.nevaldi.profiles import PROFILES
+from nevaldi.plant import ControlCommand, NevaldiController, NevaldiEnvironment, quat_to_euler_xyz
+from nevaldi.profiles import PROFILES
 
 DERIVED_DIR = WORKTREE_ROOT / "assets" / "derived" / "nevaldi"
 MUJOCO_DIR = DERIVED_DIR / "mujoco"

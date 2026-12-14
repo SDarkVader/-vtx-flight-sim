@@ -35,7 +35,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
-from vtx.nevaldi import (
+from nevaldi import (
     PROFILES,
     GateResult,
     TelemetryFrame,
