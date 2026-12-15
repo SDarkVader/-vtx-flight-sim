@@ -1,0 +1,79 @@
+{
+  "schema": "vtx.ovb.catalogue.v1",
+  "source_revision": "R0.1",
+  "spec": "js_habilis_specs_r01.json",
+  "spec_sha256": "8b21c7e38876df266c14ecabdffb8344b7ef0ea3639cc75cd4c12328d7646bd8",
+  "frame": "local ENU metres",
+  "glb_from_enu": [
+    "east",
+    "up",
+    "-north"
+  ],
+  "placements": [],
+  "assets": [
+    {
+      "id": "js_habilis_r01",
+      "name": "VTX JS - Habilis (R0.1)",
+      "label": "VTX JS - Habilis (R0.1)",
+      "glb": "js_habilis_r01.glb",
+      "mjcf": "js_habilis_r01.xml",
+      "glb_sha256": "323fb6833a596e138c4ce47fe21e000799a86eb0b8d4037b3c890c9cca4f8353",
+      "mjcf_sha256": "e857c4696e955ce3544649f61e4daf19dbe73d770b09e2ca63223218b8e93f73",
+      "fragment_mjcf": "fragments/js_habilis_r01.xml",
+      "fragment_sha256": "731ff470ab7d44fe1a386a204baa5d96cf1d8460b412cbcf02dbeda5879beaed",
+      "fragment_prefix": "js_habilis_r01__",
+      "bounds_enu_m": {
+        "min": [
+          -2.4,
+          -1.050001,
+          -0.4
+        ],
+        "max": [
+          2.4,
+          1.050001,
+          0.4
+        ]
+      },
+      "collision_bounds_enu_m": {
+        "min": [
+          -2.4,
+          -1.049444,
+          -0.4
+        ],
+        "max": [
+          2.4,
+          1.049444,
+          0.4
+        ]
+      },
+      "ground_pivot_enu_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "identity_transform": true,
+      "static_preview_only": true,
+      "bodies": 18,
+      "dofs": {
+        "kinematic": 25,
+        "independent": 23
+      },
+      "equalities": 2,
+      "actuators": 17,
+      "sensors": 37,
+      "source_infinite_ground": false,
+      "nominal_mass_kg": 1282.0,
+      "compiled_cg_m": [
+        0.3219,
+        0.0,
+        -0.0742
+      ],
+      "compiled_inertia_cg_kg_m2": {
+        "Ixx": 76.57,
+        "Iyy": 1775.46,
+        "Izz": 1776.01,
+        "Ixz": 43.21
+      }
+    }
+  ]
+}

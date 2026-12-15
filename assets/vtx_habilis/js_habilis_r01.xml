@@ -1,0 +1,215 @@
+<mujoco model="js_habilis_r01">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="false" autolimits="true" />
+  <option timestep="0.002500" gravity="0 0 -9.80665" integrator="implicitfast" cone="elliptic" impratio="5" iterations="60" tolerance="1e-08" density="0" viscosity="0" />
+  <asset>
+    <material name="MAT_Habilis_Brushed_Ti" rgba="0.490 0.580 0.631 1.000" specular="0.908" shininess="0.740" metallic="0.920" roughness="0.260" emission="0.000" />
+    <material name="MAT_Habilis_TealBlue_Hero" rgba="0.055 0.486 0.557 1.000" specular="0.654" shininess="0.720" metallic="0.420" roughness="0.280" emission="0.000" />
+    <material name="MAT_Habilis_Forged_Carbon" rgba="0.086 0.133 0.165 1.000" specular="0.522" shininess="0.660" metallic="0.180" roughness="0.340" emission="0.000" />
+    <material name="MAT_Habilis_Dark_Anodized" rgba="0.118 0.165 0.196 1.000" specular="0.882" shininess="0.760" metallic="0.860" roughness="0.240" emission="0.000" />
+    <material name="MAT_Habilis_Cockpit_Trim" rgba="0.102 0.145 0.173 1.000" specular="0.332" shininess="0.160" metallic="0.000" roughness="0.840" emission="0.000" />
+    <material name="MAT_Habilis_CMG_Rotor_Steel" rgba="0.608 0.659 0.690 1.000" specular="0.939" shininess="0.820" metallic="0.950" roughness="0.180" emission="0.000" />
+  </asset>
+  <worldbody>
+    <body name="hull_outer" pos="0.000000 0.000000 0.000000">
+      <inertial pos="0.344399 0.000000 -0.094727" mass="1000.500000" fullinertia="48.164500 1550.749700 1536.793000 0.000000 40.877500 0.000000" />
+      <freejoint name="j_root_free" />
+      <geom name="hull_col_nose_tip" type="sphere" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="2.360000 0.000000 0.000000" size="0.040000" material="MAT_Habilis_Brushed_Ti" />
+      <geom name="hull_col_nose_fwd" type="capsule" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" fromto="1.850000 0.000000 0.000000 2.150000 0.000000 0.000000" size="0.165000" material="MAT_Habilis_TealBlue_Hero" />
+      <geom name="hull_col_nose_mid" type="capsule" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" fromto="1.300000 0.000000 0.000000 1.720000 0.000000 0.000000" size="0.295000" material="MAT_Habilis_TealBlue_Hero" />
+      <geom name="hull_col_midbody" type="capsule" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" fromto="0.288000 0.000000 0.000000 0.768000 0.000000 0.000000" size="0.400000" material="MAT_Habilis_TealBlue_Hero" />
+      <geom name="hull_col_cmg_taper" type="capsule" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" fromto="-0.550000 0.000000 0.000000 0.150000 0.000000 0.000000" size="0.340000" material="MAT_Habilis_Forged_Carbon" />
+      <geom name="hull_col_aft_taper" type="capsule" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" fromto="-1.320000 0.000000 0.000000 -0.750000 0.000000 0.000000" size="0.205000" material="MAT_Habilis_TealBlue_Hero" />
+      <geom name="hull_col_tail_cone" type="capsule" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" fromto="-1.850000 0.000000 0.000000 -1.450000 0.000000 0.000000" size="0.105000" material="MAT_Habilis_Dark_Anodized" />
+      <geom name="hull_col_shroud" type="cylinder" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="-2.160000 0.000000 0.000000" quat="0.707107 0.000000 0.707107 0.000000" size="0.240000 0.240000" material="MAT_Habilis_TealBlue_Hero" />
+      <site name="imu_site" type="sphere" pos="0.321900 0.000000 -0.074200" size="0.0250" group="4" rgba="0.000 0.900 1.000 0.800" />
+      <site name="cg_ref_site" type="sphere" pos="0.321900 0.000000 -0.074200" size="0.0300" group="4" rgba="1.000 0.420 0.100 0.800" />
+      <site name="cob_ref_site" type="sphere" pos="0.321900 0.000000 0.000000" size="0.0300" group="4" rgba="0.100 0.900 0.400 0.800" />
+      <site name="nose_sonar_site" type="sphere" pos="2.350000 0.000000 0.000000" size="0.0200" group="4" zaxis="1.000000 0.000000 0.000000" rgba="0.000 0.900 1.000 0.800" />
+      <site name="belly_sonar_site" type="sphere" pos="1.200000 0.000000 -0.370000" size="0.0200" group="4" zaxis="0.000000 0.000000 -1.000000" rgba="0.000 0.900 1.000 0.800" />
+      <site name="jet_thrust_site" type="sphere" pos="-2.380000 0.000000 0.000000" size="0.0300" group="4" zaxis="-1.000000 0.000000 0.000000" rgba="0.000 0.900 1.000 0.800" />
+      <body name="cockpit_cradle" pos="0.880000 0.000000 0.000000">
+        <inertial pos="0.014000 0.000000 -0.002333" mass="150.000000" diaginertia="8.280000 24.500000 24.500000" />
+        <joint name="j_cockpit_roll" type="hinge" axis="1.00000000 0.00000000 0.00000000" damping="0.400000" armature="0.050000" />
+        <geom name="cockpit_cradle_geom" type="cylinder" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" quat="0.707107 0.000000 0.707107 0.000000" size="0.330000 0.550000" material="MAT_Habilis_Cockpit_Trim" />
+        <site name="cockpit_eye_site" type="sphere" pos="0.040000 0.000000 0.140000" size="0.0200" group="4" rgba="0.000 0.900 1.000 0.800" />
+      </body>
+      <body name="wing_port_root" pos="0.100000 0.380000 0.000000">
+        <inertial pos="0.000000 0.000000 0.000000" mass="4.500000" diaginertia="0.040000 0.060000 0.060000" />
+        <joint name="j_sweep_l" type="hinge" axis="0.00000000 0.00000000 1.00000000" ref="0.34906585" limited="true" range="0.34906585 1.01229097" damping="15.000000" armature="0.200000" />
+        <joint name="j_retract_l" type="slide" axis="0.34202014 -0.93969262 0.00000000" ref="0.00000000" limited="true" range="0.00000000 0.25500000" damping="25.000000" armature="0.100000" />
+        <geom name="wing_port_root_geom" type="cylinder" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.044000 0.047500" material="MAT_Habilis_Dark_Anodized" />
+        <body name="wing_port_blade" pos="0.000000 0.000000 0.000000">
+          <inertial pos="-0.080000 0.300000 0.000000" mass="14.000000" diaginertia="0.450000 0.140000 0.580000" />
+          <joint name="j_wing_pitch_l" type="hinge" axis="0.00000000 1.00000000 0.00000000" limited="true" range="-0.31415927 0.31415927" damping="8.000000" armature="0.050000" />
+          <geom name="wing_port_blade_col" type="box" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="-0.165000 0.333000 0.000000" quat="0.984808 0.000000 0.000000 0.173648" size="0.110000 0.318000 0.015000" material="MAT_Habilis_TealBlue_Hero" />
+          <site name="wing_port_tip_site" type="sphere" pos="-0.243860 0.670000 0.000000" size="0.0150" group="4" rgba="0.000 0.900 1.000 0.800" />
+        </body>
+      </body>
+      <body name="wing_stbd_root" pos="0.100000 -0.380000 0.000000">
+        <inertial pos="0.000000 0.000000 0.000000" mass="4.500000" diaginertia="0.040000 0.060000 0.060000" />
+        <joint name="j_sweep_r" type="hinge" axis="0.00000000 0.00000000 -1.00000000" ref="0.34906585" limited="true" range="0.34906585 1.01229097" damping="15.000000" armature="0.200000" />
+        <joint name="j_retract_r" type="slide" axis="0.34202014 0.93969262 0.00000000" ref="0.00000000" limited="true" range="0.00000000 0.25500000" damping="25.000000" armature="0.100000" />
+        <geom name="wing_stbd_root_geom" type="cylinder" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.044000 0.047500" material="MAT_Habilis_Dark_Anodized" />
+        <body name="wing_stbd_blade" pos="0.000000 0.000000 0.000000">
+          <inertial pos="-0.080000 -0.300000 0.000000" mass="14.000000" diaginertia="0.450000 0.140000 0.580000" />
+          <joint name="j_wing_pitch_r" type="hinge" axis="0.00000000 1.00000000 0.00000000" limited="true" range="-0.31415927 0.31415927" damping="8.000000" armature="0.050000" />
+          <geom name="wing_stbd_blade_col" type="box" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="-0.165000 -0.333000 0.000000" quat="0.984808 0.000000 0.000000 -0.173648" size="0.110000 0.318000 0.015000" material="MAT_Habilis_TealBlue_Hero" />
+          <site name="wing_stbd_tip_site" type="sphere" pos="-0.243860 -0.670000 0.000000" size="0.0150" group="4" rgba="0.000 0.900 1.000 0.800" />
+        </body>
+      </body>
+      <body name="xtail_ul" pos="-1.680000 0.100000 0.100000">
+        <inertial pos="0.000000 0.120000 0.120000" mass="3.250000" diaginertia="0.040000 0.030000 0.030000" />
+        <joint name="j_xtail_ul" type="hinge" axis="0.00000000 0.70710678 0.70710678" limited="true" range="-0.43633231 0.43633231" damping="2.000000" armature="0.010000" />
+        <geom name="xtail_ul_col" type="box" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="-0.040000 0.133800 0.133800" quat="0.923880 0.382683 0.000000 0.000000" size="0.100000 0.185000 0.011000" material="MAT_Habilis_TealBlue_Hero" />
+      </body>
+      <body name="xtail_ur" pos="-1.680000 -0.100000 0.100000">
+        <inertial pos="0.000000 -0.120000 0.120000" mass="3.250000" diaginertia="0.040000 0.030000 0.030000" />
+        <joint name="j_xtail_ur" type="hinge" axis="0.00000000 -0.70710678 0.70710678" limited="true" range="-0.43633231 0.43633231" damping="2.000000" armature="0.010000" />
+        <geom name="xtail_ur_col" type="box" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="-0.040000 -0.133800 0.133800" quat="0.382683 0.923880 0.000000 0.000000" size="0.100000 0.185000 0.011000" material="MAT_Habilis_TealBlue_Hero" />
+      </body>
+      <body name="xtail_ll" pos="-1.680000 0.100000 -0.100000">
+        <inertial pos="0.000000 0.120000 -0.120000" mass="3.250000" diaginertia="0.040000 0.030000 0.030000" />
+        <joint name="j_xtail_ll" type="hinge" axis="0.00000000 0.70710678 -0.70710678" limited="true" range="-0.43633231 0.43633231" damping="2.000000" armature="0.010000" />
+        <geom name="xtail_ll_col" type="box" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="-0.040000 0.133800 -0.133800" quat="0.923880 -0.382683 0.000000 0.000000" size="0.100000 0.185000 0.011000" material="MAT_Habilis_TealBlue_Hero" />
+      </body>
+      <body name="xtail_lr" pos="-1.680000 -0.100000 -0.100000">
+        <inertial pos="0.000000 -0.120000 -0.120000" mass="3.250000" diaginertia="0.040000 0.030000 0.030000" />
+        <joint name="j_xtail_lr" type="hinge" axis="0.00000000 -0.70710678 -0.70710678" limited="true" range="-0.43633231 0.43633231" damping="2.000000" armature="0.010000" />
+        <geom name="xtail_lr_col" type="box" group="3" contype="1" conaffinity="1" density="0" mass="0" condim="3" friction="0.4500 0.0050 0.0005" solref="0.0100 1.0000" solimp="0.9000 0.9500 0.0010" pos="-0.040000 -0.133800 -0.133800" quat="0.382683 -0.923880 0.000000 0.000000" size="0.100000 0.185000 0.011000" material="MAT_Habilis_TealBlue_Hero" />
+      </body>
+      <body name="rotor_fore" pos="-2.080000 0.000000 0.000000">
+        <inertial pos="0.000000 0.000000 0.000000" mass="4.500000" diaginertia="0.085000 0.048000 0.048000" />
+        <joint name="j_rotor_fore" type="hinge" axis="1.00000000 0.00000000 0.00000000" damping="0.050000" armature="0.005000" />
+        <geom name="rotor_fore_geom" type="cylinder" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" quat="0.707107 0.000000 0.707107 0.000000" size="0.205000 0.040000" material="MAT_Habilis_Dark_Anodized" />
+      </body>
+      <body name="rotor_aft" pos="-2.220000 0.000000 0.000000">
+        <inertial pos="0.000000 0.000000 0.000000" mass="4.000000" diaginertia="0.075000 0.042000 0.042000" />
+        <joint name="j_rotor_aft" type="hinge" axis="1.00000000 0.00000000 0.00000000" damping="0.050000" armature="0.005000" />
+        <geom name="rotor_aft_geom" type="cylinder" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" quat="0.707107 0.000000 0.707107 0.000000" size="0.205000 0.040000" material="MAT_Habilis_Dark_Anodized" />
+      </body>
+      <body name="cmg1_gim_x" pos="-0.150000 0.000000 0.000000">
+        <inertial pos="0.000000 0.000000 0.000000" mass="4.000000" diaginertia="0.120000 0.120000 0.220000" />
+        <joint name="j_cmg1_gx" type="hinge" axis="1.00000000 0.00000000 0.00000000" limited="true" range="-1.04719755 1.04719755" damping="2.000000" armature="0.020000" />
+        <geom name="cmg1_gim_x_geom" type="sphere" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.040000" material="MAT_Habilis_Brushed_Ti" />
+        <body name="cmg1_gim_y" pos="0.000000 0.000000 0.000000">
+          <inertial pos="0.000000 0.000000 0.000000" mass="3.500000" diaginertia="0.100000 0.100000 0.180000" />
+          <joint name="j_cmg1_gy" type="hinge" axis="0.00000000 1.00000000 0.00000000" limited="true" range="-1.04719755 1.04719755" damping="2.000000" armature="0.020000" />
+          <geom name="cmg1_gim_y_geom" type="sphere" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.035000" material="MAT_Habilis_Brushed_Ti" />
+          <body name="cmg1_rotor" pos="0.000000 0.000000 0.000000">
+            <inertial pos="0.000000 0.000000 0.000000" mass="29.000000" diaginertia="0.480000 0.480000 0.950100" />
+            <joint name="j_cmg1_spin" type="hinge" axis="0.00000000 0.00000000 1.00000000" damping="0.000100" armature="0.001000" />
+            <geom name="cmg1_rotor_geom" type="cylinder" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.220000 0.022000" material="MAT_Habilis_CMG_Rotor_Steel" />
+          </body>
+        </body>
+      </body>
+      <body name="cmg2_gim_x" pos="-0.600000 0.000000 0.000000">
+        <inertial pos="0.000000 0.000000 0.000000" mass="4.000000" diaginertia="0.120000 0.120000 0.220000" />
+        <joint name="j_cmg2_gx" type="hinge" axis="1.00000000 0.00000000 0.00000000" limited="true" range="-1.04719755 1.04719755" damping="2.000000" armature="0.020000" />
+        <geom name="cmg2_gim_x_geom" type="sphere" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.040000" material="MAT_Habilis_Brushed_Ti" />
+        <body name="cmg2_gim_y" pos="0.000000 0.000000 0.000000">
+          <inertial pos="0.000000 0.000000 0.000000" mass="3.500000" diaginertia="0.100000 0.100000 0.180000" />
+          <joint name="j_cmg2_gy" type="hinge" axis="0.00000000 1.00000000 0.00000000" limited="true" range="-1.04719755 1.04719755" damping="2.000000" armature="0.020000" />
+          <geom name="cmg2_gim_y_geom" type="sphere" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.035000" material="MAT_Habilis_Brushed_Ti" />
+          <body name="cmg2_rotor" pos="0.000000 0.000000 0.000000">
+            <inertial pos="0.000000 0.000000 0.000000" mass="29.000000" diaginertia="0.480000 0.480000 0.950100" />
+            <joint name="j_cmg2_spin" type="hinge" axis="0.00000000 0.00000000 1.00000000" damping="0.000100" armature="0.001000" />
+            <geom name="cmg2_rotor_geom" type="cylinder" group="2" contype="0" conaffinity="0" density="0" mass="0" pos="0.000000 0.000000 0.000000" size="0.220000 0.022000" material="MAT_Habilis_CMG_Rotor_Steel" />
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <contact>
+    <exclude name="ex_00_hull_outer_cockpit_cradle" body1="hull_outer" body2="cockpit_cradle" />
+    <exclude name="ex_01_hull_outer_wing_port_root" body1="hull_outer" body2="wing_port_root" />
+    <exclude name="ex_02_hull_outer_wing_port_blade" body1="hull_outer" body2="wing_port_blade" />
+    <exclude name="ex_03_hull_outer_wing_stbd_root" body1="hull_outer" body2="wing_stbd_root" />
+    <exclude name="ex_04_hull_outer_wing_stbd_blade" body1="hull_outer" body2="wing_stbd_blade" />
+    <exclude name="ex_05_hull_outer_xtail_ul" body1="hull_outer" body2="xtail_ul" />
+    <exclude name="ex_06_hull_outer_xtail_ur" body1="hull_outer" body2="xtail_ur" />
+    <exclude name="ex_07_hull_outer_xtail_ll" body1="hull_outer" body2="xtail_ll" />
+    <exclude name="ex_08_hull_outer_xtail_lr" body1="hull_outer" body2="xtail_lr" />
+    <exclude name="ex_09_hull_outer_rotor_fore" body1="hull_outer" body2="rotor_fore" />
+    <exclude name="ex_10_hull_outer_rotor_aft" body1="hull_outer" body2="rotor_aft" />
+    <exclude name="ex_11_hull_outer_cmg1_gim_x" body1="hull_outer" body2="cmg1_gim_x" />
+    <exclude name="ex_12_hull_outer_cmg1_gim_y" body1="hull_outer" body2="cmg1_gim_y" />
+    <exclude name="ex_13_hull_outer_cmg1_rotor" body1="hull_outer" body2="cmg1_rotor" />
+    <exclude name="ex_14_hull_outer_cmg2_gim_x" body1="hull_outer" body2="cmg2_gim_x" />
+    <exclude name="ex_15_hull_outer_cmg2_gim_y" body1="hull_outer" body2="cmg2_gim_y" />
+    <exclude name="ex_16_hull_outer_cmg2_rotor" body1="hull_outer" body2="cmg2_rotor" />
+    <exclude name="ex_17_wing_port_root_wing_port_blade" body1="wing_port_root" body2="wing_port_blade" />
+    <exclude name="ex_18_wing_stbd_root_wing_stbd_blade" body1="wing_stbd_root" body2="wing_stbd_blade" />
+    <exclude name="ex_19_wing_port_blade_wing_stbd_blade" body1="wing_port_blade" body2="wing_stbd_blade" />
+    <exclude name="ex_20_xtail_ul_xtail_ur" body1="xtail_ul" body2="xtail_ur" />
+    <exclude name="ex_21_xtail_ul_xtail_ll" body1="xtail_ul" body2="xtail_ll" />
+    <exclude name="ex_22_xtail_ur_xtail_lr" body1="xtail_ur" body2="xtail_lr" />
+    <exclude name="ex_23_xtail_ll_xtail_lr" body1="xtail_ll" body2="xtail_lr" />
+    <exclude name="ex_24_rotor_fore_rotor_aft" body1="rotor_fore" body2="rotor_aft" />
+    <exclude name="ex_25_cmg1_gim_x_cmg1_gim_y" body1="cmg1_gim_x" body2="cmg1_gim_y" />
+    <exclude name="ex_26_cmg1_gim_y_cmg1_rotor" body1="cmg1_gim_y" body2="cmg1_rotor" />
+    <exclude name="ex_27_cmg2_gim_x_cmg2_gim_y" body1="cmg2_gim_x" body2="cmg2_gim_y" />
+    <exclude name="ex_28_cmg2_gim_y_cmg2_rotor" body1="cmg2_gim_y" body2="cmg2_rotor" />
+  </contact>
+  <equality>
+    <joint name="eq_wing_cam_l" solref="0.0050 1.0000" solimp="0.9500 0.9900 0.0010" joint1="j_retract_l" joint2="j_sweep_l" polycoef="0.00000000 0.38448483 0.00000000 0.00000000 0.00000000" />
+    <joint name="eq_wing_cam_r" solref="0.0050 1.0000" solimp="0.9500 0.9900 0.0010" joint1="j_retract_r" joint2="j_sweep_r" polycoef="0.00000000 0.38448483 0.00000000 0.00000000 0.00000000" />
+  </equality>
+  <actuator>
+    <motor name="act_cockpit_roll" joint="j_cockpit_roll" ctrllimited="true" ctrlrange="-180.00000000 180.00000000" />
+    <position name="act_wing_sweep_l" joint="j_sweep_l" ctrllimited="true" ctrlrange="0.34906585 1.01229097" forcelimited="true" forcerange="-800.0000 800.0000" kp="1200.0000" kv="120.0000" />
+    <position name="act_wing_sweep_r" joint="j_sweep_r" ctrllimited="true" ctrlrange="0.34906585 1.01229097" forcelimited="true" forcerange="-800.0000 800.0000" kp="1200.0000" kv="120.0000" />
+    <position name="act_wing_pitch_l" joint="j_wing_pitch_l" ctrllimited="true" ctrlrange="-0.31415927 0.31415927" forcelimited="true" forcerange="-600.0000 600.0000" kp="800.0000" kv="60.0000" />
+    <position name="act_wing_pitch_r" joint="j_wing_pitch_r" ctrllimited="true" ctrlrange="-0.31415927 0.31415927" forcelimited="true" forcerange="-600.0000 600.0000" kp="800.0000" kv="60.0000" />
+    <position name="act_xtail_ul" joint="j_xtail_ul" ctrllimited="true" ctrlrange="-0.43633231 0.43633231" forcelimited="true" forcerange="-250.0000 250.0000" kp="300.0000" kv="20.0000" />
+    <position name="act_xtail_ur" joint="j_xtail_ur" ctrllimited="true" ctrlrange="-0.43633231 0.43633231" forcelimited="true" forcerange="-250.0000 250.0000" kp="300.0000" kv="20.0000" />
+    <position name="act_xtail_ll" joint="j_xtail_ll" ctrllimited="true" ctrlrange="-0.43633231 0.43633231" forcelimited="true" forcerange="-250.0000 250.0000" kp="300.0000" kv="20.0000" />
+    <position name="act_xtail_lr" joint="j_xtail_lr" ctrllimited="true" ctrlrange="-0.43633231 0.43633231" forcelimited="true" forcerange="-250.0000 250.0000" kp="300.0000" kv="20.0000" />
+    <motor name="act_rotor_fore" joint="j_rotor_fore" ctrllimited="true" ctrlrange="-1200.00000000 1200.00000000" />
+    <motor name="act_rotor_aft" joint="j_rotor_aft" ctrllimited="true" ctrlrange="-1200.00000000 1200.00000000" />
+    <motor name="act_cmg1_gx" joint="j_cmg1_gx" ctrllimited="true" ctrlrange="-2000.00000000 2000.00000000" />
+    <motor name="act_cmg1_gy" joint="j_cmg1_gy" ctrllimited="true" ctrlrange="-6500.00000000 6500.00000000" />
+    <motor name="act_cmg1_spin" joint="j_cmg1_spin" ctrllimited="true" ctrlrange="-50.00000000 50.00000000" />
+    <motor name="act_cmg2_gx" joint="j_cmg2_gx" ctrllimited="true" ctrlrange="-2000.00000000 2000.00000000" />
+    <motor name="act_cmg2_gy" joint="j_cmg2_gy" ctrllimited="true" ctrlrange="-6500.00000000 6500.00000000" />
+    <motor name="act_cmg2_spin" joint="j_cmg2_spin" ctrllimited="true" ctrlrange="-50.00000000 50.00000000" />
+  </actuator>
+  <sensor>
+    <framepos name="sens_imu_pos" objtype="site" objname="imu_site" />
+    <framequat name="sens_imu_quat" objtype="site" objname="imu_site" />
+    <framelinvel name="sens_imu_linvel" objtype="site" objname="imu_site" />
+    <frameangvel name="sens_imu_angvel" objtype="site" objname="imu_site" />
+    <accelerometer name="sens_imu_accel" site="imu_site" />
+    <gyro name="sens_imu_gyro" site="imu_site" />
+    <framequat name="sens_cockpit_quat" objtype="site" objname="cockpit_eye_site" />
+    <rangefinder name="sens_nose_sonar" site="nose_sonar_site" />
+    <rangefinder name="sens_belly_sonar" site="belly_sonar_site" />
+    <jointpos name="sens_q_cockpit_roll" joint="j_cockpit_roll" />
+    <jointpos name="sens_q_sweep_l" joint="j_sweep_l" />
+    <jointpos name="sens_q_retract_l" joint="j_retract_l" />
+    <jointpos name="sens_q_wing_pitch_l" joint="j_wing_pitch_l" />
+    <jointpos name="sens_q_sweep_r" joint="j_sweep_r" />
+    <jointpos name="sens_q_retract_r" joint="j_retract_r" />
+    <jointpos name="sens_q_wing_pitch_r" joint="j_wing_pitch_r" />
+    <jointpos name="sens_q_xtail_ul" joint="j_xtail_ul" />
+    <jointpos name="sens_q_xtail_ur" joint="j_xtail_ur" />
+    <jointpos name="sens_q_xtail_ll" joint="j_xtail_ll" />
+    <jointpos name="sens_q_xtail_lr" joint="j_xtail_lr" />
+    <jointpos name="sens_q_rotor_fore" joint="j_rotor_fore" />
+    <jointpos name="sens_q_rotor_aft" joint="j_rotor_aft" />
+    <jointpos name="sens_q_cmg1_gx" joint="j_cmg1_gx" />
+    <jointpos name="sens_q_cmg1_gy" joint="j_cmg1_gy" />
+    <jointpos name="sens_q_cmg1_spin" joint="j_cmg1_spin" />
+    <jointpos name="sens_q_cmg2_gx" joint="j_cmg2_gx" />
+    <jointpos name="sens_q_cmg2_gy" joint="j_cmg2_gy" />
+    <jointpos name="sens_q_cmg2_spin" joint="j_cmg2_spin" />
+    <jointvel name="sens_v_cockpit_roll" joint="j_cockpit_roll" />
+    <jointvel name="sens_v_rotor_fore" joint="j_rotor_fore" />
+    <jointvel name="sens_v_rotor_aft" joint="j_rotor_aft" />
+    <jointvel name="sens_v_cmg1_gx" joint="j_cmg1_gx" />
+    <jointvel name="sens_v_cmg1_gy" joint="j_cmg1_gy" />
+    <jointvel name="sens_v_cmg1_spin" joint="j_cmg1_spin" />
+    <jointvel name="sens_v_cmg2_gx" joint="j_cmg2_gx" />
+    <jointvel name="sens_v_cmg2_gy" joint="j_cmg2_gy" />
+    <jointvel name="sens_v_cmg2_spin" joint="j_cmg2_spin" />
+  </sensor>
+</mujoco>

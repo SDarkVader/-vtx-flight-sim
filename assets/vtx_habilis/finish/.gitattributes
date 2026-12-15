@@ -1,0 +1,5 @@
+# Preserve pinned finish-skin binary and manifest bytes across Git checkouts.
+*.glb binary
+*.blend binary
+*.png binary
+*.json -text whitespace=cr-at-eol

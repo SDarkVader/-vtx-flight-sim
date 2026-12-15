@@ -1,0 +1,192 @@
+{
+  "schema": "vtx.habilis.finish_manifest.v1",
+  "asset_id": "js_habilis_r01",
+  "revision": "R0.1",
+  "render_skin_only": true,
+  "spec": "../js_habilis_specs_r01.json",
+  "spec_sha256": "8b21c7e38876df266c14ecabdffb8344b7ef0ea3639cc75cd4c12328d7646bd8",
+  "base_glb": "../js_habilis_r01.glb",
+  "base_glb_sha256": "323fb6833a596e138c4ce47fe21e000799a86eb0b8d4037b3c890c9cca4f8353",
+  "finish_glb": "js_habilis_r01_finish.glb",
+  "finish_glb_sha256": "79cbc508a6991d559a1550399d7327c3cb07b8b901faaa78d9f40b76182948e0",
+  "finish_glb_bytes": 3270532,
+  "pivot_tolerance_m": 0.0001,
+  "verify_finish_skin_passed": true,
+  "max_world_origin_err_m": 0.0,
+  "max_local_origin_err_m": 0.0,
+  "max_rot_err": 0.0,
+  "max_node_bounds_err_m": 0.0,
+  "overall_bounds_err_m": 0.0,
+  "node_count": 18,
+  "materials_count": 12,
+  "texture_count": 13,
+  "textures": [
+    {
+      "name": "tex_teal_carbon_albedo",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 250856,
+      "sha256": "8a411d3cc556f690076de6fdcc8d4f8dcc8991e9c9ddb3c69abf1649629ad61c"
+    },
+    {
+      "name": "tex_teal_carbon_mr",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 67043,
+      "sha256": "a868ae9870b1809d8bc6d7e69065bb2de056a903bbae34077576560fb164184c"
+    },
+    {
+      "name": "tex_teal_carbon_normal",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 84421,
+      "sha256": "bb0721feb14ed3f41b05d31af809ef78f7658b900684e73cdd93ec89e5972c7f"
+    },
+    {
+      "name": "tex_teal_deep_albedo",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 348392,
+      "sha256": "905599aabdc5952220d43aa7219c49f5923fe64f042f4430be7f1347b3afb3c8"
+    },
+    {
+      "name": "tex_teal_deep_mr",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 57426,
+      "sha256": "38740ba3aede3d8b64984dd0bc1e98cb97e72ff82a947cbf53eef57be283b42e"
+    },
+    {
+      "name": "tex_teal_deep_normal",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 103338,
+      "sha256": "52fd4897900c4e3044c2372b9cd132283282b69462feaeaf02736fe4161d1926"
+    },
+    {
+      "name": "tex_forged_carbon_albedo",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 141241,
+      "sha256": "144269df605adaa255cb2104a30c004862505b8b972db38cec06d39da5a16eb4"
+    },
+    {
+      "name": "tex_forged_carbon_mr",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 134111,
+      "sha256": "1d497484f04d90490e8cca2fae2dfc5aae57121af00c72f3f31259a7c639fc90"
+    },
+    {
+      "name": "tex_forged_carbon_normal",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 289172,
+      "sha256": "fcf3c2e6e28ec68517158078acead8c8a1084bf1c1b713ae84ced9b59b2a7aad"
+    },
+    {
+      "name": "tex_brushed_ti_albedo",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 351771,
+      "sha256": "6abee10819d0697af2b05b1da69496c2b5e74e44bf113d99229957d5716ea353"
+    },
+    {
+      "name": "tex_brushed_ti_mr",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 213670,
+      "sha256": "2fd27aaec3ef4beefb25ce0d36655fd91d333f3addfe1cd5cc81394041196b81"
+    },
+    {
+      "name": "tex_brushed_ti_normal",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 225210,
+      "sha256": "5bed20b65bd5546f2da25a4ee668809e24e161f1ad610f605592c25bce3398f8"
+    },
+    {
+      "name": "tex_flank_signature_decal",
+      "width": 2048,
+      "height": 512,
+      "bytes": 55871,
+      "sha256": "2ce01d334fa4a4696481d5408b0e71e51bae82cd3d45aa7e08003844484fa6a2"
+    }
+  ],
+  "extensions_used": [
+    "KHR_materials_clearcoat",
+    "KHR_materials_emissive_strength"
+  ],
+  "flank_signature": {
+    "marque_prefix": "VTX",
+    "text": "JS - Habilis",
+    "mirroring": "non-mirrored left-to-right readable on both port (+Y) and starboard (-Y) flanks",
+    "texture": "tex_flank_signature_decal"
+  },
+  "animations": [
+    {
+      "name": "01_Full_Controls_And_DualMode_Showcase",
+      "duration_s": 12.0,
+      "channel_count": 20,
+      "target_nodes": [
+        "cmg1_gim_x",
+        "cmg1_gim_y",
+        "cmg1_rotor",
+        "cmg2_gim_x",
+        "cmg2_gim_y",
+        "cmg2_rotor",
+        "cockpit_cradle",
+        "hull_outer",
+        "rotor_aft",
+        "rotor_fore",
+        "wing_port_blade",
+        "wing_port_root",
+        "wing_stbd_blade",
+        "wing_stbd_root",
+        "xtail_ll",
+        "xtail_lr",
+        "xtail_ul",
+        "xtail_ur"
+      ]
+    },
+    {
+      "name": "02_Wing_Sweep_And_Retract",
+      "duration_s": 4.0,
+      "channel_count": 6,
+      "target_nodes": [
+        "wing_port_blade",
+        "wing_port_root",
+        "wing_stbd_blade",
+        "wing_stbd_root"
+      ]
+    },
+    {
+      "name": "03_CMG_Scissor_And_Horizon_Lock",
+      "duration_s": 6.0,
+      "channel_count": 8,
+      "target_nodes": [
+        "cmg1_gim_x",
+        "cmg1_gim_y",
+        "cmg1_rotor",
+        "cmg2_gim_x",
+        "cmg2_gim_y",
+        "cmg2_rotor",
+        "cockpit_cradle",
+        "hull_outer"
+      ]
+    },
+    {
+      "name": "04_Coaxial_PumpJet_And_XTail",
+      "duration_s": 4.0,
+      "channel_count": 6,
+      "target_nodes": [
+        "rotor_aft",
+        "rotor_fore",
+        "xtail_ll",
+        "xtail_lr",
+        "xtail_ul",
+        "xtail_ur"
+      ]
+    }
+  ]
+}
