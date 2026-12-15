@@ -34,7 +34,7 @@ def _vertices(solid):
 def test_convex_hulls_and_f01_seams(chart):
     parts = _solids(chart)
     assert Counter(s["part"] for s in parts) == dict(
-        deck=1179, wall=368, bevel=368, rock=368, roof=184)
+        deck=1179, wall=368, liner=2944, collar=1088, rock=368, roof=184)
     assert len(set(s["id"] for s in parts)) == len(parts)
     for solid in parts:
         assert solid["landable"] == (solid["part"] == "deck")
@@ -163,8 +163,17 @@ def test_compiled_apertures_and_road_surfaces(chart):
         p = quad.mean(0)
         assert abs(ray(p+up,-up,"deck")-1.)<.0001
         if solid["section"] in covered:
-            assert abs(ray(p+up,up,"roof")-7.)<.0001
+            rib = next(b for b in tunnels if b["first"]<=solid["section"]<b["last"])
+            middle_ring = (solid["section"] in rib["ring_sections"] and
+                           solid["section"] not in (rib["first"],rib["last"]-1))
+            radius = 8.70 if middle_ring else 9.
+            theta = np.arange(9)*np.pi/17
+            expected = 2.25+radius*np.sin(theta[-1])
+            assert abs(ray(p+up,up,"collar" if middle_ring else "roof")+1.-expected)<.0001
             left = (quad[0]-quad[1])/16.
             for side in (left,-left):
                 assert abs(ray(p+up,side,"wall")-9.)<.0001
-                assert abs(ray(p+up+side*7.5,up,"bevel")-6.)<.0001
+                for offset in (1.,3.,5.,7.,7.5,8.):
+                    height = 2.25+np.interp(offset,radius*np.cos(theta[::-1]),radius*np.sin(theta[::-1]))
+                    observed = ray(p+up+side*offset,up,"collar" if middle_ring else "liner")+1.
+                    assert abs(observed-height)<.0001 and observed > 5.5

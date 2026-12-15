@@ -27,7 +27,7 @@ static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: V
 		end = survey.stations_m[i+1]
 		base = _enu(survey.points[i])
 		along = _enu(survey.points[i+1])-base
-	var skin: int = METAL.get(part, {"wall":3, "bevel":4, "roof":5, "rock":6}.get(part, 2))
+	var skin: int = METAL.get(part, {"wall":3, "liner":4, "roof":5, "rock":6, "collar":17}.get(part, 2))
 	for face: Array in item.faces:
 		var a: Vector3 = vertices[int(face[0])]
 		var ab: Vector3 = vertices[int(face[1])] - a
@@ -38,7 +38,7 @@ static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: V
 			mode = (15 if shade.has(i) else 0) if normal.y > .9 else (1 if normal.y < -.9 else 2)
 		if part == "roof" and normal.y > .3:
 			mode = 6
-		if part in ["roof","wall","bevel"] and absf(normal.dot(along.normalized())) > .98:
+		if part in ["roof","wall","liner"] and absf(normal.dot(along.normalized())) > .98:
 			mode = 16
 		var st: SurfaceTool = tools[int(mode==6)]
 		if mode==6:
@@ -49,7 +49,10 @@ static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: V
 			var pos: Vector3 = vertices[j]
 			var uv := Vector2.ZERO
 			var extra := 0.
-			if rib:
+			if part == "collar":
+				uv = Vector2(1. if j%4 in [1,2] else 0.,1. if j>=4 else 0.)
+				extra = pos.y - base.y
+			elif rib:
 				# Dimensionless profile coordinates on opposite sides of an
 				# extrusion preserve the rolled edges across adjoining spans.
 				var width := 1. if j%4 in [1,2] else 0.
@@ -58,7 +61,7 @@ static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: V
 				uv = Vector2(height,length) if part in ["arch","sill","retaining","hood"] else Vector2(width,height)
 				extra = length
 			else:
-				var far := j>=3 if part=="bevel" else j%4>=2
+				var far := j>=3 if part=="liner" else j%4>=2
 				var joint := i+int(far)
 				var origin := base + (along if far else Vector3.ZERO)
 				var lateral := (pos-origin).dot(Vector3(along.z,0.,-along.x).normalized())

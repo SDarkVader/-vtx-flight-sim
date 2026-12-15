@@ -89,6 +89,11 @@ BEND_HEIGHTS = (236., 315., 375., 373., 332., 332., 274., 288., 241., 212., DATU
 CHECKPOINT_HEIGHTS = (DATUM, 348., 372., 290., 241.)
 # Chainages on straight rock spurs with genuine overburden. Snap to joints.
 BORES = ((762., 1320.), (1740., 2230.), (3890., 5370.), (6420., 6830.))
+SPRING = 2.25
+RADIUS = 9.
+FACETS = 17
+RIB_RADIUS = 8.70
+TOP = SPRING + RADIUS*math.cos(math.pi/(2*FACETS))
 
 
 # Two high, exposed straights span natural low ground. Short covered
@@ -287,13 +292,15 @@ def _profile_blocks(points, normals, station, widths, world):
             # The summit directly over the bore is restored with convex
             # rock contacts. Grade down at each portal to expose the lip.
             blend = float(_smooth(min(station[j]-station[first],station[last]-station[j])/105.))
-            rise = 11.+blend*(depth-11.)
+            rise = 14.+blend*(depth-14.)
             roof[j] = {0:rise}
             for sign in (1,-1):
                 p = a + sign*78.*sides[j]
                 roof[j][sign] = float(world.terrain_z(*p[:2])-p[2])-2.
+        rings = []
         tunnels.append(dict(start_m=round(station[first],7),end_m=round(station[last],7),
-                            first=first,last=last))
+                            first=first,last=last,radius_m=RADIUS,spring_m=SPRING,
+                            facets=FACETS,ring_radius_m=RIB_RADIUS,ring_sections=rings))
         for i in range(first,last):
             if np.linalg.norm(sides[i]-sides[i+1])>1.e-8:
                 raise ValueError("Curved tunnel section")
@@ -304,13 +311,21 @@ def _profile_blocks(points, normals, station, widths, world):
             def flat(l,r,bottom,top):
                 return band(l,r,bottom,bottom)+band(l,r,top,top)
             blocks.append(_hull("roof",i,0,
-                band(15.,-15.,8.,8.)+band(15.,-15.,roof[i][0],roof[i+1][0])))
+                band(15.,-15.,TOP,TOP)+band(15.,-15.,roof[i][0],roof[i+1][0])))
+            # Each liner chord is its own convex fan segment. The exact
+            # central chord is also the lowest face of the rock crown.
+            def arc(k,r):
+                t = k*math.pi/FACETS
+                return (r*math.cos(t),SPRING+r*math.sin(t))
             for sign in (1,-1):
                 h,l = (15.,9.) if sign==1 else (-9.,-15.)
-                blocks.append(_hull("wall",i,sign,flat(h,l,-1.,8.)))
-                bevel = [pos(j,sign*y,z) for j in (i,i+1)
-                         for y,z in ((9.,5.5),(9.,8.),(6.5,8.))]
-                blocks.append(_hull("bevel",i,sign,bevel))
+                blocks.append(_hull("wall",i,sign,flat(h,l,-1.,TOP)))
+                for k in range(FACETS//2):
+                    profile = (arc(k,RADIUS),(RADIUS,TOP),arc(k+1,RADIUS))
+                    verts = [pos(j,sign*y,z) for j in (i,i+1) for y,z in profile]
+                    item = _hull("liner",i,sign,verts)
+                    item["id"] += f"-{k}"
+                    blocks.append(item)
                 # Key each outside cheek into the untouched mountain.
                 # The inner plane mates with the wall and crown together.
                 l,r = (78.,15.) if sign==1 else (-15.,-78.)
@@ -318,6 +333,21 @@ def _profile_blocks(points, normals, station, widths, world):
                 top = [pos(j,t,roof[j][sign if abs(t)>15. else 0])
                        for j,t in ((i,l),(i,r),(i+1,r),(i+1,l))]
                 blocks.append(_hull("rock",i,sign,band(l,r,foot,foot)+top))
+            # Full rolled collars at both mouths, then at regular bays.
+            # Sweep along the grade so the feet meet both spring lines.
+            if i in (first,last-1) or (i-first)%3==0 and i<last-2:
+                rings.append(i)
+                depth = 1.65 if i in (first,last-1) else .82
+                f = depth/(station[i+1]-station[i])
+                lo = 0. if i==first else (1.-f if i==last-1 else .5-.5*f)
+                for k in range(FACETS):
+                    profile = (arc(k,RIB_RADIUS),arc(k,RADIUS+.04),
+                               arc(k+1,RADIUS+.04),arc(k+1,RIB_RADIUS))
+                    vertices = [pos(i,y,z)+t*(points[i+1]-points[i])
+                                for t in (lo,lo+f) for y,z in profile]
+                    item = _hull("collar",i,0,vertices)
+                    item["id"] += f"-{k}"
+                    blocks.append(item)
 
     return blocks,tunnels
 

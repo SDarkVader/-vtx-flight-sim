@@ -3,7 +3,7 @@ import re
 import numpy as np
 
 ENVIRONMENT = "vaderland-33-meridian"
-VERSION = "33.1-meridian-r5"
+VERSION = "33.1-meridian-r6"
 PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 
 
@@ -14,7 +14,7 @@ R03_PIN = "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
 
 
 R04_PIN = "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
-PIN = "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5"
+PIN = "f605eeb521285c9134e64483f38b579b5c84079bad05d8c9274cbb8ca07e8d8c"
 
 
 def register_pin():

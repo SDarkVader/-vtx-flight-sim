@@ -11,7 +11,7 @@ const PLAY := "vaderland-33-playgrounds"
 const LOOP := "vaderland-33-loop-approaches"
 const GRADE := "vaderland-33-meridian"
 const PINS := {
-	GRADE: "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5",
+	GRADE: "f605eeb521285c9134e64483f38b579b5c84079bad05d8c9274cbb8ca07e8d8c",
 	PLAY: "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	LOOP: "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 }
@@ -227,7 +227,7 @@ func run() -> void:
 		check(crossing == (304 if data.id == GRADE else 0), "Exact Exchange deck, rail and support count")
 		var alpine_count := 0
 		for key in mountain:
-			var expected: int = {"meridian-alpine":2467, "freight-copy":180, "meridian-rib":1281}[key]
+			var expected: int = {"meridian-alpine":6131, "freight-copy":180, "meridian-rib":1281}[key]
 			check(mountain[key] == (expected if data.id == GRADE else 0), "Exact " + key + " survey")
 			alpine_count += int(mountain[key])
 		check(data.obstacles.size() - stations - entrance - crossing - alpine_count == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")

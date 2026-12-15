@@ -76,7 +76,7 @@ def _compose(world, source, path):
         # Reserve a ray group for actual world geometry, excluding the vehicle.
         role = item.get("role")
         overhead = ((role == "avenue-arch" and item.get("part") in ("lintel", "bend"))
-                    or (role == "meridian-alpine" and item.get("part") in ("roof", "bevel"))
+                    or (role == "meridian-alpine" and item.get("part") in ("roof","liner","collar"))
                     or (role == "meridian-rib" and item.get("part") in
                         ("crown", "vault", "hood", "arch", "hanger", "brace"))
                     or role == "freight-copy"

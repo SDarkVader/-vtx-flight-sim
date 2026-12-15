@@ -135,7 +135,8 @@ def prepare(original, current):
             if key=="tunnels":
                 if before.min()<15.:
                     raise ValueError("Insufficient original cover")
-                detail = f"{before.max():.0f} m peak original cover"
+                detail = (f"{len(f['ring_sections'])} steel rings · {f['radius_m']:.0f} m arch radius"
+                          f" · {before.max():.0f} m peak original cover")
             elif key=="gaps":
                 fall = max(pos[pick,2]-bed[pick])
                 detail = f"{f['spans']} spans · {fall:.0f} m maximum drop"

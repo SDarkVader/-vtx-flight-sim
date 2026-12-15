@@ -52,10 +52,13 @@ void fragment(){
 		if (part == 15) {
 			// Shoulder luminaires mirrored below the observer in the wet tread.
 			float scatter = grit*.32 + texture(asphalt_roughness,vec2(h*1.4,s*.06)).g*.3;
-			float x = h-view.x*6.83/max(.045,view.y);
+			float across = dot(view.xz,normalize(vec2(dFdx(h)*dFdy(xyz.z)-dFdy(h)*dFdx(xyz.z),
+				dFdy(h)*dFdx(xyz.x)-dFdx(h)*dFdy(xyz.x))+vec2(.0000001)));
+			float x = h-across*5.61/max(.045,view.y);
 			float band = exp(-.43*abs(abs(x+scatter)-7.8));
-			light += (.41+scatter)*ice*band*(.21+slope)+.019*white+.06*ice*margin;
-			light += .068*ice*line_at(edge,1.55,1.4)+lane*.48;
+			light += (.21+scatter)*ice*band*(.10+.74*slope)+.006*white+.03*ice*margin;
+			light += .027*ice*line_at(edge,1.55,1.4)+lane*.18;
+			panel *= .48;
 		} else {
 			vec2 refl = vec2(atan(view.x+.00001,view.z)/6.283185, .46+.25*view.y+grit*.053);
 			light += mix(texture(sky_day,refl).rgb,texture(sky_night,refl).rgb,night_amount)*(.022+.159*slope);
@@ -69,17 +72,24 @@ void fragment(){
 		float edging = line_at(h,1.48,.044)+line_at(h,4.63,.057);
 		float weather = texture(asphalt_roughness,UV*.14).r;
 		panel *= (1.+weather*.61-joint*.68-seam*.42-slots*.55+edging*.67);
-		float lamp = line_at(h,6.54,.121)+.73*line_at(h,6.94,.056);
-		light = panel*(.36+.53*smoothstep(1.,6.6,h)) + mix(white,ice,.58)*lamp*3.8;
-		light += ice*(.22*exp(-abs(h-6.57)*1.64)+.05*edging)+warm*line_at(h,.74,.059)*pulse(s,10.,.98)*2.41;
-		light += white*line_at(h,3.28,.113)*pulse(s,26.,2.6)*1.13;
+		panel *= .26+.21*pulse(s,10.,.47);
+		float lamp = line_at(h,5.61,.091)+.58*line_at(h,5.94,.046);
+		light = panel*.22 + mix(white,ice,.52)*lamp*1.65;
+		light += ice*(.092*exp(-abs(h-5.61)*1.85)+.021*edging)+warm*line_at(h,.74,.054)*pulse(s,10.,.98)*1.82;
+		light += white*line_at(h,2.90,.084)*pulse(s,26.,2.6)*.81;
+		light += warm*line_at(h,9.68,.071)*pulse(s,19.,1.58)*.86;
+	} else if (part==17) {
+		float edge = line_at(h,.45,.23)+line_at(s,.5,.18);
+		panel *= .71+.54*edge;
+		light = panel*.38+ice*line_at(h,.38,.081)*.82;
+		light += warm*line_at(s,.41,.054)*(.24+.51*line_at(UV2.y,8.2,1.63));
 	} else if (part==5 || part==13 || part==16) {
 		float joint = pulse(s,4.,.081);
 		float beam = pulse(h,2.4,.138);
 		panel *= .68+.34*beam-.37*joint;
 		light = panel*.49 + white*line_at(abs(h),4.4,.081)*pulse(s,20.,4.2);
 		if(part==16){
-			float lip = max(max(abs(h)-9.,s-8.),(abs(h)+s-14.5)*.7071);
+			float lip = length(vec2(h,max(0.,s-2.25)))-9.;
 			float band = line_at(lip,.49,.128)+.53*line_at(lip,.91,.057);
 			panel *= .47 + .47*line_at(lip,.49,.36)+.39*pulse(lip,.34,.031);
 			light = ice*band*2.96+warm*line_at(lip,1.29,.077)*pulse(abs(h)+s*1.61,1.,.34);
