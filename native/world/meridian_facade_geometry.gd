@@ -33,6 +33,7 @@ const PLAZA_STYLES := {"walnut": [25, "8e6040"], "pavestone": [26, "918778"]}
 
 
 class Batch:
+	var belt_styles := Vector3i.ZERO
 	var positions := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var uv := PackedVector2Array()
@@ -298,12 +299,60 @@ class Frontage:
 				_edge(toe-edge,seat-edge,collar-edge,heel-edge,3)
 				_edge(toe+edge,heel+edge,collar+edge,seat+edge,3)
 
+	# A belt follows a complete structural storey. Inset by interpolating
+	# toward the centre plane so no face extends past the convex hull.
+	func _belt(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+			centre: Vector3, datum: float, style: Vector4, tint: Color, limits: Vector4,
+			form: int, bay: int) -> void:
+		var pitch := 3.53 / (d.y - a.y)
+		var upper := roundf((0.43 + 0.12*form) / pitch) * pitch
+		var left := a.lerp(d,upper-pitch)
+		var right := b.lerp(c,upper-pitch)
+		var rim_l := a.lerp(d,upper)
+		var rim_r := b.lerp(c,upper)
+		var top_l := rim_l.lerp(left,.072)
+		var top_r := rim_r.lerp(right,.072)
+		var core := Vector3(centre.x,left.y,centre.z)
+		var depth := .055 + form * .035
+		var back_l := left.lerp(core,depth)
+		var back_r := right.lerp(core,depth)
+		core.y = top_l.y
+		var sill_l := top_l.lerp(core,depth)
+		var sill_r := top_r.lerp(core,depth)
+		var normal := (b-a).cross(c-a).normalized()
+		for panel: Array in [[a,b,right,left],[rim_l,rim_r,c,d]]:
+			for k in [0,2,1,0,3,2]:
+				var point: Vector3 = panel[k]
+				mesh.vertex(point,normal,Vector2(u if k in [0,3] else v,point.y-datum),tint,style,limits)
+		_edge(left,right,back_r,back_l,0)
+		_edge(back_l,back_r,sill_r,sill_l,1)
+		_edge(sill_l,sill_r,top_r,top_l,3)
+		# Uprights, zigzags and paired V outriggers, all with deep returns.
+		for j in (2 if form == 2 else 1):
+			var foot := .12 if (j+bay)%2 == 0 else .88
+			var head := 1.-foot
+			if form == 0:
+				foot = .5
+				head = .5
+			elif form == 2:
+				head = .44 if foot < .5 else .56
+			var x := left.lerp(right,foot)
+			var y := top_l.lerp(top_r,head)
+			var wx := (right-left)*.043
+			var wy := (top_r-top_l)*.043
+			_edge(x-wx,x+wx,y+wy,y-wy,2)
+			for side: float in [-1.,1.]:
+				var k := side*.043
+				_edge(x+wx*side,y+wy*side,sill_l.lerp(sill_r,head+k),back_l.lerp(back_r,foot+k),3)
+		var lamp := Color("ffb05b" if form == 2 else "2ae8e9").srgb_to_linear()
+		_face(top_l,top_r,rim_r,rim_l,17 if form == 2 else 18,lamp)
+
 	# A folded top storey hangs below the measured landing surface. Keep
 	# both perimeter rings and every original contact triangle on the roof.
 	# The intervening walls, steel yokes and clerestory all fold inward.
 	func gallery(batch: Batch, points: PackedVector3Array, faces: Array, centre: Vector3,
 			datum: float, tint: Color, style: Vector4, limits: Vector4, wall: PackedFloat32Array,
-			tower: bool) -> Array[int]:
+			tower: bool, promenade: bool) -> Array[int]:
 		var removed: Array[int] = []
 		if points.size() < 16:
 			return removed
@@ -354,6 +403,9 @@ class Frontage:
 		var rise := peak - base
 		var depth := minf(0.32 * rise, (8.4 if tower else 3.1) + form * (2.35 if tower else 0.87))
 		var fraction := 1.0 - depth / rise
+		var modular := promenade and rise > 30.0
+		if modular:
+			batch.belt_styles[form] += 1
 		var fold := 0.76 if tower else 0.55
 		for i in count:
 			var j := (i + 1) % count
@@ -367,10 +419,13 @@ class Frontage:
 			var v := wall[bottom[j]]
 			if v < u:
 				v += limits.z
-			var normal := (b - a).cross(toe_b - a).normalized()
-			for k in [0,2,1,0,3,2]:
-				var point: Vector3 = centre + [a,b,toe_b,toe_a][k]
-				mesh.vertex(point, normal, Vector2(u if k in [0,3] else v, point.y-datum), tint, style, limits)
+			if modular:
+				_belt(centre+a,centre+b,centre+toe_b,centre+toe_a,u,v,centre,datum,style,tint,limits,form,i)
+			else:
+				var normal := (b - a).cross(toe_b - a).normalized()
+				for k in [0,2,1,0,3,2]:
+					var point: Vector3 = centre + [a,b,toe_b,toe_a][k]
+					mesh.vertex(point, normal, Vector2(u if k in [0,3] else v, point.y-datum), tint, style, limits)
 			var back_l := -Vector3(toe_a.x,0,toe_a.z).normalized() * fold
 			var back_r := -Vector3(toe_b.x,0,toe_b.z).normalized() * fold
 			var l := centre + toe_a
@@ -620,6 +675,7 @@ class Frontage:
 static func build(world: Dictionary, tile_metres: float, terrain_height := Callable(), excluded := {}) -> Dictionary:
 	var survey: Dictionary = world.get("vaderland", {})
 	var quarter: Dictionary = survey.get("quarter", {})
+	var meridian: bool = world.get("id") == "vaderland-33-meridian" and world.get("displayed_world_sha256") == preload("res://world/meridian_links.gd").PINS["vaderland-33-meridian"]
 	var city_lights: bool = not survey.get("city_lights", {}).is_empty()
 	var obstacles: Array = world.get("obstacles", [])
 	var meshes: Array[ArrayMesh] = []
@@ -758,17 +814,19 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 				or id.ends_with("-podium") or id.ends_with("-twin-1") or id.ends_with("-twin1"):
 			frontage_id = parcel_id + "-shops"
 		_append_shell(batch, obstacle, centre, datum, tint, style, envelope, avenue, authored,
-			lots.get(frontage_id, {}), terrain_height, result.entrances)
+			lots.get(frontage_id, {}), terrain_height, result.entrances, meridian)
 		if batch.positions.size() > before:
 			ids[id] = true
 			kinds[kind] = int(kinds.get(kind, 0)) + 1
 			geometry_groups[group] += 1
 
+	var belts := Vector3i.ZERO
 	var triangles := 0
 	for tile: Vector3i in batches:
 		var batch: Batch = batches[tile]
 		if batch.positions.is_empty():
 			continue
+		belts += batch.belt_styles
 		var mesh := batch.finish()
 		mesh.resource_name = "Meridian facade %sm %s,%s" % [tile.z, tile.x, tile.y]
 		meshes.append(mesh)
@@ -776,7 +834,7 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 	var signs := _build_signs(quarter, survey.get("parallax_court", {}))
 	result["signs"] = signs[0]
 	result["stats"] = {"structures": ids.size(), "batches": meshes.size(), "triangles": triangles,
-		"groups": geometry_groups, "styles": kinds, "signs": signs[1]}
+		"groups": geometry_groups, "styles": kinds, "signs": signs[1], "belt_styles": [belts.x,belts.y,belts.z]}
 	return result
 
 
@@ -804,7 +862,7 @@ static func _to_scene(point: Array) -> Vector3:
 static func _append_shell(
 	batch: Batch, obstacle: Dictionary, centre: Vector3, datum: float,
 	tint: Color, style: Vector4, envelope: Vector4, avenue: bool, authored: bool,
-	lot: Dictionary, terrain_height: Callable, entries: Dictionary
+	lot: Dictionary, terrain_height: Callable, entries: Dictionary, meridian := false
 ) -> void:
 	var shell_kind: String = obstacle.get("kind", "")
 	var vertices: Array = obstacle.get("vertices", [])
@@ -864,7 +922,8 @@ static func _append_shell(
 		var tower := style.x == 5.0
 		var trade: bool = obstacle.get("skin","") in ["workrooms","masonry"]
 		if trade or tower or obstacle.id.ends_with("-podium") or lot.street in ["Meridian Avenue","Exchange Boulevard"] or style.z > 0.72:
-			openings = Frontage.new().gallery(batch, corners, faces, centre, datum, tint, style, envelope, wall, tower)
+			openings = Frontage.new().gallery(batch, corners, faces, centre, datum, tint, style, envelope, wall, tower,
+				meridian and absf(centre.x) < 335. and -centre.z > 620. and -centre.z < 3050.)
 	elif not lot.is_empty():
 		openings = Frontage.new().cut(batch, corners, faces, centre, lot, terrain_height, style.z, entries)
 	for face_number in range(faces.size()):

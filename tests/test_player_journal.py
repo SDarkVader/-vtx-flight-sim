@@ -136,3 +136,79 @@ def test_corruption_and_stale_checkpoint_refused(tmp_path):
     with pytest.raises(ValueError):
         pj.verify(tmp_path, doc, False)
     assert pj.selected('colin') is False
+
+@pytest.mark.parametrize('variant', ['r6', 'phantom-a10c'])
+def test_compact_recorder_preserves_solver_and_replay(tmp_path, monkeypatch, variant):
+    monkeypatch.setenv('VTX_RECORDING_PROFILE', 'compact')
+    lab = server.Laboratory(data_root=tmp_path)
+    lab.start(server.Mission(airframe_variant=variant))
+    path = lab.log_path / pj.NAME
+    assert lab.audit_file.compact
+    assert json.loads((path.parent/'metadata.json').read_bytes())['recording_profile'] == pj.COMPACT
+    counter = 0
+    original = lab.aircraft.physical_snapshot
+    def measured():
+        nonlocal counter
+        counter += 1
+        return original()
+    monkeypatch.setattr(lab.aircraft, 'physical_snapshot', measured)
+    for _ in range(860):
+        lab.integrate()
+    assert 3 <= counter <= 5
+    assert lab.obs_id >= 40
+    if variant == 'r6':
+        lab.accept_action(server.Action(authority='manual', reason='Pending', engine=.5,
+                                        collective_deg=[2]*4, tilt_deg=[[0,0]]*4))
+    else:
+        lab.accept_action(PhantomAction.model_validate(dict(schema='phantom-fbw-1', authority='manual',
+                                                             reason='Pending', wing='deploy')))
+        assert lab.aircraft.step_log is None and lab.aircraft.ring_i == 0
+    qpos = lab.aircraft.data.qpos.copy()
+    qvel = lab.aircraft.data.qvel.copy()
+    lab.save_flight_for_switching(lab.run_id)
+    saved = server.read_replay_frames(path)
+    assert saved['frames'][0]['t_s'] == 0
+    assert saved['frames'][-1]['t_s'] == pytest.approx(860 / 400)
+    assert len(saved['frames']) == 6
+    monkeypatch.setenv('VTX_RECORDING_PROFILE', 'engineering')
+    lab.restore_saved_flight(lab.run_id)
+    assert lab.active and lab.paused and lab.audit_file.compact
+    np.testing.assert_array_equal(qpos, lab.aircraft.data.qpos)
+    np.testing.assert_array_equal(qvel, lab.aircraft.data.qvel)
+    lab.paused = False
+    for _ in range(60):
+        lab.integrate()
+    assert lab.next_pending_action == 1
+    lab.checkpoint(force=True)
+    lab.audit_file.close()
+    restored = server.Laboratory(data_root=tmp_path)
+    assert restored.active and restored.paused and restored.audit_file.compact, restored.error
+    if variant != 'r6':
+        assert restored.aircraft.step_log is None
+    restored.stop('fixture')
+    state = json.loads((path.parent/'summary.json').read_bytes())
+    assert state['recording']['profile'] == pj.COMPACT
+    with path.open('rb') as stream:
+        events = []
+        for offset, block in pj._index(stream, state):
+            rows, steps = pj._read(stream, offset, block)
+            assert not steps
+            events.extend(json.loads(r) for r in rows)
+    kinds = [r['kind'] for r in events]
+    assert not {'physics_audit', 'observation'}.intersection(kinds)
+    assert kinds.count('control_applied') == kinds.count('pilot_decision') == 1
+    assert not (path.parent/'phantom_steps.csv.gz').exists()
+    assert server.read_decision_timeline(path)['events'][-1]['kind'] == 'sortie_end'
+    result = server.read_replay_frames(path)
+    assert result['frames'][-1]['t_s'] == pytest.approx(920 / 400)
+    for pose in result['frames']:
+        assert pose['provenance']['model_xml_sha256'] == lab.aircraft.provenance['model_xml_sha256']
+        assert pose['provenance']['render_asset'] == lab.aircraft.provenance['render_asset']
+        assert 'airframe' in pose['body_poses'] and 'cabin' in pose['body_poses']
+        assert not {'qpos','qvel','aero','contact','energy','command'}.intersection(pose)
+        if variant == 'r6':
+            assert len(pose['pitch_deg']) == 4
+            assert all(f'rotor{i}' in pose['body_poses'] for i in range(1,5))
+        else:
+            assert pose['phantom']['joints'] and len(pose['mass']['cg_world_m']) == 3
+            assert pose['config_sha256'] == pose['provenance']['config_sha256']

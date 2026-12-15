@@ -44,11 +44,56 @@ class Batch:
 
 
 var stats: Dictionary = {}
+var _detailed_arch := false
+var _cassette_count := 0
 
 
 static func owns_obstacle(obstacle: Dictionary) -> bool:
 	return str(obstacle.get("id", "")).begins_with("cathedral-") and obstacle.get("kind") == "mesh" \
 		and FINISHES.has(obstacle.get("skin"))
+
+
+# The Speedway's two 44 m graded fasciae have a surveyed 950 mm depth.
+# Stepped returns and converging light strips use the existing 9–18 mm
+# fascia finish zone. Nothing crosses the deck, soffit or tunnel walls.
+static func flyover(layer: Node3D, course: Dictionary, night: float) -> int:
+	var batch := Frames.Batch.new()
+	var count := 0
+	var metal := Frames.tint(Frames.Part.WEB)
+	var lens := Frames.tint(Frames.Part.LIGHT, Frames.CYAN)
+	for panel: Dictionary in course.get("meshes", []):
+		var key: String = panel.id
+		if key not in ["cathedral-speedway-bridge-south","cathedral-speedway-bridge-north"]:
+			continue
+		var south := key.ends_with("south")
+		var face := Vector3.BACK if south else Vector3.FORWARD
+		var a := _to_scene(panel.vertices[0 if south else 3])
+		var b := _to_scene(panel.vertices[1 if south else 2])
+		for i in 16:
+			var l := a.lerp(b,(i+.055)/16.)
+			var r := a.lerp(b,(i+.945)/16.)
+			if i >= 8:
+				var previous := l
+				l = r
+				r = previous
+			var low := Vector3.DOWN*.83
+			var high := Vector3.DOWN*.51
+			var lo := l+face*.011
+			var hi := r+face*.011
+			var forward := face*.005
+			batch.quad(lo+low,hi+low,lo+high,hi+high,metal)
+			batch.quad(lo+low,hi+low,lo+low+forward,hi+low+forward,metal)
+			var lamp := Frames.tint(Frames.Part.LIGHT,Frames.GOLD) if i in [7,8] else lens
+			var heel := lo+forward+Vector3.DOWN*.67
+			var tip := hi+forward+Vector3.DOWN*.67
+			for side: float in [-1.,1.]:
+				var rise := Vector3.UP*side*.12
+				var band := Vector3.UP*side*.055
+				batch.quad(heel+rise,tip,heel+rise-band,tip-band,lamp)
+			count += 1
+	if count:
+		batch.attach(layer,"Speedway crossing direction panels",Frames.material(night))
+	return count
 
 
 static func _to_scene(point: Array) -> Vector3:
@@ -77,6 +122,7 @@ func build(world: Dictionary) -> bool:
 	finish.set_shader_parameter("bore", extent)
 	finish.set_shader_parameter("clear_width", half_width * 2.0)
 	finish.set_shader_parameter("clear_height", clear_height)
+	_detailed_arch = world.get("id") == "vaderland-33-meridian" and world.get("displayed_world_sha256") == preload("res://world/meridian_links.gd").PINS["vaderland-33-meridian"]
 	var count := _build_vault(world.get("obstacles", []), finish, extent, half_width, clear_height)
 	if count == 0:
 		return false
@@ -88,8 +134,43 @@ func build(world: Dictionary) -> bool:
 	var trim := 0
 	for track: Dictionary in survey.get("vertical_loops", []):
 		trim += maxi(0, track.get("cross_sections", []).size() - 17)
-	stats = {"vault_meshes": count, "loop_sections": trim, "bore_length_m": extent.y - extent.x,
+	stats = {"vault_meshes": count, "arch_cassettes": _cassette_count, "loop_sections": trim, "bore_length_m": extent.y - extent.x,
 		"bore_liner_surfaces": 3, "bore_light_interval_m": 16.0}
+	return true
+
+
+# Both end plates are inset into the actual wedge. Keep the entire
+# underside and all radial joints intact. The lens is recessed 12 cm.
+static func _arch_cassettes(batch: Batch, points: PackedVector3Array, centre: Vector3, crown: bool) -> bool:
+	if points.size() != 8:
+		return false
+	var steel := Color(0.,0.,0.,.32)
+	var slot := Color(0.,0.,0.,.49)
+	var lamp := Color(0.,0.,0.,.72 if crown else .94)
+	for side: float in [-1.,1.]:
+		var rim: Array[Vector3] = []
+		var pivot := Vector3.ZERO
+		for p in points:
+			if (p.x-centre.x)*side > 0.:
+				rim.append(p)
+				pivot += p*.25
+		if rim.size() != 4:
+			return false
+		rim.sort_custom(func(a: Vector3,b: Vector3) -> bool:
+			return atan2(a.z-pivot.z,a.y-pivot.y) < atan2(b.z-pivot.z,b.y-pivot.y))
+		var shift := Vector3.LEFT*side*.12
+		var lens: Array[Vector3] = []
+		for j in 4:
+			var a := rim[j]
+			var b := rim[(j+1)%4]
+			var l := pivot.lerp(a,.73)
+			var r := pivot.lerp(b,.73)
+			batch.quad(a,b,r,l,steel)
+			batch.quad(l,r,r+shift,l+shift,slot)
+			var inner := pivot.lerp(a,.51)+shift
+			batch.quad(l+shift,r+shift,pivot.lerp(b,.51)+shift,inner,lamp)
+			lens.append(inner)
+		batch.quad(lens[0],lens[1],lens[2],lens[3],steel)
 	return true
 
 
@@ -105,7 +186,14 @@ func _build_vault(obstacles: Array, material: ShaderMaterial, bore: Vector4, hal
 		var points := PackedVector3Array()
 		for vertex: Array in obstacle["vertices"]:
 			points.append(centre + _to_scene(vertex))
+		var key: String = obstacle.id
+		var inset := _detailed_arch and key.begins_with("cathedral-arch-") and _arch_cassettes(
+			batch, points, centre, int(key.get_slice("-",3)) in [0,11,12,23])
+		if inset:
+			_cassette_count += 2
 		for face: Array in obstacle["faces"]:
+			if inset and points[face[0]].x == points[face[1]].x and points[face[1]].x == points[face[2]].x:
+				continue
 			batch.triangle(points[int(face[0])], points[int(face[1])], points[int(face[2])], profile)
 		count += 1
 	if count > 0:

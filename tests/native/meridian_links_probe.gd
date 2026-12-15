@@ -209,7 +209,12 @@ func run() -> void:
 			quit(2)
 			return
 		data = raw
-		check(data.get("obstacles", []).size() == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")
+		var stations := 0
+		for obstacle: Dictionary in data.obstacles:
+			if obstacle.get("role") == "station":
+				stations += 1
+		check(stations == (490 if data.id == GRADE else 0), "Exact R02 freight support and station count")
+		check(data.obstacles.size() - stations == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")
 		check_chart(data, true)
 	else:
 		print("No survey supplied. Obstacle and native street batch checks skipped.")

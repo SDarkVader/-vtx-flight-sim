@@ -239,11 +239,20 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     if previous.get("status") == "recovery":
                         lab.recovery_blocked = True
                     world = await simulator.world()
+                    monitor = None
+                    if road_workspace and scenario_key == "meridian":
+                        from vtx import player_storage
+                        ready = asyncio.Event()
+                        monitor = asyncio.create_task(player_storage.watch(lab, session, ready))
+                        await ready.wait()
                     async with candidate_lifespan(app), publish_readiness(
                             identity, world, unselected, previous.get("status", "empty")):
                         try:
                             yield
                         finally:
+                            if monitor is not None:
+                                monitor.cancel()
+                                await asyncio.gather(monitor, return_exceptions=True)
                             if fleet is not None:
                                 await fleet.close()
 

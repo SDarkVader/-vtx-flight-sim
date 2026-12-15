@@ -7,6 +7,7 @@ signal configuration_suggested(configuration: String)
 signal locations_changed(start: Array, destination: Array)
 signal departure_edited
 
+var record_engineering := CheckBox.new()
 var launch_row := HFlowContainer.new()
 var heading_controls := VBoxContainer.new()
 var _presets := OptionButton.new()
@@ -61,6 +62,13 @@ func _ready() -> void:
 	heading_controls.add_child(_placement_error)
 	_add_launch_options()
 	launch_row.add_theme_constant_override("h_separation", 4)
+	record_engineering.name = "RecordEngineering"
+	record_engineering.text = "Record engineering telemetry"
+	record_engineering.tooltip_text = "Next run only. Save full inputs, observations and solver telemetry. Leave off for lightweight saves and replay points."
+	record_engineering.add_theme_font_size_override("font_size", 12)
+	record_engineering.focus_mode = Control.FOCUS_NONE
+	record_engineering.hide()
+	add_child(record_engineering)
 	add_child(launch_row)
 	set_editable(false)
 
@@ -172,7 +180,7 @@ func set_editable(enabled: bool) -> void:
 
 
 func mount_launch(card: Control) -> void:
-	for widget in [_preset_label, _presets, _sites, launch_row]:
+	for widget in [_preset_label, _presets, _sites, record_engineering, launch_row]:
 		widget.reparent(card)
 
 
@@ -185,6 +193,8 @@ func set_family(family: String) -> void:
 	_authority.select(_pilot_drafts.get(family, initial))
 	_showing_live_pilot = false
 	_family = family
+	record_engineering.button_pressed = false
+	record_engineering.visible = family in ["r6", "phantom"]
 	var aircraft := family in ["unselected", "phantom", "r6"]
 	_preset_label.text = "Start location" if aircraft else (
 		"Harpie · map A selects the nearest ledge" if family == "harpie" else "Ricochet · place A on clear water")
@@ -208,6 +218,12 @@ func show_pilot(view: Dictionary, can_start: bool) -> void:
 	# A retained flight can be restarted even when map placement is locked.
 	# A live pilot change never rewrites the next mission's selection.
 	var active: bool = view.get("active", false)
+	record_engineering.visible = not active and _family in ["r6", "phantom"] and OS.get_environment("VTX_RECORDING_PROFILE") == "compact"
+	record_engineering.disabled = not can_start or _authority.selected == 1
+	if _authority.selected == 1:
+		record_engineering.text = "Colin · full recording"
+	elif record_engineering.text != "Record engineering telemetry":
+		record_engineering.text = "Record engineering telemetry"
 	_authority.disabled = active or not can_start or _family in ["habilis", "nevaldi-nv001"]
 	if active:
 		if not _showing_live_pilot:
@@ -317,6 +333,8 @@ func mission_options() -> Dictionary:
 	var result := {"ignore_scenery_collisions": _ignore.button_pressed,
 		"landing_precision_m": precise.to_float() if precise.is_valid_float() and precise.to_float() >= 0.01 else null,
 		"authority": _authority.get_selected_metadata(), "time_scale": _time_scale.get_selected_metadata()}
+	if record_engineering.visible and record_engineering.button_pressed:
+		result.engineering_recording = true
 	if _r6_fields.visible:
 		result.merge({"fuel_kg": _r6_fuel.value, "reference_rpm": _r6_rpm.get_selected_metadata(),
 			"stability_assist": _r6_assist.value / 100.0,

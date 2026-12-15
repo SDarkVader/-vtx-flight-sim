@@ -81,6 +81,9 @@ def after_start(lab, request):
     from ..player_journal import Journal
     p.step_log = (lab.audit_file.steps if isinstance(lab.audit_file, Journal)
                   else gzip.open(lab.log_path / 'phantom_steps.csv.gz', 'wt'))
+    p.capture_crash_history = not getattr(lab.audit_file, 'compact', False)
+    if not p.capture_crash_history:
+        p.step_log = None
     lab.phantom_cg_gate = None
     lab.phantom_wall = dict(started=time.monotonic())
     lab.log('phantom_run_keys', dict(variant=p.variant, config_sha256=p.P.config_sha256, parameter_file_sha256=p.P.file_sha256,
@@ -208,11 +211,14 @@ def integrate(lab):
         if not e.get('_logged'):
             e['_logged'] = True; lab.log('pti_event', {k: v for k, v in e.items() if k != '_logged'})
     if p.crashed and not was_crashed:
-        p.dump_ring(lab.log_path / 'crash_ring.npz')
-        lab.log('crash_capture', dict(file='crash_ring.npz', impact_velocity_m_s=p.data.qvel[:3].tolist(), attitude=p.attitude(), max_contact_force_n=p.max_impact_n))
+        if getattr(p, 'capture_crash_history', True):
+            p.dump_ring(lab.log_path / 'crash_ring.npz')
+        lab.log('crash_capture', dict(file='crash_ring.npz' if getattr(p, 'capture_crash_history', True) else None, impact_velocity_m_s=p.data.qvel[:3].tolist(), attitude=p.attitude(), max_contact_force_n=p.max_impact_n))
     if p.data.time - lab.last_audit_t >= .05:
         lab.last_audit_t = float(p.data.time)
-        lab.log('physics_audit', p.physical_snapshot())
+        journal = getattr(lab, 'audit_file', None)
+        if not getattr(journal, 'compact', False) or journal.pose_due(p.data.time):
+            lab.log('physics_audit', p.physical_snapshot())
         lab.sensor_observation()
         lab.checkpoint()
         maybe_evaluate_cg_gate(lab)
@@ -238,6 +244,6 @@ def summary_extras(lab):
     return dict(variant=p.variant, config_sha256=p.P.config_sha256, time_scale=lab.time_scale, load_state=p.load_state,
                 mass_start_kg=p.provenance['ledger_mass_kg'], mass_end_kg=mp['mass_kg'], energy=E, events=p.events[-100:], faults=p.faults,
                 lease_expired=lab.lease_expired, cg_gate=getattr(lab, 'phantom_cg_gate', None),
-                landing_site=getattr(lab, 'phantom_landing_site', None), crash_capture='crash_ring.npz' if p.crashed else None,
+                landing_site=getattr(lab, 'phantom_landing_site', None), crash_capture='crash_ring.npz' if p.crashed and getattr(p, 'capture_crash_history', True) else None,
                 material_synthetic_assumptions=['pod fan FM_open and duct sigma', 'turbogenerator mass/SFC/spool', 'buffer power/energy density',
                                                'component masses (ledger)', 'wing polars (handover, SYNTHETIC)', 'ground effect model'])

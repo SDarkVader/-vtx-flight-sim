@@ -53,8 +53,23 @@ func _initialize() -> void:
 	child_pid = OS.create_process(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"),
 		"--script", get_script().resource_path, "--", "--fixture-child"])
 	for input: String in ["F", "LT"]:
-		for action: String in ["pause", "normal", "slider", "held slider", "mode", "authority", "new run", "pilot change"]:
+		for action: String in ["pause", "normal", "collective", "brake release", "slider", "held slider", "mode", "authority", "new run", "pilot change"]:
 			exercise(input, action)
+	# A tour retry shares the same command precedence. Other axes survive.
+	var link := preload("res://runtime/mission_tour_link.gd").new()
+	link.mode = "control"
+	link.family = "phantom"
+	link.views.phantom = {}
+	link._last_reply = Time.get_ticks_msec()
+	link.submit({"pitch":0.22, "vertical_speed_m_s":0.})
+	link.submit({"collective":0.})
+	check(link._patch == {"pitch":0.22, "collective":0.}, "Tour panel supersedes rate")
+	link._submitted = link._patch
+	link._patch = {}
+	link.submit({"airbrake":"off"})
+	link._lost()
+	check(link._patch == {"pitch":0.22, "airbrake":"off"}, "Retry keeps new mode and drops old lift")
+	link.free()
 	if child_pid >= 0 and OS.is_process_running(child_pid):
 		OS.kill(child_pid)
 	print(JSON.stringify({"checks":count,"failures":failures}))
@@ -94,7 +109,19 @@ func exercise(input: String, action: String) -> void:
 	app.pilot.sample_state(true, 3, {}, {}, {})
 	app.update_controls(0.02)
 	check(wire._pending_controls == {"vertical_speed_m_s":0.0}, label + " queues release")
-	if action != "normal":
+	if action in ["collective", "brake release"]:
+		# A keyboard/trigger release and a panel edit can share one 100 ms slot.
+		app.edit_phantom_target({"collective":0.0})
+		check(wire._pending_controls == {"collective":0.0}, label + " drops stale neutral")
+		if action == "brake release":
+			app.edit_phantom_target({"airbrake":"off"})
+			check(wire._pending_controls == {"airbrake":"off"}, label + " drops old assisted lift before direct handover")
+		else:
+			command.vertical_speed_m_s = -1.0
+			wire.snapshot(view)
+			app.update_controls(0.02)
+			check(wire._pending_controls == {"collective":0.0}, label + " stops retrying the superseded neutral")
+	elif action != "normal":
 		app.toggle_pause()
 		check(wire._pending_controls.is_empty(), label + " pause supersedes unsent release")
 		wire.tick()

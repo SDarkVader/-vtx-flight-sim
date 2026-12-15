@@ -18,7 +18,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "d7285452e9c7a86f580ebf6e9f0bf2e8812c31da7b5aa93145959e6b2f40e76a"
+const ROAD_RUNTIME_SHA256 := "9e3e8f27a175727dcd12a7d30456fc8087ef6a3ec716582ed62c9cb0766115c0"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -97,10 +97,12 @@ func start() -> void:
 	if not FileAccess.file_exists(python) or not FileAccess.file_exists(launcher):
 		_fail("The VTX simulator bundle is missing beside the game executable.")
 		return
+	if scenario_key == "meridian" and OS.get_environment("VTX_RECORDING_PROFILE").is_empty():
+		OS.set_environment("VTX_RECORDING_PROFILE", "compact")
 	var data_root := OS.get_environment("VTX_NATIVE_DATA_ROOT")
 	if data_root.is_empty():
 		data_root = ProjectSettings.globalize_path("user://sessions")
-		if OS.get_environment("VTX_RECORDING_PROFILE") == "player":
+		if OS.get_environment("VTX_RECORDING_PROFILE") in ["player", "compact"]:
 			data_root = ProjectSettings.globalize_path("user://player-sessions")
 	if not data_root.is_absolute_path():
 		_fail("Use an absolute data directory for the native simulator.")
@@ -258,7 +260,7 @@ func start_flight(route: Dictionary = {}, configuration := "") -> bool:
 		"authority": "manual",
 		"label": route.get("name", "Native Phantom A10-D flight" if scenario_key == "standard" else scenario.title),
 	}
-	for field: String in ["authority", "time_scale", "ignore_scenery_collisions", "landing_precision_m"]:
+	for field: String in ["authority", "time_scale", "ignore_scenery_collisions", "landing_precision_m", "engineering_recording"]:
 		if route.has(field):
 			body[field] = route[field]
 	if body.authority not in ["manual", "colin"]:
@@ -289,7 +291,7 @@ func send_controls(patch: Dictionary) -> void:
 				_r6_held[field] = patch[field]
 				_pending_controls[field] = patch[field]
 		return
-	_pending_controls.merge(patch, true)
+	FlightActions.queue_phantom_controls(_pending_controls, patch)
 
 
 func held_controls() -> Dictionary:

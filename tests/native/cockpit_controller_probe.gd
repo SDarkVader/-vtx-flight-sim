@@ -179,6 +179,11 @@ func run() -> void:
 	count = app.bridge.patches.size()
 	app.update_controls(0.05)
 	check(app.bridge.patches.size() == count, "An untouched V/S lever does not overwrite the cockpit's setpoint")
+	# The HUD-only fixture has no pose stream. Exercise both sides of the
+	# cockpit camera's measured-pose interlock before checking the label.
+	app.handle_action("camera")
+	check(app.camera_mode != app.COCKPIT_CAMERA, "A missing pose blocks cockpit entry")
+	app.aircraft.pose_ready = true
 	app.handle_action("camera")
 	app.update_hud()
 	check(app.camera_mode == 1 and "Camera " + app.CAMERA_NAMES[1] in app.configuration.text, "Camera change is visible in the HUD")

@@ -43,22 +43,29 @@ func reset() -> ArrayMesh:
 	return _mesh
 
 
+static func _finite_number(value: Variant) -> bool:
+	return (value is float or value is int) and is_finite(float(value))
+
+
 func update(harbour: Dictionary) -> ArrayMesh:
 	var surface: Variant = harbour.get("water_surface")
 	if not surface is Dictionary:
 		return reset()
 	var generation: Variant = harbour.get("generation")
-	var seconds := float(harbour.get("t_s", -INF))
-	if not is_finite(seconds):
+	# JSON fields are Variants. A failed numeric conversion would return null
+	# to both surface users instead of restoring the original surveyed mesh.
+	if not _finite_number(harbour.get("t_s")) or not _finite_number(surface.get("samples")) \
+			or not _finite_number(surface.get("spacing_m")):
+		return reset()
+	var seconds := float(harbour.t_s)
+	var n := int(surface.samples)
+	var step := float(surface.spacing_m)
+	var patches: Variant = surface.get("patches")
+	if n < 2 or n > 129 or n != surface.samples or step <= 0.0 or not patches is Array \
+			or patches.is_empty() or patches.size() > MAX_PATCHES:
 		return reset()
 	if generation == _generation and seconds == _time:
 		return _mesh
-	var n := int(surface.get("samples", 0))
-	var step := float(surface.get("spacing_m", 0.0))
-	var patches: Variant = surface.get("patches")
-	if n < 2 or n > 129 or not is_finite(step) or step <= 0.0 or not patches is Array \
-			or patches.is_empty() or patches.size() > MAX_PATCHES:
-		return reset()
 	var origins: Array[Vector2] = []
 	var fields: Array[PackedFloat32Array] = []
 	var raised := false
@@ -67,7 +74,9 @@ func update(harbour: Dictionary) -> ArrayMesh:
 			return reset()
 		var origin: Variant = patch.get("origin")
 		var encoded: Variant = patch.get("offset_f32le")
-		if not origin is Array or origin.size() != 2 or not encoded is String:
+		if not origin is Array or origin.size() != 2 or not encoded is String \
+				or not _finite_number(origin[0]) or not _finite_number(origin[1]) \
+				or encoded.length() != 4 * ceili(n * n * 4.0 / 3.0):
 			return reset()
 		var north_east := Vector2(float(origin[0]), float(origin[1]))
 		var raw := Marshalls.base64_to_raw(encoded)

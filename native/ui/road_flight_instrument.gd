@@ -138,7 +138,7 @@ func present(obs: Dictionary, view: Dictionary = {}) -> void:
 			_height = vehicle.get("telemetry", {}).get("depth_m")
 		else:
 			_height_title = "Clearance"
-			_height = obs.get("radar_clearance_m")
+			_height = vehicle.get("telemetry", {}).get("tyre_clearance_m")
 	elif family == "ricochet":
 		_speed_title = "Boat speed"
 		_height_title = "Under keel"

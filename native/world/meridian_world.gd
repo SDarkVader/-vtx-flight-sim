@@ -493,6 +493,8 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 		stats["cathedral"] = cathedral.stats
 		layer.add_child(cathedral)
 		replaced = _build_surveyed_facades(world, layer)
+		if stats.world_id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
+			stats["flyover_bays"] = Cathedral.flyover(layer, streets.get("cathedral_speedway", {}), _visual_environment.get_night_amount())
 	_build_structures(world.get("obstacles", []), layer, build_shared, replaced)
 	_build_city_lighting(layer)
 	return true
@@ -1656,6 +1658,16 @@ func _road_markings(road: Dictionary, kind: String, width: float, urban: bool) -
 		var edge_width := 0.72 if kind == "viaduct" else 0.42
 		for side in [-1.0, 1.0]:
 			marks.append([float(side) * (half - 0.64), edge_width, edge_color, 0.0, 0.0])
+	# Paint follows the clipped native ribbon, including its graded joins.
+	# Cool paired shoulder cues lead to the warm bridge threshold bands.
+	if stats.get("world_id") == "vaderland-33-meridian" and stats.get("world_sha256") == MeridianLinks.PINS["vaderland-33-meridian"]:
+		if road.get("name") == "Meridian Avenue" and width >= 60.:
+			for side: float in [-1.,1.]:
+				marks.append([side*(half-1.54),.32,Color(.17,.81,.88),24.,14.])
+				marks.append([side*(half-2.18),.19,Color(.42,.85,.90),24.,4.])
+		elif road.get("name") in ["Crown viaduct", "Sound crossing"] and width >= 18.:
+			for side: float in [-1.,1.]:
+				marks.append([side*(half-1.48),.26,Color(.12,.82,.92),19.,11.])
 	var divider := float(road.get("median_m", 0.0)) * 0.5 + float(road.get("lane_width_m", 0.0))
 	if road.get("lanes_each_way", 0) == 2 and divider > 0.0 and divider < half - 0.75:
 		var median := float(road.get("median_m", 0.0)) * 0.5

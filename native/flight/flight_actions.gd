@@ -5,6 +5,20 @@ const ROAD_POD_MAX_DEG := 10.0
 const ROAD_LEG_MAX_M := 0.02
 
 
+static func queue_phantom_controls(queue: Dictionary, patch: Dictionary) -> void:
+	# A direct lift setting, assisted lever and rate request have different
+	# meanings. Keep only the latest lift input in each transport slot.
+	# On mode change the FCC must rebase from its measured output.
+	if patch.has("airbrake") or patch.has("stability_mode"):
+		queue.erase("collective")
+		queue.erase("vertical_speed_m_s")
+	elif patch.has("collective"):
+		queue.erase("vertical_speed_m_s")
+	elif patch.has("vertical_speed_m_s"):
+		queue.erase("collective")
+	queue.merge(patch, true)
+
+
 static func manual_flight(view: Dictionary) -> bool:
 	return view.get("active", false) and not view.get("paused", false) \
 		and view.get("mode") == "live" and view.get("authority") == "manual" \

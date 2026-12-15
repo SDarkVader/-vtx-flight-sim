@@ -245,3 +245,44 @@ def test_brake_descent_checkpoint_and_lease_cut():
     a.lease_failsafe()
     a.control_update(.01)
     assert not a.fcc.lift_axis_active and a.fcc.last['collective_applied'] == 0
+
+def test_a10d_rate_to_lever_handover_and_integrator_clocks():
+    """Exercise F/LT, centre, absolute lever, release and recovery on one physical flight."""
+    a = PhantomAircraft(TestWorld(), 'phantom-a10d', start_configuration='vtol')
+    a.spawn(0, 0, a.world.surface_z(0, 0))
+    updates = []
+    update = a.fcc.update
+
+    def measured(t, *args):
+        updates.append(t)
+        return update(t, *args)
+
+    a.fcc.update = measured
+
+    def run(steps, **control):
+        a.set_command(control)
+        for _ in range(steps):
+            a.step()
+            assert not a.crashed
+        assert a.data.time == pytest.approx(a.step_count / 400)
+        assert len(updates) * 4 == a.step_count
+        return float(a.data.qvel[2]), float(a.fcc.last['collective_applied'])
+
+    run(400)
+    run(2400, collective=.84)
+    run(1800, airbrake='on')
+    assert a.airborne and a.data.qpos[2] > 6
+    descend, power = run(200, vertical_speed_m_s=-3.)
+    assert descend < -.25 and power > .3
+    hover, _ = run(1200, vertical_speed_m_s=0.)
+    assert abs(hover) < .25
+    descend2, power = run(400, collective=0.)
+    assert a.airborne and a.support_count() == 0
+    assert -2.5 < descend2 < -.25 and power > .35
+    assert a.command['vertical_speed_m_s'] == -1.
+    _, direct = run(40, airbrake='off')
+    assert direct == power and a.command['stability_mode'] == 'attitude'
+    recovery, _ = run(600, collective=.80)
+    assert recovery > 0 and a.airborne
+    assert all(t == pytest.approx(i / 100) for i, t in enumerate(updates))
+    print('handover', a.step_count, len(updates), descend, hover, descend2, direct, recovery)

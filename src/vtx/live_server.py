@@ -167,6 +167,7 @@ class Mission(BaseModel):
     landing_precision_m:float|None=Field(default=None,gt=0,allow_inf_nan=False)
     label:str='user selected mission'
     landing_requested:bool=False
+    engineering_recording:bool=Field(default=False,strict=True)
     environment:str|None=None
     phantom:phantom_live.PhantomOptions|None=None
     @field_validator('environment')
@@ -216,6 +217,7 @@ def mission_dump(request):
     Phantom requests also record whether the top-level fuel_kg was set by the
     operator; an unset value is the four-fan default and is not Phantom fuel."""
     d=request.model_dump()
+    if not d.get('engineering_recording'):d.pop('engineering_recording',None)
     if d.get('phantom') is None:d.pop('phantom',None)
     if d.get('departure_heading_deg') is None:d.pop('departure_heading_deg',None)
     if phantom_live.is_phantom_variant(d.get('airframe_variant')):d['fuel_kg_explicit']='fuel_kg' in request.model_fields_set
@@ -425,7 +427,8 @@ class Laboratory:
         if not self.active or not self.run_id or not self.log_path:
             return
         p=self.aircraft
-        if not force and p.data.time-self.last_checkpoint_t < .5:
+        interval=5. if getattr(self.audit_file,'compact',False) else .5
+        if not force and p.data.time-self.last_checkpoint_t < interval:
             return
         d=p.data
         asset=p.provenance.get('render_asset')
@@ -445,6 +448,8 @@ class Laboratory:
             revision=p.provenance.get('flight_revision')
             if revision:state['flight_revision_registry_sha256']=revision['registry_sha256']
             return self._write_checkpoint(state,force=force)
+        from .player_storage import packed_values
+        compact=getattr(self.audit_file,'compact',False)
         spec=mj.mjtState.mjSTATE_INTEGRATION
         integration=np.empty(mj.mj_stateSize(p.model,spec))
         mj.mj_getState(p.model,d,integration,spec)
@@ -455,7 +460,8 @@ class Laboratory:
                    dependency_versions=dict(python='.'.join(map(str,sys.version_info[:3])),numpy=np.__version__,mujoco=mj.__version__),
                    integration_spec=int(spec),integration_state=integration.tolist(),
                    model_state={name:getattr(p.model,name).tolist() for name in ('body_mass','body_inertia')},
-                   derived_state={name:getattr(d,name).tolist() for name in R6_CHECKPOINT_DERIVED},
+                   derived_state={name:packed_values(getattr(d,name)) if compact else getattr(d,name).tolist()
+                                  for name in R6_CHECKPOINT_DERIVED},
                    mission=self.mission,objective=self.objective,pilot_owner=self.pilot_owner,pending_pilot=self.pending_pilot,pilot_epoch=self.pilot_epoch,
                    fallback_status=self.fallback_status,fallback_controller=self.fallback_controller.snapshot() if self.fallback_controller else None,authority=self.authority,
                    time_scale=self.time_scale,paused=self.paused,
@@ -524,7 +530,10 @@ class Laboratory:
         if getattr(self.aircraft,'is_phantom',False) and self.aircraft.step_log:
             self.aircraft.step_log.flush()
         player=isinstance(self.audit_file, player_journal.Journal)
-        if player:self.log('flight_park_requested',dict(run_id=self.run_id,checkpoint_t_s=float(self.aircraft.data.time)))
+        if player:
+            if self.audit_file.compact and self.audit_file.pose_due(self.aircraft.data.time, final=True):
+                self.log('replay_pose',self.aircraft.physical_snapshot())
+            self.log('flight_park_requested',dict(run_id=self.run_id,checkpoint_t_s=float(self.aircraft.data.time)))
         self.checkpoint(force=True)
         payload=self.checkpoint_path.read_bytes()
         self.saved_flights_path.mkdir(parents=True,exist_ok=True)
@@ -847,7 +856,13 @@ class Laboratory:
             mj.mj_setConst(m,mj.MjData(m));mj.mj_setState(m,d,integration,spec)
             warmstart=d.qacc_warmstart.copy();mj.mj_forward(m,d);d.qacc_warmstart[:]=warmstart
             for name in R6_CHECKPOINT_DERIVED:
-                arr=np.asarray(state['derived_state'][name],dtype=float);target=getattr(d,name)
+                target=getattr(d,name)
+                stored=state['derived_state'][name]
+                if isinstance(stored,dict) and state.get('recording',{}).get('profile')==player_journal.COMPACT:
+                    from .player_storage import unpack_values
+                    arr=unpack_values(stored,target)
+                else:
+                    arr=np.asarray(stored,dtype=float)
                 if arr.shape!=target.shape or not np.all(np.isfinite(arr)):raise ValueError('Invalid checkpoint derived array: '+name)
                 target[:]=arr
             if not math.isfinite(d.time) or d.time<0:
@@ -994,6 +1009,9 @@ class Laboratory:
         self.audit_file=self._resume_audit(evidence, state, candidate.data.time)
         candidate.step_log=(self.audit_file.steps if 'recording' in state
                             else _gz.open(evidence/'phantom_steps.csv.gz','at'))
+        if getattr(self.audit_file, 'compact', False):
+            candidate.step_log=None
+            candidate.capture_crash_history=False
         candidate.STEP_COLS=step_columns
         self.mission=state['mission'];self.objective=state.get('objective');self.pilot_owner=state.get('pilot_owner');self.pending_pilot=state.get('pending_pilot');self.pilot_epoch=state.get('pilot_epoch',0);self.fallback_status=state.get('fallback_status');self.authority=state['authority'];self.time_scale=state['time_scale']
         self.active=True;self.paused=True;self.wall_started=time.monotonic()
@@ -1014,8 +1032,10 @@ class Laboratory:
 
     def verify_recording(self, evidence, state, metadata):
         phantom=state['schema']=='phantom-2'
-        if 'recording' in state or metadata.get('recording_profile')==player_journal.PROFILE:
-            if metadata.get('recording_profile')!=player_journal.PROFILE or 'recording' not in state:
+        profile=metadata.get('recording_profile')
+        if 'recording' in state or profile in player_journal.PROFILES:
+            if (profile not in player_journal.PROFILES or not isinstance(state.get('recording'),dict)
+                    or state['recording'].get('profile')!=profile):
                 raise ValueError('Checkpoint and recording profiles differ')
             return player_journal.verify(evidence, state, phantom)
         self._verify_evidence_tail(evidence,state['plant' if phantom else 'physics']['time'],phantom)
@@ -1066,6 +1086,8 @@ class Laboratory:
 
     def log(self,kind,payload):
         if self.audit_file:
+            if kind=='observation' and getattr(self.audit_file, 'compact', False):
+                return
             row=dict(kind=kind,wall_utc=datetime.now(timezone.utc).isoformat(),t_s=round(float(self.aircraft.data.time),9),payload=payload)
             if isinstance(self.audit_file, player_journal.Journal):
                 self.audit_file.record(row)
@@ -1153,7 +1175,9 @@ class Laboratory:
             raise HTTPException(409,'This cockpit is pinned to R6; use a separate experimental runtime for other airframes')
         if self.recovery_blocked:raise HTTPException(409,'Saved checkpoint requires recovery before starting another mission')
         if self.active:raise HTTPException(409,'End the current sortie explicitly before a new mission')
-        player=player_journal.selected(request.authority)
+        space=getattr(self,'recording_space',{})
+        if space.get('blocked'):raise HTTPException(507,space['warning'])
+        player=player_journal.selected(request.authority) and not request.engineering_recording
         target_world=self.world
         if request.environment is not None:
             target_env=resolve_environment_key(request.environment)
@@ -1209,7 +1233,7 @@ class Laboratory:
         self.pilot_owner=None;self.pending_pilot=None;self.pilot_epoch=0
         self.fallback_controller=None;self.fallback_status=None
         self.log_path=self.data_root/'evidence/flights'/self.run_id;self.log_path.mkdir(parents=True)
-        self.audit_file=(player_journal.Journal(self.log_path) if player
+        self.audit_file=(player_journal.Journal(self.log_path, compact=player_journal.compact_selected()) if player
                          else (self.log_path/'events.jsonl').open('w'))
         self.wall_started=time.monotonic();self.action_log=[];self.action_sequence=0;self.next_pending_action=0;self.last_command_time=0.;self.lease_expired=False
         self.last_obs=None;self.obs_id=0;self.last_sensor_t=-1.;self.last_audit_t=-1.;self.observations={}
@@ -1226,12 +1250,18 @@ class Laboratory:
                   learning_checkpoint_sha256=hashlib.sha256(self.memory_path.read_bytes()).hexdigest(),
                   clocks='400 Hz physics, 100 Hz aero, 20 Hz sensors; independent wall clock at displayed time scale',
                   controls=('20 ms simulated transport; Phantom commands held until changed' if getattr(self.aircraft,'is_phantom',False) else '20 ms simulated transport; 5 simulated seconds lease then feather collective while engine remains available; experimental rate damping is shadow-only'))
-        meta['recording_profile']=player_journal.PROFILE if player else 'engineering'
+        meta['recording_profile']=self.audit_file.profile if player else 'engineering'
         (self.log_path/'metadata.json').write_text(json.dumps(meta,indent=2))
-        (self.log_path/'model.xml').write_text(self.aircraft.xml)
+        if getattr(self.audit_file,'compact',False):
+            from .player_storage import save_model
+            save_model(self.log_path, self.aircraft.xml.encode(), self.aircraft.provenance['model_xml_sha256'])
+        else:
+            (self.log_path/'model.xml').write_text(self.aircraft.xml)
         (self.log_path/'pilot-before.json').write_bytes(self.memory_path.read_bytes())
         self.log('mission_start',meta)
         if getattr(self.aircraft,'is_phantom',False):phantom_live.after_start(self,request)
+        if player and self.audit_file.compact:
+            self.log('replay_pose', self.aircraft.physical_snapshot())
         if player:
             # Initial immutable files must reach disk before the first commit.
             for path in self.log_path.iterdir():
@@ -1379,7 +1409,8 @@ class Laboratory:
             return
         if p.data.time-self.last_audit_t>=.05:
             self.last_audit_t=float(p.data.time)
-            self.log('physics_audit',p.physical_snapshot())
+            if not getattr(self.audit_file, 'compact', False) or self.audit_file.pose_due(p.data.time):
+                self.log('physics_audit',p.physical_snapshot())
             self.sensor_observation()
             self.checkpoint()
             support=sum(1 for i in range(1,7) if p.joint(f'gear{i}_stroke')[0]>.002)
@@ -1432,6 +1463,10 @@ class Laboratory:
             summary['phantom']=phantom_live.summary_extras(self)
         player=isinstance(self.audit_file, player_journal.Journal)
         if player:
+            if self.audit_file.compact:
+                self.log('replay_pose', summary['final'])
+                summary['final']=player_journal.replay_pose(summary['final'])
+                summary['recording_profile']=self.audit_file.profile
             self.log('sortie_end',summary)
             summary['recording']=self.audit_file.seal(player_journal.encode(summary), float(p.data.time))
         publish_new_evidence(self.log_path/'summary.json',json.dumps(summary,indent=2,default=float).encode('utf-8'))
@@ -1500,6 +1535,7 @@ class Laboratory:
         retry_env=request.get('environment',old.get('environment') or hint.get('mission',{}).get('environment_key') or hint.get('mission',{}).get('environment'))
         if not retry_env:raise HTTPException(409,'Retained mission has no environment; choose one explicitly')
         m=Mission(departure=hint['mission']['departure'],destination=hint['mission']['destination'],
+                  engineering_recording=request.get('engineering_recording',False),
                   departure_heading_deg=old.get('departure_heading_deg'),
                   authority=request.get('authority','manual'),time_scale=retained('time_scale'),
                   stability_assist=retained('stability_assist'),
@@ -1543,6 +1579,9 @@ class Laboratory:
 
     def view(self):
         return dict(mode='live' if self.active else 'inspection',run_id=self.run_id,authority=self.authority,
+                    recording_space=getattr(self,'recording_space',{}),
+                    recording_mode=('compact' if getattr(self.audit_file,'compact',False) else
+                                    'lossless' if isinstance(self.audit_file,player_journal.Journal) else 'engineering') if self.active else None,
                     start_configuration=getattr(self.aircraft,'start_configuration',None),
                     departure_heading_deg=(self.mission or {}).get('departure_heading_deg',getattr(self.aircraft,'departure_heading_deg',None)),
                     runtime_source_sha256=RUNTIME_SOURCE_SHA256, runtime_hash_scheme='vtx-python-tree-at-import-v1',
@@ -2243,6 +2282,9 @@ async def retry(request:dict):
     except ValueError as e:raise HTTPException(422,str(e))
 @app.post('/api/operator')
 async def operator(request:dict):
+    space=getattr(lab,'recording_space',{})
+    if 'paused' in request and not request['paused'] and space.get('blocked'):
+        raise HTTPException(507,space['warning'])
     if 'experimental_assist_wire' in request:
         enabled=request['experimental_assist_wire']
         if not isinstance(enabled,bool):raise HTTPException(422,'Experimental assist wire requires boolean')
@@ -2442,7 +2484,8 @@ def recorded_phantom_wheel_geometry(run_dir):
                 not revision.startswith('phantom-') or not isinstance(expected,str) or
                 not re.fullmatch(r'[0-9a-f]{64}',expected)):
             return unavailable
-        xml=(run_dir/'model.xml').read_bytes()
+        from .player_storage import read_model
+        xml=read_model(run_dir)
         if len(xml)>16_000_000 or hashlib.sha256(xml).hexdigest()!=expected:
             return unavailable
         # Includes/default-defined geometry cannot safely be inferred by this
@@ -2516,7 +2559,8 @@ def recorded_replay_context(run_dir):
                 (config is not None and (not isinstance(config,str) or not re.fullmatch(r'[0-9a-f]{64}',config))) or
                 not isinstance(asset,str) or not re.fullmatch(r'/assets/[A-Za-z0-9_.-]+\.glb',asset)):
             return context
-        xml=(run_dir/'model.xml').read_bytes()
+        from .player_storage import read_model
+        xml=read_model(run_dir)
         if len(xml)>16_000_000 or hashlib.sha256(xml).hexdigest()!=model:return context
         identity_path=run_dir/'aircraft_identity.json'
         if identity_path.exists():

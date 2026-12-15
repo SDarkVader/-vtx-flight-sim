@@ -79,6 +79,9 @@ void fragment() {
 	ALBEDO = vec3(0.012, 0.016, 0.023);
 	if (finish > 0.95) {
 		ALBEDO = COLOR.rgb * 0.58;
+	} else if (finish > 0.915) {
+		ALBEDO = vec3(0.016, 0.23, 0.26);
+		EMISSION = vec3(0.053, 1.78, 2.12);
 	} else if (finish > 0.60) {
 		vec3 light = finish > 0.80 ? vec3(0.65, 0.29, 2.04) : vec3(2.80, 1.21, 0.30);
 		ALBEDO = light * 0.18;

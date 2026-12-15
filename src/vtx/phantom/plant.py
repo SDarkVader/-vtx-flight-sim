@@ -953,7 +953,8 @@ class PhantomAircraft:
             raise FloatingPointError('Phantom physics produced non-finite state')
         self.apply_fuel_mass()
         self.max_alt = max(self.max_alt, float(self.data.qpos[2] - getattr(self, 'spawn_z', 0)))
-        self.record_ring()
+        if getattr(self, 'capture_crash_history', True):
+            self.record_ring()
         if self.step_log is not None and self.step_count % 4 == 0:
             self.write_step_row()
 
@@ -1107,6 +1108,10 @@ class PhantomAircraft:
             values = derived[name]
             if not np.isfinite(values).all():
                 raise ValueError('Non-finite checkpoint derived state: ' + name)
+            if not getattr(self, 'capture_crash_history', True):
+                from ..player_storage import packed_values
+                derived[name] = packed_values(values)
+                continue
             raw = values.astype('<f8', copy=False).tobytes()
             derived[name] = {'float64le': base64.b64encode(raw).decode('ascii')}
         evolving = dict(wing_timer=self.wing_timer, nose_lift=self.nose_lift,
@@ -1190,7 +1195,10 @@ class PhantomAircraft:
         for name in CHECKPOINT_DERIVED_FIELDS:
             target = getattr(d, name)
             stored = s['derived_state'][name]
-            if name in PACKED_CHECKPOINT_FIELDS and isinstance(stored, dict):
+            if name in PACKED_CHECKPOINT_FIELDS and isinstance(stored, dict) and 'zlib_float64le' in stored:
+                from ..player_storage import unpack_values
+                arr = unpack_values(stored, target)
+            elif name in PACKED_CHECKPOINT_FIELDS and isinstance(stored, dict):
                 encoded = stored.get('float64le')
                 if not isinstance(encoded, str) or len(encoded) != 4 * ((target.nbytes + 2) // 3):
                     raise ValueError('Invalid packed checkpoint derived state: ' + name)

@@ -2,6 +2,7 @@ extends Node
 ## One outstanding local request, independent of ownship commands and snapshots.
 ## Only the selected tour worker can receive manual commands.
 
+const FlightActions = preload("res://flight/flight_actions.gd")
 const FAMILIES := ["phantom", "r6", "harpie", "ricochet"]
 const ENDPOINT := "/api/native/mission-tours"
 const LEASE_MS := 1500
@@ -115,7 +116,10 @@ func join(vehicle: String, role: String) -> void:
 
 func submit(patch: Dictionary) -> void:
 	if mode == "control" and not pending and has_fresh_snapshot():
-		_patch.merge(patch, true)
+		if family == "phantom":
+			FlightActions.queue_phantom_controls(_patch, patch)
+		else:
+			_patch.merge(patch, true)
 
 
 func _process(_delta: float) -> void:
@@ -154,7 +158,10 @@ func _lost() -> void:
 	_busy = false
 	_next = Time.get_ticks_msec() + 175
 	if not pending and mode == "control":
-		_submitted.merge(_patch, true)
+		if family == "phantom":
+			FlightActions.queue_phantom_controls(_submitted, _patch)
+		else:
+			_submitted.merge(_patch, true)
 		_patch = _submitted.duplicate(true)
 	_submitted.clear()
 	# Preparation carries no seat or inputs. A cold solver can outlast

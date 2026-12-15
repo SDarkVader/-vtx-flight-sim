@@ -19,7 +19,7 @@ from starlette.routing import Mount
 
 SESSION_ID = re.compile(r"[0-9a-f]{32}")
 RUN_ID = re.compile(r"[A-Za-z0-9-]{1,96}")
-CONTEXT_FILES = ("metadata.json", "model.xml", "aircraft_identity.json")
+CONTEXT_FILES = ("metadata.json", "model.xml", "model.xml.gz", "aircraft_identity.json")
 MAX_INDEX_DOCUMENT = 2 * 1024 * 1024
 
 
@@ -352,9 +352,9 @@ def stage_portable_flight(simulator, stage: Path, run: Path, checkpoint: Path) -
                    ("environment", "environment_key", "environment_version", "environment_identity"))
             or os.path.lexists(exact / "summary.json")):
         raise ValueError("Parked checkpoint and flight evidence have different identities.")
-    with (exact / "model.xml").open("rb") as model:
-        if hashlib.file_digest(model, "sha256").hexdigest() != state["model_xml_sha256"]:
-            raise ValueError("The retained model differs from the checkpoint.")
+    from vtx.player_storage import read_model
+    if hashlib.sha256(read_model(exact)).hexdigest() != state["model_xml_sha256"]:
+        raise ValueError("The retained model differs from the checkpoint.")
     visual = simulator.recorded_replay_context(exact).get("visual") or {}
     if (visual.get("status") != "server-asset-matches-record"
             or visual["model_xml_sha256"] != state["model_xml_sha256"]
@@ -368,7 +368,8 @@ def stage_portable_flight(simulator, stage: Path, run: Path, checkpoint: Path) -
     flight = validation / "evidence/flights" / run.name
     flight.mkdir(parents=True)
     player = "recording" in state
-    required = ["metadata.json", "player.vtx" if player else "events.jsonl", "model.xml"]
+    model_file = "model.xml.gz" if (exact / "model.xml.gz").is_file() else "model.xml"
+    required = ["metadata.json", "player.vtx" if player else "events.jsonl", model_file]
     if schema == "phantom-2":
         required += ["aircraft_identity.json", "phantom_parameters.json", "phantom_ledger.json"]
         if not player:

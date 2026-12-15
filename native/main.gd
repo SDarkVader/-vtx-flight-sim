@@ -2922,7 +2922,7 @@ func update_hud() -> void:
 		else:
 			pod_state = "TRANSIT"
 	var ecu: Dictionary = truth.get("phantom", {}).get("transition_ecu", {})
-	var brakes: Array = command.get("brake", [])
+	var brakes: Array = command.brake if command.get("brake") is Array else []
 	var brake_state := "—" if brakes.is_empty() else ("ON" if float(brakes.max()) > 0.01 else "OFF")
 	configuration.text = "%s   ·   Pods %s   ·   Wings %s / %s   ·   Brakes %s   ·   Airbrake %s   ·   Mode %s   ·   Camera %s" % [
 		gear_text, pod_state, wings.get("left", "—"), wings.get("right", "—"), brake_state, ecu.get("airbrake", "—"),
@@ -2957,6 +2957,12 @@ func update_hud() -> void:
 			"Restoring flight paused…" if flight_command.ends_with("/restore") else "Waiting for the simulator…")
 		status.modulate = SUBDUED
 		return
+	var space: Dictionary = latest.get("recording_space", {})
+	if not str(space.get("warning", "")).is_empty():
+		status.text = ("Save paused" if space.get("blocked", false) else "Storage low")
+		status.tooltip_text = space.warning
+		status.modulate = WARNING
+		return
 	var age_ms := (Time.get_ticks_usec() - snapshot_usec) / 1000.0
 	if age_ms > 2000.0:
 		status.text = "Snapshot delayed  ·  %.0f ms" % age_ms
@@ -2975,6 +2981,10 @@ func update_hud() -> void:
 			status.tooltip_text = status.text + ". Take control to fly manually."
 		elif not paused and obs.get("weight_on_wheels", false) and lift < 0.01 and pods.size() == 4 and float(pods.min()) >= 80.0:
 			status.text += "  ·  Hold %s for VTOL lift" % ("RT" if help_device == GUIDE_XBOX else pilot.key_name("collective_up"))
+		if latest.get("recording_mode") == "engineering":
+			status.text += " · REC"
+		elif latest.get("recording_mode") == "compact":
+			status.tooltip_text = "Lightweight save and replay points · automatic checkpoint every 5 s"
 		status.modulate = WARNING if paused else Color("#8df0af")
 	else:
 		var look := "Detailed" if world.detailed_city else "Original"
@@ -3100,6 +3110,8 @@ func on_session_command_finished(path: String, error: String) -> void:
 			# Resynchronise the draft on the next verified pose.
 			_parked_origin = Vector3.INF
 	if path == "/api/mission":
+		if error.is_empty() and is_instance_valid(cockpit_workspace):
+			cockpit_workspace.mission_panel.record_engineering.button_pressed = false
 		if not (error.is_empty() and start_pad_id >= 0 and start_pad_id == pilot.pad_id \
 				and get_window().has_focus() and bridge.accepts_controls() and pilot.arm_pad()):
 			pilot.disarm_pad()
@@ -3200,7 +3212,7 @@ func road_vehicle_limits() -> Dictionary:
 
 
 func edit_road_vehicle_target(field: String, value: Variant, index: Array) -> void:
-	if live_vehicle_family == "r6" and field == "tilt_deg" and not index.is_empty():
+	if live_vehicle_family == "r6" and field == "tilt_deg" and not index.is_empty() and index[0] >= 0:
 		road_vehicle_panel.release_yaw()
 	submit_flight_controls(RoadVehicleControls.edit_patch(live_vehicle_family, field, value,
 		_cockpit_held(), road_vehicle_limits(), index))
@@ -3209,7 +3221,7 @@ func edit_road_vehicle_target(field: String, value: Variant, index: Array) -> vo
 func edit_phantom_target(patch: Dictionary) -> void:
 	if live_vehicle_family != "phantom" or not can_send_controls():
 		return
-	if patch.has("vertical_speed_m_s") or patch.has("stability_mode"):
+	if patch.has("vertical_speed_m_s") or patch.has("stability_mode") or patch.has("collective"):
 		pilot.release_vertical_speed_lever(true)
 	if patch.get("airbrake") == "on":
 		pilot.clear_manual_pitch()

@@ -18,6 +18,10 @@ import zlib
 
 NAME = 'player.vtx'
 PROFILE = 'vtx-player-1'
+COMPACT = 'vtx-player-2'
+PROFILES = (PROFILE, COMPACT)
+PHANTOM_BODIES = ('airframe', 'cabin', 'pod_FL', 'pod_FR', 'pod_RL', 'pod_RR',
+                  'pod_FL_wheel', 'pod_FR_wheel', 'pod_RL_wheel', 'pod_RR_wheel')
 LIMIT = 32 * 1024 * 1024
 TIMELINE = frozenset(('objective_changed', 'objective_completed', 'pilot_decision', 'pilot_handover',
                       'pilot_takeover_pending', 'pilot_takeover_applied', 'pilot_provider_failed',
@@ -35,9 +39,54 @@ def digest(data):
 
 def selected(authority):
     profile = os.environ.get('VTX_RECORDING_PROFILE', 'engineering')
-    if profile not in ('engineering', 'player'):
+    if profile not in ('engineering', 'player', 'compact'):
         raise ValueError('Unknown VTX recording profile')
-    return profile == 'player' and authority == 'manual'
+    return profile in ('player', 'compact') and authority == 'manual'
+
+
+def compact_selected():
+    return os.environ.get('VTX_RECORDING_PROFILE') == 'compact'
+
+
+def _keep(mapping, keys):
+    return {key: mapping[key] for key in keys if key in mapping}
+
+
+def replay_pose(snapshot):
+    """Native replay_identity.gd and the recorded R6/Phantom visual inputs only."""
+    view = _keep(snapshot, ('t_s', 'variant', 'config_sha256', 'fuel_kg', 'pitch_deg',
+                            'rotor_spin_rad_s', 'airflow_body_m_s'))
+    view['provenance'] = _keep(snapshot['provenance'], (
+        'airframe_variant', 'model_xml_sha256', 'config_sha256', 'ledger_sha256', 'render_asset'))
+    bodies = snapshot['body_poses']
+    if 'phantom' in snapshot:
+        bodies = _keep(bodies, PHANTOM_BODIES)
+        view['mass'] = _keep(snapshot.get('mass', {}), ('cg_world_m',))
+        view['phantom'] = _keep(snapshot['phantom'], (
+            'joints', 'drs_deg', 'fan_rpm', 'fan_rpm_max', 'fan_thrust_max_n', 'wheel_collision_geometry',
+            'booster_thrust_max_n', 'booster_vector_deg', 'booster_vector_yaw_deg'))
+        for key, tag in (('propulsors', 'pod'), ('boosters', 'side')):
+            view[key] = [_keep(item, (tag, 'thrust_n')) for item in snapshot.get(key, ())]
+    view['body_poses'] = bodies
+    return view
+
+
+def compact_event(kind, payload):
+    """Retain ordered application and authority receipts without copying sensor packets."""
+    if kind == 'pilot_decision':
+        return dict(sequence=payload['sequence'], apply_t_s=payload['apply_t_s'],
+                    issued=_keep(payload['issued'], ('authority', 'pilot_id', 'pilot_epoch')))
+    if kind == 'control_applied':
+        return dict(_keep(payload, ('sequence', 'applied_sim_t_s')),
+                    requested={k: v for k, v in payload['requested'].items() if k not in
+                               ('reason', 'expected_run_id', 'pilot_run_id', 'observation_id')})
+    if kind == 'mission_start':
+        return _keep(payload, ('run_id', 'operator', 'recording_profile'))
+    if kind == 'sortie_end':
+        return _keep(payload, ('outcome', 'reason', 'landing_assessment'))
+    if kind in ('observation', 'aircraft_identity', 'phantom_run_keys', 'rejected_pilot_action'):
+        return None
+    return payload
 
 
 def _write_atomic(target, body):
@@ -59,7 +108,7 @@ def _append(path, previous, data, info, document, target):
         stream.write(packed)
         stream.flush()
         os.fsync(stream.fileno())
-    head = dict(profile=PROFILE, offset=offset, length=len(header), sha256=digest(header))
+    head = dict(profile=info.get('profile', PROFILE), offset=offset, length=len(header), sha256=digest(header))
     if target is not None:
         # Same serialized checkpoint bytes are used for the commitment and disk.
         _write_atomic(target, document[:-1] + b',"recording":' + encode(head) + b'}')
@@ -68,10 +117,13 @@ def _append(path, previous, data, info, document, target):
 
 class Journal:
     """At most one sealed block in flight and one bounded accumulating block."""
-    def __init__(self, directory, head=None, *, time_s=0):
+    def __init__(self, directory, head=None, *, time_s=0, compact=False):
         self.path = directory / NAME
         if head is None:
             self.path.open('xb').close()
+        self.profile = head['profile'] if head else (COMPACT if compact else PROFILE)
+        self.compact = self.profile == COMPACT
+        self.last_pose = None
         self.head = head
         self.pending = None
         self.steps = io.StringIO()
@@ -85,17 +137,35 @@ class Journal:
         self.steps.seek(0)
         self.steps.truncate()
 
+    def pose_due(self, time_s, final=False):
+        if not self.compact or self.last_pose is None:
+            return True
+        return time_s > self.last_pose + 1e-8 if final else time_s >= self.last_pose + 0.5 - 1e-8
+
     def record(self, row):
         t = row['t_s']
         if not math.isfinite(t) or t < self.last - 1e-8:
             raise ValueError('Player event clock regressed')
+        if self.compact:
+            kind = row['kind']
+            if kind in ('physics_audit', 'replay_pose'):
+                if not self.pose_due(t, final=kind == 'replay_pose'):
+                    return
+                row = dict(kind='replay_pose', t_s=t, payload=replay_pose(row['payload']))
+            else:
+                payload = compact_event(kind, row['payload'])
+                if payload is None:
+                    return
+                row = dict(kind=kind, t_s=t, payload=payload)
         raw = encode(row) + b'\n'
         if self.size + self.steps.tell() + len(raw) > LIMIT:
             raise OSError('Player recording buffer full. Pause and save before continuing.')
         self.last = t
         self.rows.append(raw)
         self.size += len(raw)
-        self.audits += row['kind'] == 'physics_audit'
+        if row['kind'] == 'replay_pose':
+            self.last_pose = t
+        self.audits += row['kind'] in ('physics_audit', 'replay_pose')
         self.significant += row['kind'] in TIMELINE
 
     def drain(self):
@@ -113,6 +183,10 @@ class Journal:
             raise OSError('Player checkpoint block exceeds storage limit')
         info = dict(start=self.start, end=time_s, audits=self.audits, timeline=self.significant,
                     split=self.size, raw=len(data))
+        if self.compact:
+            if steps:
+                raise ValueError('Unexpected compact step telemetry')
+            info['profile'] = COMPACT
         self.pending = POOL.submit(_append, self.path, self.head, data, info, document, target)
         self.last = time_s
         self._clear()
@@ -131,8 +205,9 @@ def _blocks(stream, head, document):
     run_id = Path(stream.name).parent.name
     expected_end = None
     first = True
+    profile = head.get('profile') if isinstance(head, dict) else None
     while True:
-        if not isinstance(head, dict) or head.get('profile') != PROFILE:
+        if not isinstance(head, dict) or profile not in PROFILES or head.get('profile') != profile:
             raise ValueError('Unknown player journal schema')
         offset, length = head['offset'], head['length']
         if type(offset) is not int or type(length) is not int or not (
@@ -144,7 +219,8 @@ def _blocks(stream, head, document):
             raise ValueError('Corrupt player index')
         block = json.loads(raw)
         size = block['size']
-        if (not isinstance(size, int) or not 0 < size <= LIMIT * 2 or offset + length + size > bound
+        if (block.get('profile', PROFILE) != profile
+                or not isinstance(size, int) or not 0 < size <= LIMIT * 2 or offset + length + size > bound
                 or not 0 <= block['split'] <= block['raw'] <= LIMIT
                 or block['run_id'] != run_id or not math.isfinite(block['end'])
                 or not 0 <= block['start'] <= block['end'] + 1e-8
@@ -188,6 +264,7 @@ def verify(directory, state, phantom):
     path = directory / NAME
     if directory.name != state['run_id'] or path.resolve(strict=True) != path.absolute():
         raise ValueError('Invalid player journal path')
+    compact = state['recording']['profile'] == COMPACT
     columns = None
     last_step = last_event = -1.
     counts = 0
@@ -204,13 +281,15 @@ def verify(directory, state, phantom):
                 if not last_event <= t <= block['end'] + 1e-8:
                     raise ValueError('Invalid player evidence clock')
                 last_event = t
-                audits += row['kind'] == 'physics_audit'
+                if compact and row['kind'] in ('physics_audit', 'observation'):
+                    raise ValueError('Unexpected compact event')
+                audits += row['kind'] == ('replay_pose' if compact else 'physics_audit')
                 significant += row['kind'] in TIMELINE
             if audits != block['audits'] or significant != block['timeline']:
                 raise ValueError('Player event index differs from recording')
             for line in steps:
                 values = line.decode().split(',')
-                if not phantom:
+                if not phantom or compact:
                     raise ValueError('Unexpected player step telemetry')
                 if columns is None:
                     if values[0] != 't':
@@ -222,7 +301,7 @@ def verify(directory, state, phantom):
                     raise ValueError('Invalid player step evidence clock')
                 last_step = t
                 counts += 1
-    if phantom and counts != state['plant']['step_count'] // 4:
+    if phantom and not compact and counts != state['plant']['step_count'] // 4:
         raise ValueError('Missing player step telemetry')
     return columns
 
@@ -273,7 +352,7 @@ def history(path, limit, *, timeline=False, start=0., end=math.inf):
                         kind = raw[9:raw.index(b'"', 9)].decode()
                     else:
                         kind = json.loads(raw)['kind']
-                    if (kind in TIMELINE if timeline else kind == 'physics_audit'):
+                    if (kind in TIMELINE if timeline else kind in ('physics_audit', 'replay_pose')):
                         if i < len(indices) and ordinal == indices[i]:
                             row = json.loads(raw)
                             if start <= row['t_s'] <= end:
