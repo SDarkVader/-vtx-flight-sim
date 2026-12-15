@@ -203,7 +203,7 @@ static func _matches_placement(view: Dictionary, options: Dictionary) -> bool:
 	var variant: Variant = frame.get("variant")
 	if variant == null and frame.get("provenance") is Dictionary:
 		variant = frame.provenance.get("airframe_variant")
-	if variant != options.get("airframe_variant") or not view.get("environment") is Dictionary \\
+	if variant != options.get("airframe_variant") or not view.get("environment") is Dictionary \
 			or view.environment.get("id") != options.get("environment"):
 		return false
 	for key in ["body_poses", "airframe", "position"]:
