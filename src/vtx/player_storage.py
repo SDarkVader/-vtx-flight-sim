@@ -11,7 +11,9 @@ import shutil
 import zlib
 
 MIB = 1024 * 1024
-MAX_MODEL = 16_000_000
+# The full R07 collision survey compiles to a 17,072,665 byte A10-D XML.
+# Bound both archive formats at the same uncompressed length.
+MAX_MODEL = 24 * MIB
 SESSION = re.compile(r"[0-9a-f]{32}")
 
 
@@ -34,7 +36,11 @@ def read_model(run: Path) -> bytes:
         if os.path.lexists(plain):
             raise ValueError("Ambiguous model archive")
         return _inflate(packed)
-    return plain.read_bytes()
+    with plain.open("rb") as stream:
+        raw = stream.read(MAX_MODEL + 1)
+    if len(raw) > MAX_MODEL:
+        raise ValueError("Invalid recorded model size")
+    return raw
 
 
 def save_model(run: Path, xml: bytes, sha: str) -> None:
@@ -43,7 +49,9 @@ def save_model(run: Path, xml: bytes, sha: str) -> None:
     Each retry has a self-contained file for portable recovery. An unsupported
     filesystem gets a compressed copy. A prior flight is never opened for write.
     """
-    if len(xml) > MAX_MODEL or hashlib.sha256(xml).hexdigest() != sha:
+    if len(xml) > MAX_MODEL:
+        raise ValueError(f"Compiled model exceeds the {MAX_MODEL} byte recording limit")
+    if hashlib.sha256(xml).hexdigest() != sha:
         raise ValueError("Compiled model differs from the selected physics identity")
     cache = run.parents[1] / "models"
     cache.mkdir(exist_ok=True)

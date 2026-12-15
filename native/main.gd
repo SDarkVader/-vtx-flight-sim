@@ -944,7 +944,7 @@ func build_road_pages() -> void:
 	for label: String in ["Raymond’s control tower", "Arthur’s compliance office", "Engineering and model design", "West iris approach", "Civic plaza", "Arthur in the spinning Iris"]:
 		views.add_item(label)
 	_district_views = views
-	if bridge.scenario.get("world_hash", "") == "f605eeb521285c9134e64483f38b579b5c84079bad05d8c9274cbb8ca07e8d8c":
+	if bridge.scenario.get("world_hash", "") == "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3":
 		views.add_item("Outer West · OVB base")
 		views.add_item("Outer East · OVB base")
 		views.add_item("F01 · Freight depot")
@@ -2156,7 +2156,7 @@ func _startup_build_cancelled() -> bool:
 
 
 func _build_stations() -> bool:
-	if world_data.get("displayed_world_sha256") != "f605eeb521285c9134e64483f38b579b5c84079bad05d8c9274cbb8ca07e8d8c":
+	if world_data.get("displayed_world_sha256") != "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3":
 		return true
 	if world.stats.get("ovb_dispatch", {}).get("count", 0) != 45:
 		push_error("Missing surveyed cargo placements")

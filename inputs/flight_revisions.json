@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "d22e842d499345aa0d1d822db8c40b99e1a61c103853076957e69527d07019a1",
+  "integrated_runtime_sha256": "ce366e73f6d41a6099e09fc56db8b98cf377cec30234dd1a60879f5b50961d5d",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "d22e842d499345aa0d1d822db8c40b99e1a61c103853076957e69527d07019a1",
+      "commit": "3a933906dfa1597851a7674fdeed2659f4d4a098",
+      "superseded": "2026-12-15",
+      "reason": "Share the bounded compact and plain model reader for the 17.07 MB mountain survey, retaining full hash verification.",
+      "previous_model": "Keep prior survey and native bundle for historical checkpoint continuation."
+    },
     {
       "sha256": "43a81d0f3b3047c61b8459f32d3800a58c00b627658440a95ce0b2639b4ef54b",
       "commit": "9d52b3b4784dc92f289ff3eedb56f506d8345154",

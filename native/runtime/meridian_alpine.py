@@ -93,7 +93,6 @@ SPRING = 2.25
 RADIUS = 9.
 FACETS = 17
 RIB_RADIUS = 8.70
-TOP = SPRING + RADIUS*math.cos(math.pi/(2*FACETS))
 
 
 # Two high, exposed straights span natural low ground. Short covered
@@ -281,7 +280,11 @@ def _profile_blocks(points, normals, station, widths, world):
         slab = np.array([a+l,a-l,b-r,b+r])
         blocks.append(_hull("deck",i,0,np.vstack([slab-.80*up,slab])))
 
-    for start,stop in BORES:
+    for number,(start,stop) in enumerate(BORES):
+        # The long ridge bores use a full half circle. Shorter cuts
+        # rise from taller walls into a shallower elliptical vault.
+        spring,rise_m = (SPRING,RADIUS) if number%2==0 else (4.85,4.60)
+        top_z = spring + rise_m*math.cos(math.pi/(2*FACETS))
         first,last = (int(np.argmin(abs(station-s))) for s in (start,stop))
         roof = {}
         for j in range(first,last+1):
@@ -299,7 +302,7 @@ def _profile_blocks(points, normals, station, widths, world):
                 roof[j][sign] = float(world.terrain_z(*p[:2])-p[2])-2.
         rings = []
         tunnels.append(dict(start_m=round(station[first],7),end_m=round(station[last],7),
-                            first=first,last=last,radius_m=RADIUS,spring_m=SPRING,
+                            first=first,last=last,radius_m=RADIUS,spring_m=spring,rise_m=rise_m,
                             facets=FACETS,ring_radius_m=RIB_RADIUS,ring_sections=rings))
         for i in range(first,last):
             if np.linalg.norm(sides[i]-sides[i+1])>1.e-8:
@@ -311,17 +314,17 @@ def _profile_blocks(points, normals, station, widths, world):
             def flat(l,r,bottom,top):
                 return band(l,r,bottom,bottom)+band(l,r,top,top)
             blocks.append(_hull("roof",i,0,
-                band(15.,-15.,TOP,TOP)+band(15.,-15.,roof[i][0],roof[i+1][0])))
+                band(15.,-15.,top_z,top_z)+band(15.,-15.,roof[i][0],roof[i+1][0])))
             # Each liner chord is its own convex fan segment. The exact
             # central chord is also the lowest face of the rock crown.
             def arc(k,r):
                 t = k*math.pi/FACETS
-                return (r*math.cos(t),SPRING+r*math.sin(t))
+                return (r*math.cos(t),spring+(rise_m+r-RADIUS)*math.sin(t))
             for sign in (1,-1):
                 h,l = (15.,9.) if sign==1 else (-9.,-15.)
-                blocks.append(_hull("wall",i,sign,flat(h,l,-1.,TOP)))
+                blocks.append(_hull("wall",i,sign,flat(h,l,-1.,top_z)))
                 for k in range(FACETS//2):
-                    profile = (arc(k,RADIUS),(RADIUS,TOP),arc(k+1,RADIUS))
+                    profile = (arc(k,RADIUS),(RADIUS,top_z),arc(k+1,RADIUS))
                     verts = [pos(j,sign*y,z) for j in (i,i+1) for y,z in profile]
                     item = _hull("liner",i,sign,verts)
                     item["id"] += f"-{k}"

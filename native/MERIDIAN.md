@@ -19,6 +19,16 @@ Choose NV-001 and drive north from the Meridian Avenue start. Three illuminated 
 
 In graphics settings, choose Detailed city for lit shopfronts, tower ribs, kerb lighting, reflections and drifting haze. Try dusk or night. Original keeps all three physical gateways and removes the added street detail.
 
+The elevated Exchange lanes carry east–west traffic over Meridian Avenue. Both ramps return to city streets. Brake for the narrower streets off the avenue.
+
+## Drive the F01 mountain circuit
+
+Select **JS-Nevaldi R0.1 · NV-001** in **Mission** and choose **F01 · Circuit start · brake for exit**. You start 35 m before the timing line. Take the right turn inside the original freight depot slowly. Its radius is only 12 m. Press **S** to brake. The road opens out to 16 m across and narrows to 8 m at the stations.
+
+Follow the road clockwise through CP 01, 02, 03 and 04, then return through F01. The timer starts when you cross the F01 line going forward and shows the last lap on your return. It clears when you end the session. The four CP presets let you practice individual approaches. To see the route before driving, choose **F01 · Mountain circuit overview** from the viewpoint list while parked.
+
+The 15.115 km loop has five equal legs on the map. The round tunnels have cool lighting, the lower elliptical vaults have amber lighting, and two galleries open towards the valley. Two bridge crossings have five steel spans between them. The roofs, ribs, stations and bridge parapets are physical. The outer cliff sections have open edges.
+
 ## Watch Phantom power
 
 The battery supplements the generator in powered hover. A full fuel tank alone cannot sustain hover indefinitely. Check BAT charge, battery temperature and generator boost time. The estimated time to reserve assumes the current demand and accounts for boost ending. It changes as the aircraft manoeuvres. A dash means there is no current discharge estimate.

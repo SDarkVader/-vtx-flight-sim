@@ -365,7 +365,7 @@ class Session:
             raise ValueError("The vehicle, world or run has changed.")
         if action in ("select", "place") and not self.active:
             if world.environment_key != ENVIRONMENT or world_fingerprint(world) != PIN:
-                raise ValueError("The verified Meridian R03 world is required.")
+                raise ValueError(f"The verified Meridian world {VERSION} is required.")
             xy, heading = SPAWNS[family]
             if action == "place" and not {"departure", "departure_heading_deg"} <= body.keys():
                 raise ValueError("Select a position and bearing.")

@@ -2499,7 +2499,7 @@ def recorded_phantom_wheel_geometry(run_dir):
             return unavailable
         from .player_storage import read_model
         xml=read_model(run_dir)
-        if len(xml)>16_000_000 or hashlib.sha256(xml).hexdigest()!=expected:
+        if hashlib.sha256(xml).hexdigest()!=expected:
             return unavailable
         # Includes/default-defined geometry cannot safely be inferred by this
         # deliberately narrow reader, nor should this audit parse entities.
@@ -2574,7 +2574,7 @@ def recorded_replay_context(run_dir):
             return context
         from .player_storage import read_model
         xml=read_model(run_dir)
-        if len(xml)>16_000_000 or hashlib.sha256(xml).hexdigest()!=model:return context
+        if hashlib.sha256(xml).hexdigest()!=model:return context
         identity_path=run_dir/'aircraft_identity.json'
         if identity_path.exists():
             identity=json.loads(identity_path.read_text(encoding='utf-8'))

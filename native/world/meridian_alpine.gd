@@ -11,6 +11,25 @@ static func _enu(p: Array) -> Vector3:
 	return Vector3(p[0],p[2],-float(p[1]))
 
 
+static func _fracture(st: SurfaceTool, face: Array, coords: Array, tag: Vector2, normal: Vector3) -> void:
+	# Recess the centre of each cut slab into the rock. Every perimeter
+	# vertex and supporting steel ring stays at its surveyed position.
+	var center: Vector3 = (face[0]+face[1]+face[2])/3.
+	var grain := fposmod(sin(center.dot(Vector3(.057,.72,.611)))*57.39,1.)
+	center -= normal*(.012+.034*grain)
+	var seam: Vector2 = (coords[0]+coords[1]+coords[2])/3.
+	st.set_uv2(tag)
+	for j in 3:
+		var n := (j+1)%3
+		st.set_normal((center-face[j]).cross(face[n]-face[j]).normalized())
+		st.set_uv(coords[j])
+		st.add_vertex(face[j])
+		st.set_uv(coords[n])
+		st.add_vertex(face[n])
+		st.set_uv(seam)
+		st.add_vertex(center)
+
+
 static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: Vector3, shade: Dictionary) -> void:
 	var vertices := PackedVector3Array()
 	for v: Array in item.vertices:
@@ -18,6 +37,7 @@ static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: V
 	var part: String = item.part
 	var i := int(item.section)
 	var rib := METAL.has(part)
+	var treatment := 0 if rib else int(shade.get(i,0))
 	var start := 0.
 	var end := 0.
 	var base := Vector3.ZERO
@@ -44,6 +64,9 @@ static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: V
 		if mode==6:
 			tools[2] = true
 		st.set_normal(normal)
+		var exposed := treatment>=2 and mode in [3,4,5]
+		var corners := []
+		var coordinates := []
 		for order in [0,2,1]:
 			var j := int(face[order])
 			var pos: Vector3 = vertices[j]
@@ -70,18 +93,31 @@ static func _piece(tools: Array, item: Dictionary, survey: Dictionary, centre: V
 				uv.x = lateral if mode in [0,1,5,15,16] else pos.y-origin.y
 				if mode == 16:
 					uv.y = pos.y-origin.y
-			st.set_uv(uv)
-			st.set_uv2(Vector2(mode,extra))
-			st.add_vertex(pos)
+			var tag := Vector2(mode+32*treatment,extra)
+			if exposed:
+				corners.append(pos)
+				coordinates.append(uv)
+				if corners.size()==3:
+					_fracture(st,corners,coordinates,tag,normal)
+			else:
+				st.set_uv(uv)
+				st.set_uv2(tag)
+				st.add_vertex(pos)
 
 
 static func build(root: Node3D, survey: Dictionary, obstacles: Array, rock: ShaderMaterial) -> int:
 	var shade := {}
-	for bore: Dictionary in survey.tunnels:
+	for index in survey.tunnels.size():
+		var bore: Dictionary = survey.tunnels[index]
 		for j in range(int(bore.first),int(bore.last)):
-			shade[j] = true
+			# The second bore exposes the quarry throughout. Across the
+			# long third bore, steel-lined bays interrupt the raw rock.
+			var bay := floori((j-int(bore.first))/3.)
+			var cut: bool = index==1 or (index==2 and bay%9 in [1,2,3,4,5,6])
+			shade[j] = int(float(bore.rise_m) < float(bore.radius_m))+2*int(cut)
 	var material := ShaderMaterial.new()
 	material.shader = FINISH
+	material.set_shader_parameter("gneiss", SURFACES.TERRAIN_MAPS.gneiss)
 	for id in ["asphalt","asphalt_roughness","sky_day","sky_night"]:
 		material.set_shader_parameter(id,SURFACES.PAVING_MAPS[id])
 	var batches := {}

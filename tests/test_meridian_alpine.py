@@ -154,6 +154,7 @@ def test_compiled_apertures_and_road_surfaces(chart):
 
     tunnels = chart.vaderland["meridian_alpine"]["tunnels"]
     assert len(tunnels) == 4
+    assert [(b["spring_m"], b["rise_m"]) for b in tunnels] == [(2.25,9.),(4.85,4.60)]*2
     covered = set(i for bore in tunnels for i in range(bore["first"],bore["last"]))
     assert len(covered) == 184
     for solid in parts:
@@ -168,12 +169,13 @@ def test_compiled_apertures_and_road_surfaces(chart):
                            solid["section"] not in (rib["first"],rib["last"]-1))
             radius = 8.70 if middle_ring else 9.
             theta = np.arange(9)*np.pi/17
-            expected = 2.25+radius*np.sin(theta[-1])
+            crown = rib["rise_m"] + radius - 9.
+            expected = rib["spring_m"]+crown*np.sin(theta[-1])
             assert abs(ray(p+up,up,"collar" if middle_ring else "roof")+1.-expected)<.0001
             left = (quad[0]-quad[1])/16.
             for side in (left,-left):
                 assert abs(ray(p+up,side,"wall")-9.)<.0001
                 for offset in (1.,3.,5.,7.,7.5,8.):
-                    height = 2.25+np.interp(offset,radius*np.cos(theta[::-1]),radius*np.sin(theta[::-1]))
+                    height = rib["spring_m"]+np.interp(offset,radius*np.cos(theta[::-1]),crown*np.sin(theta[::-1]))
                     observed = ray(p+up+side*offset,up,"collar" if middle_ring else "liner")+1.
                     assert abs(observed-height)<.0001 and observed > 5.5

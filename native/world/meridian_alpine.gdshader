@@ -3,11 +3,14 @@ uniform sampler2D asphalt : source_color, filter_linear_mipmap_anisotropic, repe
 uniform sampler2D asphalt_roughness : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sky_day : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D sky_night : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D gneiss : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float night_amount = .65;
 varying vec3 xyz;
+varying vec3 rock_normal;
 
 void vertex(){
 	xyz = (MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	rock_normal = MODEL_NORMAL_MATRIX*NORMAL;
 }
 
 float line_at(float x, float c, float w) {
@@ -21,11 +24,18 @@ float pulse(float x, float period, float width) {
 
 void fragment(){
 	int part = int(round(UV2.x));
+	bool quarry = part>=64;
+	bool shallow = (part/32)%2==1;
+	part %= 32;
 	float h = UV.x;
 	float s = UV.y;
 	vec3 ice = vec3(.24,.82,1.);
 	vec3 warm = vec3(1.,.47,.101);
 	vec3 white = vec3(.78,.91,1.);
+	if (shallow) {
+		ice = vec3(.98,.61,.25);
+		warm = vec3(.21,.84,.98);
+	}
 	vec3 panel = vec3(.077,.109,.151);
 	float metal = .71;
 	float rough = .31;
@@ -74,6 +84,9 @@ void fragment(){
 		panel *= (1.+weather*.61-joint*.68-seam*.42-slots*.55+edging*.67);
 		panel *= .26+.21*pulse(s,10.,.47);
 		float lamp = line_at(h,5.61,.091)+.58*line_at(h,5.94,.046);
+		if (shallow) {
+			lamp = line_at(h,4.22,.109)*pulse(s,12.,5.45)+.57*line_at(h,4.54,.04);
+		}
 		light = panel*.22 + mix(white,ice,.52)*lamp*1.65;
 		light += ice*(.092*exp(-abs(h-5.61)*1.85)+.021*edging)+warm*line_at(h,.74,.054)*pulse(s,10.,.98)*1.82;
 		light += white*line_at(h,2.90,.084)*pulse(s,26.,2.6)*.81;
@@ -89,7 +102,7 @@ void fragment(){
 		panel *= .68+.34*beam-.37*joint;
 		light = panel*.49 + white*line_at(abs(h),4.4,.081)*pulse(s,20.,4.2);
 		if(part==16){
-			float lip = length(vec2(h,max(0.,s-2.25)))-9.;
+			float lip = shallow ? length(vec2(h,max(0.,s-4.85)*9./4.6))-9. : length(vec2(h,max(0.,s-2.25)))-9.;
 			float band = line_at(lip,.49,.128)+.53*line_at(lip,.91,.057);
 			panel *= .47 + .47*line_at(lip,.49,.36)+.39*pulse(lip,.34,.031);
 			light = ice*band*2.96+warm*line_at(lip,1.29,.077)*pulse(abs(h)+s*1.61,1.,.34);
@@ -122,6 +135,25 @@ void fragment(){
 		} else if (part!=10){
 			light += mix(ice,white,.46)*line_at(profile,.5,.068)*1.9 + warm*line_at(profile,.8,.036);
 		}
+	}
+	if (quarry && (part==4 || part==5 || part==3 || part==16)) {
+		vec3 weights = pow(abs(rock_normal),vec3(4.));
+		weights /= max(dot(weights,vec3(1.)),.0001);
+		vec3 site = xyz*.115;
+		site.y += .14*site.x+.23*site.z+.079*sin(2.34*site.x+site.z);
+		vec3 slab = texture(gneiss,site.zy).rgb*weights.x + texture(gneiss,site.xz).rgb*weights.y + texture(gneiss,site.xy).rgb*weights.z;
+		float grit = texture(gneiss,vec2(site.x-site.z,site.y)*4.23).r;
+		float fold = fract(site.y*3.72+.43*slab.g+.17*grit);
+		float vein = smoothstep(.01,.18,fold)*smoothstep(.0,.08,1.-fold);
+		float distance_from_rail = abs(h-(shallow ? 4.27 : 5.65));
+		float mask = part==16 ? smoothstep(1.5,2.4,length(vec2(h,max(0.,s-(shallow?4.85:2.25))*(shallow?9./4.6:1.)))-9.) : (part==5 ? 1. : smoothstep(1.32,1.55,h)*smoothstep(.23,.48,distance_from_rail));
+		vec3 rock = mix(vec3(.074,.099,.131),vec3(.34,.295,.233),smoothstep(.10,.33,slab.r))*(.3+slab*2.2+grit*.85)*(.41+.59*vein);
+		panel = mix(panel,rock,mask);
+		metal *= 1.-mask;
+		rough = mix(rough,.93,mask);
+		float spill = exp(-distance_from_rail*.61)*.87+.71*pulse(s,19.,1.64);
+		light = mix(light,rock*(.22+(part==16 ? vec3(.02) : ice*spill)),mask);
+		NORMAL = normalize(NORMAL+mask*.24*vec3(slab.r-grit,grit-.2,.0));
 	}
 	ALBEDO = panel;
 	METALLIC = metal;

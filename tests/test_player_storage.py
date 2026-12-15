@@ -23,6 +23,27 @@ def test_model_storage_is_lossless_and_resists_truncation(tmp_path):
     assert storage.read_model(root/'a') == raw
 
 
+def test_mountain_xml_bound_and_identity(tmp_path):
+    import gzip
+    run = tmp_path / "evidence/flights/mountain"
+    run.mkdir(parents=True)
+    model = b"<mujoco>" + b" " * (17_072_665 - 17) + b"</mujoco>"
+    with pytest.raises(ValueError, match="identity"):
+        storage.save_model(run, model, "0"*64)
+    storage.save_model(run, model, hashlib.sha256(model).hexdigest())
+    assert storage.read_model(run) == model
+    assert storage.MAX_MODEL == 24 * 1024 * 1024
+    oversize = b"x"*(storage.MAX_MODEL+1)
+    with pytest.raises(ValueError, match="recording limit"):
+        storage.save_model(run, oversize, hashlib.sha256(oversize).hexdigest())
+    for name,raw in (("model.xml",oversize),("model.xml.gz",gzip.compress(oversize))):
+        folder = tmp_path / name
+        folder.mkdir()
+        (folder/name).write_bytes(raw)
+        with pytest.raises(ValueError, match="model size"):
+            storage.read_model(folder)
+
+
 def test_compact_geometry_check():
     a = np.arange(45360,dtype=np.float64).reshape(-1,3)
     stored = storage.packed_values(a)

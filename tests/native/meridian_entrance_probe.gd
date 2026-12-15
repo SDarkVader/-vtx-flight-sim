@@ -1,6 +1,6 @@
 extends SceneTree
 const Entrance := preload("res://world/meridian_entrance.gd")
-const PIN := "f605eeb521285c9134e64483f38b579b5c84079bad05d8c9274cbb8ca07e8d8c"
+const PIN := "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
 
 
 func _initialize() -> void:

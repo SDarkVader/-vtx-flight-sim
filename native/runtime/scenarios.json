@@ -25,8 +25,8 @@
   },
   "meridian": {
     "environment": "vaderland-33-meridian",
-    "version": "33.1-meridian-r6",
-    "world_hash": "f605eeb521285c9134e64483f38b579b5c84079bad05d8c9274cbb8ca07e8d8c",
+    "version": "33.1-meridian-r7",
+    "world_hash": "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3",
     "aircraft": "phantom-a10d",
     "aircraft_name": "Phantom A10-D",
     "title": "VTX Meridian · continuous avenue",
