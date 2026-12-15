@@ -3,8 +3,11 @@ extends Node3D
 
 const LIGHT_SHADER: Shader = preload("res://world/vaderland_roof_lighting.gdshader")
 const ROOF_CELL_M := 60.0
-const BEACON_SECTOR_M := 900.0
-const BEACON_MIN_HEIGHT_M := 60.0
+# Skyline art direction in metres above the local terrain. Ordinary roofs
+# are lit by their architectural fittings. A lower skyline marker stays steady.
+const BEACON_MIN_HEIGHT_M := 135.0
+const PULSE_MIN_HEIGHT_M := 205.0
+const SKYLINE_SPACING_M := 275.0
 const PAD_RING_SEGMENTS := 48
 const CROWN_LIGHT := Color("#eac775")
 const PAD_MARK := Color("#dce2d8")
@@ -21,7 +24,10 @@ var _last_pulse_time := -1.0
 func build(world: Dictionary, terrain_height: Callable) -> Dictionary:
 	var obstacles: Array = world.get("obstacles", [])
 	var rooftops := _beacon_tops(obstacles, terrain_height)
+	var pulsing := 0
 	for roof in rooftops:
+		if roof.pulsing:
+			pulsing += 1
 		_add_beacons(roof)
 	var beacon_count := _light_positions.size()
 	var surveyed_count := 0
@@ -57,6 +63,7 @@ func build(world: Dictionary, terrain_height: Callable) -> Dictionary:
 	_attach_paint()
 	return {
 		"roof_beacon_tops": rooftops.size(),
+		"pulsing_tops": pulsing,
 		"roof_beacons": beacon_count,
 		"surveyed_lit_roof_pads": surveyed_count,
 		"scenic_lit_roof_pads": scenic_count,
@@ -68,7 +75,7 @@ func build(world: Dictionary, terrain_height: Callable) -> Dictionary:
 func set_simulation_time(sim_seconds: float) -> void:
 	if _light_material == null or not is_finite(sim_seconds):
 		return
-	# Both the shader and the Road renderer use one pulse every two seconds.
+	# Replaying or pausing the flight clock also holds the rooftop phases.
 	var pulse_time := fposmod(sim_seconds, 2.0)
 	if pulse_time != _last_pulse_time:
 		_light_material.set_shader_parameter("pulse_time", pulse_time)
@@ -102,19 +109,51 @@ static func _beacon_tops(obstacles: Array, terrain_height: Callable) -> Array[Di
 		cells[key].append(obstacle)
 		roofs.append(obstacle)
 
-	var tops: Array[Dictionary] = []
+	var candidates: Array[Dictionary] = []
 	for roof in roofs:
 		var center: Array = roof["center"]
 		var half: Array = roof["half"]
 		var east := float(center[0])
 		var north := float(center[1])
 		var top := float(center[2]) + float(half[2])
-		if top - float(terrain_height.call(Vector2(east, north))) < BEACON_MIN_HEIGHT_M:
+		var height := top - float(terrain_height.call(Vector2(east, north)))
+		if height < BEACON_MIN_HEIGHT_M:
 			continue
 		var key := Vector2i(floori(east / ROOF_CELL_M), floori(north / ROOF_CELL_M))
 		if not _roof_covered(roof, top, key, cells):
-			tops.append(roof)
+			candidates.append({"id": str(roof.id), "point": _peak(roof), "pulsing": height >= PULSE_MIN_HEIGHT_M})
+	# Keep one actual high point per cluster. Test distance across cell
+	# boundaries so neighbouring crowns cannot form a flashing grid.
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		if a.point.y == b.point.y:
+			return a.id < b.id
+		return a.point.y > b.point.y)
+	var tops: Array[Dictionary] = []
+	for candidate in candidates:
+		var clear := true
+		for other in tops:
+			var delta: Vector3 = candidate.point - other.point
+			if delta.x*delta.x + delta.z*delta.z < SKYLINE_SPACING_M * SKYLINE_SPACING_M:
+				clear = false
+				break
+		if clear:
+			tops.append(candidate)
 	return tops
+
+
+static func _peak(roof: Dictionary) -> Vector3:
+	var origin := _scene_position(roof.center)
+	var tip := Vector3.UP * float(roof.half[2])
+	if roof.kind == "mesh" and not roof.get("vertices", []).is_empty():
+		# The corner of an axis-aligned bounding box can be in mid-air.
+		tip = _scene_position(roof.vertices[0])
+		for vertex: Array in roof.vertices:
+			if vertex[2] > tip.y:
+				tip = _scene_position(vertex)
+	else:
+		# Stay off the landing centre and within a circular roof's rim.
+		tip.x = maxf(0., float(roof.half[0]) - 0.85)
+	return origin + tip
 
 
 static func _roof_covered(roof: Dictionary, roof_z: float, key: Vector2i, cells: Dictionary) -> bool:
@@ -133,17 +172,10 @@ static func _roof_covered(roof: Dictionary, roof_z: float, key: Vector2i, cells:
 
 
 func _add_beacons(roof: Dictionary) -> void:
-	var center: Array = roof["center"]
-	var half: Array = roof["half"]
-	var phase := fposmod(floorf((float(center[0]) + 4000.0) / BEACON_SECTOR_M) * 0.37, 1.0)
-	var top := _scene_position(center) + Vector3.UP * (float(half[2]) + 1.4)
-	var params := Color(phase, 0.0, 0.60, 1.0)
-	if roof["kind"] == "cylinder":
-		_add_light(top, params, Color.WHITE)
-		return
-	var diagonal := Vector3(float(half[0]) - 0.6, 0.0, -(float(half[1]) - 0.6))
-	_add_light(top - diagonal, params, Color.WHITE)
-	_add_light(top + diagonal, params, Color.WHITE)
+	# Mix the survey identity so nearby numbered towers have distinct phases.
+	var phase := float(hash(str(roof.id) + "/skyline") % 65536) / 65536.0
+	var params := Color(phase, 0.0, 0.39, 1.0 if roof.pulsing else 0.0)
+	_add_light(roof.point + Vector3.UP * 0.46, params, Color.WHITE)
 
 
 static func _overlaps_survey_pad(center: Vector3, radius: float, pads: Array) -> bool:

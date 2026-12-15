@@ -7,7 +7,20 @@ import numpy as np
 
 def add_static_mesh(asset, worldbody, obstacle, **contact):
     name='scenery-'+obstacle['id']
-    vertices=' '.join(str(value) for vertex in obstacle['vertices'] for value in vertex)
+    points = obstacle['vertices']
+    if (obstacle.get('role') in ('meridian-crossing', 'meridian-alpine')
+            and obstacle.get('part') == 'deck' and len(points) == 8):
+        # MuJoCo centres and rotates each convex mesh independently in
+        # float32. Extend both longitudinal ends along the actual side
+        # tangents by 0.08 mm, closing ray cracks at shared survey stations
+        # without changing the running plane or widening the carriageway.
+        points = np.array(points, dtype=float)
+        for start, end in ((0, 3), (1, 2), (4, 7), (5, 6)):
+            delta = points[end] - points[start]
+            lap = delta * (.00008 / np.linalg.norm(delta))
+            points[start] -= lap
+            points[end] += lap
+    vertices=' '.join(str(value) for vertex in points for value in vertex)
     faces=' '.join(str(value) for face in obstacle['faces'] for value in face)
     ET.SubElement(asset,'mesh',name=name,vertex=vertices,face=faces)
     if 'friction' in obstacle and 'friction' not in contact:

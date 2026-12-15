@@ -33,6 +33,11 @@ varying flat vec4 building_envelope;
 varying vec3 site;
 varying vec3 survey_normal;
 
+// Match the two lamp lenses and enamel of meridian_entrance.gdshader.
+const vec3 MERIDIAN_GOLD = vec3(1.0, 0.445, 0.09);
+const vec3 MERIDIAN_ICE = vec3(0.67, 0.83, 1.0);
+const vec3 MERIDIAN_INK = vec3(0.026, 0.037, 0.059);
+
 void vertex() {
 	facade = CUSTOM0;
 	building_envelope = CUSTOM1;
@@ -88,17 +93,11 @@ vec3 balanced_photo(vec3 photograph, vec3 lamp) {
 	return mix(vec3(luma), balanced, 0.36) * lamp;
 }
 
-// All the surveyed pieces of one address share a seed, including the
-// separately meshed fascia, entrance, observation ledges and roof cap.
-// Decouple neighbouring parcel numbers from the form and colour choices.
+// Use the same pair on every part of an address, from shop to crown.
 vec3 frontage_hue(float address) {
 	float paint = fract(address * 0.2676);
-	if (paint < 0.17) return vec3(0.38, 0.60, 0.78);
-	if (paint < 0.34) return vec3(1.19, 0.41, 0.046);
-	if (paint < 0.56) return vec3(1.07, 0.66, 0.22);
-	if (paint < 0.79) return vec3(0.12, 0.39, 0.79);
-	if (paint < 0.94) return vec3(0.39, 0.21, 0.60);
-	return vec3(1.06, 0.32, 0.062);
+	if (paint < 0.46) return mix(MERIDIAN_GOLD, vec3(1.0, 0.72, 0.35), paint * 1.94);
+	return mix(MERIDIAN_ICE, VTX_LANE_CYAN, (paint - 0.46) * 1.31);
 }
 
 // The illuminated edge is set into a broader translucent return. Both
@@ -106,6 +105,31 @@ vec3 frontage_hue(float address) {
 float inlaid_light(float offset, float radius, float pixel) {
 	float edge = abs(offset);
 	return 2.34 * vtx_cut(edge, radius, pixel) + 0.27 * vtx_cut(edge, radius * 2.78, pixel);
+}
+
+// Street and skyline share a rolled edge, a deep central recess and two
+// narrow rails. Use the world-space horizontal position so the shoulder
+// crosses corners, podium seams and the facets of curved towers intact.
+// Filter against the continuous slope before wrapping at the next deck.
+vec3 swept_collar(vec3 surface, vec3 probe, float vertical, float rise,
+		float interval, float seed, vec3 accent, float scale_m, float power) {
+	vec2 axis = seed < 0.5 ? vec2(0.89, -0.46) : vec2(0.68, 0.73);
+	float run = dot(site.xz, axis) * mix(0.063, 0.124, fract(seed * 23.71));
+	float sweep = 2.0 * smoothstep(-0.88, 0.92, sin(run + seed * TAU)) - 1.0;
+	float offset = vertical + interval * (0.17 + 0.41 * fract(seed * 7.31))
+		- scale_m * (1.35 + 1.13 * seed) * sweep;
+	float px = max(0.018, 0.64 * fwidth(offset)) / scale_m;
+	float deck = (mod(offset + 0.5 * interval, interval) - 0.5 * interval) / scale_m;
+	float ends = smoothstep(0.15, 1.9, min(vertical, rise - vertical) / scale_m);
+	float outer = vtx_cut(abs(deck), 1.27, px);
+	float recess = vtx_cut(abs(deck + 0.11), 0.53, px);
+	float lip = vtx_cut(abs(abs(deck) - 1.05), 0.118, px);
+	vec3 casing = MERIDIAN_INK * 0.73 + min(probe, vec3(0.8)) * vec3(0.13, 0.24, 0.31);
+	casing *= 1.0 - 0.81 * recess;
+	casing += (MERIDIAN_ICE * 0.14 + probe * 0.27) * lip;
+	vec3 lamps = accent * inlaid_light(deck - 0.57, 0.146, px);
+	lamps += mix(MERIDIAN_GOLD, accent, 0.26) * inlaid_light(deck + 0.62, 0.065, px);
+	return mix(surface, casing, outer * ends) + lamps * power * ends;
 }
 
 vec3 distant_glazing(vec2 metres, float seed, vec3 reflection, float illumination) {
@@ -227,17 +251,23 @@ vec3 avenue_roof(vec2 xy, float seed, float below_top, vec3 light, float nightfa
 		vec2 normalized = abs(local) / half_size;
 		float edge = max(max(normalized.x,normalized.y),dot(normalized,vec2(0.57)));
 		float perimeter = 1.0 - smoothstep(0.81,0.84,edge);
-		vec2 aa = clamp(fwidth(local),vec2(0.016),vec2(0.75));
-		float slot = abs(abs(local.y) - half_size.y * 0.56);
-		float vent = 1.0 - smoothstep(1.23,1.23+aa.y,slot);
-		vent *= 1.0 - smoothstep(0.54,0.59,normalized.x);
+		// Two flush intakes with round shoulders and bronze return
+		// flanges. Fit the earlier grille footprint even on narrow roofs.
+		float radius = min(1.18, half_size.y * 0.16);
+		float span = 0.53 * half_size.x - radius;
+		float slot = abs(local.y) - half_size.y * 0.56;
+		float radial = length(vec2(max(0.0, abs(local.x) - span), slot)) / radius;
+		float px = max(0.012, fwidth(radial) * 0.63);
+		float vent = 1.0 - smoothstep(max(0.0, 1.0 - px), 1.0, radial);
+		vent *= 1.0 - smoothstep(0.42, 1.43, px);
 		float grid = max(ribbon(local.x,4.5,0.042),ribbon(local.y,2.25,0.033));
-		float flange = max(ribbon(local.x,3.6,0.117),ribbon(slot-1.07,8.0,0.084));
-		float screen = ribbon(local.x,0.27,0.046);
-		vec3 duct = mix(vec3(0.022,0.032,0.044) + screen * vec3(0.064,0.079,0.085),
-			vec3(0.24,0.29,0.32),flange);
+		float flange = max(ribbon(local.x,3.6,0.117),vtx_cut(abs(radial - 0.86),0.088,px));
+		float screen = ribbon(local.x + slot * 0.34,0.27,0.046);
+		vec3 duct = mix(MERIDIAN_INK + screen * vec3(0.064,0.079,0.085),
+			vec3(0.19,0.26,0.34),flange);
+		duct += MERIDIAN_GOLD * vtx_cut(abs(radial - 0.69), 0.049, px) * 0.32;
 		finish *= 1.0 - 0.42 * grid;
-		finish = mix(finish,duct * roof_light + reflection * 0.055,vent);
+		finish = mix(finish, duct * roof_light + reflection * (0.043 + flange * 0.26), vent);
 		finish = mix(finish,vec3(0.058,0.074,0.096) * roof_light + reflection * 0.092,1.0-perimeter);
 		float stripe = ribbon(edge-0.811,1.5,0.005) * (1.0-smoothstep(0.08,0.16,fwidth(edge)));
 		finish += vec3(0.23,0.18,0.13) * stripe * roof_light;
@@ -348,9 +378,8 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	vec2 pattern = fract(bays);
 	float phase = floor(seed * 701.0);
 	// Match the three tower frames in Frontage.gallery. Split fins pick
-	// out vertical shafts, ledges carry horizontal light, and the open
-	// diagrid keeps its own oblique silhouette. Leave quieter infill blocks
-	// between the illuminated frontages.
+	// out vertical shafts and some ledges carry horizontal light.
+	// Keep the curved frames clear between the illuminated frontages.
 	float tower_form = floor(fract(facade.z * 37.31) * 3.0);
 	bool filaments = !shop && (tower ? tower_form == 2.0 : treatment > 0.69);
 	bool terraces = !shop && (tower ? tower_form == 0.0 : treatment > 0.21 && treatment < 0.47);
@@ -425,17 +454,17 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	vec2 portal = (high - low) * pitch;
 	vec2 to_wall = mix(1.0 - inside, inside, step(vec2(0.0), sightline)) * portal;
 	vec2 reach = to_wall / max(abs(sightline), vec2(0.0001));
-	float room_depth = (shop ? 0.14 : mix(0.56, 1.18, bank)) * close_detail;
+	float room_depth = (shop ? mix(0.38, 1.02, bank) : mix(0.56, 1.18, bank)) * close_detail;
 	float travel = min(min(reach.x, reach.y), room_depth);
 	float side_wall = (1.0 - smoothstep(0.0, 0.12 + room_depth, travel)) * close_detail;
 	vec2 back = inside - sightline * travel / portal;
 	inside = clamp(mix(back, inside, 0.51 * side_wall), vec2(0.018), vec2(0.982));
 	if (inset_shop) {
-		// The inclined reveals already occlude the room. Keep the photo
-		// planar and let each real pier cross it as the eye moves.
+		// The inclined reveals already occlude the room. Keep the image
+		// inside their aperture as the eye moves past a pier.
 		inside = (pattern - vec2(0.057, 0.116)) / vec2(0.886,0.754);
-		inside = clamp(inside * 0.935 + 0.0325 - 0.026 * parallax, vec2(0.003), vec2(0.997));
-		side_wall = 0.0;
+		inside = clamp(inside * 0.935 + 0.0325 - 0.056 * parallax, vec2(0.003), vec2(0.997));
+		side_wall *= 0.51;
 		reveal = 1.0;
 	}
 	vec2 dx = dFdx(bays) / (high - low);
@@ -448,6 +477,10 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		vec2 uv = wall / repeat_size;
 		distant_room = sample_atlas(offices, fract(uv + seed), wall_dx / repeat_size, wall_dy / repeat_size);
 	}
+	// Adjacent panes share one tenant. A five-bay group can house a
+	// two-storey shop, an upper studio, or a glazed lobby with a gallery.
+	float tenant_group = floor(cell.x / 5.0);
+	float business = room_hash(vec2(tenant_group + phase, facade.y + 21.7));
 	vec3 interior = distant_room;
 	if (close_detail > 0.0) {
 		if (shop) {
@@ -467,20 +500,23 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 				interior = mix(interior, suite * (0.27 + 0.56 * room), floor_split);
 			}
 			if (venue < 0.999) {
-				float slot = mod(facade.y + floor(seed * 17.0), 2.0);
-				// Five adjoining bays of a single frontage. Keep the two
-				// real shop floors aligned with the surveyed ground and fascia.
-				vec2 uv = vec2((cell.x + inside.x) / 5.0, inside.y);
-				vec2 tile = vec2(slot, 1.0) * 0.5;
-				vec2 grad_x = dx * vec2(0.0976, 0.488);
-				vec2 grad_y = dy * vec2(0.0976, 0.488);
-				vec3 shop_photo = sample_atlas(street_fronts, tile + 0.006 + fract(uv) * 0.488, grad_x, grad_y);
-				if (inset_shop ? facade.y < 1.5 : parcel < 0.56) {
+				vec2 uv = vec2((mod(cell.x, 5.0) + inside.x) * 0.2, inside.y);
+				vec3 shop_photo;
+				if (business < 0.23) {
+					// This photograph spans all five leaves of the lobby.
+					vec2 room_uv = uv * vec2(0.79, 0.72) + vec2(business * 0.87, 0.14);
+					shop_photo = sample_atlas(lounge, room_uv, dx * vec2(0.158, 0.72), dy * vec2(0.158, 0.72));
+				} else if (business < 0.60) {
 					// Keep the pavement at the bottom of the photo off the wall.
-					vec2 storefront = vec2(0.5, 0.505) + (fract(uv) - 0.5) * vec2(0.986, 0.842);
+					vec2 storefront = vec2(0.5, 0.505) + (uv - 0.5) * vec2(0.986, 0.842);
 					shop_photo = sample_atlas(shops, storefront, dx * vec2(0.197, 0.842), dy * vec2(0.197, 0.842));
-					shop_photo *= mix(1.0, 0.67, smoothstep(0.51,0.64,inside.y));
+				} else {
+					vec2 tile = vec2(step(0.80, business), 1.0) * 0.5;
+					shop_photo = sample_atlas(street_fronts, tile + 0.006 + uv * 0.488,
+						dx * vec2(0.0976, 0.488), dy * vec2(0.0976, 0.488));
 				}
+				float studio = mix(0.19, 0.81, bank);
+				shop_photo *= mix(1.0, studio, smoothstep(0.52, 0.61, inside.y));
 				interior = mix(shop_photo, interior, venue);
 			}
 		} else {
@@ -504,7 +540,7 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	// alternate with the occupied gallery strips on the terrace blocks.
 	if (filaments && lane == 0.0) schedule *= mix(0.07, 1.0, distant);
 	if (terraces && mod(cell.y + phase, 4.0) == 0.0) schedule *= mix(0.21, 1.0, distant);
-	float level = shop ? mix(0.38, 1.14, smoothstep(0.11, 0.73, bank)) :
+	float level = shop ? mix(0.21, 0.94, smoothstep(0.11, 0.74, bank)) :
 		(0.012 + mix(0.48, 1.01, room) * occupied) * schedule;
 	level *= mix(0.78, 1.15, floors);
 	if (!shop) level *= mix(0.78, 1.29, lease) * mix(0.91, 1.18, parcel);
@@ -515,7 +551,7 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		level *= 1.0 + nightfall * mix(0.33, 0.17, ward_view) * smoothstep(0.59, 0.84, exposure);
 	}
 	float temperature = fract(lease * 4.79 + floors * 0.37 + parcel * 3.29);
-	if (shop) temperature = fract(seed * 13.61 + floor(cell.x / 5.0) * 0.37);
+	if (shop) temperature = fract(seed * 13.61 + tenant_group * 0.37);
 	if (residence) temperature = mix(0.32, 1.0, temperature);
 	vec3 lamp = mix(tenancy_light(temperature), vec3(0.95, 0.94, 1.0), venue);
 	if (ward) {
@@ -550,8 +586,15 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	// Upper-floor transmission has already been applied above.
 	glazing += glow * (shop ? mix(.36,2.14,nightfall)*(1.-.64*fresnel) : mix(.50,2.64,nightfall));
 	if (shop) {
-		vec3 shop_day = mix(display, interior, 0.25) * (0.61 + 0.36 * direct) + reflection * (0.054 + 0.15 * fresnel);
-		glazing = mix(shop_day, glazing * 0.79 + display * 0.16, nightfall);
+		// Ray-intersect the returns, ceiling and back of the leased
+		// space behind the actual glass. The front mullions stay fixed.
+		vec4 alcove = vtx_room_box((pattern - low) / (high - low), sightline * portal.y / portal,
+			room_depth / portal.y, footprint / portal.x, 0.0, room);
+		vec3 shop_day = mix(display, interior, 0.25) * (0.59 + 0.36 * direct) + reflection * (0.054 + 0.15 * fresnel);
+		glazing = mix(shop_day, glazing * 0.74 + display * 0.089, nightfall);
+		glazing *= mix(1.0, 0.38 + 0.68 * alcove.z, close_detail);
+		glazing += lamp * level * alcove.w * (0.29 + 0.42 * nightfall) * transmission;
+		glazing += reflection * vec3(0.12, 0.19, 0.25) * (0.73 + fresnel);
 		glazing = mix(glazing, glazing * (0.50 + 0.45 * reveal) + reflection * (0.026 + 0.091 * fresnel), venue);
 	}
 	// Compress the luminous photograph before mixing it with opaque reveals.
@@ -591,10 +634,16 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	vec3 jamb = casting * (0.36 + 0.51 * max(sightline.y, 0.0) / (1.0 + abs(sightline.y)));
 	jamb += lamp * nightfall * min(level, 1.0) * (0.038 + 0.14 * finish);
 	glazing = mix(glazing, jamb, (1.0 - reveal) * close_detail);
-	float transom = ribbon(height - 4.28, 7.85, 0.071);
 	if (shop) {
-		glazing = mix(glazing, casting * 0.49, transom);
-		glazing += lamp * min(level, 0.75) * nightfall * ribbon(height - 4.16, 7.85, 0.023) * 0.70;
+		// Join each group of five panes with a shadowed steel transom.
+		// Its lower strip follows the metal on the entrance arches.
+		float rail = height - 4.28;
+		float px = max(0.015, fwidth(height) * 0.63);
+		float apron = business < 0.23 ? 0.082 : 0.16 + business * 0.17;
+		vec3 frame = MERIDIAN_INK * 0.55 + reflection * vec3(0.08, 0.18, 0.24);
+		frame += MERIDIAN_ICE * 0.14 * vtx_cut(abs(rail - 0.65 * apron), 0.047, px);
+		glazing = mix(glazing, frame, vtx_cut(abs(rail), apron, px));
+		glazing += hue * (0.18 + nightfall * level) * inlaid_light(rail + apron * 0.62, 0.049, px);
 	}
 	vec3 surface = mix(opaque, glazing, pane);
 	if (!shop && distant > 0.0) {
@@ -627,10 +676,16 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	// Integrate each axis separately so that a grazing view along the
 	// boulevard does not erase long horizontal rails.
 	vec2 pixel = max(vec2(0.015), (abs(wall_dx) + abs(wall_dy)) * 0.65);
-	float power = 0.12 + nightfall * (0.85 + 0.39 * district);
+	float power = 0.24 + nightfall * (0.84 + 0.36 * district);
 	if (shop) {
 		float light_run = treatment > 0.21 && treatment < 0.47 ? 0.81 : 0.16 * district + 0.42 * court;
 		surface += hue * light_run * power * inlaid_light(height - 6.63, 0.092, pixel.y);
+	} else if (terraces && occupied_height > 14.0) {
+		// The uninterrupted glass bands on these addresses can carry
+		// the broad shoulder. Keep the vertical fins clear on others.
+		float interval = floor_height * (tower ? 7.0 + floor(parcel * 4.0) : 4.0);
+		surface = swept_collar(surface, reflection, height - first_level, occupied_height,
+			interval, seed, hue, tower ? 1.17 : 0.68, power);
 	} else {
 		float floors_per_deck = terraces ? (tower ? 6.0 : 3.0) : (tower ? 9.0 : 5.0);
 		float span = floor_height * floors_per_deck;
@@ -653,13 +708,8 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 			float end_cap = vtx_cut(abs(border - 0.34), 0.31, pixel.y);
 			surface += hue * power * slot * length_mask * (1.0 + 0.48 * end_cap - 0.68 * mechanical);
 		} else if (terraces) {
-			// Dark wraparound plinth with a continuous upper rail and a
-			// fine interrupted return below. Keep both on storey joints.
-			float rail = inlaid_light(deck - 0.26, tower ? 0.166 : 0.129, pixel.y);
-			float under = inlaid_light(deck + 0.31, 0.061, pixel.y);
-			float run = 1.0 - ribbon(u + phase, pitch.x * 3.0, pitch.x * 0.18);
-			float ends = smoothstep(0.52, 1.20, min(level_y, top - height));
-			surface += power * ends * (hue * rail + mix(hue, VTX_SKY_FILL, 0.59) * under * run);
+			float cornice = height - top + 0.66;
+			surface += power * hue * inlaid_light(cornice, 0.084, pixel.y);
 		}
 	}
 	return surface;
@@ -723,18 +773,18 @@ vec3 civic_tower_finish(vec3 normal, vec3 view, vec3 tint, float axis, float hei
 		finish *= 0.77 - 0.61 * recess;
 		finish += vec3(1.12, 0.45, 0.068) * max(trim, collar) * (0.17 + 1.46 * night_amount);
 	} else {
-		// The civic arc alternates lit cornices with dark observation
-		// decks. Keep the clear space under each lip free of bright rooms.
+		// Continue the same metal at skyline scale. The stack seed
+		// is common to every surveyed floor in the tapered towers.
 		float group = fract(seed * 17.31);
-		float interval = pitch * (6.0 + floor(group * 6.0));
-		float reveal = ribbon(vertical, interval, 0.91);
-		vec3 accent = group < 0.42 ? vec3(1.08, 0.50, 0.10) :
-			group < 0.75 ? vec3(0.39, 0.21, 0.61) : vec3(0.37, 0.58, 0.82);
-		finish *= 1.0 - 0.78 * reveal;
-		if (group < 0.80) {
-			float edge = ribbon(vertical - 0.36, interval, 0.23);
-			float return_lip = ribbon(vertical + 0.52, interval, 0.091);
-			finish += accent * (edge + 0.70 * return_lip) * (0.27 + 2.15 * night_amount);
+		float interval = pitch * (7.0 + floor(group * 7.0));
+		if (group < 0.81) {
+			vec3 accent = frontage_hue(floor(seed * 4095.0 + 0.5));
+			finish = swept_collar(finish, sky, vertical, rise, interval, seed, accent,
+				1.38, 0.25 + 1.39 * night_amount);
+		} else {
+			float reveal = ribbon(vertical, interval, 1.47);
+			finish = mix(finish, MERIDIAN_INK + sky * 0.14, reveal);
+			finish += MERIDIAN_ICE * ribbon(vertical - 1.2, interval, 0.12) * (0.17 + 0.84 * night_amount);
 		}
 	}
 	return lit_glass(finish * mix(1.0, 0.76, night_amount));
@@ -830,7 +880,11 @@ vec3 city_steel(vec2 metres, vec3 normal, vec3 view, vec3 probe, float grain, fl
 	float glint = pow(key,mix(98.0,9.0,rough))*direct;
 	vec3 irradiance = mix(VTX_SKY_FILL*0.51,VTX_SKY_FILL*0.13,night_amount);
 	irradiance += vec3(0.92,0.84,0.72)*(direct+glint)*(1.0-night_amount);
-	return ao*(albedo*irradiance*(1.0-metallic)+f*(min(probe,vec3(0.80))*(1.0-0.38*rough)+irradiance));
+	// A blue steel shoulder on smooth facets picks up the sky. Keep
+	// rough seams, washers and downward-facing reveals in shadow.
+	vec3 sky = smoothstep(-0.22, 0.68, reflect(-view,n).y) * vec3(0.11, 0.23, 0.33);
+	vec3 radiance = min(probe,vec3(0.80))*(1.0-0.38*rough) + sky*(1.0-rough);
+	return ao*(albedo*irradiance*(1.0-metallic)+f*(radiance+irradiance));
 }
 
 vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 reflection, vec3 tint) {
@@ -850,21 +904,27 @@ vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 refle
 		float grain = sample_tiled(metal, gauge * vec2(0.37,0.55)).r;
 		vec3 sky = min(reflection,vec3(0.68));
 		if (member >= 5.0) {
-			// Rib, trim and recessed return on the folded tower frames.
-			// Long joints align across the rib, including its bevels.
-			vec3 rib = treatment > 0.69 ? vec3(0.088, 0.121, 0.16) :
-				treatment < 0.21 ? vec3(0.29, 0.36, 0.41) : vec3(0.17, 0.206, 0.27);
-			vec3 metal_tint = member == 5.0 ? rib :
-				member == 6.0 ? vec3(0.59, 0.355, 0.143) : vec3(0.025, 0.038, 0.057);
+			// The same U cross-section follows each real curved segment.
+			// Narrow flanges retain a polished edge. Broader ones also
+			// have a recessed groove and a rolled shoulder on either side.
+			float width = max(0.1, facade.w);
+			float edge = min(uv.x, 1.0 - uv.x) * width;
+			float radius = clamp(0.23 * width, 0.05, 0.38);
+			float px = max(0.004, 0.62 * fwidth(uv.x) * width);
+			float roll = vtx_cut(edge, radius, px);
+			float lip = vtx_cut(abs(edge - radius * 0.42), radius * 0.18, px);
+			float groove = vtx_cut(abs(edge - radius * 1.1), radius * 0.12, px);
 			float section = member == 6.0 ? 5.6 : 3.6;
-			float seam = max(ribbon(gauge.y, section, 0.038), ribbon(gauge.x, 2.25, 0.024));
-			float lip = ribbon(gauge.y - 0.092, section, 0.039);
-			float fold = vtx_cut(min(uv.x, 1.0 - uv.x), 0.07, max(0.003, fwidth(uv.x)));
-			float fill = 0.42 - 0.19 * night_amount + 0.19 * normal.y;
-			vec3 plate = metal_tint * (fill + direct * (1.0 - 0.84 * night_amount)) * (0.74 + 1.52 * grain);
-			plate += sky * metal_tint * (0.54 + 0.83 * fresnel);
-			plate += fold * accent * night_amount * (member == 7.0 ? 0.035 : 0.082);
-			return plate * (1.0 - 0.69 * seam + 0.36 * lip + 0.55 * fold);
+			float seam = max(ribbon(gauge.y, section, 0.028), ribbon(gauge.x, 2.25, 0.019));
+			float key = smoothstep(-0.56, 0.48, reflect(-view, normal).y);
+			vec3 glint = mix(vec3(0.085, 0.086, 0.091), vec3(0.27, 0.48, 0.67), key);
+			vec3 plate = member == 6.0 ? vec3(0.234, 0.132, 0.064) :
+				mix(MERIDIAN_INK, vec3(0.073, 0.134, 0.201), 0.25 + 0.67 * treatment);
+			plate *= (0.62 + direct * (1.0 - night_amount)) * (0.70 + 1.61 * grain);
+			plate += sky * (0.14 + 0.36 * fresnel) + glint * (0.095 + 0.20 * roll);
+			plate += (glint + MERIDIAN_ICE * 0.11) * lip * (0.43 + 0.42 * fresnel);
+			if (member == 7.0) plate *= 0.19;
+			return plate * (1.0 - 0.69 * seam) * (1.0 - 0.77 * groove);
 		}
 		vec3 skin = city_steel(gauge,normal,view,sky,grain,direct);
 		vec3 lamp = tenancy_light(fract(facade.z * 7.93));
@@ -963,11 +1023,10 @@ vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 refle
 		if (building_envelope.z < 0.0) {
 			// Only generated frame inserts. Preserve all individually
 			// authored lamp, beacon and garden signal colours below.
-			float frame_id = floor(facade.z * 4095.0 + 0.5);
-			vec3 accent = frontage_hue(frame_id);
-			bool lattice = floor(fract(facade.z * 37.31) * 3.0) == 1.0;
-			if (kind == 17 && !lattice) accent = mix(vec3(1.0, 0.60, 0.23), tint, 0.31);
-			return accent * (0.62 + 2.68 * night_amount + 0.34 * fresnel);
+			vec3 lens = kind == 17 ? MERIDIAN_GOLD : mix(MERIDIAN_ICE, VTX_LANE_CYAN, 0.39);
+			float px = max(0.005, fwidth(uv.x) * 0.62);
+			float core = vtx_cut(abs(uv.x - 0.5), 0.31, px);
+			return lens * (0.56 + 0.73 * core) * (0.87 + 3.16 * night_amount + 0.25 * fresnel);
 		}
 		vec3 hue = kind == 17 ? vec3(1.0, 0.59, 0.23) : vec3(0.14, 0.91, 1.0);
 		return mix(hue, tint, 0.48) * (1.02 + 1.14 * night_amount + fresnel * 0.33);
@@ -1092,7 +1151,13 @@ vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 refle
 		+ surround * vec3(0.46, 0.33, 0.26);
 	glass = mix(glass, frame_finish, frame * 0.86);
 	glass = mix(glass, surround * vec3(1.08, 0.91, 0.75) + reflection * 0.10, fins * 0.70);
-	glass += lamp * ribbon(vertical, pitch.y * (kind == 12 ? 3.0 : 8.0), 0.104) * 0.26;
+	if (has_bounds && last_floor - first_floor > 18.0 && (kind == 12 || kind == 20)) {
+		vec3 accent = frontage_hue(floor(seed * 4095.0 + 0.5));
+		glass = swept_collar(glass, reflection, vertical, last_floor - first_floor,
+			pitch.y * (kind == 12 ? 5.0 : 8.0), seed, accent, 0.84, 0.16 + 0.84 * night_amount);
+	} else {
+		glass += lamp * ribbon(vertical, pitch.y * (kind == 12 ? 3.0 : 8.0), 0.104) * 0.26;
+	}
 	if (has_bounds) {
 		// Glazing stops at the structural apron and eave even on sloping panels.
 		float edge_aa = clamp(fwidth(height) * 0.63, 0.035, 0.65);
@@ -1130,13 +1195,15 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 			+ reflection * 0.085;
 	}
 	bool shop = kind == 0 || (wall.y < 7.7 && kind < 5);
-	float slot = shop ? mod(floor(facade.y), 2.0) : kind == 1 || kind == 3 || facade.y > 2.5 ? 3.0 : 2.0;
 	vec2 repeat_size = shop ? vec2(16.7, 7.85) : vec2(17.85, 7.06);
 	vec3 tangent = normalize(vec3(normal.z, 0.00001, -normal.x));
 	vec2 frontage = wall / repeat_size + vec2(floor(seed * 5.0) * 0.20, 0.0);
+	float slot = shop ? mod(floor(facade.y) + floor(frontage.x), 2.0) :
+		kind == 1 || kind == 3 || facade.y > 2.5 ? 3.0 : 2.0;
 	vec2 uv = frontage + vec2(dot(view, tangent), view.y) * 0.008;
 	vec2 tile = vec2(mod(slot, 2.0), 1.0 - floor(slot * 0.5)) * 0.50;
-	vec3 photo = sample_atlas(street_fronts, tile + 0.006 + fract(uv) * 0.488, dFdx(uv) * 0.488, dFdy(uv) * 0.488);
+	vec2 local_uv = clamp(uv - floor(frontage), vec2(0.0), vec2(1.0));
+	vec3 photo = sample_atlas(street_fronts, tile + 0.006 + local_uv * 0.488, dFdx(uv) * 0.488, dFdy(uv) * 0.488);
 	// Only the photograph moves with the eye. Keep lamp, mullion and
 	// occupancy boundaries on the same static, surveyed two-floor grid.
 	vec2 pitch = repeat_size / vec2(5.0, 2.0);
@@ -1147,7 +1214,7 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	vec2 bay = fract(bays);
 	float opening = smoothstep(0.11, 0.18, bay.x) * (1.0 - smoothstep(0.85, 0.92, bay.x))
 		* smoothstep(0.11, 0.22, bay.y) * (1.0 - smoothstep(0.83, 0.93, bay.y));
-	float rooms = shop ? mix(0.67, 1.23, room) : mix(0.058, 1.16, smoothstep(0.31, 0.71, room));
+	float rooms = shop ? mix(0.27, 1.03, room) : mix(0.058, 1.16, smoothstep(0.31, 0.71, room));
 	float footprint = max(fwidth(wall.x), fwidth(wall.y));
 	if (!shop && footprint < 1.4) {
 		rooms *= room_activity(tenant, room, seed);
@@ -1164,9 +1231,17 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		finish = mix(finish, mix(photo * mix(0.17, 0.063, night_amount), far_window, 0.56), distant);
 	}
 	float mullions = max(ribbon(wall.y, pitch.y, 0.075), ribbon(wall.x, pitch.x, 0.042));
-	finish = mix(finish, finish * 0.63 + vec3(0.048, 0.064, 0.077), mullions * 0.68);
+	vec3 steel = MERIDIAN_INK + reflection * vec3(0.14, 0.22, 0.29);
+	finish = mix(finish, steel, mullions * 0.76);
+	vec3 accent = frontage_hue(floor(seed * 4095.0 + 0.5));
 	if (shop) {
-		finish += lamp * (0.34 + night_amount) * ribbon(wall.y - 4.22, 100.0, 0.042);
+		float px = max(0.015, fwidth(wall.y) * 0.63);
+		finish = mix(finish, steel, vtx_cut(abs(wall.y - 4.33), 0.26, px));
+		finish += accent * (0.21 + 0.67 * night_amount) * inlaid_light(wall.y - 4.19, 0.064, px);
+	} else if (facade.w > 16.0) {
+		float interval = pitch.y * (kind == 5 ? 8.0 : 5.0);
+		finish = swept_collar(finish, reflection, wall.y, facade.w, interval, seed, accent,
+			kind == 5 ? 1.14 : 0.72, 0.19 + 1.04 * night_amount);
 	}
 	float peak = max(finish.r, max(finish.g, finish.b));
 	return finish / (1.0 + max(0.0, peak - 0.35) * (shop ? 0.94 : 0.65));

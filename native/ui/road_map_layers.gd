@@ -95,6 +95,10 @@ func configure(world: Dictionary) -> void:
 		runway_names = str(airfield.get("id", "")).split("/", false)
 	for arch: Dictionary in land.get("meridian_entrance", {}).get("arches", []):
 		_labels.append({"name": "Meridian Gate %d" % int(arch.index), "point": _point(arch.center), "overview": false})
+	var bridge: Dictionary = land.get("meridian_crossing",{})
+	if bridge.has_all(["points","widths_m","crossing_xy"]):
+		_trace(bridge.points, float(bridge.widths_m[0]), STREET_COLORS.viaduct)
+		_labels.append({"name": "Exchange flyover", "point":_point(bridge.crossing_xy), "overview":false})
 	for place: Dictionary in land.get("places", []):
 		var name: String = place.get("name", "")
 		if _coordinate(place.get("point")) and not name.is_empty():
@@ -300,7 +304,7 @@ static func _has_vaderland_33_layout(world: Dictionary, land: Dictionary) -> boo
 	if world.get("id") == "vaderland-33":
 		return true
 	if world.get("id") == "vaderland-33-meridian":
-		return world.get("displayed_world_sha256") == "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
+		return world.get("displayed_world_sha256") == "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
 	if world.get("id") == "vaderland-33-loop-approaches":
 		return world.get("displayed_world_sha256") == "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 	if world.get("id") == "vaderland-33-proving-east-access":

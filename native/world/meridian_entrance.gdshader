@@ -52,6 +52,11 @@ void fragment() {
 		light = accent*band(edge,0.07,0.014)+vec3(1.,0.76,0.41)*band(edge,0.3,0.033)*run;
 	} else if (face == 5) {
 		light = vec3(0.);
+	} else if (face == 7) {
+		// The fixed feet of Northlight carry the light back into the tower.
+		float rib_u = abs(UV.x-.5);
+		plate = mix(ink,alloy,0.07+0.72*band(rib_u,.148,.064));
+		light = gold * band(rib_u,.113,.024) + porcelain * band(UV.x,.5,.014);
 	}
 	ALBEDO = mix(ink,plate,separator);
 	METALLIC = 0.68;

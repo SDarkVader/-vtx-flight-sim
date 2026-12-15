@@ -18,7 +18,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "43a81d0f3b3047c61b8459f32d3800a58c00b627658440a95ce0b2639b4ef54b"
+const ROAD_RUNTIME_SHA256 := "d22e842d499345aa0d1d822db8c40b99e1a61c103853076957e69527d07019a1"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -65,6 +65,14 @@ var _command_path := ""
 var _pending_controls: Dictionary = {}
 var _submitted_controls: Dictionary = {}
 var _submitted_run: Variant = null
+var _axis_client := HTTPClient.new()
+var _axis_payload := ""
+var _axis_reply := PackedByteArray()
+var _axis_sent := false
+var _axis_fence: Array = []
+var _axis_started := 0
+var _axis_last_use := 0
+var _axis_attempt := 0
 var _field_apply_times: Dictionary = {}
 var _acknowledged_controls: Dictionary = {}
 var _session_command: Dictionary = {}
@@ -583,6 +591,7 @@ func _process_session_command(now: int) -> void:
 
 func quit() -> void:
 	_closing = true
+	_axis_client.close()
 	_close_view_stream()
 	if _pilot_request != null:
 		_pilot_request.cancel_request()
@@ -645,6 +654,9 @@ func _process(_delta: float) -> void:
 	if not accepts_controls():
 		_pending_controls.clear()
 	if not _check_snapshot_watchdog(now):
+		return
+	if not _axis_payload.is_empty():
+		_poll_axes(now)
 		return
 	if not _ready or not _command_path.is_empty():
 		return
@@ -915,8 +927,7 @@ func _accept_stock_snapshot(value: Dictionary, sampled_msec: int, from_stream: b
 		# A pre-existing stream can carry frames sampled before this HTTP reply.
 		_close_view_stream()
 		_next_connect_msec = Time.get_ticks_msec() + STREAM_RETRY_MSEC
-	if value.get("run_id") != last_view.get("run_id") or value.get("authority") != last_view.get("authority") \
-			or value.get("paused") != last_view.get("paused") or last_view.get("vehicle_family", vehicle_family()) != vehicle_family():
+	if _session_fence(value) != _session_fence(last_view) or last_view.get("vehicle_family", vehicle_family()) != vehicle_family():
 		_pending_controls.clear()
 		_submitted_controls.clear()
 		_submitted_run = null
@@ -949,10 +960,120 @@ func _accept_stock_snapshot(value: Dictionary, sampled_msec: int, from_stream: b
 	view_received.emit(last_view)
 
 
+# Continuous absolute pilot targets can share one loopback TCP connection.
+# A lost reply does not establish whether the server committed a POST.
+# Never repeat mode changes, configuration, trim deltas or lifecycle requests.
+static func _absolute_axes(patch: Dictionary) -> bool:
+	if patch.is_empty():
+		return false
+	for field in patch:
+		if field not in ["pitch","roll","yaw","collective","vertical_speed_m_s","wheel_drive","booster_throttle"]:
+			return false
+	return true
+
+
+func _axis_failure(now: int, why: String) -> void:
+	var message := "Phantom input transport %s, client %d, attempt %d, age %d ms" % [
+		why, _axis_client.get_status(), _axis_attempt, now-_axis_started]
+	_axis_client.close()
+	if _axis_attempt >= 3 or now-_axis_started >= CONTROL_FRESHNESS_MSEC:
+		_fail(message)
+		return
+	push_warning(message)
+	_axis_attempt += 1
+	_axis_sent = false
+	_axis_reply.clear()
+	_axis_last_use = now + 60*_axis_attempt
+
+
+func _poll_axes(now: int) -> void:
+	if not accepts_controls() or _axis_fence != _session_fence(last_view) or vehicle_family() != "phantom":
+		_axis_client.close()
+		_axis_payload = ""
+		_command_path = ""
+		_submitted_controls.clear()
+		return
+	if now < _axis_last_use:
+		return
+	if now-_axis_started >= CONTROL_FRESHNESS_MSEC:
+		_axis_failure(now,"deadline")
+		return
+	# Coalesce fresh stick changes on recovery. A newer lever, brake or
+	# mode input must still supersede the corresponding prior lift request.
+	if _axis_attempt > 1 and not _axis_sent and not _pending_controls.is_empty():
+		if not _absolute_axes(_pending_controls):
+			FlightActions.queue_phantom_controls(_submitted_controls,_pending_controls)
+			_pending_controls = _submitted_controls.duplicate(true)
+			_submitted_controls.clear()
+			_axis_client.close()
+			_axis_payload = ""
+			_command_path = ""
+			return
+		FlightActions.queue_phantom_controls(_submitted_controls,_pending_controls)
+		_pending_controls.clear()
+		var next: Dictionary = JSON.parse_string(_axis_payload)
+		next.erase("collective")
+		next.erase("vertical_speed_m_s")
+		next.merge(_submitted_controls,true)
+		_axis_payload = JSON.stringify(next)
+	if not _axis_sent and _axis_client.get_status() == HTTPClient.STATUS_DISCONNECTED:
+		if _axis_client.connect_to_host("127.0.0.1",_port) != OK:
+			_axis_failure(now,"connect")
+			return
+	var error := _axis_client.poll()
+	var status := _axis_client.get_status()
+	if error != OK or status in [HTTPClient.STATUS_DISCONNECTED, HTTPClient.STATUS_CANT_CONNECT, HTTPClient.STATUS_CONNECTION_ERROR]:
+		_axis_failure(now,"poll %d" % error)
+		return
+	if not _axis_sent:
+		if status == HTTPClient.STATUS_CONNECTED:
+			if _axis_client.request(HTTPClient.METHOD_POST,"/api/action",_headers(),_axis_payload) != OK:
+				_axis_failure(now,"send")
+				return
+			_axis_sent = true
+		return
+	if status == HTTPClient.STATUS_BODY:
+		_axis_reply.append_array(_axis_client.read_response_body_chunk())
+		if _axis_reply.size() > _command_request.body_size_limit:
+			_fail("Oversized simulator input reply.")
+			return
+		status = _axis_client.get_status()
+	if status == HTTPClient.STATUS_CONNECTION_ERROR or status == HTTPClient.STATUS_DISCONNECTED:
+		_axis_failure(now,"read")
+		return
+	if status == HTTPClient.STATUS_CONNECTED:
+		var code := _axis_client.get_response_code()
+		if code == 0:
+			_axis_failure(now,"missing HTTP status")
+			return
+		if code == 200:
+			var receipt: Variant = JSON.parse_string(_axis_reply.get_string_from_utf8())
+			if not receipt is Dictionary or receipt.get("accepted") != true or not receipt.has("apply_t_s"):
+				_fail("Invalid Phantom manual input receipt.")
+				return
+		_axis_last_use = now
+		_axis_payload = ""
+		_command_request.request_completed.emit(HTTPRequest.RESULT_SUCCESS,code,_axis_client.get_response_headers(),_axis_reply)
+
+
 func _send(path: String, value: Dictionary) -> bool:
 	if not _command_path.is_empty():
 		return false
 	_command_path = path
+	if path == "/api/action" and vehicle_family() == "phantom" and _absolute_axes(_submitted_controls):
+		_axis_started = Time.get_ticks_msec()
+		# A server may close a healthy connection between samples. Retire it
+		# before sending, without spending a retry on an idle peer.
+		if _axis_started - _axis_last_use > 2500 or (_axis_client.get_status() == HTTPClient.STATUS_CONNECTED and _axis_client.poll() != OK):
+			_axis_client.close()
+		_axis_last_use = _axis_started
+		_axis_attempt = 1
+		_axis_payload = JSON.stringify(value)
+		_axis_reply = PackedByteArray()
+		_axis_sent = false
+		_axis_fence = _session_fence(last_view)
+		_poll_axes(_axis_started)
+		return true
 	_command_request.timeout = float(START_TIMEOUT_MSEC) / 1000.0 \
 		if path == "/api/mission" or _session_command.has("restore_variant") else COMMAND_TIMEOUT_SEC
 	if _command_request.request(_url(path), _headers(), HTTPClient.METHOD_POST, JSON.stringify(value)) != OK:
@@ -1028,7 +1149,7 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 	var detail := ""
 	if value is Dictionary:
 		detail = str(value.get("detail", ""))
-	_fail("Simulator command %s failed (HTTP %d). %s" % [path, code, detail])
+	_fail("Simulator command %s failed (HTTP %d, transport %d). %s" % [path, code, result, detail])
 
 
 func _reconcile_restore_view(view: Dictionary, sampled_msec: int, from_stream: bool) -> void:

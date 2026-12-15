@@ -54,42 +54,48 @@ func _bay(a: Vector3, b: Vector3, style: int, height: float, tone: Color) -> voi
 		_member(ankle + face, p+head+face, 0.17, 0.13, tone)
 		_member(p+head-Vector3.UP*0.6, p+head+Vector3.UP*0.6, 1.8, 0.79, PLATE)
 		_member(ankle - Vector3.UP*0.14, ankle + Vector3.UP*0.21, 0.8, 0.8, PLATE)
-	if style == 0:
-		# Tangent change at the haunch followed by a long flat centre span.
-		var path := [Vector2(0.,0.47),Vector2(0.022,0.71),Vector2(0.062,0.87),
-			Vector2(0.126,0.971),Vector2(0.21,1.),Vector2(0.79,1.),
-			Vector2(0.874,0.971),Vector2(0.938,0.87),Vector2(0.978,0.71),Vector2(1.,0.47)]
-		for i in range(1, path.size()):
-			var lo := a + span * float(path[i-1].x) + head * float(path[i-1].y)
-			var hi := a + span * float(path[i].x) + head * float(path[i].y)
-			var extra := (hi-lo).normalized()*0.09
-			_member(lo-extra, hi+extra, 0.83, 0.65, FRAME)
-			_member(lo+face, hi+face, 0.21, 0.15, tone)
-			var lip := face - Vector3.UP*0.29
-			_member(lo+lip, hi+lip, 0.073, 0.12, ICE)
-		_member(a+head,b+head,0.37,0.5,PLATE)
-	elif style == 1:
-		var girder := head - Vector3.UP*2.35
-		_member(a+head,b+head,0.86,0.66,FRAME)
-		_member(a+girder,b+girder,0.43,0.64,FRAME)
-		for i in 12:
-			var v := head if i % 2 == 0 else girder
-			var u := girder if i % 2 == 0 else head
-			_member(a+v+span*i/12.,a+u+span*(i+1)/12.,0.23,0.32,PLATE)
-			_member(a+girder+face+span*(i+0.06)/12.,a+girder+face+span*(i+0.94)/12.,0.15,0.13,tone)
-		_member(a+head+face,b+head+face,0.16,0.13,ICE)
-	else:
-		# Leave the view between the two swept, cantilevered ends open to the sky.
-		for i in 2:
-			var p := b if i else a
-			var arm := span * (-0.27 if i else 0.27)
-			var toe := p+head*0.58
-			var end := p+head+arm
-			_member(toe,end,0.52,0.53,FRAME)
-			_member(p+head,end,0.42,0.68,PLATE)
-			_member(p+head+face,end+face,0.19,0.12,tone)
-			_member(toe+face,end+face,0.11,0.12,ICE)
+	# A rolled shoulder on each side carries the same two optical channels
+	# as the entrance. Span and rise adapt to each pair of surveyed posts.
+	var reach := [.21,.16,.32][style] as float
+	var drop := [.52,.32,.41][style] as float
+	for side in 2:
+		var p := a if side == 0 else b
+		var arm := (b-a if side==0 else a-b)*reach
+		var previous := p+head*(1.-drop)
+		for i in range(1,11):
+			var angle := PI*.05*i
+			var end := p+arm*(1.-cos(angle))+head*(1.-drop+drop*sin(angle))
+			var up := (arm.normalized() * -cos(angle-.025*PI) + Vector3.UP*sin(angle-.025*PI)).normalized()
+			_channel(previous,end,up,tone)
+			previous = end
+		if style == 2:
+			# The upper chord bears a free end, leaving a clear patch of sky.
+			_member(p+head,previous,.39,.59,PLATE)
+			_member(previous,previous+arm*.19,.46,.6,FRAME)
+			_member(previous+face,previous+face+arm*.19,.1,.10,GOLD)
+	if style != 2:
+		var l := a+span*reach+head
+		var r := b-span*reach+head
+		_channel(l,r,Vector3.UP,tone)
+		var sill := head-Vector3.UP*1.85
+		if style == 1:
+			_member(a+sill,b+sill,.41,.57,FRAME)
+			for i in range(2,10):
+				var v := head if i%2 == 0 else sill
+				var u := sill if i%2 == 0 else head
+				_member(a+v+span*i/12.,a+u+span*(i+1)/12.,.20,.3,PLATE)
+			_member(a+sill+face,b+sill+face,.12,.11,GOLD)
 	_count += 1
+
+
+func _channel(a: Vector3, b: Vector3, up: Vector3, tone: Color) -> void:
+	var seam := (b-a).normalized()*.047
+	var nose := _toward*.363
+	_member(a-seam,b+seam,.90,.64,FRAME)
+	_member(a+up*.375,b+up*.375,.136,.711,PLATE)
+	for k in [0,1]:
+		var lip := nose + up*(.148 if k==0 else -.174)
+		_member(a+lip-seam,b+lip+seam,.117 if k==0 else .067,.094,tone if k==0 else ICE)
 
 
 func build(layer: Node3D, posts: Dictionary) -> int:

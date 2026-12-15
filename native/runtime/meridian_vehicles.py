@@ -74,7 +74,12 @@ def _compose(world, source, path):
     ground.set("group", "5")
     for item in world.obstacles:
         # Reserve a ray group for actual world geometry, excluding the vehicle.
-        overhead = item.get("role") == "avenue-arch" and item.get("part") in ("lintel", "bend")
+        role = item.get("role")
+        overhead = ((role == "avenue-arch" and item.get("part") in ("lintel", "bend"))
+                    or (role == "meridian-alpine" and item.get("part") in ("roof", "bevel"))
+                    or role == "freight-copy"
+                    or (role == "station" and item["id"].startswith("f01-")
+                        and not item["id"].startswith(("f01-lane-", "f01-left-", "f01-right-"))))
         contact["group"] = "4" if overhead else "5"
         if item["kind"] == "mesh":
             add_static_mesh(asset, body, item, name=item["id"], **contact)

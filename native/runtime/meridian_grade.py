@@ -3,14 +3,17 @@ import re
 import numpy as np
 
 ENVIRONMENT = "vaderland-33-meridian"
-VERSION = "33.1-meridian-r3"
+VERSION = "33.1-meridian-r4"
 PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 
 
 R02_PIN = "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
 
 
-PIN = "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
+R03_PIN = "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
+
+
+PIN = "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
 
 
 def register_pin():
@@ -55,6 +58,21 @@ def grade(world):
         raise ValueError("Invalid Meridian elevation field")
     world.heights += delta
 
+    _follow_ground(world, delta, step)
+    # Physical launch shelves at surveyed summits. Both renderer and solver
+    # read these obstacles, with exactly the same edge and support surface.
+    for name, center in (("north", [-1140.,7080.,1146.65]),
+                         ("east", [3480.,6900.,1070.95]),
+                         ("rim", [6940.,4360.,1280.35])):
+        world.obstacles.append(dict(id=f"harpie-{name}-ledge", kind="box",
+                                    center=center, half=[1.8,1.5,.65],
+                                    color="#615d56", landable=True))
+    land["meridian_grade"] = dict(endpoints_m=[float(z0),float(z1)],slope=float(slope),
+                                    width_m=avenue["width_m"],parent_sha256=PARENT_PIN)
+
+
+def _follow_ground(world, delta, step):
+    land = world.vaderland
     def shift(xy):
         x, y = xy[:2]
         i = (x+world.half)/step
@@ -152,16 +170,37 @@ def grade(world):
             move(obj.get("motion",{}).get("origin"),dz)
     for pad in land["neighbourhoods"]["pads"]:
         move(pad["center"],offsets.get(pad.get("roof")))
-    # Physical launch shelves at surveyed summits. Both renderer and solver
-    # read these obstacles, with exactly the same edge and support surface.
-    for name, center in (("north", [-1140.,7080.,1146.65]),
-                         ("east", [3480.,6900.,1070.95]),
-                         ("rim", [6940.,4360.,1280.35])):
-        world.obstacles.append(dict(id=f"harpie-{name}-ledge", kind="box",
-                                    center=center, half=[1.8,1.5,.65],
-                                    color="#615d56", landable=True))
-    land["meridian_grade"] = dict(endpoints_m=[float(z0),float(z1)],slope=float(slope),
-                                    width_m=avenue["width_m"],parent_sha256=PARENT_PIN)
+
+
+def _ease_streets(world):
+    # Keep the established avenue plane, wet cells, seafront, other courses
+    # and the measured bridge tie-ins. Smooth the delta on the shared 20 m
+    # collision grid, not on the rendered road strip. A compact symmetric
+    # kernel preserves a constant grade and damps alternating wheel loads.
+    h = world.heights
+    axis = np.linspace(-world.half, world.half, world.n)
+    x, y = axis[None,:], axis[:,None]
+    avenue = next(r for r in world.vaderland["routes"] if r["name"]=="Meridian Avenue")
+    xy = np.asarray(avenue["points"])
+    offset = np.abs(x - np.interp(y, xy[:,1], xy[:,0]))
+    active = _ramp((2100.-np.abs(x))/400.) * _ramp((y-510.)/140.) * _ramp((3900.-y)/390.)
+    active *= _ramp((offset-72.)/80.)
+    active *= 1.-(1.-_ramp((np.abs(y-2520.)-45.)/90.))*(1.-_ramp((np.abs(x+41.)-265.)/110.))
+    smooth = h.copy()
+    # At 20 m spacing, four passes give a 28.3 m standard deviation.
+    for _ in range(4):
+        for d in (0,1):
+            smooth = .25*(np.roll(smooth,1,d) + 2.*smooth + np.roll(smooth,-1,d))
+    delta = np.round(active*(smooth-h), 7)
+    # Parts of the southern grid lie below harbour level on dry land.
+    # Check actual chart bounds with one terrain cell of clearance.
+    northern_shore = world.harbour["origin"][1] - min(p[1] for p in world.harbour["layout"]["outer"])
+    if not np.isfinite(delta).all() or np.any(h+delta < 0.) or np.any(delta[axis <= northern_shore+20.]):
+        raise ValueError("Invalid Meridian street grade")
+    h += delta
+    _follow_ground(world,delta,2.*world.half/(world.n-1))
+    world.vaderland["meridian_grade"]["city_smoothing"] = dict(
+        cells=int(np.count_nonzero(delta)),max_change_m=float(np.max(np.abs(delta))))
 
 
 def make_meridian_world(seed=41031):
@@ -177,6 +216,21 @@ def make_meridian_world(seed=41031):
     if survey.world_fingerprint(world) != R02_PIN:
         raise ValueError("Entry arches require the complete R02 survey")
     _install_avenue_arches(world)
+    world.version = "33.1-meridian-r3"
+    if survey.world_fingerprint(world) != R03_PIN:
+        raise ValueError("Exchange flyover requires the complete R03 survey")
+    from meridian_crossing import install_crossing
+    _ease_streets(world)
+    # The west end of Archive street stopped above Carriage Alley. Round
+    # the last 11 m onto the approach, with the full street width carried
+    # past the alley. Both ends are now on the existing public network.
+    archive = next(r for r in world.vaderland["routes"] if r["name"] == "Archive street")
+    if archive["width_m"] != 10. or archive["points"][0] != [-395.8218995209116, 2402]:
+        raise ValueError("Archive street alignment changed")
+    archive["points"][:1] = [[-400.,2375.]] + [
+        [round(-389.-11.*np.cos(a),6), round(2391.+11.*np.sin(a),6)]
+        for a in np.linspace(0.,np.pi/2.,9)]
+    install_crossing(world)
     world.version = VERSION
     return world
 

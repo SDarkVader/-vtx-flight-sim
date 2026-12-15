@@ -3,6 +3,8 @@ extends Node3D
 
 const FLOOR_SHADER := preload("res://world/vaderland_civic_plaza.gdshader")
 const METAL := preload("res://world/facade_textures/meridian-metal.webp")
+const CREST := preload("res://world/meridian_crest.gdshader")
+const CHANNELS := {"blacksteel":0, "crestgold":1, "crestsilver":2, "brightbronze":3}
 const SLATE := preload("res://world/facade_textures/slate-base.webp")
 const SLATE_NORMAL := preload("res://world/surface_textures/slate-normal.webp")
 const SLATE_ROUGHNESS := preload("res://world/surface_textures/slate-rough.webp")
@@ -49,9 +51,15 @@ func build(world: Dictionary, night: float) -> bool:
 
 	var turning: Dictionary = {}
 	var plinth: Dictionary = {}
+	var lights := PackedVector3Array()
+	var pedestal := {}
 	for item: Dictionary in world.get("obstacles", []):
 		if item.get("kind") != "mesh":
 			continue
+		if str(item.id).begins_with("crest-lens-"):
+			lights.append(_scene(item.center))
+		if item.id == "civic-monument":
+			pedestal = item
 		var skin: String = item.get("skin", "")
 		if not FINISH.has(skin):
 			continue
@@ -61,10 +69,11 @@ func build(world: Dictionary, night: float) -> bool:
 			continue
 		_add_mesh(turning if rotor else plinth, item, pivot if rotor else Vector3.ZERO)
 		owned_ids[id] = true
-	_attach(turning, _turntable)
-	_attach(plinth, self)
+	_attach(turning, _turntable, lights, night)
+	_attach(plinth, self, lights, night)
+	var plaque := _mount(pedestal, str(district.get("course", {}).get("name","")))
 	paving = _paving(vista, centre, night)
-	stats = {"surveyed_shapes": owned_ids.size(), "rotation_period_s": _period,
+	stats = {"surveyed_shapes": owned_ids.size(), "rotation_period_s": _period, "plaque":plaque, "uplights":lights.size(),
 		"material_batches": turning.size() + plinth.size(), "paving_size_m": PAVING_SIZE}
 	return not turning.is_empty()
 
@@ -86,8 +95,16 @@ static func _add_mesh(batches: Dictionary, item: Dictionary, origin: Vector3) ->
 	var surface: SurfaceTool = batches[skin]
 	var centre := _scene(item["center"]) - origin
 	var vertices := PackedVector3Array()
+	var sections := {}
+	var blade := str(item.id).begins_with("crest-wing-") or str(item.id).begins_with("crest-inner-quill-")
 	for coord: Array in item["vertices"]:
-		vertices.append(centre + _scene(coord))
+		var p := centre + _scene(coord)
+		vertices.append(p)
+		# Each surveyed blade has two stations. Carry the lower and upper
+		# folds continuously across the seven segments of either wing.
+		var key := roundi(p.x*100.) if blade else 0
+		var span: Vector2 = sections.get(key,Vector2(INF,-INF))
+		sections[key] = Vector2(minf(span.x,p.y), maxf(span.y,p.y))
 	for face: Array in item["faces"]:
 		var a := vertices[face[0]]
 		var b := vertices[face[1]]
@@ -99,10 +116,12 @@ static func _add_mesh(batches: Dictionary, item: Dictionary, origin: Vector3) ->
 			if absf(normal.y) > 0.72:
 				uv = Vector2(vertex.x, vertex.z)
 			surface.set_uv(uv * 0.42)
+			var band: Vector2 = sections[roundi(vertex.x*100.) if blade else 0]
+			surface.set_uv2(Vector2((vertex.y-band.x)/maxf(.0001,band.y-band.x),0.))
 			surface.add_vertex(vertex)
 
 
-static func _attach(batches: Dictionary, parent: Node3D) -> void:
+static func _attach(batches: Dictionary, parent: Node3D, lights: PackedVector3Array, night: float) -> void:
 	for skin: String in batches:
 		var parameters: Array = FINISH[skin]
 		var material := StandardMaterial3D.new()
@@ -110,16 +129,87 @@ static func _attach(batches: Dictionary, parent: Node3D) -> void:
 		material.albedo_texture = METAL if float(parameters[1]) > 0.10 else SLATE
 		material.metallic = parameters[1]
 		material.roughness = parameters[2]
-		if skin == "crestgold":
-			material.emission_enabled = true
-			material.emission = Color("d2813f")
-			material.emission_energy_multiplier = 0.24
 		var surface: SurfaceTool = batches[skin]
-		surface.set_material(material)
+		if CHANNELS.has(skin):
+			var bright := ShaderMaterial.new()
+			bright.shader = CREST
+			bright.set_shader_parameter("brushed",METAL)
+			bright.set_shader_parameter("night_amount",night)
+			bright.set_shader_parameter("finish",CHANNELS[skin])
+			bright.set_shader_parameter("count",mini(4,lights.size()))
+			if lights.size() == 4:
+				bright.set_shader_parameter("lights",lights)
+			surface.set_material(bright)
+		else:
+			surface.set_material(material)
 		var node := MeshInstance3D.new()
 		node.name = skin + " surveyed finish"
 		node.mesh = surface.commit()
 		parent.add_child(node)
+
+
+func _mount(base: Dictionary, title: String) -> bool:
+	if base.is_empty() or title.is_empty():
+		return false
+	# The basalt is a sloping, seventeen-sided hull. Fit the plaque to its
+	# actual avenue-facing plane, independent of the moving bearing above.
+	var east := Vector3.ZERO
+	var centre := _scene(base.center)
+	var vertices := PackedVector3Array()
+	for v: Array in base.vertices:
+		vertices.append(_scene(v))
+	var plane := Plane()
+	for face: Array in base.faces:
+		var a := vertices[int(face[0])]
+		var b := vertices[int(face[1])]
+		var c := vertices[int(face[2])]
+		var normal := (b-a).cross(c-a).normalized()
+		if normal.x > east.x:
+			east = normal
+			plane = Plane(normal,a)
+	var mid := Vector3.ZERO
+	var matches := 0
+	for p in vertices:
+		if absf(plane.distance_to(p)) < .001:
+			mid += p
+			matches += 1
+	if matches != 4:
+		return false
+	var frame := Basis.looking_at(-east,Vector3.UP)
+	var plaque := Node3D.new()
+	plaque.name = "Avenue face • V Crest Plaza"
+	plaque.transform = Transform3D(frame,centre+mid/4.-frame.y*1.05)
+	add_child(plaque)
+	var brass := StandardMaterial3D.new()
+	brass.albedo_color = Color("cf9661")
+	brass.metallic = .75
+	brass.roughness = .29
+	brass.emission_enabled = true
+	brass.emission = Color("ffaf54")
+	brass.emission_energy_multiplier = .68
+	var enamel := StandardMaterial3D.new()
+	enamel.albedo_color = Color("0c1a27")
+	enamel.roughness = .44
+	for i in 3:
+		var board := MeshInstance3D.new()
+		var plate := BoxMesh.new()
+		plate.size = [Vector3(3.01,1.49,.034),Vector3(2.91,1.39,.020),Vector3(1.44,.013,.006)][i]
+		board.mesh = plate
+		board.material_override = enamel if i==1 else brass
+		board.position = [Vector3(0,0,.016),Vector3(0,0,.042),Vector3(0,-.142,.055)][i]
+		plaque.add_child(board)
+	for i in 2:
+		var text := Label3D.new()
+		text.text = title.to_upper() if i == 0 else "M E R I D I A N"
+		text.font_size = 160
+		text.pixel_size = (.319 if i==0 else .188)/160.
+		text.position = Vector3(0,.196 if i==0 else -.378,.068)
+		text.outline_size = 0
+		text.double_sided = false
+		text.visibility_range_end = 150.
+		text.shaded = false
+		plaque.add_child(text)
+	return true
 
 
 static func _paving(vista: Dictionary, centre: Vector2, night: float) -> ShaderMaterial:

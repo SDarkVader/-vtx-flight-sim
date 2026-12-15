@@ -308,6 +308,25 @@ class Frontage:
 			var span := foot[i].distance_to(foot[j])
 			if landmark or crown or span<13. or (side+family)%2==1:
 				continue
+			# Give the secondary streets one curved front on the side
+			# facing the Exchange. Keep the opposite weather braces, the
+			# paired chamfers and the load-bearing cap exactly in place.
+			var towards := Vector3(-centre.x,0.,-2400.-centre.z)
+			var prominent := id.ends_with("-body") or podium or seed>.56
+			var margin := recess*1.36+breadth*1.37
+			var clear := shoe[i].distance_to(shoe[j])-2.*margin
+			if prominent and height>11. and clear>9. and normal.dot(towards)>0.:
+				var depth := (recess*1.36+.16)/absf((shoe[i]-centre).dot(normal))
+				var hanging := family == 2 and not podium
+				var rise := Vector3.UP*(head-sill)
+				var start := shoe[i]+run*margin
+				var stations := [.0,.29,.71,1.] if family == 0 else [.0,.38,.62,1.]
+				for lane in 3:
+					var a := start+run*(clear*float(stations[lane]))
+					var b := start+run*(clear*float(stations[lane+1]))
+					_ribbon(a,b,b+rise,a+rise,centre,depth,lane,3,
+						.79 if hanging else .91,family != 1,hanging,true)
+				continue
 			var girth := clampf(span*.049,.68,1.64)
 			var runout := minf(.26*span,(high-low)*(.52 if family==1 else .32))
 			for end in 2:
@@ -327,35 +346,39 @@ class Frontage:
 				_edge(toe-edge,seat-edge,collar-edge,heel-edge,3)
 				_edge(toe+edge,heel+edge,collar+edge,seat+edge,3)
 
-	# The wide, flat faces of the ward towers are divided into glazed
-	# wings around an off-centre vertical service core. The left wing
-	# carries either a deep truss or stepped balconies.
+	# The service spine still runs through both bearings. The wider wing
+	# turns in two continuous rolled shoulders around the occupied glass.
 	func _ward_frame(a: Vector3, b: Vector3, c: Vector3, d: Vector3, centre: Vector3,
 			depth: float, side: int, family: int) -> void:
 		var width := minf(a.distance_to(b), d.distance_to(c))
 		var phase := (side+family)%2
-		var start := .55 if phase == 0 else .71
-		var core := minf(.16,3.8/width)
+		var start := .60 if phase == 0 else .74
+		var core := minf(.14,3.25/width)
 		_girder(a.lerp(b,start),a.lerp(b,start+core),d.lerp(c,start+core),d.lerp(c,start),
-			centre,depth,5,18 if phase == 0 else 17)
-		var l := a
-		var r := a.lerp(b,start)
-		var p := d
-		var q := d.lerp(c,start)
-		if family == 2 or (family == 1 and phase == 0):
-			var foot := l.lerp(r,.5)
-			var top := p.lerp(q,.5)
-			_lattice(l,foot,top,p,centre,depth,0,2,phase == 0)
-			_lattice(foot,r,q,top,centre,depth,1,2,phase == 0)
-		else:
-			var decks := clampi(floori((d.y-a.y)/16.),2,6)
+			centre,depth,5)
+		var apron := .33 if family == 0 else .44
+		var left := start*apron
+		var right := start*(1.-apron)
+		var cap := .94 if phase == 0 else .81
+		var turns := [0., left, right, start]
+		for lane in 3:
+			var x: float = turns[lane]
+			var y: float = turns[lane+1]
+			_ribbon(a.lerp(b,x),a.lerp(b,y),d.lerp(c,y),d.lerp(c,x),centre,depth,
+				lane,3,cap,phase == 0,family == 1)
+		# Balconies stop beside the spine. Their tips pick up the same
+		# champagne trim as the curled band on the opposite wing.
+		var opening := start+core
+		if family == 2 or width < 16.:
+			var decks := clampi(floori((d.y-a.y)/18.),2,6)
 			for n in decks:
-				var level := (n+.62)/decks
-				var cut := .045 if n%2 == 0 else .30
-				_ledge(l.lerp(r,cut),r,q,p.lerp(q,cut),centre,depth,level,true,false,family == 0)
-		if width>16.:
+				var height := (n+.52)/decks
+				var extent := .98 if n%2 == 0 else .92
+				_ledge(a.lerp(b,opening),a.lerp(b,extent),d.lerp(c,extent),d.lerp(c,opening),
+					centre,depth,height,false,true,phase == 0)
+		else:
 			for rib in 2:
-				var u := start+core+.026+rib*.049
+				var u := opening+.026+rib*.049
 				_girder(a.lerp(b,u),a.lerp(b,u+.021),d.lerp(c,u+.021),d.lerp(c,u),
 					centre,depth,6)
 
@@ -414,36 +437,89 @@ class Frontage:
 		_edge(r,b,c,q,metal)
 		_light(l,r,q,p,lamp == 17)
 
-	# Fold a diamond across several facets. Keep the same section at
-	# each side of a seam so adjacent runs meet at the full depth.
-	func _lattice(a: Vector3, b: Vector3, c: Vector3, d: Vector3, centre: Vector3,
-			depth: float, station: int, bays: int, lit: bool, free_ends := false) -> void:
-		var height := d.y-a.y
-		var lifts := clampi(roundi(height / 22.),1,3)
-		var size := height/lifts
-		var gauge := minf(1.46,size*.125)
-		var run := float(station)/bays
-		var end := float(station+1)/bays
-		var start_slope := 1.-absf(run*2.-1.)
-		var end_slope := 1.-absf(end*2.-1.)
-		for level in lifts:
-			var middle := (level+.5)*size
-			var clear := size*.5-gauge
-			for hand: float in [-1.,1.]:
-				var l := (middle + hand*(gauge*.5 + clear*start_slope))/height
-				var r := (middle + hand*(gauge*.5 + clear*end_slope))/height
-				var half := gauge*.5/height
-				var lamp := 17 if lit and level == 0 and hand > 0 else 0
-				_girder(b.lerp(c,r-half),b.lerp(c,r+half),a.lerp(d,l+half),a.lerp(d,l-half),
-					centre,depth,5,lamp)
-			if free_ends and station == 0:
-				var foot := a.lerp(d,(middle-gauge)/height)
-				var top := a.lerp(d,(middle+gauge)/height)
-				_edge(foot,top,_recess(top,centre,depth),_recess(foot,centre,depth),7)
-			if free_ends and station == bays-1:
-				var foot := b.lerp(c,(middle-gauge)/height)
-				var top := b.lerp(c,(middle+gauge)/height)
-				_edge(foot,_recess(foot,centre,depth),_recess(top,centre,depth),top,7)
+	# The section is read from the outer edge of the arch to its inside.
+	# Two bevels meet a recessed lighting channel. The central web and
+	# both reveals are solid faces, so they mask the lamps when seen
+	# edge-on. The channel follows the same radius as the inset glazing.
+	func _rolled(a: Vector3, b: Vector3, c: Vector3, d: Vector3, centre: Vector3,
+			depth: float, warm: bool, secondary := false) -> void:
+		if secondary:
+			_girder(a,b,c,d,centre,depth,5,17 if warm else 18)
+			return
+		_edge(a,d,_recess(d,centre,depth),_recess(a,centre,depth),7)
+		_edge(b,_recess(b,centre,depth),_recess(c,centre,depth),c,7)
+		var rebate := depth*.075
+		var l := _recess(a.lerp(b,.29),centre,rebate)
+		var r := _recess(a.lerp(b,.74),centre,rebate)
+		var p := _recess(d.lerp(c,.29),centre,rebate)
+		var q := _recess(d.lerp(c,.74),centre,rebate)
+		var left := l.lerp(r,.26)
+		var right := l.lerp(r,.80)
+		var top_l := p.lerp(q,.26)
+		var top_r := p.lerp(q,.80)
+		_edge(a,l,p,d,5)
+		_light(l,left,top_l,p,warm)
+		_edge(left,right,top_r,top_l,7)
+		_light(right,r,q,top_r,warm)
+		_edge(r,b,c,q,6 if warm else 5)
+
+	# Work in the measured trapezoid of each bay. A shoulder spans one
+	# bay and ends tangent to the brow. Neighbours share the same brow
+	# level and gauge even on a taper. Turning a whole run upside down
+	# creates a suspended gallery without reversing the front faces.
+	func _ribbon(a: Vector3, b: Vector3, c: Vector3, d: Vector3, centre: Vector3,
+			depth: float, lane: int, count: int, level: float, warm: bool, hanging: bool,
+			secondary := false, section_width := 2.18) -> void:
+		if hanging:
+			var bottom_l := a
+			var bottom_r := b
+			a = c
+			b = d
+			c = bottom_l
+			d = bottom_r
+			lane = count-1-lane
+		var height := absf(d.y-a.y)
+		var gauge := minf(.119,section_width/height)
+		if lane > 0 and lane < count-1:
+			_rolled(a.lerp(d,level),a.lerp(d,level-gauge),b.lerp(c,level-gauge),b.lerp(c,level),
+				centre,depth,warm,secondary)
+			return
+		var mirror := lane != 0
+		if mirror:
+			var lower := a
+			var higher := d
+			a = b
+			d = c
+			b = lower
+			c = higher
+		var span := minf(a.distance_to(b),d.distance_to(c))
+		var girth := minf(.42,section_width/span)
+		# Bias one shoulder deeper than the other. The parcel seed is
+		# common to every storey, so its shorter turn stays on one side.
+		var bias := (2.*seed-1.)*(-1. if mirror else 1.)
+		var radius := .82+.12*bias
+		var rise := clampf(.92*span/height,.215,.36)*(1.+.21*bias)
+		var spring := level-rise
+		# A slight rake opens the legs at the foot. Use concentric
+		# quarter ellipses for the two edges. Secondary fronts use three
+		# chords and a single inlay, main fronts use five and two.
+		var outer := a.lerp(b,.045)
+		var inner := a.lerp(b,.045+girth*.83)
+		var chords := 3 if secondary else 5
+		for step in range(chords+1):
+			var angle := step*PI*.5/chords
+			var x := cos(angle)
+			var y := sin(angle)
+			var high := spring+rise*y
+			var low := spring+(rise-gauge)*y
+			var p := b.lerp(c,high).lerp(a.lerp(d,high),radius*x)
+			var q := b.lerp(c,low).lerp(a.lerp(d,low),(radius-girth)*x)
+			if mirror:
+				_rolled(p,q,inner,outer,centre,depth,warm,secondary)
+			else:
+				_rolled(outer,inner,q,p,centre,depth,warm,secondary)
+			outer = p
+			inner = q
 
 	# Curved observation ledges project out of the recessed skin on
 	# selected sides only. Close both free ends back to the inner curtain.
@@ -493,41 +569,40 @@ class Frontage:
 		var quadrant := floori(float(slot)/width)
 		var lane := slot % width
 		var warm := (quadrant%2 == 1) != upper
-		var height := d.y - a.y
+		var height := d.y-a.y
 		match form:
 			0:
-				# Broad asymmetrical raked piers support staggered terraces.
-				if lane == 0:
-					var l := .47 if upper else .07
-					_girder(a.lerp(b,l),a.lerp(b,l+.43),d.lerp(c,.93-l),d.lerp(c,.50-l),
-						centre,depth,5,18 if quadrant%2 == 0 else 0)
-				elif lane == 1:
-					_girder(a.lerp(b,.09),a.lerp(b,.24),d.lerp(c,.24),d.lerp(c,.09),
-						centre,depth,6)
+				# Full, raised wings look out over open stacked terraces.
+				if quadrant%2 == 0:
+					_ribbon(a,b,c,d,centre,depth,lane,width,.95,warm,false)
+				elif lane == 0:
+					var l := .45 if upper else .07
+					_rolled(a.lerp(b,l),a.lerp(b,l+.43),d.lerp(c,.95-l),d.lerp(c,.52-l),
+						centre,depth,warm)
 				else:
 					var level := .78 if warm else .42
-					_ledge(a,b,c,d,centre,depth,level,lane == 2,lane == width-1,warm)
+					_ledge(a,b,c,d,centre,depth,level,lane == 1,lane == width-1,warm)
 					if height > 23. and warm:
-						_ledge(a,b,c,d,centre,depth,.26,lane == 2,lane == width-1,true)
+						_ledge(a,b,c,d,centre,depth,.26,lane == 1,lane == width-1,true)
 			1:
-				# Express the steelwork as a full-height diagrid.
-				_lattice(a,b,c,d,centre,depth,lane,width,warm)
+				# Opposing wings share their foot with the transfer slab.
+				# Between them, two bays hang from the upper bearing.
+				var suspended := (quadrant%2 == 0) != upper
+				var cap := .80 if suspended else .93
+				_ribbon(a,b,c,d,centre,depth,lane,width,cap,warm,suspended)
 			2:
-				# Split fins flank a deep glazed slot. Their foot narrows
-				# towards the street and the warmer ledges face across it.
+				# Narrower sweeps flank a vertical service slot and
+				# terraced bays, set back from the split bronze fins.
 				if lane == 0:
 					_girder(a.lerp(b,.24),a.lerp(b,.72),d.lerp(c,.92),d.lerp(c,.10),
 						centre,depth,5,18)
 				elif lane == 1:
 					_girder(a.lerp(b,.16),a.lerp(b,.34),d.lerp(c,.40),d.lerp(c,.16),
 						centre,depth,6)
-				elif lane == width-1:
-					_girder(a.lerp(b,.61),a.lerp(b,.81),d.lerp(c,.81),d.lerp(c,.53),
-						centre,depth,7)
 				elif warm:
-					_lattice(a,b,c,d,centre,depth,lane-2,width-3,false,true)
+					_ribbon(a,b,c,d,centre,depth,lane-2,width-2,.88,true,upper)
 				else:
-					_ledge(a,b,c,d,centre,depth,.64,lane == 2,lane == width-2,true)
+					_ledge(a,b,c,d,centre,depth,.64,lane == 2,lane == width-1,false)
 
 	# The sloped lanterns and paired towers have no common upper plane.
 	# Finish the frame below the lowest roof corner, then follow the
@@ -678,10 +753,66 @@ class Frontage:
 			lip_r = strip_r
 		_edge(lip_l,lip_r,c,d,metal)
 
-	func _shop_wall(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+	# Along the busy streets the broad curve of a full loggia wraps several
+	# shop bays. Two deep vertical bearings at each end keep signs supported
+	# on the original plane. The steel meets glass behind the opening.
+	func _loggia(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
 			centre: Vector3, datum: float, style: Vector4, tint: Color, limits: Vector4) -> void:
+		var span := a.distance_to(b)
+		var height := d.y-a.y
+		var recess := minf(.11,1.18/maxf(1.,a.lerp(b,.5).distance_to(centre)))
+		var mirrored := street_form in [2,3]
+		var warm := street_form in [0,1]
+		var openings := 2 if (span>23. and street_form in [1,3]) else 1
+		for i in openings:
+			var start := float(i)/openings
+			var stop := float(i+1)/openings
+			var inset := minf(.023,.31/span)
+			for k in [start, start+inset, stop-2.*inset, stop-inset]:
+				_edge(a.lerp(b,k),a.lerp(b,k+inset),d.lerp(c,k+inset),d.lerp(c,k),5 if k==start or k==stop-inset else 7)
+			start += 2.*inset
+			stop -= 2.*inset
+			var l := a.lerp(b,start)
+			var r := a.lerp(b,stop)
+			var p := d.lerp(c,start)
+			var q := d.lerp(c,stop)
+			var s := _recess(l,centre,recess)
+			var t := _recess(r,centre,recess)
+			var m := _recess(p,centre,recess)
+			var n := _recess(q,centre,recess)
+			_edge(l,r,t,s,7)
+			_edge(l,s,m,p,5)
+			_edge(t,r,q,n,5)
+			_edge(m,n,q,p,7)
+			_glazing(s,t,n,m,lerpf(u,v,start),lerpf(u,v,stop),datum,style,tint,limits)
+			var gauge := minf(.97,height*.089)
+			var hanging := mirrored != (i==1)
+			for lane in 3:
+				var x := lane/3.
+				var y := (lane+1)/3.
+				_ribbon(l.lerp(r,x),l.lerp(r,y),p.lerp(q,y),p.lerp(q,x),centre,
+					recess,lane,3,.947,warm,hanging,false,gauge)
+			if height > 11.:
+				var deck := .62 if hanging else .37
+				var lower_l := l.lerp(p,deck)
+				var lower_r := r.lerp(q,deck)
+				var upper_l := l.lerp(p,deck+.035)
+				var upper_r := r.lerp(q,deck+.035)
+				# The terrace stops short of the two main ribs.
+				var x := .18
+				_girder(lower_l.lerp(lower_r,x),lower_r.lerp(lower_l,x),
+					upper_r.lerp(upper_l,x),upper_l.lerp(upper_r,x),centre,recess,5,0)
+
+	func _shop_wall(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+			centre: Vector3, datum: float, style: Vector4, tint: Color, limits: Vector4, facing := Vector3.ZERO) -> void:
 		if corner_leaf < 4:
 			_corner_shop(a,b,c,d,u,v,datum,style,tint,limits)
+			return
+		var side := (b-a).normalized()
+		var primary := side.cross(Vector3.UP).dot(facing)>.95
+		var corner_return := absf(side.dot(facing))>.98 and seed>.34
+		if (primary or corner_return) and minf(a.distance_to(b),d.distance_to(c))>10. and d.y-a.y>7.8:
+			_loggia(a,b,c,d,u,v,centre,datum,style,tint,limits)
 			return
 		var pitch := [10.2,6.5,8.6,5.7][street_form] as float
 		var count := clampi(roundi(a.distance_to(b)/pitch),2,6)
@@ -874,7 +1005,8 @@ class Frontage:
 					corner_span = PackedVector3Array([centre+points[bottom[start]],centre+points[bottom[end]],
 						centre+points[top[posmod(start+offset,count)]],centre+points[top[posmod(end+offset,count)]]])
 				if not modular:
-					_shop_wall(centre+a,centre+b,centre+c,centre+d,u,v,centre,datum,style,tint,limits)
+					var facing := Vector3(street.front[0],0.,-street.front[1]).normalized()
+					_shop_wall(centre+a,centre+b,centre+c,centre+d,u,v,centre,datum,style,tint,limits,facing)
 					continue
 			if raked:
 				var shoulder := eave-base-4.2

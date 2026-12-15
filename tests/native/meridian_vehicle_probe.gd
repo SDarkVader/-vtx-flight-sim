@@ -17,7 +17,7 @@ func run() -> void:
 	root.add_child(camera)
 	var mixer := Controls.new()
 	link.configure(int(OS.get_environment("VTX_PROBE_PORT")), OS.get_environment("VTX_PROBE_TOKEN"),
-		{"displayed_world_sha256":"671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"})
+		{"displayed_world_sha256":"508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"})
 	link.operation_finished.connect(func(path: String, error: String) -> void:
 		print("MERIDIAN ", path, " ", error)
 		problem = error)

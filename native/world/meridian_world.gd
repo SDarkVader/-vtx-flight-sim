@@ -377,7 +377,7 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 	var use_courts: bool = world.get("displayed_world_sha256") in [
 		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 		"3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
-		"671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"]
+		"508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"]
 	var steps := _terrain_steps(world.get("runway", {}), cutout, use_courts)
 	steps.append_array([
 		_build_cathedral_speedway.bind(speedway),
@@ -503,6 +503,7 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 			stats["flyover_bays"] = Cathedral.flyover(layer, streets.get("cathedral_speedway", {}), _visual_environment.get_night_amount())
 	if stats.world_id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
 		stats["entry_sections"] = preload("res://world/meridian_entrance.gd").build(layer, world.obstacles, detailed_city)
+		stats["crossing_sections"] = preload("res://world/meridian_crossing.gd").build(layer, streets, world.obstacles)
 	_build_structures(world.get("obstacles", []), layer, build_shared, replaced)
 	_build_city_lighting(layer)
 	return true
@@ -515,7 +516,13 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 			var id: String = item["id"]
 			if _iris_office.clips_structure(id):
 				excluded[id] = true
+	var relay := {}
+	if stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
+		relay = preload("res://world/meridian_relay.gd").build(layer, world.obstacles)
+		excluded.merge(relay)
+		stats["relay_sections"] = relay.size()
 	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at, excluded)
+	facades["ids"].merge(relay)
 	var meshes: Array[ArrayMesh] = facades["meshes"]
 	if meshes.is_empty():
 		return facades["ids"]
@@ -1783,6 +1790,9 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var pier_finishes := Triangles.new()
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
+		if obstacle.get("role") == "meridian-crossing" and stats.get("crossing_sections",0) > 0:
+			stats["structure_count"] += 1
+			continue
 		if obstacle.get("role") == "station" or (obstacle.get("role") == "avenue-arch" and stats.get("entry_sections", 0) > 0):
 			stats["structure_count"] += 1
 			continue

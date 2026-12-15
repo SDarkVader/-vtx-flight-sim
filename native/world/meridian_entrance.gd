@@ -97,11 +97,11 @@ static func _rail(corners: PackedVector3Array, normal: Vector3, section: int, ga
 
 
 static func _skin(st: SurfaceTool, shell: Dictionary, section: int, points: PackedVector3Array,
-		length: float, first: int, normal: Vector3) -> void:
+		length: float, first: int, normal: Vector3, sector_angle := 0.) -> void:
 	var corners := points.slice(first, first+4)
 	var gate := int(shell.gate)
-	var bend := PI * 0.5 / float([7,4,6][gate-1])
-	var steps := 6 if section == 2 else (28 if section == 1 else 40)
+	var bend := sector_angle if sector_angle > 0. else PI * 0.5 / float([7,4,6][gate-1])
+	var steps := 3 if sector_angle > 0. else (6 if section == 2 else (28 if section == 1 else 40))
 	var previous := PackedVector3Array()
 	for j in range(steps+1):
 		var t := j / float(steps)

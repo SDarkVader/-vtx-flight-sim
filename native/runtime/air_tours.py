@@ -20,7 +20,7 @@ from vtx.phantom.plant import PhantomAircraft
 _WORLDS = {
     "vaderland-33-playgrounds": "33.1-playgrounds-r1",
     "vaderland-33-loop-approaches": "33.1-loop-approaches-r1",
-    "vaderland-33-meridian": "33.1-meridian-r3",
+    "vaderland-33-meridian": "33.1-meridian-r4",
 }
 # East, north, MSL (metres), radius (metres), clockwise rate (rad/s).
 _ROUTES = {"r6": (-690., -245., 68., 76., .068),
