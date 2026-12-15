@@ -1,7 +1,7 @@
 extends SceneTree
 ## Godot --headless --path native --script <this file> -- <pinned R03 world.json>
 const Facades := preload("res://world/meridian_facade_geometry.gd")
-const PIN := "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
+const PIN := "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5"
 var invalid := 0
 var secondary := 0
 var triangles := 0

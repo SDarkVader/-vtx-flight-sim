@@ -170,6 +170,7 @@ var _follow_arthur := false
 const OuterSurvey = preload("res://world/outer_survey.gd")
 const Freight01 = preload("res://benchmark/freight_review.gd")
 var _freight: Freight01
+var _circuit: Label
 var _bases := {}
 var _district_views: OptionButton
 var _prepare_departure := Button.new()
@@ -625,6 +626,8 @@ func create_hud() -> void:
 		if road_layout:
 			build_road_pages()
 			setup_road_vehicles()
+			_circuit = preload("res://ui/meridian_circuit.gd").new()
+			hud.add_child(_circuit)
 		if not bridge.inspection_only():
 			create_flight_records(hud, road_toolbar if road_layout else header_row)
 		var design := InterfaceDesign.new()
@@ -941,10 +944,14 @@ func build_road_pages() -> void:
 	for label: String in ["Raymond’s control tower", "Arthur’s compliance office", "Engineering and model design", "West iris approach", "Civic plaza", "Arthur in the spinning Iris"]:
 		views.add_item(label)
 	_district_views = views
-	if bridge.scenario.get("world_hash", "") == "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485":
+	if bridge.scenario.get("world_hash", "") == "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5":
 		views.add_item("Outer West · OVB base")
 		views.add_item("Outer East · OVB base")
 		views.add_item("F01 · Freight depot")
+		views.add_item("F01 · Mountain circuit overview")
+		views.add_item("F01 · Steel spans")
+		views.add_item("F01 · Rock bore")
+		views.add_item("F01 · Cliff gallery")
 	views.item_selected.connect(func(index: int) -> void:
 		show_road_district(index)
 		views.select(0))
@@ -1184,6 +1191,22 @@ func _survey_allowed() -> bool:
 func show_road_district(index: int) -> void:
 	if not world_ready or index == 0:
 		return
+	if index >= 10:
+		if not _survey_allowed() or not world_data.vaderland.has("meridian_alpine"):
+			return
+		var course: Dictionary = world_data.vaderland.meridian_alpine
+		if index == 10:
+			teleport_road_camera(Vector3(155,3220,-5295),Vector3(155,290,-6120))
+			return
+		var reach: Dictionary = [course.gaps[0],course.tunnels[0],course.galleries[0]][index-11]
+		var a := WorldView.to_scene(course.points[int(reach.first)])
+		var b := WorldView.to_scene(course.points[int(reach.last)])
+		var along := (b-a).normalized()
+		if index == 11:
+			teleport_road_camera(a.lerp(b,.31)+Vector3.UP*105.+Vector3.UP.cross(along)*372.,a.lerp(b,.45))
+		else:
+			teleport_road_camera(a-along*34.+Vector3.UP*3.2,a+along*60.+Vector3.UP*4.)
+		return
 	if index == 9:
 		if _survey_allowed() and is_instance_valid(_freight):
 			teleport_road_camera(Freight01.FRAME * Vector3(23, 20, 44), Freight01.FRAME * Vector3(0, 8.3, 3.6))
@@ -1293,6 +1316,8 @@ func sync_phantom_deck() -> void:
 
 
 func update_road_hud() -> void:
+	if is_instance_valid(_circuit):
+		_circuit.update_lap(latest if not replay_active() else {}, world_data.get("vaderland",{}).get("meridian_alpine",{}))
 	if is_instance_valid(_district_views) and _district_views.item_count >= 9:
 		var blocked := not _survey_allowed()
 		for i in range(7, _district_views.item_count):
@@ -2131,7 +2156,7 @@ func _startup_build_cancelled() -> bool:
 
 
 func _build_stations() -> bool:
-	if world_data.get("displayed_world_sha256") != "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485":
+	if world_data.get("displayed_world_sha256") != "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5":
 		return true
 	if world.stats.get("ovb_dispatch", {}).get("count", 0) != 45:
 		push_error("Missing surveyed cargo placements")
@@ -2142,7 +2167,8 @@ func _build_stations() -> bool:
 		depot.free()
 		return false
 	world.add_child(depot)
-	if not depot.seat(world._terrain):
+	var course: Dictionary = world_data.vaderland.meridian_alpine
+	if not depot.seat(world._terrain, true) or not depot.mount_copies(course.checkpoints):
 		depot.restore()
 		depot.free()
 		return false
@@ -2153,7 +2179,7 @@ func _build_stations() -> bool:
 		if site.is_empty():
 			return false
 		_bases[side] = site.centre
-	world.stats["stations"] = {"f01": depot.triangles, "bases": _bases.keys()}
+	world.stats["stations"] = {"f01": depot.triangles, "bases": _bases.keys(), "checkpoints": course.checkpoints.size()}
 	return true
 
 

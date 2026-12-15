@@ -271,6 +271,18 @@ vec3 avenue_roof(vec2 xy, float seed, float below_top, vec3 light, float nightfa
 		finish = mix(finish,vec3(0.058,0.074,0.096) * roof_light + reflection * 0.092,1.0-perimeter);
 		float stripe = ribbon(edge-0.811,1.5,0.005) * (1.0-smoothstep(0.08,0.16,fwidth(edge)));
 		finish += vec3(0.23,0.18,0.13) * stripe * roof_light;
+		if (style > .38) {
+			// Two service zones beyond the landing centre. Glazed strips
+			// and standing-seam panels sit flush with the surveyed deck.
+			vec2 inset = normalized - vec2(.0,.69);
+			vec2 pixel = max(vec2(.001), fwidth(local) / half_size * .58);
+			float mask = vtx_cut(inset.x,.72,pixel.x) * vtx_cut(abs(inset.y),.095,pixel.y);
+			float hatch = max(ribbon(local.x,2.6,.085),ribbon(local.y,1.38,.068));
+			vec3 trim = vec3(.15,.18,.21)*roof_light + reflection*.19;
+			vec3 louvre = MERIDIAN_INK * (roof_light+.22) + reflection * (.31+.28*fresnel);
+			if (style > .73) louvre = duct * roof_light + reflection * .055;
+			finish = mix(finish,mix(louvre,trim,hatch),mask);
+		}
 	}
 	return finish;
 }
@@ -644,6 +656,14 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		frame += MERIDIAN_ICE * 0.14 * vtx_cut(abs(rail - 0.65 * apron), 0.047, px);
 		glazing = mix(glazing, frame, vtx_cut(abs(rail), apron, px));
 		glazing += hue * (0.18 + nightfall * level) * inlaid_light(rail + apron * 0.62, 0.049, px);
+		if (inset_shop && facade.y < 1.5) {
+			// Keep the top lights separate from the occupied display.
+			// A single tenant owns a bank of tinted clerestory panels.
+			float clerestory = smoothstep(4.44,4.84,height);
+			vec3 shade = mix(vec3(.21,.31,.41),vec3(.49,.31,.19),business);
+			glazing *= mix(vec3(1.),shade,clerestory);
+			glazing += reflection*.11*clerestory;
+		}
 	}
 	vec3 surface = mix(opaque, glazing, pane);
 	if (!shop && distant > 0.0) {
@@ -734,6 +754,14 @@ vec3 civic_tower_finish(vec3 normal, vec3 view, vec3 tint, float axis, float hei
 	float lease = room_hash(vec2(cell.y, phase + 3.0));
 	vec3 lamp = tenancy_light(fract(lease * 3.13 + seed + bank * 0.13));
 	float occupancy = smoothstep(0.41, 0.66, room * 0.24 + bank * 0.58 + lease * 0.18);
+	if (facade.y < 0.0) {
+		// Lounge or office floors share a colour temperature and tenancy.
+		// Set boundaries in the common tower datum, across all lifts.
+		float wing = room_hash(vec2(floor(cell.y * 0.33333), phase));
+		float group = smoothstep(0.21,0.89,wing*.46 + lease*.36 + bank*.18);
+		lamp = mix(lamp,tenancy_light(fract(seed*17.91 + wing*.22)),.67);
+		occupancy = mix(occupancy,group,.61);
+	}
 	float parallax = dot(view, vec3(-normal.z, 0.0, normal.x)) * 0.10;
 	vec2 room_uv = clamp(fract(bays) + vec2(parallax, -view.y * 0.10), vec2(0.02), vec2(0.98));
 	vec3 office = office_bay(vec2(room, bank), room_uv, dFdx(bays), dFdy(bays));
@@ -772,7 +800,7 @@ vec3 civic_tower_finish(vec3 normal, vec3 view, vec3 tint, float axis, float hei
 		float recess = max(vtx_cut(abs(rail + 0.86), 2.18, px), vtx_cut(abs(slab + 2.5), 3.4, py));
 		finish *= 0.77 - 0.61 * recess;
 		finish += vec3(1.12, 0.45, 0.068) * max(trim, collar) * (0.17 + 1.46 * night_amount);
-	} else {
+	} else if (facade.y >= 0.0) {
 		// Continue the same metal at skyline scale. The stack seed
 		// is common to every surveyed floor in the tapered towers.
 		float group = fract(seed * 17.31);

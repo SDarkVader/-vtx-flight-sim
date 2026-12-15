@@ -3,7 +3,7 @@ import re
 import numpy as np
 
 ENVIRONMENT = "vaderland-33-meridian"
-VERSION = "33.1-meridian-r4"
+VERSION = "33.1-meridian-r5"
 PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 
 
@@ -13,7 +13,8 @@ R02_PIN = "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
 R03_PIN = "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
 
 
-PIN = "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
+R04_PIN = "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
+PIN = "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5"
 
 
 def register_pin():
@@ -231,6 +232,15 @@ def make_meridian_world(seed=41031):
         [round(-389.-11.*np.cos(a),6), round(2391.+11.*np.sin(a),6)]
         for a in np.linspace(0.,np.pi/2.,9)]
     install_crossing(world)
+    world.version = "33.1-meridian-r4"
+    if survey.world_fingerprint(world) != R04_PIN:
+        raise ValueError("F01 circuit requires the complete R04 survey")
+    from meridian_alpine import install_alpine
+    from meridian_freight import install_freight
+    from meridian_ribs import install_ribs
+    install_alpine(world)
+    install_freight(world)
+    install_ribs(world)
     world.version = VERSION
     return world
 

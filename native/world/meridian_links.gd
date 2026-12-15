@@ -5,7 +5,7 @@ extends RefCounted
 
 const PINS := {
 	"vaderland-33-playgrounds": "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
-	"vaderland-33-meridian": "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485",
+	"vaderland-33-meridian": "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5",
 	"vaderland-33-loop-approaches": "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 }
 

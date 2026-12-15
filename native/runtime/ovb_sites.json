@@ -1,6 +1,6 @@
 {
   "world_id": "vaderland-33-meridian",
-  "world_sha256": "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485",
+  "world_sha256": "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5",
   "sites": [
     {"id": "atc-C01", "code": "C01", "site": "Raymond ATC south", "support": "terrain", "enu_m": [116, -250, 0], "yaw_rad": 0},
     {"id": "atc-C02", "code": "C02", "site": "Raymond ATC south", "support": "terrain", "enu_m": [120.4, -249.75, 0], "yaw_rad": 0.21},

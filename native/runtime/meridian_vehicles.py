@@ -77,6 +77,8 @@ def _compose(world, source, path):
         role = item.get("role")
         overhead = ((role == "avenue-arch" and item.get("part") in ("lintel", "bend"))
                     or (role == "meridian-alpine" and item.get("part") in ("roof", "bevel"))
+                    or (role == "meridian-rib" and item.get("part") in
+                        ("crown", "vault", "hood", "arch", "hanger", "brace"))
                     or role == "freight-copy"
                     or (role == "station" and item["id"].startswith("f01-")
                         and not item["id"].startswith(("f01-lane-", "f01-left-", "f01-right-"))))

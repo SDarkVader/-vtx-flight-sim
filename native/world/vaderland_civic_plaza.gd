@@ -4,7 +4,8 @@ extends Node3D
 const FLOOR_SHADER := preload("res://world/vaderland_civic_plaza.gdshader")
 const METAL := preload("res://world/facade_textures/meridian-metal.webp")
 const CREST := preload("res://world/meridian_crest.gdshader")
-const CHANNELS := {"blacksteel":0, "crestgold":1, "crestsilver":2, "brightbronze":3}
+const CHANNELS := {"blacksteel":0, "crestgold":1, "crestsilver":2, "brightbronze":3,
+	"basalt":4, "sandstone":5, "darkbronze":6}
 const SLATE := preload("res://world/facade_textures/slate-base.webp")
 const SLATE_NORMAL := preload("res://world/surface_textures/slate-normal.webp")
 const SLATE_ROUGHNESS := preload("res://world/surface_textures/slate-rough.webp")
@@ -117,7 +118,14 @@ static func _add_mesh(batches: Dictionary, item: Dictionary, origin: Vector3) ->
 				uv = Vector2(vertex.x, vertex.z)
 			surface.set_uv(uv * 0.42)
 			var band: Vector2 = sections[roundi(vertex.x*100.) if blade else 0]
-			surface.set_uv2(Vector2((vertex.y-band.x)/maxf(.0001,band.y-band.x),0.))
+			var across := 0.5
+			# Map the corners of each individual panel, including the taper
+			# of the surveyed pedestal. No additional shell or collision.
+			if skin == "basalt" and absf(normal.y) < .8:
+				across = 1. if (vertex-centre).dot(Vector3.UP.cross(normal))>0. else 0.
+			elif blade:
+				across = 1. if vertex.x > centre.x else 0.
+			surface.set_uv2(Vector2((vertex.y-band.x)/maxf(.0001,band.y-band.x),across))
 			surface.add_vertex(vertex)
 
 
@@ -133,7 +141,7 @@ static func _attach(batches: Dictionary, parent: Node3D, lights: PackedVector3Ar
 		if CHANNELS.has(skin):
 			var bright := ShaderMaterial.new()
 			bright.shader = CREST
-			bright.set_shader_parameter("brushed",METAL)
+			bright.set_shader_parameter("brushed",material.albedo_texture)
 			bright.set_shader_parameter("night_amount",night)
 			bright.set_shader_parameter("finish",CHANNELS[skin])
 			bright.set_shader_parameter("count",mini(4,lights.size()))
@@ -190,10 +198,12 @@ func _mount(base: Dictionary, title: String) -> bool:
 	var enamel := StandardMaterial3D.new()
 	enamel.albedo_color = Color("0c1a27")
 	enamel.roughness = .44
+	enamel.emission_enabled = true
+	enamel.emission = Color("172938")
 	for i in 3:
 		var board := MeshInstance3D.new()
 		var plate := BoxMesh.new()
-		plate.size = [Vector3(3.01,1.49,.034),Vector3(2.91,1.39,.020),Vector3(1.44,.013,.006)][i]
+		plate.size = [Vector3(3.01,1.49,.034),Vector3(2.91,1.39,.020),Vector3(1.44,.024,.006)][i]
 		board.mesh = plate
 		board.material_override = enamel if i==1 else brass
 		board.position = [Vector3(0,0,.016),Vector3(0,0,.042),Vector3(0,-.142,.055)][i]
@@ -202,7 +212,7 @@ func _mount(base: Dictionary, title: String) -> bool:
 		var text := Label3D.new()
 		text.text = title.to_upper() if i == 0 else "M E R I D I A N"
 		text.font_size = 160
-		text.pixel_size = (.319 if i==0 else .188)/160.
+		text.pixel_size = (.352 if i==0 else .21)/160.
 		text.position = Vector3(0,.196 if i==0 else -.378,.068)
 		text.outline_size = 0
 		text.double_sided = false

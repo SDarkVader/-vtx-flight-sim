@@ -352,6 +352,34 @@ class Frontage:
 			depth: float, side: int, family: int) -> void:
 		var width := minf(a.distance_to(b), d.distance_to(c))
 		var phase := (side+family)%2
+		if absf(centre.x)>=335.:
+			# On the second row, a broad raking spine carries a fan of
+			# terraces. Alternate the open side on each return. Each shelf
+			# terminates at the interpolated spine, even where it slopes.
+			var heel := .16+.18*family
+			var toe := .72-.25*family
+			var girth := minf(.19,4.5/width)
+			_girder(a.lerp(b,heel),a.lerp(b,heel+girth),d.lerp(c,toe+girth),d.lerp(c,toe),
+				centre,depth,5 if phase==0 else 6,17 if family==0 else 18)
+			var tiers := clampi(floori((d.y-a.y)/23.),2,5)
+			for n in tiers:
+				var t := (n+.63)/tiers
+				var s := t-minf(.084,2.1/(d.y-a.y))
+				var low := a.lerp(d,s)
+				var high := a.lerp(d,t)
+				var inside := lerpf(heel,toe,s)
+				var outside := lerpf(heel,toe,t)
+				var left := phase==0
+				var p := low.lerp(b.lerp(c,s),.01 if left else inside+girth)
+				var q := low.lerp(b.lerp(c,s),inside if left else .99)
+				var l := high.lerp(b.lerp(c,t),.01 if left else outside+girth)
+				var r := high.lerp(b.lerp(c,t),outside if left else .99)
+				_girder(q,r,l,p,centre,depth,6 if family==1 else 5,17 if n==tiers-1 else 0)
+				if left:
+					_edge(p,l,_recess(l,centre,depth),_recess(p,centre,depth),7)
+				else:
+					_edge(q,_recess(q,centre,depth),_recess(r,centre,depth),r,7)
+			return
 		var start := .60 if phase == 0 else .74
 		var core := minf(.14,3.25/width)
 		_girder(a.lerp(b,start),a.lerp(b,start+core),d.lerp(c,start+core),d.lerp(c,start),
@@ -406,6 +434,110 @@ class Frontage:
 			var v := wall[j] if wall[j] >= wall[i] else wall[j]+limits.z
 			_tower_wall(centre+corners[i],centre+corners[j],centre+corners[count+j],centre+corners[count+i],
 				wall[i],v,centre,datum,style,tint,limits,form,i,count,false)
+		return removed
+
+	# Civic towers have independent surveyed rings, including the rotating
+	# octagons. Match by angle, then ease only the glazing back from the
+	# prescribed perimeter. Retain the survey's actual top and foot triangles.
+	func civic(batch: Batch, corners: PackedVector3Array, faces: Array, centre: Vector3,
+			style: Vector4, tint: Color, limits: Vector4, id: String, skin: String) -> Array[int]:
+		var removed: Array[int] = []
+		var rings := {}
+		for v in corners:
+			if not rings.has(v.y):
+				rings[v.y] = []
+			rings[v.y].append(v)
+		var beacon := skin == "beacon"
+		if rings.size() != (3 if beacon else 2):
+			return removed
+		var levels := rings.keys()
+		levels.sort()
+		var lower: Array = rings[levels[0]]
+		var higher: Array = rings[levels[1]]
+		var count := lower.size()
+		if count != higher.size() or count < 6:
+			return removed
+		var winding := func(a: Vector3, b: Vector3) -> bool:
+			return atan2(-a.z,a.x)<atan2(-b.z,b.x)
+		lower.sort_custom(winding)
+		higher.sort_custom(winding)
+		var start := 0
+		for i in count:
+			if lower[0].distance_squared_to(higher[i]) < lower[0].distance_squared_to(higher[start]):
+				start = i
+		for n in faces.size():
+			var tri: Array = faces[n]
+			var heights := Vector3(corners[tri[0]].y,corners[tri[1]].y,corners[tri[2]].y)
+			if heights[heights.min_axis_index()] == levels[0] and heights[heights.max_axis_index()] == levels[1]:
+				removed.append(n)
+		if removed.size() != count*2:
+			removed.clear()
+			return removed
+		mesh = batch
+		seed = limits.w
+		finish = Color("44505c").srgb_to_linear()
+		var address := int(id.get_slice("-",2))
+		var floor_id := 0 if beacon else int(id.get_slice("-",4))
+		# The new civic steel carries its own illumination. Suppress the
+		# old flat collar treatment on the glass behind those members.
+		style.y = -1.
+		var along := 0.
+		for i in count:
+			var a: Vector3 = lower[i]+centre
+			var b: Vector3 = lower[(i+1)%count]+centre
+			var c: Vector3 = higher[(start+i+1)%count]+centre
+			var d: Vector3 = higher[(start+i)%count]+centre
+			var span := .5*(a.distance_to(b)+d.distance_to(c))
+			var depth := .168 if beacon else .126 if skin=="sail" else .092
+			var foot_l := _recess(a,centre,depth)
+			var foot_r := _recess(b,centre,depth)
+			var head_l := _recess(d,centre,depth)
+			var head_r := _recess(c,centre,depth)
+			_edge(a,b,foot_r,foot_l,5)
+			_edge(head_l,head_r,c,d,7)
+			if beacon:
+				# Amber lamps behind a proper turbine housing. A brass cap
+				# and a slanted return separate the illuminated openings.
+				_light(foot_l,foot_r,head_r,head_l,true)
+				var slant := .14 if address==1 else -.14
+				var width := .57 if address==8 else .34
+				_girder(a.lerp(b,.2),a.lerp(b,.2+width),d.lerp(c,.2+width+slant),
+					d.lerp(c,.2+slant),centre,depth,6 if address==10 else 5)
+				continue
+			_glazing(foot_l,foot_r,head_r,head_l,along,along+span,0.,style,tint,limits)
+			along += span
+			var warm := address in [1,5,7,9]
+			match skin:
+				"twist":
+					# Each radial support follows the changing yaw of the
+					# octagonal shaft from its base to the next transfer.
+					_girder(a.lerp(b,.032),a.lerp(b,.198),d.lerp(c,.198),d.lerp(c,.032),
+						centre,depth,5 if warm else 6,17 if warm else 18)
+					if floor_id%3 == 2:
+						_ledge(a.lerp(b,.21),b,c,d.lerp(c,.21),centre,depth,.91,true,true,!warm)
+				"lantern":
+					var lane := (i+address)%5
+					if lane == 0:
+						var width := .48 if address==10 else .67
+						_girder(a.lerp(b,.10),a.lerp(b,.10+width),d.lerp(c,.10+width),d.lerp(c,.10),
+							centre,depth,5,17 if warm else 18)
+					elif address==8 or (floor_id+address)%3 == 0:
+						_ribbon(a,b,c,d,centre,depth,lane-1,4,.94,!warm,floor_id%2==1,true,1.84)
+					else:
+						_ledge(a,b,c,d,centre,depth,.88,lane==1,lane==4,warm)
+				"flute":
+					if i%4 == 0 or i==15:
+						_girder(a.lerp(b,.26),a.lerp(b,.68),d.lerp(c,.68),d.lerp(c,.26),
+							centre,depth,6 if warm else 5,17 if warm else 18)
+					elif i<15:
+						_ledge(a,b,c,d,centre,depth,.83 if floor_id==2 else .54,i%4==1,i%4==3 or i==14,!warm)
+				"sail":
+					var gauge := minf(.235,2.38/span)
+					var heel := .08 if floor_id%2==0 else .71
+					var toe := .79-heel
+					_girder(a.lerp(b,heel),a.lerp(b,heel+gauge),d.lerp(c,toe+gauge),
+						d.lerp(c,toe),centre,depth,5,17 if warm else 18)
+					_girder(a.lerp(b,.018),a.lerp(b,.068),d.lerp(c,.068),d.lerp(c,.018),centre,depth,5)
 		return removed
 
 	# The end rings of each occupied lift coincide with the measured
@@ -1092,6 +1224,36 @@ class Frontage:
 		var up := Vector3.UP * (z1 - z0)
 		_face(a, b, b + up, a + up, kind, colour)
 
+	# Sloping light shelves and visible return folds at the top of the
+	# display. Everything fits between the original jamb and recessed glass.
+	func _display_head(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+			inset: Vector3, bay: int) -> void:
+		var warm := district==1 or seed>.53
+		var high := .88 if street_form==0 else .74 if street_form==1 else .80
+		var lean := .117 if street_form==2 else .0
+		var heel := high - (lean if bay%2 == 0 else 0.)
+		var toe := high - (lean if bay%2 != 0 else 0.)
+		var l := a.lerp(d,heel)
+		var r := b.lerp(c,toe)
+		var p := a.lerp(d,heel+.066)
+		var q := b.lerp(c,toe+.066)
+		var near := inset*.10
+		var lip := inset*.28
+		var back := inset*.98
+		var trim := 14 if warm else 15
+		_face(l+back,r+back,r+near,l+near,16,finish)
+		_face(l+near,r+near,r.lerp(q,.35)+near,l.lerp(p,.35)+near,trim,finish)
+		_light(l.lerp(p,.35)+near,r.lerp(q,.35)+near,r.lerp(q,.67)+near,l.lerp(p,.67)+near,warm)
+		_face(l.lerp(p,.67)+near,r.lerp(q,.67)+near,q+lip,p+lip,trim,finish)
+		_face(p+lip,q+lip,q+back,p+back,trim,finish)
+		if street_form==1:
+			# Fixed angled sun fins behind the clerestory transom.
+			for i in 2:
+				var inner := 0.29+i*.42
+				var outer := inner+.08
+				_face(p.lerp(q,inner)+inset*.74,p.lerp(q,outer)+inset*.31,
+					d.lerp(c,outer)+inset*.31,d.lerp(c,inner)+inset*.74,trim,finish)
+
 	func _windows(x0: float, x1: float, head: float, bay: int) -> int:
 		var width := x1 - x0
 		var sill := [0.34, 0.47, 0.65, 0.78][district] as float
@@ -1123,6 +1285,8 @@ class Frontage:
 			_face(a, b, b + inset, a + inset, alloy, finish)
 			_face(d + inset, c + inset, c, d, 16, lining)
 			_face(a + inset, b + inset, c + inset, d + inset, 0, finish, bay + i)
+			if street_form >= 0:
+				_display_head(a,b,c,d,inset,i)
 			# A continuous waist rail with a returned top edge intersects
 			# the sloping jambs, 76 mm clear of the display glazing.
 			var rail_fraction := (1.10 - sill) / (head - sill)
@@ -1193,12 +1357,15 @@ class Frontage:
 		return removed
 
 	func cut(batch: Batch, corners: PackedVector3Array, faces: Array, centre: Vector3,
-			lot: Dictionary, terrain_height: Callable, parcel_seed: float, entries: Dictionary) -> Array[int]:
+			lot: Dictionary, terrain_height: Callable, parcel_seed: float, entries: Dictionary,
+			meridian := false) -> Array[int]:
 		var removed: Array[int] = []
 		mesh = batch
 		seed = parcel_seed
 		var street: String = lot.street
 		district = 0 if street == "Meridian Avenue" else 1 if street == "Exchange Boulevard" else 2 if street.begins_with("North") else 3
+		if meridian and district < 2:
+			street_form = floori(fposmod(seed*21.41,1.)*3.)
 		alloy = 14 if district in [0, 3] else 15
 		finish = Color(["7c6757", "637583", "49626d", "795644"][district]).srgb_to_linear()
 		var door := Vector2(lot.door[0], lot.door[1])
@@ -1507,7 +1674,8 @@ static func _append_shell(
 
 	var openings: Array[int] = []
 	var promenade := meridian and absf(centre.x) < 335. and -centre.z > 620. and -centre.z < 3050.
-	var high_rise := promenade and id.begins_with("ward-") and id.ends_with("-body") and float(half[2]) > 15.
+	var second_row := meridian and absf(centre.x) >= 335. and absf(centre.x) < 700. and -centre.z > 620. and -centre.z < 3050.
+	var high_rise := (promenade or second_row) and id.begins_with("ward-") and id.ends_with("-body") and float(half[2]) > 15.
 	if folded:
 		Frontage.new().ward(batch,corners,centre,datum,tint,style,envelope,wall,id,high_rise)
 		for n in faces.size():
@@ -1516,6 +1684,10 @@ static func _append_shell(
 				openings.append(n)
 	elif high_rise and shell_kind == "cylinder" and avenue:
 		openings = Frontage.new().drum(batch,corners,faces,centre,datum,style,tint,envelope,wall)
+	elif meridian and authored and id.begins_with("meridian-") and obstacle.get("skin") in ["twist","lantern","sail","flute","beacon"]:
+		openings = Frontage.new().civic(batch,corners,faces,centre,style,tint,envelope,id,obstacle.skin)
+		if obstacle.skin == "beacon" and not openings.is_empty():
+			style.x = 15 # Retained bevel and solid cap of the housing.
 	elif authored and (str(obstacle.id).begins_with("operations-facade-") or str(obstacle.id).begins_with("operations-cab-")):
 		openings = Frontage.new().curtain(batch, corners, faces, centre, obstacle.id, style.z)
 	elif not lot.is_empty() and str(obstacle.id).ends_with("-awning"):
@@ -1529,7 +1701,7 @@ static func _append_shell(
 			openings = Frontage.new().gallery(batch, corners, faces, centre, datum, tint, style, envelope, wall,
 				tower,promenade and gallery,lot if market_upper else {})
 	elif not lot.is_empty():
-		openings = Frontage.new().cut(batch, corners, faces, centre, lot, terrain_height, style.z, entries)
+		openings = Frontage.new().cut(batch, corners, faces, centre, lot, terrain_height, style.z, entries, meridian)
 	for face_number in range(faces.size()):
 		if face_number in openings:
 			continue

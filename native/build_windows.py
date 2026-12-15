@@ -109,7 +109,8 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     if file_sha(game / "public/assets/harpie-3d08e6f4.glb") != "918dd1cd4749ad04f110c8f2a6bdc6b929a29ca4799881759eb28bf924166917":
         raise ValueError("Harpie does not match the selected Blendstra version.")
     for module in ("harpie_visual", "harpie_launch", "harpie_mission", "boat_mission",
-                   "r6_placement", "meridian_vehicles", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "meridian_crossing", "mission_tours", "air_tours", "coastal_tours")
+                   "r6_placement", "meridian_vehicles", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "meridian_crossing",
+                   "meridian_alpine", "meridian_freight", "meridian_ribs", "mission_tours", "air_tours", "coastal_tours")
         shutil.copy2(native_source / "runtime" / (module + ".py"), game / (module + ".py"))
     packages = native_source / "runtime" / "vehicle_packages"
     # Only files from the tracked export are included. These GLBs are loaded

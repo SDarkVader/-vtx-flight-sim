@@ -129,6 +129,14 @@ func configure(world: Dictionary, scenario: Dictionary) -> void:
 	_add_preset("Runway west start", world.get("default_departure"), world.get("default_destination"), 90.0, "")
 	var survey: Dictionary = world.get("vaderland", {})
 	var proving: Dictionary = survey.get("proving_loop", {})
+	var gates: Array = survey.get("meridian_alpine", {}).get("checkpoints", [])
+	for gate: Dictionary in gates:
+		var number := int(gate.index)
+		var bearing := fposmod(90.0 - rad_to_deg(gate.yaw_rad), 360.0)
+		var start_xy := Vector2(gate.center[0], gate.center[1]) - Vector2.from_angle(gate.yaw_rad)*35.
+		var next: Array = gates[(number + 1) % gates.size()].center
+		var label := "F01 · Circuit start · brake for exit" if number == 0 else "F01 · Mountain CP %02d" % number
+		_add_preset(label, [start_xy.x, start_xy.y], next.slice(0,2), bearing, "road")
 	_add_preset("Grand Loop · West straight · 90°", proving.get("west_start"), proving.get("finish"), 90.0, "road")
 	_add_preset("Grand Loop · East straight · 270°", proving.get("east_start"), proving.get("finish"), 270.0, "road")
 	_add_preset("Proving Apron · Grand Loop", proving.get("start"), proving.get("finish"), proving.get("start_heading_deg"), "road")

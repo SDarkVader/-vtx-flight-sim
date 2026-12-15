@@ -22,40 +22,62 @@ void fragment() {
 	vec3 view = normalize(CAMERA_POSITION_WORLD-site);
 	float grain = texture(brushed,UV).g;
 	float roll = smoothstep(-.4,.76,reflect(-view,n).y);
-	float glow = mix(1.35,4.7,night_amount);
-	vec3 warm = vec3(1.,.46,.099);
+	float glow = mix(.8,2.55,night_amount);
+	vec3 warm = vec3(1.,.355,.052);
 	vec3 ice = vec3(.55,.79,1.);
-	float height = UV2.x;
+	float height = clamp(UV2.x,0.,1.);
 	float lip = rail(height,.086,.014);
 	float edge = rail(height,.91,.017);
 	vec3 wash = vec3(0.);
 	for (int i=0;i<count;i++) {
 		vec3 l = lights[i]-site;
 		float incidence = max(dot(n,normalize(l)),0.);
-		wash += (i%2==0 ? warm : ice) * (1200./(340.+dot(l,l))) * incidence;
+		wash += (i%2==0 ? warm : ice) * (87./(430.+dot(l,l))) * incidence;
 	}
-	vec3 nickel = mix(vec3(.038,.059,.09),vec3(.35,.46,.54),roll);
-	vec3 alloy = vec3(.062,.083,.102);
+	float seam = min(UV2.y,1.-UV2.y);
+	float joint = rail(seam,0.,.012);
+	vec3 nickel = mix(vec3(.018,.028,.042),vec3(.14,.21,.29),roll);
+	vec3 alloy = vec3(.026,.041,.062);
 	vec3 light = vec3(0.);
+	float metal = .8;
+	float satin = .245;
 	if (finish==1) {
 		alloy = vec3(.63,.27,.045);
-		light = warm * glow * 1.2;
+		light = warm * glow * (.48+.25*roll);
 	} else if (finish==2) {
 		alloy = vec3(.4,.51,.61);
-		light = ice*(.12+.44*roll+.38*night_amount)+warm*edge*glow;
-	} else if (finish==3) {
-		// Machined collar on the fixed perimeter below the bearing.
-		float collar = rail(height,.44,.06)+rail(height,.73,.024);
-		alloy = vec3(.29,.13,.055);
-		light = warm*(.09+glow*collar);
+		light = ice*(.042+.19*roll+.08*night_amount)+warm*edge*glow;
+	} else if (finish==3 || finish==6) {
+		float collar = finish==3 ? rail(height,.44,.06)+rail(height,.73,.024) : .34*rail(height,.2,.042);
+		alloy = vec3(.17,.075,.021);
+		light = warm*(.022+glow*collar);
+	} else if (finish==4) {
+		// Brushed brass reveals between the seventeen stone panels.
+		float rim = rail(height,.905,.007)+rail(height,.065,.005);
+		float fluting = rail(seam,.055,.015)*smoothstep(.4,.93,height);
+		float spill = pow(height,8.)+.24*pow(1.-height,11.);
+		float brass = max(rim,max(fluting,joint));
+		alloy = mix(vec3(.051,.062,.08),vec3(.31,.15,.046),brass);
+		light = warm*(.036*joint+.25*fluting+glow*(.36*rim+.095*spill));
+		light += vec3(.19,.25,.33)*grain*(1.-brass);
+		metal = mix(.13,.76,brass);
+		satin = .42-.16*brass;
+		wash *= .41;
+	} else if (finish==5) {
+		alloy = vec3(.12,.097,.079);
+		metal = .12;
+		satin = .48;
+		light = warm*(.022+glow*.35*rail(height,.55,.079)) + vec3(.21,.18,.15)*grain;
+		wash *= .3;
 	} else {
 		float taper = smoothstep(1.,4.,abs(local.x));
-		alloy = mix(alloy,nickel,.43);
-		light = warm*(lip+.36*edge)*glow*taper;
-		light += mix(warm,ice,smoothstep(.1,.7,height)) * (.035+.17*roll+.15*night_amount);
+		alloy = mix(alloy,nickel,.32)*(1.-.75*joint);
+		light = warm*(lip+.19*edge)*glow*taper;
+		light += ice*(.025*joint+.084*grain);
+		light += mix(warm,ice,smoothstep(.1,.7,height)) * (.008+.037*roll+.014*night_amount);
 	}
 	ALBEDO = alloy*(.73+.64*grain);
-	METALLIC = .74;
-	ROUGHNESS = .29+.11*grain;
-	EMISSION = light + nickel*(.12+.47*roll) + wash*(.22+.68*night_amount)*(.72+.45*grain);
+	METALLIC = metal;
+	ROUGHNESS = satin+.11*grain;
+	EMISSION = light + nickel*(.032+.134*roll) + wash*(.22+.68*night_amount)*(.72+.45*grain);
 }

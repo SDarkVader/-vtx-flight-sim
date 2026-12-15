@@ -22,6 +22,12 @@ var _probe: ReflectionProbe
 var _rock: MeshInstance3D
 var _survey: ShaderMaterial
 var triangles := 0
+var _fittings: Array[MeshInstance3D] = []
+var _old_ground: Array[MeshInstance3D] = []
+var _bands: Array[StandardMaterial3D] = []
+var _straight_shoe: ArrayMesh
+var _towers: Array[Node3D] = []
+const PALETTE := [Color("dcefff"), Color("ffac50"), Color("80bcf9"), Color("ffd69e")]
 
 func _metal(part: Dictionary, formed: bool, group: String) -> ShaderMaterial:
 	var stock := int(SPECIAL.get(part.material,int(part.material.left(2))))
@@ -171,6 +177,10 @@ func read_model(folder: String, formed: bool, study_load := true) -> bool:
 		part_view.mesh = mesh
 		if item.label.begins_with("Meridian |"):
 			_rock = part_view
+		if item.group.begins_with("01 "):
+			_old_ground.append(part_view)
+		elif int(item.group.left(2)) in range(3,10):
+			_fittings.append(part_view)
 		add_child(part_view)
 	if data.get_length() != data.get_position():
 		return false
@@ -182,7 +192,15 @@ func read_model(folder: String, formed: bool, study_load := true) -> bool:
 
 # Replace only visual indices under the sampled patch for the lifetime of the
 # review. The four boundaries are genuine 20 m triangle edges. No solver edits.
-func seat(tiles: Node3D) -> bool:
+func seat(tiles: Node3D, alpine := false) -> bool:
+	if alpine:
+		# The original review cut was baked to a different 120 m square.
+		# Keep the current physical grid visible under the joined road.
+		if _old_ground.size()!=2 or _rock==null or tiles.get_child_count()==0:
+			return false
+		for old in _old_ground:
+			old.hide()
+		return true
 	var removed := 0
 	for tile: MeshInstance3D in tiles.get_children():
 		if not tile.get_aabb().grow(65.).has_point(tile.to_local(ORIGIN)):
@@ -216,6 +234,139 @@ func restore() -> void:
 	for tile in _tiles:
 		tile.mesh = _tiles[tile]
 	_tiles.clear()
+
+
+# The retained wing at the north end of the original site follows the
+# 12 m radius road bend. Its two outer pieces would stick out past the
+# straight shoulder of the replicas. Lay those outer returns along the
+# new tangent. Share this mesh across all four straight openings.
+func _straight_return(source: Mesh) -> ArrayMesh:
+	if _straight_shoe != null:
+		return _straight_shoe
+	_straight_shoe = ArrayMesh.new()
+	for i in source.get_surface_count():
+		var arrays := source.surface_get_arrays(i)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		for k in points.size():
+			if points[k].x > 19.20:
+				points[k].z -= (points[k].x-19.20)*.30
+				var n := normals[k]
+				normals[k] = Vector3(n.x+.30*n.z,n.y,n.z).normalized()
+		arrays[Mesh.ARRAY_VERTEX] = points
+		arrays[Mesh.ARRAY_NORMAL] = normals
+		_straight_shoe.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		_straight_shoe.surface_set_material(i,source.surface_get_material(i))
+	return _straight_shoe
+
+
+func _band(colour: Color) -> StandardMaterial3D:
+	var finish := StandardMaterial3D.new()
+	finish.albedo_color = colour
+	finish.emission_enabled = true
+	finish.emission = colour
+	finish.emission_energy_multiplier = 3.15
+	finish.roughness = .26
+	finish.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_bands.append(finish)
+	return finish
+
+
+# Each return sits within one half of the surveyed folded roof. The spine
+# falls 780 mm across 7.25 m. Keep all ribs within its actual 330 mm skin.
+static func _rib_quad(st: SurfaceTool, a: Vector3,b: Vector3,c: Vector3,d: Vector3) -> void:
+	var n := (b-a).cross(c-a).normalized()
+	st.set_normal(n if n.y<=0. else -n)
+	for k in ([0,2,1,0,3,2] if n.y<=0. else [0,1,2,0,2,3]):
+		st.add_vertex([a,b,c,d][k])
+
+
+static func _rib_point(x: float,y: float,drop: float) -> Vector3:
+	return Vector3(x,19.73-.78*absf(x)/7.25-drop,-y)
+
+
+static func _roof(tower: Node3D, variant: int, lens: Material) -> void:
+	var alloy := StandardMaterial3D.new()
+	alloy.albedo_color = Color("526581")
+	alloy.metallic = .81
+	alloy.roughness = .28
+	alloy.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var ribs := SurfaceTool.new()
+	var leds := SurfaceTool.new()
+	ribs.begin(Mesh.PRIMITIVE_TRIANGLES)
+	leds.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Paired, splayed, fan and reverse-swept cooling ribs. These are fixed
+	# to the existing roof seats, clear of the well and both crane rails.
+	var count := int([3,4,5,3][variant])
+	# Face into the bay. Here the underside of the curved survey skin
+	# intersects every rib root between the two existing transverse beams.
+	var span := float([.17,.46,.19,-.42][variant])
+	for side: float in [-1.,1.]:
+		for j in count:
+			var home := lerpf(14.90,16.51,float(j)/(count-1))
+			var last := PackedVector3Array()
+			for k in 13:
+				var t := k/12.
+				var x := side*lerpf(.35,4.70,t)
+				var sweep := span*sin(t*1.54) if variant!=2 else (j-2)*span*t*t
+				var y := home+sweep
+				var w := .162*(1.-.35*t)
+				var next := PackedVector3Array([
+					_rib_point(x,y-w,.004), _rib_point(x,y-w*.55,.216),
+					_rib_point(x,y-w*.21,.306), _rib_point(x,y+w*.21,.306),
+					_rib_point(x,y+w*.55,.216), _rib_point(x,y+w,.004)])
+				if k:
+					for i in 5:
+						_rib_quad(leds if i==2 else ribs,last[i],next[i],next[i+1],last[i+1])
+				last = next
+	for tool in [ribs,leds]:
+		tool.index()
+		var segment := MeshInstance3D.new()
+		segment.name = "Folded cooling fins" if tool == ribs else "Recessed light pipes"
+		segment.mesh = tool.commit()
+		segment.material_override = alloy if tool == ribs else lens
+		segment.visibility_range_end = 850.
+		segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		tower.add_child(segment)
+
+
+func mount_copies(checkpoints: Array) -> bool:
+	if not _towers.is_empty() or _fittings.size()!=44 or checkpoints.size()!=5:
+		return false
+	for i in checkpoints.size():
+		var site: Dictionary = checkpoints[i]
+		if site.get("index")!=i or not site.has_all(["center","yaw_rad"]) or site.center.size()!=3:
+			return false
+		var lane := Vector3(site.center[0],site.center[2],-float(site.center[1]))
+		var orientation := Basis(Vector3.UP,float(site.yaw_rad))
+		# +7.50 m ENU left is -7.50 m on the Godot Z axis.
+		var datum := Transform3D(orientation,lane+orientation.z*7.50)
+		if i==0:
+			if datum.origin.distance_to(ORIGIN)>.005 or not datum.basis.is_equal_approx(FRAME.basis):
+				return false
+			continue
+		var tower := Node3D.new()
+		tower.name = "F01 • checkpoint %02d" % i
+		tower.transform = FRAME.affine_inverse()*datum
+		var lens := _band(PALETTE[i-1])
+		for source in _fittings:
+			var piece := MeshInstance3D.new()
+			piece.name = source.name
+			piece.mesh = _straight_return(source.mesh) if source.name=="Wing walls and expansion shoes" else source.mesh
+			# Vary the existing recessed fittings. Safety markers, structural
+			# materials and all original texture references stay shared.
+			for j in piece.mesh.get_surface_count():
+				var mat := piece.mesh.surface_get_material(j) as ShaderMaterial
+				if mat.shader == FINISH and int(mat.get_shader_parameter("stock")) in [13,14,21]:
+					piece.set_surface_override_material(j,lens)
+			if piece.get_aabb().size.length()<6. or source.name in ["Flush deck joints and fasteners","Recessed louvre pairs and cap seats","Runway maintenance"]:
+				piece.visibility_range_end = 720.
+				piece.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			tower.add_child(piece)
+		_roof(tower,i-1,lens)
+		add_child(tower)
+		_towers.append(tower)
+	return true
 
 
 func _pool(at: Vector3, energy: float, reach: float, axis: Vector3, angle: float) -> void:
@@ -284,9 +435,12 @@ func _work_lights() -> void:
 
 
 func light(dusk: bool) -> void:
-	var local := _survey.duplicate() as ShaderMaterial
-	local.set_shader_parameter("review_patch",Vector3(ORIGIN.x,ORIGIN.z,60.))
-	_rock.material_override = local
+	if _survey != null:
+		var local := _survey.duplicate() as ShaderMaterial
+		local.set_shader_parameter("review_patch",Vector3(ORIGIN.x,ORIGIN.z,60.))
+		_rock.material_override = local
+	for band in _bands:
+		band.emission_energy_multiplier = 3.15 if dusk else 1.55
 	_probe.ambient_color_energy = .267 if dusk else .265
 	for lamp in _lamps:
 		var level: float = _lamps[lamp]

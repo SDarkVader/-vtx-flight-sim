@@ -11,7 +11,7 @@ const PLAY := "vaderland-33-playgrounds"
 const LOOP := "vaderland-33-loop-approaches"
 const GRADE := "vaderland-33-meridian"
 const PINS := {
-	GRADE: "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485",
+	GRADE: "a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5",
 	PLAY: "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	LOOP: "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 }
@@ -212,7 +212,10 @@ func run() -> void:
 		var stations := 0
 		var entrance := 0
 		var crossing := 0
+		var mountain := {"meridian-alpine": 0, "freight-copy": 0, "meridian-rib": 0}
 		for obstacle: Dictionary in data.obstacles:
+			if mountain.has(obstacle.get("role")):
+				mountain[obstacle.role] += 1
 			if obstacle.get("role") == "meridian-crossing":
 				crossing += 1
 			if obstacle.get("role") == "station":
@@ -222,7 +225,12 @@ func run() -> void:
 		check(entrance == (43 if data.id == GRADE else 0), "Exact R03 entry arch sections")
 		check(stations == (490 if data.id == GRADE else 0), "Exact R02 freight support and station count")
 		check(crossing == (304 if data.id == GRADE else 0), "Exact Exchange deck, rail and support count")
-		check(data.obstacles.size() - stations - entrance - crossing == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")
+		var alpine_count := 0
+		for key in mountain:
+			var expected: int = {"meridian-alpine":2467, "freight-copy":180, "meridian-rib":1281}[key]
+			check(mountain[key] == (expected if data.id == GRADE else 0), "Exact " + key + " survey")
+			alpine_count += int(mountain[key])
+		check(data.obstacles.size() - stations - entrance - crossing - alpine_count == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")
 		check_chart(data, true)
 	else:
 		print("No survey supplied. Obstacle and native street batch checks skipped.")

@@ -377,7 +377,7 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 	var use_courts: bool = world.get("displayed_world_sha256") in [
 		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 		"3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
-		"508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"]
+		"a175f69744ca22eb0301b3a6644c1f1ee941447559ab49ffd508ca20d7962cb5"]
 	var steps := _terrain_steps(world.get("runway", {}), cutout, use_courts)
 	steps.append_array([
 		_build_cathedral_speedway.bind(speedway),
@@ -391,6 +391,7 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 		_build_airfield_services.bind(world),
 		_build_iris.bind(world),
 		_build_civic_plaza.bind(world),
+		_build_mountain.bind(world),
 		_build_instruments.bind(world),
 		_build_lantern_course.bind(world),
 	])
@@ -795,6 +796,13 @@ func _build_iris(world: Dictionary) -> void:
 			gallery.free()
 	else:
 		office.free()
+
+
+func _build_mountain(world: Dictionary) -> void:
+	var course: Dictionary = world.get("vaderland", {}).get("meridian_alpine", {})
+	if not course.is_empty():
+		var rock := SurveyedSurfaces.terrain(Rect2(), 2.0*_half, _visual_environment.get_sun_direction(), _visual_environment.get_night_amount())
+		stats["mountain_sections"] = preload("res://world/meridian_alpine.gd").build(self, course, world.obstacles, rock)
 
 
 func _build_civic_plaza(world: Dictionary) -> void:
@@ -1790,6 +1798,9 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var pier_finishes := Triangles.new()
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
+		if obstacle.get("role") in ["meridian-alpine","meridian-rib","freight-copy"] and stats.get("mountain_sections",0) > 0:
+			stats["structure_count"] += 1
+			continue
 		if obstacle.get("role") == "meridian-crossing" and stats.get("crossing_sections",0) > 0:
 			stats["structure_count"] += 1
 			continue
