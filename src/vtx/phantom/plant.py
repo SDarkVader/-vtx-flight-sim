@@ -1109,8 +1109,8 @@ class PhantomAircraft:
             if not np.isfinite(values).all():
                 raise ValueError('Non-finite checkpoint derived state: ' + name)
             if not getattr(self, 'capture_crash_history', True):
-                from ..player_storage import packed_values
-                derived[name] = packed_values(values)
+                from ..player_storage import pack_geometry
+                derived[name] = pack_geometry(values, m)
                 continue
             raw = values.astype('<f8', copy=False).tobytes()
             derived[name] = {'float64le': base64.b64encode(raw).decode('ascii')}
@@ -1196,8 +1196,8 @@ class PhantomAircraft:
             target = getattr(d, name)
             stored = s['derived_state'][name]
             if name in PACKED_CHECKPOINT_FIELDS and isinstance(stored, dict) and 'zlib_float64le' in stored:
-                from ..player_storage import unpack_values
-                arr = unpack_values(stored, target)
+                from ..player_storage import unpack_geometry
+                arr = unpack_geometry(stored, target, m)
             elif name in PACKED_CHECKPOINT_FIELDS and isinstance(stored, dict):
                 encoded = stored.get('float64le')
                 if not isinstance(encoded, str) or len(encoded) != 4 * ((target.nbytes + 2) // 3):

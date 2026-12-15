@@ -244,6 +244,32 @@ class Vehicle:
         self.generation, self.run_id = uuid4().hex, None
         self.sequence, self.ticks, self.paused = -1, 0, False
         self.held, self.report = NEUTRAL.copy(), None
+        self.scrape = None
+
+    def _road_scrape(self):
+        """Strong, sliding NV-001 hull contact against a surveyed road surface."""
+        for i, contact in enumerate(self.data.contact):
+            if contact.efc_address < 0:
+                continue
+            a, b = map(int, contact.geom)
+            sign = 1.
+            if a in self.plant.hull_geom_ids:
+                a, b, sign = b, a, -1.
+            if b not in self.plant.hull_geom_ids or self.model.geom(a).name not in self.supports:
+                continue
+            force = np.empty(6)
+            mj.mj_contactForce(self.model, self.data, i, force)
+            if force[0] < 50.:
+                continue
+            normal = sign * contact.frame[:3]
+            jac = np.empty((3, self.model.nv))
+            mj.mj_jac(self.model, self.data, jac, None, contact.pos, int(self.model.geom_bodyid[b]))
+            velocity = jac @ self.data.qvel
+            tangent = velocity - normal * (velocity @ normal)
+            if np.linalg.norm(tangent) >= 3.:
+                road = contact.pos - 0.5 * contact.dist * normal
+                return [road.tolist(), normal.tolist(), tangent.tolist()]
+        return None
 
     def advance(self, ticks):
         a = self.held
@@ -258,6 +284,8 @@ class Vehicle:
                 self.scenery.apply(self.data)
             self.report = self.owner.step(cmd)
             self.ticks += 1
+            if not self.hydro and self.report.hull_contacts and self.scrape is None:
+                self.scrape = self._road_scrape()
         if abs(self.data.time - self.ticks/HZ) > 1e-6 or not np.isfinite(self.data.qpos).all():
             raise ValueError("Invalid solver state or time. End the run and reselect the vehicle.")
 
@@ -275,6 +303,9 @@ class Vehicle:
                                           "tyre_clearance_m", "hull_contacts"])
             metrics = {key: getattr(self.report, key) for key in fields}
         vehicle = self.rig | dict(body=poses, speed=speed, ticks=self.ticks, telemetry=metrics)
+        if self.scrape is not None and live and not self.paused:
+            vehicle["scrape"] = self.scrape
+        self.scrape = None
         mat = self.data.xmat[self.ids[root]].reshape(3, 3)
         attitude = [math.degrees(math.atan2(mat[2,1], mat[2,2])),
                     math.degrees(math.asin(float(np.clip(mat[2,0], -1., 1.)))),

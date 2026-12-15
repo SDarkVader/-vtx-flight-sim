@@ -138,14 +138,16 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
 
 def stage_scenario_launchers(output, meridian_only=False):
     registry = json.loads((output / "game" / "scenarios.json").read_text(encoding="utf-8"))
+    if meridian_only:
+        if "meridian" not in registry:
+            raise ValueError("Missing Meridian scenario")
+        launcher_name = "Play Meridian.cmd"
+        shutil.copy2(SOURCE / launcher_name, output)
+        return {"meridian": dict(registry["meridian"], launcher=launcher_name)}
     for key, scenario in registry.items():
         if not re.fullmatch(r"[a-z][a-z0-9-]*", key):
             raise ValueError(f"Invalid native scenario key: {key!r}")
         name = scenario.get("launcher")
-        if meridian_only:
-            if key == "meridian":
-                shutil.copy2(SOURCE / "Play Meridian.cmd", output)
-            continue
         if name is None:
             continue
         if not re.fullmatch(r"Run [A-Za-z0-9 -]+\.cmd", name):
@@ -482,7 +484,8 @@ def main():
     if not args.meridian_only:
         documents.append("Run VTX Mobile.cmd")
     for name in documents:
-        shutil.copy2(native_source / name, output / name)
+        source_name = "MERIDIAN.md" if args.meridian_only and name == "README.md" else name
+        shutil.copy2(native_source / source_name, output / name)
     if native_ref:
         # In the bundle, documentation lives below game instead of beside native.
         readme = output / "README.md"

@@ -155,3 +155,25 @@ def unpack_values(stored, target):
     if len(data) != target.nbytes or not decoder.eof or decoder.unused_data:
         raise ValueError("Invalid compressed checkpoint geometry")
     return np.frombuffer(data, dtype="<f8").reshape(target.shape)
+
+
+def _fixed_hash(values):
+    return hashlib.sha256(values.astype("<f8", copy=False).tobytes()).hexdigest()
+
+
+def pack_geometry(values, model):
+    """Keep all moving rows, including mocap. Verify world-body rows bit for bit."""
+    dynamic = model.geom_bodyid != 0
+    return dict(packed_values(values[dynamic]), fixed_sha256=_fixed_hash(values[~dynamic]))
+
+
+def unpack_geometry(stored, target, model):
+    """Called after mj_forward has recreated fixed poses from the verified model."""
+    if "fixed_sha256" not in stored:
+        return unpack_values(stored, target)
+    dynamic = model.geom_bodyid != 0
+    if _fixed_hash(target[~dynamic]) != stored["fixed_sha256"]:
+        raise ValueError("Fixed checkpoint geometry changed")
+    result = target.copy()
+    result[dynamic] = unpack_values(stored, target[dynamic])
+    return result

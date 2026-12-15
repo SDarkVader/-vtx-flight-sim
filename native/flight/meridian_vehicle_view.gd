@@ -19,6 +19,8 @@ var pose_ready := false
 var asset_sha256 := ""
 var family := ""
 var _model: Node3D
+var _sparks: CPUParticles3D
+var _last_scrape := -1
 var _bindings: Array[Dictionary] = []
 var _eye := Transform3D.IDENTITY
 
@@ -114,6 +116,61 @@ func update_from_view(view: Dictionary, _delta: float) -> void:
 		else Transform3D(Basis.IDENTITY, Vector3(.3, 0., 1.18))
 	pose_ready = true
 	visible = true
+	if family == "nevaldi-nv001":
+		_update_scrape(view, rig)
+
+
+func _update_scrape(view: Dictionary, rig: Dictionary) -> void:
+	if not view.get("active", false) or view.get("paused", false):
+		if is_instance_valid(_sparks):
+			_sparks.emitting = false
+			_sparks.visible = false
+		_last_scrape = -1
+		return
+	var hit: Variant = rig.get("scrape")
+	var tick := int(rig.get("ticks", -1))
+	if tick == _last_scrape or not hit is Array or hit.size() != 3:
+		return
+	_last_scrape = tick
+	var axes: Array[Vector3] = []
+	for row: Variant in hit:
+		if not row is Array or row.size() != 3:
+			return
+		for n: Variant in row:
+			if not (n is float or n is int) or not is_finite(n):
+				return
+		axes.append(ENU * Vector3(row[0], row[1], row[2]))
+	if not axes[1].is_normalized() or axes[2].length() < 3.0:
+		return
+	if not is_instance_valid(_sparks):
+		_sparks = CPUParticles3D.new()
+		_sparks.emitting = false
+		_sparks.top_level = true
+		_sparks.local_coords = false
+		_sparks.amount = 16
+		_sparks.lifetime = 0.16
+		_sparks.one_shot = true
+		_sparks.explosiveness = 0.93
+		_sparks.spread = 23.0
+		_sparks.gravity = Vector3.DOWN * 9.81
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.012, 0.042, 0.012)
+		var hot := StandardMaterial3D.new()
+		hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		hot.albedo_color = Color(2.3, 0.84, 0.18)
+		mesh.material = hot
+		_sparks.mesh = mesh
+		_sparks.particle_flag_align_y = true
+		add_child(_sparks)
+	if _sparks.emitting:
+		return
+	_sparks.visible = true
+	_sparks.global_position = axes[0] + 0.015 * axes[1]
+	_sparks.direction = (axes[1] * 0.62 - axes[2].normalized()).normalized()
+	_sparks.initial_velocity_min = 1.5
+	_sparks.initial_velocity_max = clampf(axes[2].length() * 0.38, 2.0, 10.0)
+	_sparks.restart()
+	_sparks.emitting = true
 
 
 func camera_tracking_point() -> Vector3:

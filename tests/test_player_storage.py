@@ -1,5 +1,5 @@
 import hashlib
-from pathlib import Path
+import json
 import numpy as np
 import pytest
 from vtx import player_storage as storage
@@ -56,3 +56,36 @@ def test_recording_switch_is_per_run(tmp_path,monkeypatch):
         assert (run/'events.jsonl').is_file() is engineering
         assert (run/'model.xml.gz').is_file() is not engineering
         assert (run/'player.vtx').is_file() is not engineering
+
+
+def test_world_geometry_is_verified_and_moving_rows_are_exact():
+    from types import SimpleNamespace
+    model = SimpleNamespace(geom_bodyid=np.array([0, 2, 0, 1]))
+    values = np.arange(12.,dtype=float).reshape(4,3)
+    stored = storage.pack_geometry(values,model)
+    target = values.copy()
+    target[[1,3]] = -1.
+    assert storage.unpack_geometry(stored,target,model).tobytes() == values.tobytes()
+    target[0,0] = -0.0
+    with pytest.raises(ValueError,match="Fixed checkpoint"):
+        storage.unpack_geometry(stored,target,model)
+
+
+def test_explicit_pause_commits_once_and_retry_releases_recording(tmp_path,monkeypatch):
+    import asyncio
+    from unittest.mock import Mock
+    from vtx import live_server as s
+    monkeypatch.setenv("VTX_RECORDING_PROFILE","compact")
+    lab=s.Laboratory(data_root=tmp_path)
+    monkeypatch.setattr(s,"lab",lab)
+    lab.start(s.Mission(airframe_variant="r6",engineering_recording=True))
+    lab.stop("explicit")
+    lab.retry(dict(expected_previous_run_id=lab.run_id))
+    assert lab.audit_file.compact
+    spy=Mock(wraps=lab.checkpoint)
+    monkeypatch.setattr(lab,"checkpoint",spy)
+    asyncio.run(s.operator(dict(paused=True,time_scale=.5)))
+    spy.assert_called_once_with(force=True)
+    state=json.loads(lab.checkpoint_path.read_bytes())
+    assert state["paused"] and state["time_scale"]==.5
+    lab.stop("end")

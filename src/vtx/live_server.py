@@ -90,8 +90,9 @@ R6_CHECKPOINT_DERIVED = ('xpos','xquat','xmat','xipos','ximat','xanchor','xaxis'
 
 def environment_identity(world,flight_world,aircraft):
     hfield=np.ascontiguousarray(aircraft.model.hfield_data,dtype='<f4')
-    return dict(scheme='vtx-world-v1',seed=world.seed,displayed_world_sha256=world_fingerprint(world),
-                physics_world_sha256=world_fingerprint(flight_world),
+    display=world_fingerprint(world)
+    return dict(scheme='vtx-world-v1',seed=world.seed,displayed_world_sha256=display,
+                physics_world_sha256=display if world is flight_world else world_fingerprint(flight_world),
                 mujoco_hfield_sha256=hashlib.sha256(hfield.tobytes()).hexdigest())
 
 
@@ -259,7 +260,9 @@ class Laboratory:
     def world(self, world):
         # Display worlds are built before selection and are not mutated afterwards.
         # Compute on selection, never in the telemetry/400 Hz integration loop.
-        fingerprint=world_fingerprint(world)
+        self._select_world(world,world_fingerprint(world))
+
+    def _select_world(self,world,fingerprint):
         if hasattr(self,'_harbours') and self.harbour_key(self.world.environment_key)!=self.harbour_key(world.environment_key):
             self.harbour_session.set_rate(0.)
         self._world=world
@@ -386,6 +389,7 @@ class Laboratory:
         os.replace(temporary,self.inspection_path)
         self.server_frontend_identity=frontend
         self.inspection_selection_known=True
+        return state['environment_identity']
 
     def _restore_inspection_selection(self):
         state=json.loads(self.inspection_path.read_text(encoding='utf-8'))
@@ -448,7 +452,7 @@ class Laboratory:
             revision=p.provenance.get('flight_revision')
             if revision:state['flight_revision_registry_sha256']=revision['registry_sha256']
             return self._write_checkpoint(state,force=force)
-        from .player_storage import packed_values
+        from .player_storage import packed_values, pack_geometry
         compact=getattr(self.audit_file,'compact',False)
         spec=mj.mjtState.mjSTATE_INTEGRATION
         integration=np.empty(mj.mj_stateSize(p.model,spec))
@@ -460,7 +464,8 @@ class Laboratory:
                    dependency_versions=dict(python='.'.join(map(str,sys.version_info[:3])),numpy=np.__version__,mujoco=mj.__version__),
                    integration_spec=int(spec),integration_state=integration.tolist(),
                    model_state={name:getattr(p.model,name).tolist() for name in ('body_mass','body_inertia')},
-                   derived_state={name:packed_values(getattr(d,name)) if compact else getattr(d,name).tolist()
+                   derived_state={name:(pack_geometry(getattr(d,name),p.model) if name in ('geom_xpos','geom_xmat')
+                                        else packed_values(getattr(d,name))) if compact else getattr(d,name).tolist()
                                   for name in R6_CHECKPOINT_DERIVED},
                    mission=self.mission,objective=self.objective,pilot_owner=self.pilot_owner,pending_pilot=self.pending_pilot,pilot_epoch=self.pilot_epoch,
                    fallback_status=self.fallback_status,fallback_controller=self.fallback_controller.snapshot() if self.fallback_controller else None,authority=self.authority,
@@ -859,8 +864,8 @@ class Laboratory:
                 target=getattr(d,name)
                 stored=state['derived_state'][name]
                 if isinstance(stored,dict) and state.get('recording',{}).get('profile')==player_journal.COMPACT:
-                    from .player_storage import unpack_values
-                    arr=unpack_values(stored,target)
+                    from .player_storage import unpack_values, unpack_geometry
+                    arr=unpack_geometry(stored,target,m) if name in ('geom_xpos','geom_xmat') else unpack_values(stored,target)
                 else:
                     arr=np.asarray(stored,dtype=float)
                 if arr.shape!=target.shape or not np.all(np.isfinite(arr)):raise ValueError('Invalid checkpoint derived array: '+name)
@@ -1208,8 +1213,10 @@ class Laboratory:
                                engine_power_limit_kw=request.engine_power_limit_kw,
                                atmosphere_model=request.atmosphere_model,wind_world_mps=request.wind_world_mps)
         place_at_departure(candidate, request, departure_check.terrain_z_m)
-        self._remember_inspection_selection(request,candidate,target_world)
-        self.world=target_world;self.aircraft=candidate
+        # Reuse one freshly measured world identity within this synchronous selection.
+        identity=self._remember_inspection_selection(request,candidate,target_world)
+        self._select_world(target_world,identity['displayed_world_sha256'])
+        self.aircraft=candidate
         self.phantom_landing_site=None;self.phantom_cg_gate=None
         # Bench engine is ready after launch; collective remains zero until commanded.
         if not getattr(self.aircraft, 'is_phantom', False):
@@ -1222,7 +1229,7 @@ class Laboratory:
                           departure_z_m=departure_check.terrain_z_m,destination_z_m=target_z,
                           destination_landing_valid=arrival_check.valid,destination_advisory=arrival_check.reason,landing_requested=request.landing_requested,
                           environment=self.world.id,environment_version=self.world.version,
-                          environment_identity=environment_identity(self.world,flight_world,self.aircraft),
+                          environment_identity=identity,
                           environment_key=getattr(self.world,'environment_key','airport'),
                           environment_label=getattr(self.world,'label','Main Airport'),
                           label=request.label,
@@ -2004,9 +2011,10 @@ async def model_preview(request:dict):
         aircraft._identity=check
     if save_run:
         lab.save_flight_for_switching(save_run)
-    try:lab._remember_inspection_selection(selection,aircraft,target_world)
+    try:identity=lab._remember_inspection_selection(selection,aircraft,target_world)
     except ValueError as e:raise HTTPException(409,str(e))
-    lab.world=target_world;lab.flight_world=flight_world;lab.aircraft=aircraft;lab.last_obs=None;lab.last_sensor_t=-1.;lab.obs_id=0;lab.observations={}
+    lab._select_world(target_world,identity['displayed_world_sha256'])
+    lab.flight_world=flight_world;lab.aircraft=aircraft;lab.last_obs=None;lab.last_sensor_t=-1.;lab.obs_id=0;lab.observations={}
     lab.action_log=[];lab.run_id=None;lab.mission=None;lab.error=None;lab.paused=False
     lab.retry_hint=None;lab.end_summary=None;lab.objective=None;lab.last_landing=None
     lab.pilot_owner=None;lab.pending_pilot=None;lab.fallback_status=None;lab.fallback_controller=None
@@ -2060,7 +2068,7 @@ async def set_environment(request:dict):
         if check['pinned'] and check['mismatches']:
             raise HTTPException(409,'Aircraft identity mismatch: '+check['status'])
         aircraft._identity=check
-    try:lab._remember_inspection_selection(selection,aircraft,target_world)
+    try:identity=lab._remember_inspection_selection(selection,aircraft,target_world)
     except ValueError as e:raise HTTPException(409,str(e))
     lab.world=target_world;lab.flight_world=target_world;lab.aircraft=aircraft
     lab.last_obs=None;lab.last_sensor_t=-1.;lab.obs_id=0;lab.observations={}
@@ -2307,12 +2315,12 @@ async def operator(request:dict):
                 lab.pilot_owner=None;lab.pilot_epoch+=1
             lab.fallback_controller=None;lab.fallback_status=None;lab.pending_pilot=None
         lab.log('authority_change',dict(before=lab.authority,after=request['authority']));lab.authority=request['authority']
-    if 'paused' in request:
-        lab.paused=bool(request['paused']);lab.clock_epoch+=1;lab.log('explicit_operator_pause',dict(paused=lab.paused))
-        if lab.active:lab.checkpoint(force=True)
     if 'time_scale' in request:
         value=float(request['time_scale'])
-        if not .01<=value<=1 or not math.isfinite(value):raise HTTPException(422,'Time scale must be .01â€“1')
+        if not .01<=value<=1 or not math.isfinite(value):raise HTTPException(422,'Time scale must be 0.01 to 1')
+    if 'paused' in request:
+        lab.paused=bool(request['paused']);lab.clock_epoch+=1;lab.log('explicit_operator_pause',dict(paused=lab.paused))
+    if 'time_scale' in request:
         lab.time_scale=value;lab.clock_epoch+=1;lab.log('clock_scale',dict(time_scale=value))
     if lab.active:lab.checkpoint(force=True)
     lab.last_obs=None  # Operator status must update even when the physical clock is paused.
