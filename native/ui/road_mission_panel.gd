@@ -161,7 +161,7 @@ func set_editable(enabled: bool) -> void:
 		button.disabled = not _heading.editable
 	_ignore.disabled = not enabled
 	_landing_precision.editable = enabled
-	_authority.disabled = not enabled
+	_authority.disabled = not enabled or _family in ["habilis", "nevaldi-nv001"]
 	_time_scale.disabled = not enabled
 	for field in [_r6_rpm, _r6_gear, _r6_atmosphere]:
 		field.disabled = not enabled
@@ -188,15 +188,18 @@ func set_family(family: String) -> void:
 	var aircraft := family in ["unselected", "phantom", "r6"]
 	_preset_label.text = "Start location" if aircraft else (
 		"Harpie · map A selects the nearest ledge" if family == "harpie" else "Ricochet · place A on clear water")
+	if family in ["habilis", "nevaldi-nv001"]:
+		_authority.select(0)
+		_preset_label.text = "Habilis · choose deep water" if family == "habilis" else "NV-001 · land departure"
 	_preset_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_presets.visible = aircraft
+	_presets.visible = aircraft or family == "nevaldi-nv001"
 	_sites.visible = family == "harpie"
 	_heading_label.text = "Ledge heading" if family == "harpie" else "Heading"
 	_heading_slider.visible = family != "harpie"
 	_cardinals.front().get_parent().visible = family != "harpie"
 	for control in _flight_options:
 		control.visible = aircraft
-	heading_controls.visible = family in ["phantom", "r6", "harpie", "ricochet"]
+	heading_controls.visible = family in ["phantom", "r6", "harpie", "ricochet", "habilis", "nevaldi-nv001"]
 	_r6_fields.visible = family == "r6"
 	set_editable(not _presets.disabled)
 
@@ -205,7 +208,7 @@ func show_pilot(view: Dictionary, can_start: bool) -> void:
 	# A retained flight can be restarted even when map placement is locked.
 	# A live pilot change never rewrites the next mission's selection.
 	var active: bool = view.get("active", false)
-	_authority.disabled = active or not can_start
+	_authority.disabled = active or not can_start or _family in ["habilis", "nevaldi-nv001"]
 	if active:
 		if not _showing_live_pilot:
 			_pilot_drafts[_family] = _authority.selected
@@ -232,6 +235,12 @@ func set_release_sites(sites: Array) -> void:
 		_sites.add_item(title)
 		_sites.set_item_metadata(_sites.item_count - 1, site)
 	_sites.disabled = _presets.disabled or _sites.item_count == 0
+
+
+func mount_placement_error(panel: Control, index: int) -> void:
+	# Keep rejections visible beside both the docked and expanded map.
+	_placement_error.reparent(panel)
+	panel.move_child(_placement_error, index)
 
 
 func show_placement_error(message: String) -> void:

@@ -1,0 +1,40 @@
+{
+  "nevaldi-nv001": {
+    "id": "nevaldi-nv001",
+    "label": "JS-Nevaldi R0.1 · NV-001",
+    "body": "chassis",
+    "package": "nevaldi",
+    "profile": "nv001",
+    "skin": "public/assets/nevaldi-nv001-visual.glb",
+    "xml": "assets/derived/nevaldi/mujoco/nevaldi_nv001_physics.xml",
+    "commit": "76b89aaa7ad2e091c0e5b073141e60af1467e5b3",
+    "ref": "refs/heads/work/nevaldi-mujoco-assets",
+    "files": {
+      "assets/derived/nevaldi/mujoco/nevaldi_nv001_physics.xml": "2c69747ac9fee79fe5ce75e7fe2689d718af3900c1629cd6b8075a438d8a6742",
+      "public/assets/nevaldi-nv001-visual.glb": "c9de779c7b319071bb6561f7874cebe194fd6b09914a3f9eff5e06118a783821",
+      "src/nevaldi/__init__.py": "73c46e6c5156a0f412707d86e33edf2597ab473990d8f44ad0485060afb90f7a",
+      "src/nevaldi/gates.py": "4abbd3763b565a7de723e5b230dba184614baebfef03d4ebad3ec4f36f048d15",
+      "src/nevaldi/mjcf_builder.py": "63512f90bd3d07f31d1193851b9b64c0a0d8d2fdfc176976ecbb9f5757aa8b26",
+      "src/nevaldi/physics_register.py": "895747c81dca31af96d44d9d3b92800fdae4c445a4bcb04ea76d0bfc64b7de48",
+      "src/nevaldi/plant.py": "dc87f3a63f248e01cb3496ba9c06d29c03171bd5f975010c41db3dc74a241850",
+      "src/nevaldi/profiles.py": "beee0f406324c4d3dfd093e03928d8ba960e632ed029162594126d3e5132993a"
+    }
+  },
+  "habilis": {
+    "id": "habilis",
+    "label": "JS-Habilis R0.1",
+    "body": "hull_outer",
+    "package": "habilis",
+    "skin": "assets/vtx_habilis/finish/js_habilis_r01_finish.glb",
+    "xml": "assets/vtx_habilis/js_habilis_r01.xml",
+    "commit": "f4c7ccc873781e54536fb28e87b45aab12fb9441",
+    "ref": "refs/heads/work/asset-pipeline-habilis",
+    "files": {
+      "assets/vtx_habilis/finish/js_habilis_r01_finish.glb": "79cbc508a6991d559a1550399d7327c3cb07b8b901faaa78d9f40b76182948e0",
+      "assets/vtx_habilis/js_habilis_r01.xml": "e857c4696e955ce3544649f61e4daf19dbe73d770b09e2ca63223218b8e93f73",
+      "src/habilis/__init__.py": "aeb2f867e6599a58839e13ae367547f1f2db08f2ea10461389ebbc5f7f3fdaa0",
+      "src/habilis/gates.py": "7fb7b253926daab739c595d0d030a616a19ae1b84d870e83e812ca45e8f266d7",
+      "src/habilis/hydro_cmg_plant.py": "37080f59128afb0aae5cdf72a38d3eaacafd0a254622f1c60b84d79db23dc927"
+    }
+  }
+}

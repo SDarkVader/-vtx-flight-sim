@@ -7,6 +7,7 @@ signal fault(message: String)
 signal session_command_finished(path: String, error: String)
 signal vehicle_parking_confirmed(run_id: String)
 
+const MERIDIAN_VEHICLES := ["habilis", "nevaldi-nv001"]
 const SCENARIOS_PATH := "res://runtime/scenarios.json"
 const START_TIMEOUT_MSEC := 120_000
 const SNAPSHOT_TIMEOUT_MSEC := 12_000
@@ -17,7 +18,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "27849fbda9d803857dfcf8ee451849e2d747a30767810d587761face80d3d936"
+const ROAD_RUNTIME_SHA256 := "d7285452e9c7a86f580ebf6e9f0bf2e8812c31da7b5aa93145959e6b2f40e76a"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -99,6 +100,8 @@ func start() -> void:
 	var data_root := OS.get_environment("VTX_NATIVE_DATA_ROOT")
 	if data_root.is_empty():
 		data_root = ProjectSettings.globalize_path("user://sessions")
+		if OS.get_environment("VTX_RECORDING_PROFILE") == "player":
+			data_root = ProjectSettings.globalize_path("user://player-sessions")
 	if not data_root.is_absolute_path():
 		_fail("Use an absolute data directory for the native simulator.")
 		return
@@ -174,7 +177,7 @@ func _parked_selection_matches(family: String) -> bool:
 			or last_view.get("paused") != false or not last_view.has("run_id") or last_view.run_id != null \
 			or requires_recovery or startup_status == "busy":
 		return false
-	if family in ["harpie", "ricochet"]:
+	if family in ["harpie", "ricochet"] or family in MERIDIAN_VEHICLES:
 		return _vehicles != null and _vehicles.can_place(family)
 	return family in ["phantom", "r6"] and last_view.get("inspection_selection_known") == true
 
@@ -190,7 +193,10 @@ func _dispatch_placement(family: String, options: Dictionary) -> void:
 func select_vehicle(family: String, boat_id := "", profile := "", weather := "calm", preview := {}, placement_only := false) -> bool:
 	if not supports_vehicle_selection() or _vehicles == null or not _session_available():
 		return false
-	if family not in ["phantom", "r6", "ricochet", "harpie"]:
+	if family in MERIDIAN_VEHICLES:
+		if scenario_key != "meridian" or diagnostic_preview:
+			return false
+	elif family not in ["phantom", "r6", "ricochet", "harpie"]:
 		return false
 	if not placement_only and family == "ricochet" and (boat_id not in VehicleTransport.BOATS or profile not in VehicleTransport.PROFILES):
 		return false
@@ -206,7 +212,7 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 		# A map edit must never become a switch, a save or a launch.
 		if not can_place_vehicle(family) or not options.has("departure") or not options.has("departure_heading_deg"):
 			return false
-		if family in ["harpie", "ricochet"]:
+		if family in ["harpie", "ricochet"] or family in MERIDIAN_VEHICLES:
 			options = {"departure": options.departure, "departure_heading_deg": options.departure_heading_deg}
 			if family == "harpie":
 				options.weather = weather
@@ -225,9 +231,11 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 func start_flight(route: Dictionary = {}, configuration := "") -> bool:
 	if not _session_available() or last_view.get("active", false) or vehicle_family() == "unselected":
 		return false
-	if vehicle_family() in ["harpie", "ricochet"]:
+	if vehicle_family() in ["harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		var weather: String = route.get("weather", last_view.get("harpie", {}).get("weather", "calm"))
 		var authority: String = route.get("authority", "manual")
+		if vehicle_family() in MERIDIAN_VEHICLES and authority != "manual":
+			return false
 		if weather not in VehicleTransport.WEATHER or authority not in ["manual", "colin"]:
 			return false
 		_queue_vehicle(_vehicles.start.bind(weather, authority), "/api/mission")
@@ -272,7 +280,7 @@ func start_flight(route: Dictionary = {}, configuration := "") -> bool:
 func send_controls(patch: Dictionary) -> void:
 	if not accepts_controls():
 		return
-	if vehicle_family() in ["harpie", "ricochet"]:
+	if vehicle_family() in ["harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		_vehicles.send_controls(patch)
 		return
 	if vehicle_family() == "r6":
@@ -286,7 +294,7 @@ func send_controls(patch: Dictionary) -> void:
 
 func held_controls() -> Dictionary:
 	match vehicle_family():
-		"harpie", "ricochet":
+		"harpie", "ricochet", "habilis", "nevaldi-nv001":
 			return _vehicles.held.duplicate(true)
 		"r6":
 			return _r6_held.duplicate(true)
@@ -303,7 +311,7 @@ func held_controls() -> Dictionary:
 func accepts_controls() -> bool:
 	if not _session_available():
 		return false
-	if vehicle_family() in ["r6", "harpie", "ricochet"]:
+	if vehicle_family() in ["r6", "harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		return can_manage_run() and last_view.get("authority") == "manual" and last_view.get("paused") == false
 	return FlightActions.manual_flight(last_view)
 
@@ -321,7 +329,7 @@ func pause(paused: bool) -> bool:
 		return false
 	if vehicle_family() == "ricochet":
 		return false
-	if vehicle_family() == "harpie":
+	if vehicle_family() == "harpie" or vehicle_family() in MERIDIAN_VEHICLES:
 		_queue_vehicle(_vehicles.pause.bind(paused, last_view.run_id, last_view.authority), "/api/operator")
 		return true
 	_queue_session_command("/api/operator", {"paused": paused, "run_id": last_view.run_id})
@@ -331,7 +339,7 @@ func pause(paused: bool) -> bool:
 func end_flight() -> bool:
 	if not can_manage_run():
 		return false
-	if vehicle_family() in ["harpie", "ricochet"]:
+	if vehicle_family() in ["harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		_queue_vehicle(_vehicles.end, "/api/stop")
 		return true
 	var reason := "Operator ended Cathedral Speedway run" if scenario.get("speedway_routes", false) else "Operator ended the live attempt"
@@ -340,6 +348,8 @@ func end_flight() -> bool:
 
 
 func request_iris(door: String, open: bool) -> bool:
+	if vehicle_family() in MERIDIAN_VEHICLES:
+		return false
 	if not _session_available() or door not in ["west", "east"]:
 		return false
 	var operations: Dictionary = _world.get("vaderland", {}).get("operations", {})

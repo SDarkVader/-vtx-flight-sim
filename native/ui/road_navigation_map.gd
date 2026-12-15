@@ -2,6 +2,7 @@ extends Control
 ## North-up map of the verified Road survey, with live navigation above its base chart.
 
 signal mission_point_selected(point: Vector2)
+signal pick_outside_survey
 signal region_changed(regional: bool)
 
 const Layers = preload("road_map_layers.gd")
@@ -199,9 +200,11 @@ func _gui_input(event: InputEvent) -> void:
 				if _press_action == "region":
 					toggle_region()
 				elif _press_action == "point" and pick_enabled and _layers.bounds.has_point(point):
-					_candidate = Vector2(point.x, -point.y).snapped(Vector2(0.1, 0.1))
+					_candidate = Vector2(point.x, -point.y).snapped(Vector2(0.01, 0.01))
 					_click.start()
 					queue_redraw()
+				elif _press_action == "point" and pick_enabled:
+					pick_outside_survey.emit()
 			_press_start = null
 			_press_action = ""
 			_dragging = false

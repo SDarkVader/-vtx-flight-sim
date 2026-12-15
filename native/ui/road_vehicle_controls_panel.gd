@@ -3,6 +3,9 @@ extends VBoxContainer
 
 signal target_changed(field: String, value: Variant, index: Array)
 signal pilot_action(action: String)
+signal yaw_changed
+var yaw_available := false
+var _yaw: CheckBox
 
 const InputTargets = preload("res://flight/road_vehicle_controls.gd")
 const InstrumentStyle = preload("road_instrument_style.gd")
@@ -48,6 +51,13 @@ func update_view(family: String, view: Dictionary, held: Dictionary, enabled: bo
 			_update_harpie()
 		"ricochet":
 			_update_helm()
+		"habilis", "nevaldi-nv001":
+			var vehicle: Dictionary = view.get("meridian_vehicle", {})
+			var mode := "Skim" if family == "habilis" else "Hover"
+			if not held.get("mode", false):
+				mode = "Dive" if family == "habilis" else "Road"
+			_feedback.text = "%s   ·   %.1f m/s\nPower demand   %+.0f%%" % [
+				mode, float(vehicle.get("speed", 0.0)), 100.0 * float(held.get("power", 0.0))]
 
 
 func _rebuild() -> void:
@@ -61,7 +71,7 @@ func _rebuild() -> void:
 	_feedback = null
 	_fan = -1
 	_azimuth.clear()
-	visible = _family in ["r6", "harpie", "ricochet"]
+	visible = _family in ["r6", "harpie", "ricochet", "habilis", "nevaldi-nv001"]
 	if not visible:
 		return
 	add_theme_constant_override("separation", 5)
@@ -70,6 +80,15 @@ func _rebuild() -> void:
 			_build_r6()
 		"harpie":
 			_build_harpie()
+		"habilis", "nevaldi-nv001":
+			var hydro := _family == "habilis"
+			_title("Pump jets and gyro" if hydro else "Drive and lift")
+			var keys := _label("R / F   Power     Q / E   Steer\n" + (
+				"W / S   Pitch     A / D   Roll" if hydro else "A / D   Steer     S   Brake"))
+			keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			add_child(keys)
+			_action("L   Dive / skim" if hydro else "L   Road / hover", "legs")
+			_action("K   Cut power", "brakes")
 		"ricochet":
 			_title("Helm")
 			for spec in HELM_ROWS:
@@ -83,7 +102,23 @@ func _rebuild() -> void:
 	add_child(_feedback)
 
 
+func yaw_enabled() -> bool:
+	return yaw_available and is_instance_valid(_yaw) and _yaw.button_pressed
+
+
+func release_yaw() -> void:
+	if yaw_enabled():
+		_yaw.button_pressed = false
+
+
 func _build_r6() -> void:
+	_yaw = CheckBox.new()
+	_yaw.text = "Hold heading · Q / E to turn"
+	_yaw.tooltip_text = "Uses measured yaw and gyro rate to adjust opposed fan tilt. Individual tilt edits release the hold."
+	_yaw.focus_mode = Control.FOCUS_NONE
+	_yaw.button_pressed = yaw_available
+	_yaw.toggled.connect(func(_on: bool) -> void: yaw_changed.emit())
+	add_child(_yaw)
 	_title("Engine and fans")
 	_slider("engine", "Engine / shaft governor", 0, 1, 0.01, "")
 	var selector := OptionButton.new()
@@ -220,6 +255,8 @@ func _display(key: String, value: Variant, allow := true, mixed := false) -> voi
 
 
 func _update_r6() -> void:
+	_yaw.visible = yaw_available
+	_yaw.disabled = not _enabled
 	_display("engine", _held.get("engine"))
 	var pitch := _fan_values(_held.get("collective_deg"))
 	var x := _fan_values(_held.get("tilt_deg"), 0)

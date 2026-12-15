@@ -8,10 +8,13 @@ const VEHICLES := {
 	"r6": "Argon R6",
 	"ricochet": "Ricochet RC-01",
 	"harpie": "Harpie",
+	"habilis": "JS-Habilis R0.1",
+	"nevaldi-nv001": "JS-Nevaldi R0.1 · NV-001",
 }
 const BERTHS := {"ricochet-airport": "Airport Landing", "ricochet-marina": "Lantern Marina"}
 const PROFILES := {"rc01-planing-3pt-v1": "RC01-P1-R1 · Planing skis", "rc01-hydrofoil-ski-v1": "RC01-H1-R1 · Hydrofoil skis"}
 
+var meridian := false
 var _current := OptionButton.new()
 var _dialog := VBoxContainer.new()
 var _load := Button.new()
@@ -27,7 +30,11 @@ var _enabled := false
 
 func _ready() -> void:
 	name = "RoadVehicleSelector"
-	_labeled(self, "Vehicle", _current, VEHICLES, "Choose a vehicle")
+	var choices := VEHICLES.duplicate()
+	if not meridian:
+		choices.erase("habilis")
+		choices.erase("nevaldi-nv001")
+	_labeled(self, "Vehicle", _current, choices, "Choose a vehicle")
 	_current.name = "MainVehicle"
 	_current.fit_to_longest_item = false
 	# Selecting the already-loaded Ricochet opens its profile choices again.

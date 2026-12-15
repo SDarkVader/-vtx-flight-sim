@@ -27,6 +27,7 @@ const MissionTourLink = preload("res://runtime/mission_tour_link.gd")
 const MissionTours = preload("res://flight/mission_tours.gd")
 const MissionToursPanel = preload("res://ui/mission_tours_panel.gd")
 const RoadVehicleControls = preload("res://flight/road_vehicle_controls.gd")
+const MeridianVehicleView = preload("res://flight/meridian_vehicle_view.gd")
 const RoadVehicleSelector = preload("res://ui/road_vehicle_selector.gd")
 const RoadVehicleControlsPanel = preload("res://ui/road_vehicle_controls_panel.gd")
 const PhantomCockpitDeck = preload("res://ui/phantom_cockpit_deck.gd")
@@ -120,6 +121,7 @@ var road_vehicle_controls := RoadVehicleControls.new()
 var road_harpie_weather := "calm"
 var road_vehicle_selector: RoadVehicleSelector
 var road_vehicle_panel: RoadVehicleControlsPanel
+var _argon_yaw := preload("res://flight/r6_manual_yaw.gd").new()
 var road_phantom_panel: RoadPhantomControlsPanel
 var road_down_view: RoadPhantomDownView
 var road_down_button: Button
@@ -654,6 +656,7 @@ func setup_road_vehicles() -> void:
 	if not verify_only:
 		setup_road_recovery()
 	road_vehicle_selector = RoadVehicleSelector.new()
+	road_vehicle_selector.meridian = bridge.scenario_key == "meridian"
 	cockpit_workspace.vehicle_card.add_child(road_vehicle_selector)
 	road_vehicle_selector.vehicle_requested.connect(select_road_vehicle)
 	cockpit_workspace.mission_panel.departure_edited.connect(_queue_placement)
@@ -678,6 +681,8 @@ func setup_road_vehicles() -> void:
 	road_harpie_conditions.hide()
 	cockpit_workspace.systems_content.add_child(road_harpie_conditions)
 	road_vehicle_panel = RoadVehicleControlsPanel.new()
+	road_vehicle_panel.yaw_available = bridge.scenario_key == "meridian"
+	road_vehicle_panel.yaw_changed.connect(_argon_yaw.reset)
 	road_vehicle_panel.hide()
 	road_vehicle_panel.target_changed.connect(edit_road_vehicle_target)
 	road_vehicle_panel.pilot_action.connect(handle_action)
@@ -732,6 +737,7 @@ func _flush_placement() -> void:
 		begin_flight_command("vehicle/place")
 	else:
 		flight_command_error = "The simulator could not accept the new departure."
+		cockpit_workspace.mission_panel.show_placement_error(flight_command_error)
 		_restore_parked_departure(latest)
 
 
@@ -760,13 +766,17 @@ func select_road_vehicle(family: String, berth: String, profile: String) -> void
 		return
 	# Keep the Phantom's road draft separate from the Argon's airport stand.
 	var panel := cockpit_workspace.mission_panel
-	if live_vehicle_family in ["phantom", "r6"]:
+	if live_vehicle_family in ["phantom", "r6", "nevaldi-nv001"]:
 		_air_departures[live_vehicle_family] = _departure_preview()
 	elif live_vehicle_family == "unselected":
 		_air_departures.phantom = _departure_preview()
-		if family == "r6" and not panel.route().is_empty():
-			_air_departures.r6 = _departure_preview()
+		if family in ["r6", "nevaldi-nv001"] and not panel.route().is_empty():
+			_air_departures[family] = _departure_preview()
 	var departure: Dictionary = _air_departures.get(family, {})
+	# Carry the current land marker across a change to the bike, including
+	# custom ENU coordinates, the selected preset and compass bearing.
+	if family == "nevaldi-nv001" and live_vehicle_family in ["phantom", "r6", "unselected"]:
+		departure = _departure_preview()
 	if family == "r6" and departure.is_empty():
 		departure = panel.airport_bay(world_data.get("vaderland", {}))
 	if not bridge.select_vehicle(family, berth, profile, road_harpie_weather, departure):
@@ -1300,7 +1310,7 @@ func update_road_hud() -> void:
 	cockpit_workspace.show_placement_hint(live_vehicle_family == "unselected" or not bridge.supports_vehicle_selection(),
 		not _placement_family.is_empty() or flight_command == "vehicle/place")
 	if is_instance_valid(road_portal_box):
-		road_portal_box.visible = world_data.get("vaderland", {}).has("operations") and not _tour_locked()
+		road_portal_box.visible = live_vehicle_family not in BackendBridge.MERIDIAN_VEHICLES and world_data.get("vaderland", {}).has("operations") and not _tour_locked()
 	if is_instance_valid(road_iris_status):
 		var iris: Dictionary = latest.get("iris", {})
 		var side := "west" if road_iris_picker.selected == 0 else "east"
@@ -2440,6 +2450,13 @@ func ensure_live_vehicle(family: String, view: Dictionary) -> bool:
 				aircraft.hide()
 				on_fault("The verified %s model could not be loaded" % family)
 				return false
+		"habilis", "nevaldi-nv001":
+			actor = MeridianVehicleView.new()
+			if not actor.setup(view):
+				actor.free()
+				aircraft.hide()
+				on_fault("The verified %s model could not be loaded" % family)
+				return false
 		"ricochet":
 			actor = RoadRicochetView.new()
 			if not actor.setup(view.get("boat", {}), view.get("boat_model", {})):
@@ -2492,6 +2509,8 @@ func on_view(view: Dictionary) -> void:
 	var command: Dictionary = latest.get("rendering_truth", {}).get("command", {})
 	if changed_run or changed_family or changed_activity:
 		player_motion.reset()
+	if changed_run or changed_authority or changed_family or changed_activity or view.get("paused", false):
+		_argon_yaw.reset()
 	if changed_run or changed_authority or changed_family or changed_activity:
 		pilot.reset_demands()
 		road_vehicle_controls.reset_axes()
@@ -3022,7 +3041,7 @@ func refresh_flight_controls() -> void:
 		and (active or not is_instance_valid(cockpit_workspace))
 	pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
 	var external: bool = latest.get("authority") == "colin"
-	pilot_button.visible = active and not locked and not verify_only and not bridge.inspection_only() and not replay_active()
+	pilot_button.visible = active and live_vehicle_family not in BackendBridge.MERIDIAN_VEHICLES and not locked and not verify_only and not bridge.inspection_only() and not replay_active()
 	pilot_button.disabled = not can_manage or not bridge.can_change_pilot()
 	pilot_button.text = "Take control" if external else "Hand to Colin"
 	pilot_button.tooltip_text = "Transfer the helm immediately. The boat stays underway." if live_vehicle_family == "ricochet" \
@@ -3044,7 +3063,8 @@ func refresh_flight_controls() -> void:
 		_prepare_departure.visible = enabled and not active and can_start and not bridge.can_place_vehicle(live_vehicle_family) and (
 			live_vehicle_family in ["phantom", "r6"] or (live_vehicle_family == "harpie" and latest.get("stage") == "ended"))
 		if _tour_return.is_empty():
-			road_vehicle_selector.update_view(live_vehicle_family, latest.get("boat", {}).get("id", ""), active, enabled)
+			road_vehicle_selector.update_view(live_vehicle_family, latest.get("boat", {}).get("id", ""), active,
+				enabled and not (active and live_vehicle_family in BackendBridge.MERIDIAN_VEHICLES))
 		if not phantom:
 			pitch_hold_readout.hide()
 			yaw_trim_readout.hide()
@@ -3052,6 +3072,7 @@ func refresh_flight_controls() -> void:
 		road_harpie_conditions.visible = live_vehicle_family == "harpie" and not locked
 		road_weather_picker.disabled = not can_start or verify_only
 		road_weather_picker.select(["calm", "headwind", "crosswind-gust"].find(road_harpie_weather))
+		road_vehicle_panel.yaw_available = bridge.scenario_key == "meridian" and _tour_return.is_empty()
 		road_vehicle_panel.update_view(live_vehicle_family if active else "unselected", latest, _cockpit_held(), can_send_controls() and not verify_only)
 
 
@@ -3147,6 +3168,9 @@ func update_controls(delta: float) -> void:
 		return
 	if live_vehicle_family != "phantom":
 		var heading: Variant = latest.get("observation", {}).get("cabin_heading_body_deg") if camera_mode == COCKPIT_CAMERA else null
+		if live_vehicle_family == "r6" and _tour_return.is_empty() and is_instance_valid(road_vehicle_panel) and road_vehicle_panel.yaw_enabled():
+			submit_flight_controls(_argon_yaw.mix(latest.get("observation", {}), pilot.road_axes(), _cockpit_held(), delta, heading))
+			return
 		submit_flight_controls(road_vehicle_controls.step(live_vehicle_family, pilot.road_axes(),
 			_cockpit_held(), delta, heading, road_vehicle_limits()))
 		return
@@ -3176,6 +3200,8 @@ func road_vehicle_limits() -> Dictionary:
 
 
 func edit_road_vehicle_target(field: String, value: Variant, index: Array) -> void:
+	if live_vehicle_family == "r6" and field == "tilt_deg" and not index.is_empty():
+		road_vehicle_panel.release_yaw()
 	submit_flight_controls(RoadVehicleControls.edit_patch(live_vehicle_family, field, value,
 		_cockpit_held(), road_vehicle_limits(), index))
 

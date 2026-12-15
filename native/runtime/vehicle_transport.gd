@@ -6,6 +6,9 @@ signal snapshot(view: Dictionary)
 signal operation_finished(path: String, error: String)
 signal parked(run_id: String)
 
+const MeridianView = preload("res://flight/meridian_vehicle_view.gd")
+const MERIDIAN_FAMILIES := ["habilis", "nevaldi-nv001"]
+const MERIDIAN_API := "/api/native/meridian-vehicle"
 const BOATS := ["ricochet-airport", "ricochet-marina"]
 const PROFILES := ["rc01-planing-3pt-v1", "rc01-hydrofoil-ski-v1"]
 const WEATHER := ["calm", "headwind", "crosswind-gust"]
@@ -64,7 +67,10 @@ func select(family_name: String, options: Dictionary, boat_id: String, profile: 
 	_pending.clear()
 	var error := ""
 	var old_run: Variant = options.get("save_run_id")
-	if old_run is String and family_name in ["harpie", "ricochet"]:
+	if family in MERIDIAN_FAMILIES and _state.get("active") == true:
+		_finish("vehicle/select", "End this manual run before selecting another vehicle.")
+		return
+	if old_run is String and (family_name in ["harpie", "ricochet"] or family_name in MERIDIAN_FAMILIES):
 		var saved := await _exchange("/api/save-flight", {"run_id": old_run}, 120.0)
 		if not saved.error.is_empty() or saved.data.get("saved") != true or saved.data.get("run_id") != old_run:
 			_finish("vehicle/select", saved.error if not saved.error.is_empty() else "The simulator did not confirm the previous flight was saved.")
@@ -81,6 +87,15 @@ func select(family_name: String, options: Dictionary, boat_id: String, profile: 
 		error = await _end_helm()
 	if error.is_empty() and not _stopping:
 		match family_name:
+			"habilis", "nevaldi-nv001":
+				var request := {"action":"select", "family":family_name}
+				for key in ["departure", "departure_heading_deg"]:
+					if options.has(key):
+						request[key] = options[key]
+				var selected := await _exchange(MERIDIAN_API, request, 120.0)
+				error = selected.error
+				if error.is_empty() and not _stopping:
+					error = _adopt_meridian(selected.data, family_name, "select")
 			"harpie":
 				if family != "harpie":
 					error = await _prepare_harpie(weather)
@@ -101,6 +116,8 @@ func can_place(selected: String) -> bool:
 	if _stopping or selected != family or _state.get("active") != false or _state.get("paused") != false \
 			or _state.get("mode") != "inspection" or _state.get("run_id") != null:
 		return false
+	if family in MERIDIAN_FAMILIES:
+		return _state.get("generation") is String and MeridianView.valid_identity(family, _state.meridian_vehicle)
 	if family == "harpie":
 		return _state.get("stage") == "ready" and _state.get("engaged") == true
 	return family == "ricochet" and not _helm_active and _selected_hull()
@@ -130,6 +147,8 @@ func place(selected: String, options: Dictionary, permitted: Callable) -> void:
 	if permitted.call():
 		var reply: Dictionary
 		match selected:
+			"habilis", "nevaldi-nv001":
+				reply = await _exchange(MERIDIAN_API, _meridian_body("place", options), 120.0)
 			"harpie":
 				reply = await _exchange(HARPIE + "/place", options, 120.0)
 			"ricochet":
@@ -141,7 +160,10 @@ func place(selected: String, options: Dictionary, permitted: Callable) -> void:
 		if not reply.error.is_empty():
 			error = reply.error
 		elif not _stopping and permitted.call():
-			if selected == "harpie":
+			if selected in MERIDIAN_FAMILIES:
+				if _confirmed_departure(reply.data, options):
+					error = _adopt_meridian(reply.data, selected, "place")
+			elif selected == "harpie":
 				if reply.data.get("stage") == "ready" and reply.data.get("active") == false \
 						and reply.data.get("paused") == false and reply.data.get("run_id") == null \
 						and reply.data.get("harpie", {}).get("weather") == options.weather \
@@ -176,12 +198,20 @@ static func _matches_placement(view: Dictionary, options: Dictionary) -> bool:
 			or not view.has("run_id") or view.run_id != null:
 		return false
 	var frame: Variant = view.get("rendering_truth")
+	if not frame is Dictionary:
+		return false
+	var variant: Variant = frame.get("variant")
+	if variant == null and frame.get("provenance") is Dictionary:
+		variant = frame.provenance.get("airframe_variant")
+	if variant != options.get("airframe_variant") or not view.get("environment") is Dictionary \\
+			or view.environment.get("id") != options.get("environment"):
+		return false
 	for key in ["body_poses", "airframe", "position"]:
 		if not frame is Dictionary:
 			return false
 		frame = frame.get(key)
 	var position: Variant = frame
-	if not position is Array or position.size() != 3:
+	if not position is Array or position.size() != 3 or not (position[2] is int or position[2] is float) or not is_finite(position[2]):
 		return false
 	for axis in 2:
 		if not (position[axis] is float or position[axis] is int) or not is_finite(float(position[axis])) \
@@ -198,7 +228,9 @@ func start(weather: String, authority := "manual") -> void:
 	busy = true
 	operating = true
 	var error := ""
-	if family == "harpie":
+	if family in MERIDIAN_FAMILIES:
+		error = await _meridian_action("start", {"authority":authority})
+	elif family == "harpie":
 		var prepare_only: bool = _state.get("stage") == "ended"
 		if _state.get("stage") != "ready" or _state.get("harpie", {}).get("weather") != weather:
 			error = await _leave_harpie()
@@ -273,7 +305,9 @@ func pause(paused: bool, run_id: String, authority: String) -> void:
 	operating = true
 	_pending.clear()
 	var error := "The pilot or flight changed before the pause request completed."
-	if family == "harpie" and can_change_pilot(run_id, authority):
+	if family in MERIDIAN_FAMILIES and run_id == _state.get("run_id") and authority == "manual":
+		error = await _meridian_action("pause", {"paused":paused})
+	elif family == "harpie" and can_change_pilot(run_id, authority):
 		var reply := await _exchange(HARPIE + "/pause", _harpie_command({"paused": paused}))
 		if not reply.error.is_empty():
 			error = reply.error
@@ -288,7 +322,9 @@ func end() -> void:
 	operating = true
 	_pending.clear()
 	var error := ""
-	if family == "harpie":
+	if family in MERIDIAN_FAMILIES:
+		error = await _meridian_action("end")
+	elif family == "harpie":
 		var reply := await _exchange(HARPIE + "/end", _harpie_command({}))
 		error = reply.error if not reply.error.is_empty() else _adopt_harpie(reply.data)
 	else:
@@ -325,7 +361,12 @@ func request_iris(body: Dictionary) -> void:
 func send_controls(patch: Dictionary) -> void:
 	if _state.get("authority") != "manual" or not _state.get("active", false) or _state.get("paused", false):
 		return
-	if family == "harpie":
+	if family in MERIDIAN_FAMILIES:
+		for field in patch:
+			if held.has(field):
+				held[field] = patch[field]
+				_pending[field] = patch[field]
+	elif family == "harpie":
 		for field in HARPIE_NEUTRAL:
 			if patch.has(field):
 				held[field] = patch[field]
@@ -346,7 +387,18 @@ func poll(now: int, accepts_controls: bool) -> void:
 	var reply: Dictionary
 	accepts_controls = accepts_controls and _state.get("authority") == "manual" \
 		and _state.get("active", false) and not _state.get("paused", false)
-	if family == "harpie":
+	if family in MERIDIAN_FAMILIES:
+		_next_poll = now + (40 if accepts_controls else 100)
+		var update := {}
+		if accepts_controls:
+			update = {"command":held.duplicate(), "sequence":int(_state.sequence) + 1}
+		_pending.clear()
+		reply = await _exchange(MERIDIAN_API, _meridian_body("poll", update), 2.0)
+		if not reply.error.is_empty() and not _stopping:
+			reply = await _exchange(MERIDIAN_API, _meridian_body("poll"), 2.0)
+		if reply.error.is_empty() and not _stopping:
+			_adopt_meridian(reply.data, family, "poll")
+	elif family == "harpie":
 		if accepts_controls and (not _pending.is_empty() or now >= _next_command):
 			_next_command = now + 250
 			# A bare heartbeat keeps the launch lease live. Only deliberate
@@ -382,6 +434,46 @@ func poll(now: int, accepts_controls: bool) -> void:
 		if reply.error.is_empty():
 			_adopt_boat(reply.data)
 	busy = false
+
+
+func _meridian_body(action: String, fields := {}) -> Dictionary:
+	var body := {"action":action, "family":family, "generation":_state.generation, "run_id":_state.run_id}
+	body.merge(fields)
+	return body
+
+
+func _meridian_action(action: String, fields := {}) -> String:
+	var reply := await _exchange(MERIDIAN_API, _meridian_body(action, fields))
+	if not reply.error.is_empty():
+		return reply.error
+	if action == "pause" and reply.data.get("paused") != fields.paused:
+		return "The vehicle did not confirm the pause state."
+	return _adopt_meridian(reply.data, family, action)
+
+
+func _adopt_meridian(view: Dictionary, expected: String, action: String) -> String:
+	var rig: Dictionary = view.get("meridian_vehicle", {})
+	var active: bool = action == "start" or (action in ["poll", "pause"] and _state.get("active") == true)
+	if view.get("vehicle_family") != expected or view.get("authority") != "manual" \
+			or view.get("environment", {}).get("displayed_world_sha256") != _world.get("displayed_world_sha256") \
+			or not MeridianView.valid_identity(expected, rig) or not view.get("generation") is String \
+			or not view.get("held") is Dictionary or view.get("active") != active \
+			or (active and not view.get("run_id") is String) or (not active and view.get("run_id") != null) \
+			or (action in ["poll","pause"] and view.get("run_id") != _state.get("run_id")) \
+			or (action in ["poll","pause","start"] and view.generation != _state.get("generation")):
+		return "The package identity, world or manual session changed."
+	if action != "poll":
+		_pending.clear()
+	if action == "select":
+		_clear()
+	family = expected
+	held = view.held.duplicate()
+	held.merge(_pending, true)
+	_state = view
+	_state.held = held.duplicate()
+	_state.iris = _iris
+	snapshot.emit(_state)
+	return ""
 
 
 func _leave_harpie() -> String:
@@ -563,5 +655,9 @@ func _exchange(path: String, body: Variant = null, timeout := 20.0) -> Dictionar
 	var data: Variant = JSON.parse_string(response[3].get_string_from_utf8())
 	if response[0] == HTTPRequest.RESULT_SUCCESS and response[1] == 200 and data is Dictionary:
 		return {"data": data, "error": ""}
+	if response[0] != HTTPRequest.RESULT_SUCCESS:
+		return {"data": {}, "error": "Vehicle response interrupted (transport %d). Wait for the verified position." % response[0]}
 	var detail := str(data.get("detail", "")) if data is Dictionary else ""
+	if path == "/api/model-preview" and response[1] == 422 and not detail.is_empty():
+		return {"data": {}, "error": "Cannot place here · " + detail}
 	return {"data": {}, "error": "Vehicle request failed (HTTP %d). %s" % [response[1], detail]}

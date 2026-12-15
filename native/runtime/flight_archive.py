@@ -367,9 +367,12 @@ def stage_portable_flight(simulator, stage: Path, run: Path, checkpoint: Path) -
     validation = stage / "validation"
     flight = validation / "evidence/flights" / run.name
     flight.mkdir(parents=True)
-    required = ["metadata.json", "events.jsonl", "model.xml"]
+    player = "recording" in state
+    required = ["metadata.json", "player.vtx" if player else "events.jsonl", "model.xml"]
     if schema == "phantom-2":
-        required += ["phantom_steps.csv.gz", "aircraft_identity.json", "phantom_parameters.json", "phantom_ledger.json"]
+        required += ["aircraft_identity.json", "phantom_parameters.json", "phantom_ledger.json"]
+        if not player:
+            required.append("phantom_steps.csv.gz")
     for name in required:
         shutil.copyfile(exact / name, flight / name)
     (validation / "pilot").mkdir()
@@ -455,7 +458,7 @@ def replay_path(flight: Path) -> Path | None:
     for name in CONTEXT_FILES:
         if (flight / name).exists() and child(flight, name) is None:
             return None
-    for name in ("events.jsonl", "events.jsonl.gz"):
+    for name in ("events.jsonl", "events.jsonl.gz", "player.vtx"):
         path = child(flight, name)
         if path is not None and path.is_file():
             return path

@@ -29,6 +29,21 @@ func step(family: String, axes: Dictionary, held: Dictionary, delta: float,
 		reset_axes()
 	var seconds := clampf(delta, 0.0, MAX_STEP_S)
 	match family:
+		"habilis", "nevaldi-nv001":
+			var bike := family == "nevaldi-nv001"
+			var power := clampf(float(held.get("power", 0.0)) + seconds * _axis(axes, "lift") * POWER_RATE,
+				0.0 if bike else -1.0, 1.0)
+			var pitch := _axis(axes, "pitch")
+			var roll := _axis(axes, "roll")
+			var yaw := clampf(-_axis(axes, "yaw") - (roll if bike else 0.0), -1.0, 1.0)
+			var patch := {"power": power, "yaw":yaw, "pitch":0.0 if bike else pitch,
+				"roll":0.0 if bike else roll, "brake":maxf(0.0, -pitch) if bike else 0.0}
+			if patch.brake > 0.0:
+				patch.power = 0.0
+			for field in patch.keys():
+				if is_equal_approx(float(patch[field]), float(held.get(field, 0.0))):
+					patch.erase(field)
+			return patch
 		"r6":
 			return _r6_step(axes, held, seconds, cockpit_heading)
 		"harpie":
@@ -58,6 +73,11 @@ static func edit_patch(family: String, field: String, value: Variant, held: Dict
 static func action_patch(family: String, action: String, held: Dictionary,
 		observation: Dictionary = {}) -> Dictionary:
 	match family:
+		"habilis", "nevaldi-nv001":
+			if action == "legs":
+				return {"mode": not held.get("mode", false)}
+			if action in ["airbrake", "brakes"]:
+				return {"power": 0.0}
 		"r6":
 			match action:
 				"toggle_engine":

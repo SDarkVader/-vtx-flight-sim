@@ -129,7 +129,17 @@ func present(obs: Dictionary, view: Dictionary = {}) -> void:
 	var parked: Variant = obs.get("radar_altimeter_ground_reference_m")
 	if not NavigationMap._is_number(_height) and NavigationMap._is_number(radar) and NavigationMap._is_number(parked):
 		_height = maxf(0.0, float(radar) - float(parked))
-	if family == "ricochet":
+	if family in ["habilis", "nevaldi-nv001"]:
+		var vehicle: Dictionary = view.get("meridian_vehicle", {})
+		_speed_title = "Speed"
+		_speed = vehicle.get("speed")
+		if family == "habilis":
+			_height_title = "Depth"
+			_height = vehicle.get("telemetry", {}).get("depth_m")
+		else:
+			_height_title = "Clearance"
+			_height = obs.get("radar_clearance_m")
+	elif family == "ricochet":
 		_speed_title = "Boat speed"
 		_height_title = "Under keel"
 		_speed = view.get("boat", {}).get("speed_mps")

@@ -78,7 +78,9 @@ def after_start(lab, request):
     led = dict(components=p.L.records(), configurations=config_table(p.L),
                live_mass_kg=float(sum(p.model.body_mass)), actual_start_mass_properties=p.mass_properties())
     (lab.log_path / 'phantom_ledger.json').write_text(json.dumps(led, indent=1))
-    p.step_log = gzip.open(lab.log_path / 'phantom_steps.csv.gz', 'wt')
+    from ..player_journal import Journal
+    p.step_log = (lab.audit_file.steps if isinstance(lab.audit_file, Journal)
+                  else gzip.open(lab.log_path / 'phantom_steps.csv.gz', 'wt'))
     lab.phantom_cg_gate = None
     lab.phantom_wall = dict(started=time.monotonic())
     lab.log('phantom_run_keys', dict(variant=p.variant, config_sha256=p.P.config_sha256, parameter_file_sha256=p.P.file_sha256,
@@ -229,7 +231,8 @@ def checkpoint_plant(p):
 
 def summary_extras(lab):
     p = lab.aircraft
-    if p.step_log is not None:
+    from ..player_journal import Journal
+    if p.step_log is not None and not isinstance(lab.audit_file, Journal):
         p.step_log.close(); p.step_log = None
     mp = p.mass_properties(); E = p.bus.energy
     return dict(variant=p.variant, config_sha256=p.P.config_sha256, time_scale=lab.time_scale, load_state=p.load_state,

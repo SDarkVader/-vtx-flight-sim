@@ -99,15 +99,19 @@ def read_prior(simulator, session: Path, previous: Path, lab):
             lab._verify_server_frontend(state)
             # Do not follow external event/telemetry files while deciding whether
             # to offer a verified same-run resume or Road's explicit child fork.
-            required = ["events.jsonl"] + (["phantom_steps.csv.gz"] if phantom else [])
+            required = (["player.vtx"] if "recording" in state else
+                        ["events.jsonl"] + (["phantom_steps.csv.gz"] if phantom else []))
             if any(child(run, name) is None for name in required):
                 raise ValueError("Missing or redirected flight evidence.")
             try:
-                lab._verify_evidence_tail(run, clock, phantom)
+                lab.verify_recording(run, state, meta)
             except (ValueError, EOFError) as exc:
-                info["fork_available"] = isinstance(exc, json.JSONDecodeError) or any(
-                    term in str(exc) for term in ("extends beyond the checkpoint", "incomplete or unreadable"))
-                info["reason"] = "The recorded evidence and checkpoint require a separate continuation."
+                if "recording" in state:
+                    info["reason"] = "The player journal could not be verified. Original records retained."
+                else:
+                    info["fork_available"] = isinstance(exc, json.JSONDecodeError) or any(
+                        term in str(exc) for term in ("extends beyond the checkpoint", "incomplete or unreadable"))
+                    info["reason"] = "The recorded evidence and checkpoint require a separate continuation."
             else:
                 info["restore_available"] = True
                 info["reason"] = "A closed flight can be restored at its saved time, paused."

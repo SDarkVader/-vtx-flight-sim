@@ -117,6 +117,7 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
         "scenario": scenario_key,
         "diagnostic": diagnostic_preview,
         "established": False,
+        "recording_profile": os.environ.get("VTX_RECORDING_PROFILE", "engineering"),
         "environment": scenario["environment"],
         "version": scenario["version"],
         "world_hash": scenario["world_hash"],
@@ -208,6 +209,9 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     import boat_mission, harpie_mission, mission_authority, mission_tours
                     harpie_mission.install(simulator)
                     boat_mission.install(simulator)
+                    if scenario["environment"] == "vaderland-33-meridian":
+                        import meridian_vehicles
+                        meridian_vehicles.install(simulator, root)
                     mission_authority.install(simulator, session)
                     fleet = mission_tours.install(simulator, root, scenario, session)
                 install_flight_archive(simulator, session)

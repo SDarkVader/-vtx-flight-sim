@@ -62,3 +62,17 @@ def test_vaderland_road_crossfall_and_grade_change():
             craft.step()
         assert craft.support_count() == 4
         assert not craft.crashed
+
+def test_r6_gear_rejects_excessive_grade(monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "native/runtime"))
+    import r6_placement
+
+    world = make_world("airport", seed=41031)
+    x = np.linspace(-world.half, world.half, world.n)
+    world.heights[:] = np.clip(35. + .12 * (x + 700.), 0., 70.)
+    craft = server.Aircraft(world, airframe_variant="r6")
+    craft.spawn(-700., 0., 35.)
+    with pytest.raises(ValueError, match="Slope across R6 feet"):
+        r6_placement._fit_feet(craft, 180., 35.)
+    assert craft.data.time == 0.

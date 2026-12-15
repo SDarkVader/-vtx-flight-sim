@@ -116,6 +116,11 @@ func run() -> void:
 		"A is ready without arming a map mode")
 	check(panel.heading_controls.get_combined_minimum_size().x <= 190.0, "All four headings fit the narrow dock")
 	var center := map.size * 0.5
+	map._center = Vector2(12000.0, 8000.0)
+	click(map, center)
+	check(not map.pick_pending() and app._placement_family.is_empty() and panel._placement_error.visible
+		and panel._placement_error.text.contains("surveyed"), "An out-of-chart click explains the limit without moving A")
+	map._center = Vector2.ZERO
 	mouse(map, center, true)
 	var drag := InputEventMouseMotion.new()
 	drag.button_mask = MOUSE_BUTTON_MASK_LEFT
@@ -169,8 +174,10 @@ func run() -> void:
 		and app.transport.sent[0].body.airframe_variant == "phantom-a10d", "One atomic click uses the selected model")
 	check(app.aircraft.global_position == Vector3(7, 1, -11), "A draft alone cannot teleport the vehicle")
 	app.confirm(point, 35.0)
-	check(app.camera_mode == 0 and app.aircraft.global_position.is_equal_approx(Vector3(point[0], 1.0, -point[1]))
-		and app.camera.global_position.distance_to(app.aircraft.global_position) < 20.0, "The camera follows the verified pose")
+	var focus: Vector3 = app.aircraft.global_position + Vector3.UP * 0.6
+	check(app.camera_mode == app.ORBIT_CAMERA and app.aircraft.global_position.is_equal_approx(Vector3(point[0], 1.0, -point[1]))
+		and absf(app.camera.global_position.distance_to(focus) - app.ORBIT_START_DISTANCE) < 0.001
+		and (-app.camera.global_basis.z).dot((focus-app.camera.global_position).normalized()) > 0.9999, "The orbit follows the verified pose")
 	var fixed := app.camera.global_transform
 	panel._heading_slider.value = 84.4
 	check(is_equal_approx(map._departure_heading, 84.4), "The map bearing follows the slider before any round trip")
@@ -208,7 +215,7 @@ func run() -> void:
 	panel._fields[1].value = 29.1
 	app.dispatch()
 	app.confirm([40.5, 29.1], 0.0)
-	check(app.orbit_anchor.is_equal_approx(Vector3(40.5, 1.0, -29.1)) and app.camera_mode == app.ORBIT_CAMERA,
+	check(app._parked_origin.is_equal_approx(Vector3(40.5, 1.0, -29.1)) and app.camera_mode == app.ORBIT_CAMERA,
 		"Coordinate edits move the orbit point without changing view")
 	for direction in [["west_start", 90.0], ["east_start", 270.0]]:
 		var surveyed: Array = app.world_data.vaderland.proving_loop[direction[0]]
@@ -224,7 +231,7 @@ func run() -> void:
 			and request.departure == surveyed and request.departure_heading_deg == direction[1],
 			"Selecting " + direction[0] + " previews the surveyed straight at its exact bearing")
 		app.confirm(surveyed, direction[1])
-		check(app.orbit_anchor.is_equal_approx(Vector3(surveyed[0], 1.0, -surveyed[1])),
+		check(app._parked_origin.is_equal_approx(Vector3(surveyed[0], 1.0, -surveyed[1])),
 			"Orbit follows " + direction[0])
 	panel.set_map_point(true, Vector2(40.5, 29.1))
 	panel._heading.value = 0.0
@@ -250,6 +257,9 @@ func run() -> void:
 	check(not Transport._matches_placement({"mode": "inspection", "inspection_selection_known": true,
 		"active": false, "paused": false, "run_id": null, "rendering_truth": null}, app.transport.sent.back().body),
 		"An incomplete reply cannot move the model")
+	var altered := app.view([2.0, -3.0], 0.0)
+	altered.rendering_truth.variant = "phantom-a10c"
+	check(not Transport._matches_placement(altered, app.transport.sent.back().body), "A mismatched aircraft cannot be adopted")
 	panel._heading.value = 17.0
 	app.dispatch()
 	app.latest.paused = true
@@ -285,7 +295,7 @@ func run() -> void:
 		{"name":"East crown", "departure":[236.62, 2769.27], "departure_heading_deg":90.0, "altitude_m":300.0}])
 	panel.set_map_point(true, Vector2(231.0, 2763.0))
 	check(panel.departure_draft() == {"start":[236.62, 2769.27], "heading_deg":90.0} and not panel._heading.editable
-		and not panel._fields[0].editable and not workspace._runway_start_button.visible,
+		and not panel._fields[0].editable and not panel._presets.visible and panel._sites.visible,
 		"Clicking Harpie A chooses a surveyed ledge and its true heading")
 	panel._authority.select(1)
 	check(panel._authority.is_visible_in_tree() and panel.mission_options().authority == "colin", "Harpie external pilot option")

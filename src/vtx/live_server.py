@@ -30,6 +30,7 @@ from fastapi import FastAPI,HTTPException,WebSocket,WebSocketDisconnect,Request
 from fastapi.responses import FileResponse,HTMLResponse,JSONResponse,RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,Field,field_validator,ConfigDict
+from . import player_journal
 from ._rotation import Rotation
 from .aircraft import Aircraft,DT,ROOT
 from .mission_selection import MapPoint,SurfaceDecision,select_mission
@@ -494,9 +495,18 @@ class Laboratory:
         d=self.aircraft.data
         if getattr(self.world,'timing',None):state['course_timing']=self.world.timing.save()
         state['harbour_fleet']=self.harbour_session.flight_snapshot(force=force)
-        payload=json.dumps(state,allow_nan=False,separators=(',',':'),default=float)
         target=self.checkpoint_path
         target.parent.mkdir(parents=True,exist_ok=True)
+        if isinstance(self.audit_file, player_journal.Journal):
+            try:
+                self.audit_file.seal(player_journal.encode(state), float(d.time), target, force=force)
+            except (OSError, ValueError) as exc:
+                self.paused=True
+                self.error='Recording failed. Last committed checkpoint retained: '+str(exc)
+                raise
+            self.last_checkpoint_t=float(d.time)
+            return
+        payload=json.dumps(state,allow_nan=False,separators=(',',':'),default=float)
         temporary=target.with_suffix('.tmp')
         with temporary.open('w',encoding='utf-8') as f:
             f.write(payload)
@@ -513,6 +523,8 @@ class Laboratory:
         if saved.exists():raise HTTPException(409,'A saved checkpoint for this flight already exists')
         if getattr(self.aircraft,'is_phantom',False) and self.aircraft.step_log:
             self.aircraft.step_log.flush()
+        player=isinstance(self.audit_file, player_journal.Journal)
+        if player:self.log('flight_park_requested',dict(run_id=self.run_id,checkpoint_t_s=float(self.aircraft.data.time)))
         self.checkpoint(force=True)
         payload=self.checkpoint_path.read_bytes()
         self.saved_flights_path.mkdir(parents=True,exist_ok=True)
@@ -524,7 +536,7 @@ class Laboratory:
         except OSError:
             saved.unlink(missing_ok=True)
             raise
-        self.log('flight_saved_for_switching',dict(run_id=self.run_id,checkpoint_t_s=float(self.aircraft.data.time)))
+        if not player:self.log('flight_saved_for_switching',dict(run_id=self.run_id,checkpoint_t_s=float(self.aircraft.data.time)))
         if getattr(self.aircraft,'is_phantom',False) and self.aircraft.step_log:
             self.aircraft.step_log.close();self.aircraft.step_log=None
         if self.audit_file:self.audit_file.close();self.audit_file=None
@@ -675,6 +687,8 @@ class Laboratory:
             source=self.data_root/'evidence/flights'/parent
             meta=json.loads((source/'metadata.json').read_text(encoding='utf-8'))
             if meta['run_id']!=parent or (source/'summary.json').exists():raise ValueError('Checkpoint does not identify an unfinished sortie')
+            if 'recording' in state:
+                raise ValueError('Player checkpoints require their committed journal chain')
             try:self._verify_evidence_tail(source,checkpoint_time,phantom=schema=='phantom-2')
             except json.JSONDecodeError:
                 tail_reason='Parent event log is incomplete or malformed; retained unchanged'
@@ -798,7 +812,7 @@ class Laboratory:
             if (metadata['run_id']!=run_id or
                     (evidence/'summary.json').exists()):
                 raise ValueError('Checkpoint does not identify an unfinished sortie')
-            self._verify_evidence_tail(evidence,state['physics']['time'],phantom=False)
+            self.verify_recording(evidence, state, metadata)
             saved_request=normalize_saved_mission_request(metadata['request'])
             if not saved_request.get('airframe_variant') or not saved_request.get('gear_variant'):
                 raise ValueError('Checkpoint lacks the recorded aircraft or gear variant; identity cannot be reconstructed')
@@ -876,7 +890,7 @@ class Laboratory:
             self.flight_world=flight_world
             self.run_id=run_id
             self.log_path=evidence
-            self.audit_file=(evidence/'events.jsonl').open('a',encoding='utf-8')
+            self.audit_file=self._resume_audit(evidence, state, d.time)
             self.mission=state['mission']
             self.objective=state.get('objective')
             self.pilot_owner=state.get('pilot_owner');self.pending_pilot=state.get('pending_pilot');self.pilot_epoch=state.get('pilot_epoch',0)
@@ -918,7 +932,7 @@ class Laboratory:
         run_id=state['run_id'];evidence=self.data_root/'evidence/flights'/run_id
         metadata=json.loads((evidence/'metadata.json').read_text())
         if metadata['run_id']!=run_id or (evidence/'summary.json').exists():raise ValueError('Checkpoint does not identify an unfinished sortie')
-        self._verify_evidence_tail(evidence,state['plant']['time'],phantom=True)
+        step_columns=self.verify_recording(evidence, state, metadata)
         saved=dict(metadata['request'])
         if saved.pop('fuel_kg_explicit',True) is False:saved.pop('fuel_kg',None)
         if not saved.get('airframe_variant'):
@@ -964,20 +978,23 @@ class Laboratory:
         self._verify_checkpoint_visual(state,candidate)
         candidate.restore_state(state['plant'])
         import gzip as _gz
-        try:
-            with _gz.open(evidence/'phantom_steps.csv.gz','rt',encoding='utf-8') as stream:
-                header=stream.readline().strip()
-                step_columns=header.split(',') if header else None
-        except (OSError,EOFError) as exc:
-            raise ValueError('Original Phantom telemetry cannot be opened for continuation') from exc
+        if 'recording' not in state:
+            try:
+                with _gz.open(evidence/'phantom_steps.csv.gz','rt',encoding='utf-8') as stream:
+                    header=stream.readline().strip()
+                    step_columns=header.split(',') if header else None
+            except (OSError,EOFError) as exc:
+                raise ValueError('Original Phantom telemetry cannot be opened for continuation') from exc
         if step_columns is not None and step_columns!=list(candidate.step_row()):
             raise ValueError('Original Phantom telemetry columns differ from this runtime')
         session=state['session'];self.sensor_rng.bit_generator.state=session['sensor_rng_state']
         self.harbour_for(restored_world.environment_key).restore_flight(state,fleet)
         if 'course_timing' in state:restored_world.timing.restore(state['course_timing'])
         self.world=restored_world;self.aircraft=candidate;self.flight_world=flight_world;self.run_id=run_id;self.log_path=evidence
-        self.audit_file=(evidence/'events.jsonl').open('a',encoding='utf-8')
-        candidate.step_log=_gz.open(evidence/'phantom_steps.csv.gz','at');candidate.STEP_COLS=step_columns
+        self.audit_file=self._resume_audit(evidence, state, candidate.data.time)
+        candidate.step_log=(self.audit_file.steps if 'recording' in state
+                            else _gz.open(evidence/'phantom_steps.csv.gz','at'))
+        candidate.STEP_COLS=step_columns
         self.mission=state['mission'];self.objective=state.get('objective');self.pilot_owner=state.get('pilot_owner');self.pending_pilot=state.get('pending_pilot');self.pilot_epoch=state.get('pilot_epoch',0);self.fallback_status=state.get('fallback_status');self.authority=state['authority'];self.time_scale=state['time_scale']
         self.active=True;self.paused=True;self.wall_started=time.monotonic()
         self.action_log=session['action_log'];self.action_sequence=session.get('action_sequence',max((a['sequence'] for a in self.action_log),default=0));self.next_pending_action=session['next_pending_action']
@@ -988,6 +1005,20 @@ class Laboratory:
         self.log('flight_checkpoint_restored',dict(checkpoint_t_s=candidate.data.time,paused=True,pending_actions_retained=True,variant=candidate.variant,
                  reason='Explicit operator resume required; physics position and velocity retained'))
         return True
+
+    @staticmethod
+    def _resume_audit(evidence, state, clock):
+        if 'recording' in state:
+            return player_journal.Journal(evidence, state['recording'], time_s=float(clock))
+        return (evidence/'events.jsonl').open('a',encoding='utf-8')
+
+    def verify_recording(self, evidence, state, metadata):
+        phantom=state['schema']=='phantom-2'
+        if 'recording' in state or metadata.get('recording_profile')==player_journal.PROFILE:
+            if metadata.get('recording_profile')!=player_journal.PROFILE or 'recording' not in state:
+                raise ValueError('Checkpoint and recording profiles differ')
+            return player_journal.verify(evidence, state, phantom)
+        self._verify_evidence_tail(evidence,state['plant' if phantom else 'physics']['time'],phantom)
 
     @staticmethod
     def _verify_evidence_tail(evidence,checkpoint_time,phantom):
@@ -1036,6 +1067,9 @@ class Laboratory:
     def log(self,kind,payload):
         if self.audit_file:
             row=dict(kind=kind,wall_utc=datetime.now(timezone.utc).isoformat(),t_s=round(float(self.aircraft.data.time),9),payload=payload)
+            if isinstance(self.audit_file, player_journal.Journal):
+                self.audit_file.record(row)
+                return
             self.audit_file.write(json.dumps(row,separators=(',',':'),allow_nan=False)+'\n');self.audit_file.flush()
 
     def sensor_observation(self):
@@ -1119,6 +1153,7 @@ class Laboratory:
             raise HTTPException(409,'This cockpit is pinned to R6; use a separate experimental runtime for other airframes')
         if self.recovery_blocked:raise HTTPException(409,'Saved checkpoint requires recovery before starting another mission')
         if self.active:raise HTTPException(409,'End the current sortie explicitly before a new mission')
+        player=player_journal.selected(request.authority)
         target_world=self.world
         if request.environment is not None:
             target_env=resolve_environment_key(request.environment)
@@ -1174,7 +1209,8 @@ class Laboratory:
         self.pilot_owner=None;self.pending_pilot=None;self.pilot_epoch=0
         self.fallback_controller=None;self.fallback_status=None
         self.log_path=self.data_root/'evidence/flights'/self.run_id;self.log_path.mkdir(parents=True)
-        self.audit_file=(self.log_path/'events.jsonl').open('w')
+        self.audit_file=(player_journal.Journal(self.log_path) if player
+                         else (self.log_path/'events.jsonl').open('w'))
         self.wall_started=time.monotonic();self.action_log=[];self.action_sequence=0;self.next_pending_action=0;self.last_command_time=0.;self.lease_expired=False
         self.last_obs=None;self.obs_id=0;self.last_sensor_t=-1.;self.last_audit_t=-1.;self.observations={}
         self.settled_s=0.;self.left_ground=False;self.landing_recorded=False;self.last_landing=None;self.error=None;self.end_summary=None
@@ -1190,11 +1226,18 @@ class Laboratory:
                   learning_checkpoint_sha256=hashlib.sha256(self.memory_path.read_bytes()).hexdigest(),
                   clocks='400 Hz physics, 100 Hz aero, 20 Hz sensors; independent wall clock at displayed time scale',
                   controls=('20 ms simulated transport; Phantom commands held until changed' if getattr(self.aircraft,'is_phantom',False) else '20 ms simulated transport; 5 simulated seconds lease then feather collective while engine remains available; experimental rate damping is shadow-only'))
+        meta['recording_profile']=player_journal.PROFILE if player else 'engineering'
         (self.log_path/'metadata.json').write_text(json.dumps(meta,indent=2))
         (self.log_path/'model.xml').write_text(self.aircraft.xml)
         (self.log_path/'pilot-before.json').write_bytes(self.memory_path.read_bytes())
         self.log('mission_start',meta)
         if getattr(self.aircraft,'is_phantom',False):phantom_live.after_start(self,request)
+        if player:
+            # Initial immutable files must reach disk before the first commit.
+            for path in self.log_path.iterdir():
+                if path.is_file():
+                    with path.open('rb+') as stream:
+                        os.fsync(stream.fileno())
         self.checkpoint(force=True)
         return dict(run_id=self.run_id,observation=self.sensor_observation())
 
@@ -1387,9 +1430,14 @@ class Laboratory:
         if getattr(p,'is_phantom',False):
             summary['contact_load_peaks_complete']=p.contact_load_peaks_complete
             summary['phantom']=phantom_live.summary_extras(self)
+        player=isinstance(self.audit_file, player_journal.Journal)
+        if player:
+            self.log('sortie_end',summary)
+            summary['recording']=self.audit_file.seal(player_journal.encode(summary), float(p.data.time))
         publish_new_evidence(self.log_path/'summary.json',json.dumps(summary,indent=2,default=float).encode('utf-8'))
-        self.log('sortie_end',summary)
+        if not player:self.log('sortie_end',summary)
         self.audit_file.close();self.audit_file=None
+        if player and getattr(p,'is_phantom',False):p.step_log=None
         self.checkpoint_path.unlink(missing_ok=True)
         self.active=False;self.last_obs=None
         self.end_summary={k:v for k,v in summary.items() if k!='final'}
@@ -1410,7 +1458,7 @@ class Laboratory:
                              objective=objective, pilot_id=pilot,
                              decision_count=result['decisions'],
                              simulated_seconds=result['simulated_seconds'],
-                             evidence=['summary.json', 'events.jsonl'])
+                             evidence=['summary.json', player_journal.NAME if 'recording' in result else 'events.jsonl'])
         findings = dict(run_id=run_id, evidence_state='measured_simulation',
                         configuration=config, outcome=result['outcome'],
                         max_airframe_origin_altitude_m=result['max_airframe_origin_altitude_m'],
@@ -1588,6 +1636,10 @@ async def physical_clock():
                 accum-=DT
             lab.clock_lag_s=accum
         except Exception as e:
+            if isinstance(lab.audit_file, player_journal.Journal) and isinstance(e, OSError):
+                lab.paused=True
+                lab.error='Player recording I/O failed. Last committed checkpoint retained: '+str(e)
+                continue
             lab.error=str(e);lab.log('solver_error',dict(error=str(e)))
             lab.stop('solver error; evidence retained')
 
@@ -2156,6 +2208,8 @@ async def checkpoint_recovery():
         if txn.is_file() or state.get('schema') not in (2,'phantom-2') or state.get('runtime_source_sha256')!=RUNTIME_SOURCE_SHA256:
             return result
 
+        if 'recording' in state:return result
+
         def check_current_evidence():
             evidence=lab.data_root/'evidence/flights'/run_id
             if (evidence/'summary.json').exists():return False
@@ -2336,26 +2390,31 @@ def read_decision_timeline(path, limit=200):
     """Return recent significant events with bounded memory; the full log remains intact."""
     from collections import deque
     events=deque(maxlen=limit);count=0
-    kinds={'objective_changed','objective_completed','pilot_decision','pilot_handover',
-           'pilot_takeover_pending','pilot_takeover_applied','pilot_provider_failed',
-           'pending_pilot_failed','authority_change','supported_landing_observed','sortie_end'}
-    with (gzip.open(path,'rt',encoding='utf-8') if path.suffix=='.gz' else path.open(encoding='utf-8')) as stream:
-        for line in stream:
-            try: row=json.loads(line)
-            except json.JSONDecodeError:
-                if not line.endswith('\n'):continue  # live writer may be partway through its last line
-                raise
-            kind=row.get('kind')
-            if kind not in kinds:continue
-            payload=row.get('payload') or {}
-            if kind=='pilot_decision':
-                issued=payload.get('issued') or {}
-                detail=dict(decision=payload.get('decision'),sequence=payload.get('sequence'),
-                            pilot_id=issued.get('pilot_id'),authority=issued.get('authority'))
-            elif kind=='sortie_end':
-                detail={k:payload.get(k) for k in ('outcome','reason','landing_assessment')}
-            else: detail=payload
-            events.append(dict(kind=kind,t_s=row.get('t_s'),detail=detail));count+=1
+    kinds=player_journal.TIMELINE
+    def source():
+        with (gzip.open(path,'rt',encoding='utf-8') if path.suffix=='.gz' else path.open(encoding='utf-8')) as stream:
+            for line in stream:
+                try:yield json.loads(line)
+                except json.JSONDecodeError:
+                    if not line.endswith('\n'):continue
+                    raise
+    if path.name==player_journal.NAME:
+        rows, total, _=player_journal.history(path,limit,timeline=True)
+    else:
+        rows, total=source(), None
+    for row in rows:
+        kind=row.get('kind')
+        if kind not in kinds:continue
+        payload=row.get('payload') or {}
+        if kind=='pilot_decision':
+            issued=payload.get('issued') or {}
+            detail=dict(decision=payload.get('decision'),sequence=payload.get('sequence'),
+                        pilot_id=issued.get('pilot_id'),authority=issued.get('authority'))
+        elif kind=='sortie_end':
+            detail={k:payload.get(k) for k in ('outcome','reason','landing_assessment')}
+        else: detail=payload
+        events.append(dict(kind=kind,t_s=row.get('t_s'),detail=detail));count+=1
+    if total is not None:count=total
     return dict(events=list(events),total_events=count,truncated=count>len(events))
 
 @app.get('/api/timeline/{run_id}')
@@ -2363,6 +2422,7 @@ async def timeline(run_id:str):
     if not run_id.replace('-','').isalnum():raise HTTPException(422,'Invalid run ID')
     path=lab.data_root/'evidence/flights'/run_id/'events.jsonl'
     compressed=path.with_suffix('.jsonl.gz')
+    if (path.parent/player_journal.NAME).is_file():path=path.parent/player_journal.NAME
     if not path.exists() and not compressed.exists():raise HTTPException(404,'Run not found')
     return await asyncio.to_thread(read_decision_timeline,path if path.exists() else compressed)
 
@@ -2486,21 +2546,25 @@ def recorded_replay_context(run_dir):
 def read_replay_frames(path, limit=1200):
     """Bound replay memory while retaining the first and last physical states."""
     frames=[]; stride=1; count=0; last=None
-    with (gzip.open(path,'rt') if path.suffix=='.gz' else path.open()) as stream:
-        for line in stream:
-            try:row=json.loads(line)
-            except json.JSONDecodeError:
-                if not line.endswith('\n'):continue
-                raise
-            if row['kind']!='physics_audit':continue
-            last=row['payload']
-            if count % stride == 0:frames.append((count,last))
-            count+=1
-            if len(frames)>limit:
-                frames=frames[::2];stride*=2
-    if count and frames[-1][0]!=count-1:
-        if len(frames)>=limit:frames.pop()
-        frames.append((count-1,last))
+    if path.name==player_journal.NAME:
+        rows,count,stride=player_journal.history(path,limit)
+        frames=[(i,row['payload']) for i,row in enumerate(rows)]
+    else:
+        with (gzip.open(path,'rt') if path.suffix=='.gz' else path.open()) as stream:
+            for line in stream:
+                try:row=json.loads(line)
+                except json.JSONDecodeError:
+                    if not line.endswith('\n'):continue
+                    raise
+                if row['kind']!='physics_audit':continue
+                last=row['payload']
+                if count % stride == 0:frames.append((count,last))
+                count+=1
+                if len(frames)>limit:
+                    frames=frames[::2];stride*=2
+        if count and frames[-1][0]!=count-1:
+            if len(frames)>=limit:frames.pop()
+            frames.append((count-1,last))
     wheel_source=recorded_phantom_wheel_geometry(path.parent)
     output=[v for _,v in frames]
     if wheel_source['status']=='recorded-model-verified':
@@ -2524,6 +2588,7 @@ async def replay(run_id:str):
     if not run_id.replace('-','').isalnum():raise HTTPException(422,'Invalid run ID')
     path=lab.data_root/'evidence/flights'/run_id/'events.jsonl'
     compressed=path.with_suffix('.jsonl.gz')
+    if (path.parent/player_journal.NAME).is_file():path=path.parent/player_journal.NAME
     if not path.exists() and not compressed.exists():raise HTTPException(404,'Run not found')
     # Large historical logs must not block the event loop and live physics.
     return await asyncio.to_thread(read_replay_frames,path if path.exists() else compressed)

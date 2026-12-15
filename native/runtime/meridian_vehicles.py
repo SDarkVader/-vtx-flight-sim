@@ -1,0 +1,400 @@
+"""Meridian adapters for the two owner-pinned 400 Hz VTX-Lab packages.
+
+No replacement model is chosen on failure. The package controllers remain the
+sole owners of mj_step. Each inspection is a separate transient manual session.
+"""
+import asyncio
+from dataclasses import asdict
+import hashlib
+import importlib
+import json
+import math
+from pathlib import Path
+import sys
+import tempfile
+import time
+from uuid import uuid4
+import xml.etree.ElementTree as ET
+
+from fastapi import APIRouter, HTTPException
+import mujoco as mj
+import numpy as np
+
+from meridian_grade import ENVIRONMENT, PIN, VERSION
+from vtx.harbour_water import HarbourWorld
+from vtx.scenery_mesh import add_static_mesh, finish_scenery, native_scenery
+from vtx.world import world_fingerprint
+
+MANIFEST = "d9985c430fbc7ff444c2624d7beb40f715247cdd429893f27b5aa0ae84425201"
+SPAWNS = {"habilis": ([640., -1290.], 90.), "nevaldi-nv001": ([0., 800.], 0.)}
+NEUTRAL = dict(power=0., yaw=0., pitch=0., roll=0., brake=0., mode=False)
+HZ = 400
+
+
+def package(root, family):
+    base = Path(root) / "vehicle_packages"
+    manifest = (base / "manifest.json").read_bytes()
+    if hashlib.sha256(manifest).hexdigest() != MANIFEST or family not in SPAWNS:
+        raise ValueError("Unknown Meridian vehicle or unverified vehicle registry.")
+    spec = json.loads(manifest)[family]
+    name = spec["package"]
+    location = base / name
+    for filename, expected in spec["files"].items():
+        if hashlib.sha256((location / filename).read_bytes()).hexdigest() != expected:
+            raise ValueError("Vehicle package verification failed: " + filename)
+    source = str(location.resolve() / "src")
+    if source not in sys.path:
+        sys.path.insert(0, source)
+    module = importlib.import_module(name)
+    for key, loaded in list(sys.modules.items()):
+        if key == name or key.startswith(name + "."):
+            if not Path(loaded.__file__).resolve().is_relative_to(source):
+                raise ValueError("A different package has already been imported: " + key)
+    return spec, location, module
+
+
+def _compose(world, source, path):
+    """Keep vehicle bodies and contact constants. Attach the actual survey and solids."""
+    tree = ET.parse(source)
+    root = tree.getroot()
+    asset, body = root.find("asset"), root.find("worldbody")
+    low = float(world.heights.min())
+    span = float(world.heights.max()) - low
+    ET.SubElement(asset, "hfield", name="meridian_survey", nrow=str(world.n), ncol=str(world.n),
+                  size=f"{world.half} {world.half} {span} 2")
+    ground = body.find("geom[@name='ground']")
+    if ground is None:
+        ground = ET.SubElement(body, "geom", name="lab_bed", contype="1", conaffinity="1", condim="3",
+                               friction=".45 .005 .0005", solref=".01 1", solimp=".9 .95 .001")
+    for key in ("quat", "euler", "size"):
+        ground.attrib.pop(key, None)
+    ground.attrib.update(type="hfield", hfield="meridian_survey", pos=f"0 0 {low}")
+    contact = {k: ground.get(k, v) for k, v in
+               dict(contype="1", conaffinity="1", condim="3", group="0").items()}
+    ground.set("group", "5")
+    for item in world.obstacles:
+        # Reserve a ray group for actual world geometry, excluding the vehicle.
+        contact["group"] = "5"
+        if item["kind"] == "mesh":
+            add_static_mesh(asset, body, item, name=item["id"], **contact)
+        else:
+            size = item["half"] if item["kind"] == "box" else item["half"][::2]
+            ET.SubElement(body, "geom", name=item["id"], type=item["kind"],
+                          pos=" ".join(map(str, item["center"])), size=" ".join(map(str, size)), **contact)
+    finish_scenery(root, body)
+    tree.write(path, encoding="utf-8")
+    return ((world.heights - low) / span).ravel()
+
+
+def _hydro(module, path, chart):
+    class MeridianWater(module.HabilisWaterEnv):
+        @property
+        def is_calm_uniform(self):
+            # A wet/dry interface is never an infinite flat ocean.
+            return False
+
+        def sample_points(self, points, t):
+            eta, bed, velocity, acceleration = super().sample_points(points, t)
+            x, y = points[:, :2].T
+            dry = ~chart.mask(x, y)
+            bed[:] = chart.terrain_z_array(x, y)
+            eta[dry] = -10000.
+            velocity[dry] = 0.
+            acceleration[dry] = 0.
+            return eta, bed, velocity, acceleration
+
+    defaults = asdict(module.HabilisWaterEnv.vaderland_freshwater())
+    level = chart.harbour["waterLevelM"]
+    water = MeridianWater(**(defaults | dict(z_surf=level, water_depth_m=level - chart.z_min,
+                                            current_vel_world=(0., 0., 0.))))
+    plant = module.HabilisPlant(path, env=water)
+    return plant, plant
+
+
+def _road(module, path, world):
+    class MeridianRoad(module.NevaldiEnvironment):
+        def read_contacts(self):
+            summary = super().read_contacts()
+            # The authored road/deck is a second tyre support in addition
+            # to the stock ground geom. Preserve the stock sign conventions.
+            for i, c in enumerate(self.data.contact):
+                a, b = int(c.geom1), int(c.geom2)
+                sign = 1
+                if b in deck_ids:
+                    a, b = b, a
+                    sign = -1
+                if a not in deck_ids or b not in (self.front_tyre_geom_id, self.rear_tyre_geom_id):
+                    continue
+                f = np.zeros(6)
+                mj.mj_contactForce(self.model, self.data, i, f)
+                force = sign * (c.frame.reshape(3, 3).T @ f[:3])
+                if b == self.front_tyre_geom_id:
+                    summary.front_world_force += force
+                    summary.front_normal_n += max(0., force[2])
+                else:
+                    summary.rear_world_force += force
+                    summary.rear_normal_n += max(0., force[2])
+            return summary
+
+    env = MeridianRoad(module.PROFILES["nv001"], xml_path=str(path))
+    deck_ids = {env.model.geom(o["id"]).id for o in world.obstacles
+                if o.get("landable") or o["id"].startswith("vertical-loop-full-")}
+    return env, module.NevaldiController(env)
+
+
+def _poses(data, ids):
+    return {name: [data.xpos[i].tolist(), data.xquat[i].tolist()] for name, i in ids.items()}
+
+
+def _number(value, low, high):
+    return type(value) in (int, float) and low <= value <= high
+
+
+class Vehicle:
+    def __init__(self, root, world, family):
+        spec, location, module = package(root, family)
+        self.spec, self.module, self.family = spec, module, family
+        self.hydro = family == "habilis"
+        self.chart = HarbourWorld(world)
+        self.supports = {o["id"] for o in world.obstacles if o.get("landable") or o["id"].startswith("vertical-loop-full-deck-")} | {"ground"}
+        with tempfile.TemporaryDirectory(prefix="vtx-meridian-") as scratch:
+            xml = Path(scratch) / "survey.xml"
+            heights = _compose(world, location / spec["xml"], xml)
+            self.plant, self.owner = (_hydro(module, xml, self.chart) if self.hydro
+                                      else _road(module, xml, world))
+            self.composed_hash = hashlib.sha256(xml.read_bytes()).hexdigest()
+        self.model, self.data = self.plant.model, self.plant.data
+        self.model.hfield_data[:] = heights
+        self.scenery = native_scenery(self.model, self.data, world)
+        if self.model.opt.timestep != 1 / HZ:
+            raise ValueError("The original 400 Hz solver timebase is required.")
+        skin = (location / spec["skin"]).read_bytes()
+        glb = json.loads(skin[20:20 + int.from_bytes(skin[12:16], "little")])
+        names = {node.get("name") for node in glb["nodes"]}
+        self.ids = {self.model.body(i).name: i for i in range(1, self.model.nbody)
+                    if self.model.body(i).name in names}
+        if spec["body"] not in self.ids or len(self.ids) != (18 if self.hydro else 6):
+            raise ValueError("The selected model does not match its GLB rig.")
+        rest = mj.MjData(self.model)
+        mj.mj_kinematics(self.model, rest)
+        self.rig = dict(root=spec["body"], rest=_poses(rest, self.ids),
+                        skin=spec["package"] + "/" + spec["skin"],
+                        glb_sha256=spec["files"][spec["skin"]],
+                        model_xml_sha256=spec["files"][spec["xml"]],
+                        commit=spec["commit"], composed_sha256=self.composed_hash)
+
+    def _support(self, xy, yaw):
+        # The two tyre patches and wheelbase must lie on a continuous surveyed
+        # surface. Use compiled geoms, so an elevated road supersedes the land.
+        group = np.array([0, 0, 0, 0, 0, 1], dtype=np.uint8)
+        down = np.array([0., 0., -1.])
+        hit = np.zeros(1, dtype=np.int32)
+        along = np.array([math.cos(yaw), math.sin(yaw)])
+        across = np.array([-along[1], along[0]])
+        heights = []
+        for distance in (-1.21, 0., 1.21):
+            for lateral in (-.17, 0., .17):
+                point = np.asarray(xy) + distance*along + lateral*across
+                distance_to = mj.mj_ray(self.model, self.data, np.array([*point, 3000.]),
+                                        down, group, True, -1, hit)
+                if distance_to < 0 or self.model.geom(hit[0]).name not in self.supports:
+                    raise ValueError("An obstacle blocks the NV-001 departure.")
+                heights.append(3000. - distance_to)
+        z = np.array(heights).reshape(3, 3)
+        slope = (z[2,1] - z[0,1]) / 2.42
+        pitch = -math.atan(slope)
+        if abs(slope) > .32 or np.ptp(z - np.array([-1.21, 0., 1.21])[:,None]*slope) > .095:
+            raise ValueError("The NV-001 tyres cannot fit this uneven surface or edge.")
+        return float((z[2,1] + z[0,1]) / 2 + .012), pitch
+
+    def place(self, xy, heading):
+        if not (isinstance(xy, list) and len(xy) == 2
+                and all(_number(v, -self.chart.half + 4, self.chart.half - 4) for v in xy)
+                and _number(heading, 0., 360.)):
+            raise ValueError("Choose a valid position and compass heading within Meridian.")
+        # Validate the whole spawn envelope, including the deployed wings.
+        radius = 2.6 if self.hydro else 1.7
+        offsets = np.linspace(-radius, radius, 31)
+        x, y = np.meshgrid(xy[0] + offsets, xy[1] + offsets)
+        wet = self.chart.mask(x, y)
+        bed = self.chart.terrain_z_array(x, y)
+        if self.hydro:
+            level = self.chart.harbour["waterLevelM"]
+            if not wet.all() or bed.max() > level - 3.5:
+                raise ValueError("Select deep open water for the whole Habilis.")
+            self.plant.reset(pos_world=(*xy, level - 2.5), yaw_deg=90. - heading)
+        else:
+            yaw = math.radians(90. - heading)
+            mj.mj_forward(self.model, self.data)
+            elevation, pitch = self._support(xy, yaw)
+            if wet.any() and elevation <= self.chart.harbour["waterLevelM"] + .05:
+                raise ValueError("NV-001 requires land or a supported deck above water.")
+            self.plant.reset(init_z_offset_m=elevation)
+            self.owner.reset()
+            self.data.qpos[:2] = xy
+            c, s = math.cos(yaw/2), math.sin(yaw/2)
+            cp, sp = math.cos(pitch/2), math.sin(pitch/2)
+            self.data.qpos[3:7] = [c*cp, -s*sp, c*sp, s*cp]
+        if self.scenery:
+            self.scenery.apply(self.data)
+        mj.mj_forward(self.model, self.data)
+        if self.data.ncon:
+            raise ValueError("The vehicle intersects Meridian geometry. Choose clear space.")
+        self.xy, self.heading = xy, heading
+        self.generation, self.run_id = uuid4().hex, None
+        self.sequence, self.ticks, self.paused = -1, 0, False
+        self.held, self.report = NEUTRAL.copy(), None
+
+    def advance(self, ticks):
+        a = self.held
+        if self.hydro:
+            cmd = self.module.ControlCommand(throttle=a["power"], yaw_cmd=a["yaw"],
+                    pitch_cmd_rad=a["pitch"]*.25, roll_cmd_rad=a["roll"]*.5, skim_hold=a["mode"])
+        else:
+            cmd = self.module.ControlCommand(target_speed_mps=a["power"]*25.,
+                    target_yaw_rate_radps=a["yaw"], brake_fraction=a["brake"], request_hover=a["mode"])
+        for _ in range(ticks):
+            if self.scenery:
+                self.scenery.apply(self.data)
+            self.report = self.owner.step(cmd)
+            self.ticks += 1
+        if abs(self.data.time - self.ticks/HZ) > 1e-6 or not np.isfinite(self.data.qpos).all():
+            raise ValueError("Invalid solver state or time. End the run and reselect the vehicle.")
+
+    def snapshot(self):
+        mj.mj_kinematics(self.model, self.data)
+        poses = _poses(self.data, self.ids)
+        root, t = self.spec["body"], float(self.data.time)
+        xyz, q = poses[root]
+        speed = float(np.linalg.norm(self.data.qvel[:3]))
+        live = self.run_id is not None
+        metrics = {}
+        if self.report:
+            fields = (["depth_m", "submerged_fraction", "thrust_n", "roll_deg", "rotor_rpm"]
+                      if self.hydro else ["mode", "steer_deg", "front_normal_n", "rear_normal_n",
+                                          "tyre_clearance_m", "hull_contacts"])
+            metrics = {key: getattr(self.report, key) for key in fields}
+        vehicle = self.rig | dict(body=poses, speed=speed, ticks=self.ticks, telemetry=metrics)
+        mat = self.data.xmat[self.ids[root]].reshape(3, 3)
+        attitude = [math.degrees(math.atan2(mat[2,1], mat[2,2])),
+                    math.degrees(math.asin(float(np.clip(mat[2,0], -1., 1.)))),
+                    math.degrees(math.atan2(mat[0,0], mat[1,0])) % 360.]
+        obs = dict(t_s=t, configuration=dict(airframe_variant=self.family),
+                   gnss_xy_m=xyz[:2], baro_m=xyz[2], velocity_world_m_s=self.data.qvel[:3].tolist(),
+                   roll_pitch_heading_deg=attitude)
+        frame = dict(position=xyz, quaternion_wxyz=q)
+        truth = dict(variant=self.family, t_s=t, body_poses={"airframe":frame}, command=self.held.copy())
+        return dict(vehicle_family=self.family, meridian_vehicle=vehicle, rendering_truth=truth,
+                    observation=obs,
+                    environment=dict(id=ENVIRONMENT, version=VERSION, displayed_world_sha256=PIN),
+                    authority="manual", authority_revision=0, active=live, paused=self.paused,
+                    mode="live" if live else "inspection", inspection_selection_known=True,
+                    run_id=self.run_id, generation=self.generation, sequence=self.sequence,
+                    departure=self.xy, departure_heading_deg=self.heading, held=self.held.copy(), t=t)
+
+
+def _command(vehicle, request):
+    patch = request.get("command")
+    if not isinstance(patch, dict) or not patch.keys() <= NEUTRAL.keys():
+        raise ValueError("Invalid manual vehicle command.")
+    fields = vehicle.held | patch
+    for key, value in fields.items():
+        minimum = 0. if key == "brake" or (key == "power" and not vehicle.hydro) else -1.
+        if not (type(value) is bool if key == "mode" else _number(value, minimum, 1.)):
+            raise ValueError("Invalid " + key + " command.")
+    return fields
+
+
+class Session:
+    """One seat per private server. A lost heartbeat cannot drive an unattended craft."""
+    def __init__(self, root):
+        self.root = root
+        self.vehicle = self.world = None
+        self.lock = asyncio.Lock()
+
+    @property
+    def active(self):
+        return self.vehicle is not None and self.vehicle.run_id is not None
+
+    def exchange(self, world, body):
+        action, family = body.get("action"), body.get("family")
+        if not isinstance(family, str) or family not in SPAWNS or body.get("authority", "manual") != "manual":
+            raise ValueError("Select the original Meridian vehicle with manual controls.")
+        v = self.vehicle
+        if action != "select" and (v is None or self.world is not world or v.family != family
+                or v.generation != body.get("generation") or v.run_id != body.get("run_id")):
+            raise ValueError("The vehicle, world or run has changed.")
+        if action in ("select", "place") and not self.active:
+            if world.environment_key != ENVIRONMENT or world_fingerprint(world) != PIN:
+                raise ValueError("The verified Meridian R02 world is required.")
+            xy, heading = SPAWNS[family]
+            if action == "place" and not {"departure", "departure_heading_deg"} <= body.keys():
+                raise ValueError("Select a position and bearing.")
+            # Build off to the side. Invalid positions leave the existing inspection intact.
+            staged = Vehicle(self.root, world, family)
+            staged.place(body.get("departure", xy), body.get("departure_heading_deg", heading))
+            self.vehicle, self.world = staged, world
+            return staged.snapshot()
+        if v is None:
+            raise ValueError("Select a vehicle first.")
+        if action == "start" and not self.active:
+            v.run_id = uuid4().hex
+            self.clock = time.monotonic()
+        elif action == "pause" and self.active and type(body.get("paused")) is bool:
+            v.paused = body["paused"]
+            self.clock = time.monotonic()
+        elif action == "end" and self.active:
+            v.place(v.xy, v.heading)
+        elif action == "poll":
+            if "command" in body:
+                if (not self.active or v.paused or type(body.get("sequence")) is not int
+                        or body["sequence"] != v.sequence + 1):
+                    raise ValueError("Invalid manual control sequence or inactive vehicle.")
+                command = _command(v, body)
+            if self.active and not v.paused:
+                # Demand-driven fixed steps. Keep fractional carry, never extrapolate
+                # a stale input across a disconnect, never change the solver timestep.
+                now = time.monotonic()
+                self.clock = max(self.clock, now - .125)
+                n = max(0, int((now - self.clock) * HZ))
+                v.advance(n)
+                self.clock += n / HZ
+                if "command" in body:
+                    v.held = command
+                    v.sequence += 1
+        else:
+            raise ValueError("End the active run before changing the vehicle or departure.")
+        return v.snapshot()
+
+
+def install(simulator, root):
+    """Use the native authenticated loopback app, never a second lab server."""
+    import boat_mission
+    from fastapi.responses import JSONResponse
+
+    router = APIRouter()
+    seat = Session(root)
+
+    @simulator.app.middleware("http")
+    async def exclusive(request, call_next):
+        path = request.url.path
+        if request.method == "POST" and (seat.active or seat.lock.locked()) and (
+                path in simulator._HARPIE_STOCK_MUTATIONS or path.startswith("/api/harpie/")
+                or path in ("/api/action", "/api/pilot/handover", "/api/native/harbour/action")):
+            return JSONResponse({"detail": "End the current Meridian vehicle run first."}, status_code=409)
+        return await call_next(request)
+
+    @router.post("/api/native/meridian-vehicle")
+    async def action(request: dict):
+        async with seat.lock:
+            lab = simulator.get_lab()
+            if (lab.active or lab.recovery_blocked or boat_mission.engaged(simulator)
+                    or getattr(simulator.harpie_session, "engaged", False)):
+                raise HTTPException(409, "Resolve recovery or end the active flight first.")
+            try:
+                return await asyncio.to_thread(seat.exchange, lab.world, request)
+            except (ValueError, KeyError, OSError, ImportError) as exc:
+                raise HTTPException(409, str(exc)) from exc
+
+    simulator.app.router.routes[:0] = router.routes
+    return seat

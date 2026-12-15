@@ -109,8 +109,21 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     if file_sha(game / "public/assets/harpie-3d08e6f4.glb") != "918dd1cd4749ad04f110c8f2a6bdc6b929a29ca4799881759eb28bf924166917":
         raise ValueError("Harpie does not match the selected Blendstra version.")
     for module in ("harpie_visual", "harpie_launch", "harpie_mission", "boat_mission",
-                   "r6_placement", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "mission_tours", "air_tours", "coastal_tours"):
+                   "r6_placement", "meridian_vehicles", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "mission_tours", "air_tours", "coastal_tours"):
         shutil.copy2(native_source / "runtime" / (module + ".py"), game / (module + ".py"))
+    packages = native_source / "runtime" / "vehicle_packages"
+    # Only files from the tracked export are included. These GLBs are loaded
+    # directly with their original package names and byte identities.
+    shutil.copytree(packages, game / "vehicle_packages",
+                    ignore=shutil.ignore_patterns(".gitattributes", ".gdignore", "__pycache__", "*.pyc"))
+    vehicles = json.loads((packages / "manifest.json").read_bytes())
+    if set(vehicles) != {"nevaldi-nv001", "habilis"}:
+        raise ValueError("Unexpected Meridian vehicle manifest")
+    for spec in vehicles.values():
+        root = game / "vehicle_packages" / spec["package"]
+        for name, expected in spec["files"].items():
+            if file_sha(root / name) != expected:
+                raise ValueError(f"Vehicle package bytes changed: {name}")
     shutil.copy2(native_source / "runtime" / "scenarios.json", game / "scenarios.json")
     shutil.copy2(native_source / "runtime" / "station_contacts.json", game / "station_contacts.json")
     shutil.copy2(native_source / "runtime" / "ovb_sites.json", game / "ovb_sites.json")
@@ -123,12 +136,16 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
             raise ValueError(f"Aircraft GLB does not match the reviewed Phantom visual: {glb}")
 
 
-def stage_scenario_launchers(output):
+def stage_scenario_launchers(output, meridian_only=False):
     registry = json.loads((output / "game" / "scenarios.json").read_text(encoding="utf-8"))
     for key, scenario in registry.items():
         if not re.fullmatch(r"[a-z][a-z0-9-]*", key):
             raise ValueError(f"Invalid native scenario key: {key!r}")
         name = scenario.get("launcher")
+        if meridian_only:
+            if key == "meridian":
+                shutil.copy2(SOURCE / "Play Meridian.cmd", output)
+            continue
         if name is None:
             continue
         if not re.fullmatch(r"Run [A-Za-z0-9 -]+\.cmd", name):
@@ -398,6 +415,7 @@ def main():
     parser.add_argument("--installer-compiler", type=Path, help="NSIS 3.13 makensis for the native installer")
     parser.add_argument("--source-ref", help="Build the exact checked-out commit and use its integrated runtime pin")
     parser.add_argument("--benchmark-data", type=Path, help="Verified Meridian world and replay data directory")
+    parser.add_argument("--meridian-only", action="store_true", help="Stage the single isolated Meridian launcher.")
     parser.add_argument("--skip-zip", action="store_true", help="Stage an unpacked build for readiness checks.")
     parser.add_argument("--local-rtx-test", type=Path,
                         help="Local QA only. Path to the pinned latency_upscaling addon with accepted runtime.")
@@ -460,7 +478,10 @@ def main():
     stage_game(output, revision, runtime_sha256, game_paths, native_source)
     runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision, runner)
     verify_staged_scenarios(output, runner)
-    for name in ("README.md", "GODOT-LICENSE.txt", "Run VTX Mobile.cmd"):
+    documents = ["README.md", "GODOT-LICENSE.txt"]
+    if not args.meridian_only:
+        documents.append("Run VTX Mobile.cmd")
+    for name in documents:
         shutil.copy2(native_source / name, output / name)
     if native_ref:
         # In the bundle, documentation lives below game instead of beside native.
@@ -477,7 +498,10 @@ def main():
         "runtime_validation": validation, "runtime_lock_sha256": file_sha(ROOT / RUNTIME_LOCK),
         "windows_export_template_sha256": template_sha256,
         "executable_sha256": file_sha(executable), "phantom_visual_sha256": MODEL_SHA256,
-        "scenarios": stage_scenario_launchers(output),
+        "scenarios": stage_scenario_launchers(output, args.meridian_only),
+        "meridian_vehicle_registry_sha256": file_sha(output / "game/vehicle_packages/manifest.json"),
+        "meridian_vehicles": json.loads((output / "game/vehicle_packages/manifest.json").read_bytes()),
+        "meridian_only_launcher": args.meridian_only,
     }
     if native_ref:
         require_pinned_native_checkout(revision)

@@ -151,7 +151,10 @@ func _ready() -> void:
 	zoom_out.tooltip_text = "Zoom map out"
 	for control: Control in map_zoom.get_children():
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_nav.pick_outside_survey.connect(func() -> void:
+		mission_panel.show_placement_error("Choose a point inside the surveyed map."))
 	_nav.mission_point_selected.connect(func(point: Vector2) -> void:
+		mission_panel.show_placement_error("")
 		if _map_pick == "B":
 			mission_panel.set_map_point(false, point)
 			_set_map_pick("A")
@@ -174,6 +177,7 @@ func _ready() -> void:
 	mission_content.add_child(_mission_label)
 	mission_content.add_child(mission_panel)
 	mission_panel.heading_controls.reparent(_map_content)
+	mission_panel.mount_placement_error(_map_content, _map_hint.get_index() + 1)
 	_create_center_hud()
 	resized.connect(_reflow)
 	_reflow.call_deferred()
