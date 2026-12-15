@@ -6,6 +6,7 @@ render_mode cull_disabled, unshaded, fog_disabled;
 
 uniform sampler2D gneiss : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float level;
+uniform bool extend_offshore = false;
 uniform float night_amount;
 uniform vec3 sun_direction;
 varying vec3 site;
@@ -15,6 +16,8 @@ void vertex() {
 }
 
 void fragment() {
+	// The outboard surface hides the chart boundary for above-water cameras.
+	if (extend_offshore && COLOR.r < 0.01 && CAMERA_POSITION_WORLD.y > level) { discard; }
 	vec3 dx = dFdx(site);
 	vec3 dy = dFdy(site);
 	vec3 n = normalize(cross(dx, dy));

@@ -128,6 +128,11 @@ void fragment() {
 	vec2 other_uv = vec2(dot(other, REACH_AXIS) * 0.64, dot(other, across));
 	float choppy = smoothstep(0.9, 3.8, speed);
 	vec2 bed = water_bed(survey);
+	float offshore = ocean_span > 0.0 ? max(0.0, -min(survey.x, survey.y) - ocean_span) : 0.0;
+	if (offshore > 0.0) {
+		if (CAMERA_POSITION_WORLD.y <= site.y) { discard; }
+		bed = mix(bed, vec2(site.y - 7.0, 140.0), smoothstep(0.0, 250.0, offshore));
+	}
 	float signed_depth = water_depth(bed.x,SCREEN_UV,INV_PROJECTION_MATRIX,CAMERA_POSITION_WORLD);
 	float depth = max(0.0, signed_depth);
 	// Road's six wave bearings. The coast and island rings shelter the long
@@ -276,6 +281,7 @@ void fragment() {
 		// A smooth union avoids drawing the square corner in the water.
 		vec2 edge = smoothstep(vec2(60.0), vec2(1640.0), survey + ocean_span);
 		float far_sea = (1.0 - edge.x * edge.y) * distant * smoothstep(1.75, 3.5, depth);
+		far_sea = max(far_sea, smoothstep(850.0, 5300.0, offshore));
 		if (far_sea > 0.0) {
 			ALBEDO = mix(ALBEDO, vtx_below_horizon(-view, night_amount), far_sea);
 		}
@@ -283,6 +289,6 @@ void fragment() {
 		float far_sea = smoothstep(7620.0, 8000.0, max(abs(site.x), abs(site.z))) * distant;
 		ALBEDO = mix(ALBEDO, vtx_open_sea(night_amount), far_sea);
 	}
-	ALPHA = opacity;
+	ALPHA = opacity * (1.0 - smoothstep(5250.0, 5980.0, offshore));
 	}
 }

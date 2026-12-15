@@ -1271,7 +1271,7 @@ func _is_in_water(survey: Vector2, elevation: float, surface: float) -> bool:
 func _process(_delta: float) -> void:
 	if _underwater == null:
 		return
-	var camera := get_viewport().get_camera_3d()
+	var camera := view_camera if is_instance_valid(view_camera) else get_viewport().get_camera_3d()
 	if camera == null:
 		_underwater.hide()
 		return
@@ -1301,7 +1301,9 @@ func _add_water(world: Dictionary) -> void:
 	stats["coast"] = Coast.build(rings, _half, _step, height, _height_at, water, banks)
 	if water.points.is_empty():
 		return
-	_attach(banks, "Intertidal gneiss and shingle", Coast.bank_material(height, night, sun))
+	var bank_material := Coast.bank_material(height, night, sun)
+	bank_material.set_shader_parameter("extend_offshore", stats.get("world_id") == "vaderland-33-meridian")
+	_attach(banks, "Intertidal gneiss and shingle", bank_material)
 	_water_material = VaderlandWater.material(harbour, rings, _heights, _half,
 		night, _finished_piers, world.get("obstacles", []), sun)
 	# The western and southern edges open to the sea. Take their ends
@@ -1314,6 +1316,7 @@ func _add_water(world: Dictionary) -> void:
 			if is_equal_approx(point.y, -_half):
 				sea_limit.x = maxf(sea_limit.x, point.x)
 		_water_material.set_shader_parameter("ocean_span", _half)
+		_add_offshore_water(sea_limit, height)
 	for terrain in _coast_ground:
 		terrain.set_shader_parameter("sea_limit", sea_limit)
 		terrain.set_shader_parameter("coast_field", _water_material.get_shader_parameter("bed_elevation"))
@@ -1341,6 +1344,30 @@ func _add_water(world: Dictionary) -> void:
 	_add_underwater_view(night)
 	_authored_owned.merge(VaderlandWater.attach_dock_details(self, harbour, world.get("vaderland", {}),
 		_visual_environment.get_night_amount(), world.get("obstacles", [])))
+
+
+func _add_offshore_water(sea_limit: Vector2, height: float) -> void:
+	# The backdrop extends beyond the collision survey. Continue the surface
+	# at the two charted mouths with separate render geometry.
+	var west := sea_limit.y > -_half
+	var south := sea_limit.x > -_half
+	var outer := -_half - 6000.0
+	var offshore := Triangles.new()
+	if west:
+		_offshore_quad(offshore, Rect2(outer, -_half, 6000.0, sea_limit.y + _half), height)
+	if south:
+		_offshore_quad(offshore, Rect2(-_half, outer, sea_limit.x + _half, 6000.0), height)
+	if west and south:
+		_offshore_quad(offshore, Rect2(outer, outer, 6000.0, 6000.0), height)
+	_attach(offshore, "Offshore water backdrop", _water_material)
+
+
+func _offshore_quad(sheet: Triangles, area: Rect2, height: float) -> void:
+	var a := Vector3(area.position.x, height, -area.position.y)
+	var b := Vector3(area.end.x, height, -area.position.y)
+	var c := Vector3(area.end.x, height, -area.end.y)
+	var d := Vector3(area.position.x, height, -area.end.y)
+	sheet.quad(a, b, c, d, Color.WHITE)
 
 
 func _build_airfield(world: Dictionary) -> void:
