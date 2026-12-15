@@ -16,43 +16,49 @@ void fragment() {
 	float v = UV.y * UV2.y;
 	float edge = min(UV.x, 1.0-UV.x);
 	float joint = min(UV.y, 1.0-UV.y)*UV2.y;
-	vec3 gold = vec3(1.0,0.43,0.058);
-	vec3 cool = vec3(0.09,0.89,1.0);
-	vec3 accent = gate == 2 ? vec3(0.63,0.48,1.) : (gate == 1 ? gold : cool);
-	vec3 ink = vec3(0.016,0.033,0.055);
-	vec3 alloy = vec3(0.14,0.189,0.24);
-	float bevel = band(edge,0.072,0.042) + band(edge,0.297,0.026);
-	float vent = band(fract(v*2.5),0.5,0.28)*band(edge,0.428,0.073);
-	vent *= 1.0 - smoothstep(0.08,0.25,fwidth(v));
-	float bar = band(edge,0.176,0.060);
-	float thin = band(edge,0.263,0.015);
-	float separator = smoothstep(0.035,0.11,joint);
-	vec3 plate = mix(ink,alloy,0.11 + 0.64 * bevel + 0.25 * vent);
-	vec3 light = accent*bar + vec3(0.69,0.89,1.0)*thin;
+	// Brushed steel lips around twin dark nacelle sections, a recessed
+	// louvre and the narrow amber light signature of the Phantom.
+	vec3 gold = vec3(1.,0.445,0.09);
+	vec3 porcelain = vec3(0.67,0.83,1.);
+	vec3 accent = gate == 2 ? porcelain : gold;
+	vec3 ink = vec3(0.026,0.037,0.059);
+	vec3 alloy = vec3(0.29,0.34,0.39);
+	float lip = band(edge,0.045,0.028)+band(edge,0.32,0.014);
+	float spine = band(UV.x,0.493,0.11);
+	float vent = band(fract(v*1.65),0.5,0.24) * spine;
+	vent *= 1.0 - smoothstep(0.12,0.51,fwidth(v));
+	float separator = smoothstep(0.018,0.079,joint);
+	float joint_plate = band(joint,0.18,0.076) * (1.-spine);
+	float rib = band(fract(v*0.215),0.5,0.052);
+	vec3 plate = mix(ink,alloy,0.05+0.84*lip+0.31*joint_plate);
+	plate = mix(plate,ink*(0.15+2.1*vent+3.7*rib),spine);
+	float first = band(UV.x,0.104,0.021);
+	float second = band(UV.x,0.905,0.014);
+	vec3 light = accent*first + gold*second;
 	if (face == 3) {
-		float x = abs(UV.y - 0.5)*UV2.y;
-		float boss = 1.0 - smoothstep(5.55,5.66,x+abs(UV.x-0.5)*2.8);
-		float slash = band(x+abs(UV.x-0.5)*2.8,5.77,0.13);
-		float inlay = smoothstep(0.10,0.12,UV.x)*(1.0-smoothstep(0.89,0.91,UV.x));
-		float half_wing = max(0.,UV.x-0.42) * 3.42;
-		float outer = 0.54 + (UV.x-0.10)*2.84;
-		float aa = max(0.008, fwidth(x)*0.6);
-		float crest = smoothstep(half_wing-aa,half_wing+aa,x+0.01) * (1.0-smoothstep(outer-aa,outer+aa,x));
-		plate = mix(plate, ink*0.28,boss);
-		light = light*(1.0-boss) + gold*(crest*inlay*boss+slash*0.6);
+		float dist = abs(UV.y-0.5);
+		float lamp = band(dist,0.36,0.061) + band(dist,0.27,0.014);
+		float join = band(dist,0.23,0.011) + band(dist,0.44,0.008);
+		plate = mix(plate,alloy*0.7,join);
+		light += porcelain*lamp*band(UV.x,0.49,0.047);
+		light *= 1.-join;
 	} else if (face == 1) {
-		float foot = 1.0 - smoothstep(3.0,3.15,v);
+		float foot = 1.-smoothstep(3.,3.15,v);
 		float cuff = band(v,3.3,0.24)+band(v,4.14,0.08)+band(joint,1.45,0.12);
 		plate = mix(plate,alloy,foot*0.5+cuff*0.52);
-		light = light*(1.0-foot)*(1.0-cuff) + gold*band(v,3.7,0.098);
+		light = light*(1.-foot)*(1.-cuff)+gold*band(v,3.7,0.063);
 	} else if (face == 4) {
 		float run = band(fract(v*0.32),0.5,0.29);
-		light = accent*band(edge,0.07,0.025) + vec3(1.,0.76,0.41)*band(edge,0.3,0.052)*run;
+		light = accent*band(edge,0.07,0.014)+vec3(1.,0.76,0.41)*band(edge,0.3,0.033)*run;
 	} else if (face == 5) {
 		light = vec3(0.);
 	}
 	ALBEDO = mix(ink,plate,separator);
-	METALLIC = 0.56;
-	ROUGHNESS = 0.36 + vent*0.19;
-	EMISSION = light * mix(0.42,1.0,separator) * mix(1.25,5.9,night_amount) * (detailed ? 1.0 : 0.35);
+	METALLIC = 0.68;
+	ROUGHNESS = 0.28+vent*0.26;
+	vec3 view = normalize((INV_VIEW_MATRIX*vec4(VIEW,0.)).xyz);
+	vec3 n = normalize((INV_VIEW_MATRIX*vec4(NORMAL,0.)).xyz);
+	float gleam = 0.5 + 0.5*reflect(-view,n).y;
+	vec3 steel = mix(vec3(0.052,0.042,0.035),vec3(0.4,0.56,0.68),smoothstep(.12,.76,gleam));
+	EMISSION = plate*steel + light * mix(.48,1.,separator) * mix(1.35,7.4,night_amount) * (detailed ? 1.0 : .35);
 }

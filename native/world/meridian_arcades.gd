@@ -8,11 +8,11 @@ const BLOCKS := [
 	[2022., 2210., 1, 16.5], [2360., 2516., 0, 10.],
 	[2650., 2820., 2, 16.], [2960., 3165., 1, 11.5], [3320., 3460., 0, 14.]
 ]
-const COOL := Color(0.055, 0.86, 0.95)
+const COOL := Color(0.27, 0.61, 0.77)
 const ICE := Color(0.61, 0.81, 1.)
 const GOLD := Color(1., 0.52, 0.15)
-const FRAME := Color(0.042, 0.069, 0.101, 0.)
-const PLATE := Color(0.17, 0.22, 0.25, 0.)
+const FRAME := Color(0.032, 0.047, 0.073, 0.)
+const PLATE := Color(0.19, 0.223, 0.275, 0.)
 
 var _parts := SurfaceTool.new()
 var _toward := Vector3.ZERO
@@ -105,7 +105,7 @@ func build(layer: Node3D, posts: Dictionary) -> int:
 					continue
 				if last.is_finite() and p.distance_to(last) < 44.:
 					_toward = Vector3.UP.cross(p-last).normalized() * -float(side)
-					var tone := COOL if zone[2] == 0 else (GOLD if side < 0 else ICE)
+					var tone := GOLD if zone[2] == 0 else (COOL if side < 0 else ICE)
 					_bay(last, p, zone[2], zone[3], tone)
 					last = Vector3.INF
 				else:

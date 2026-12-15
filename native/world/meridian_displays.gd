@@ -81,7 +81,9 @@ func build(layer: Node3D, obstacles: Array, lots: Array, replaced: Dictionary) -
 		var block := key.get_slice("-", 2)
 		var avenue: bool = street.get("market-block-" + block) == "Meridian Avenue"
 		var seed := key.hash()
-		if not tower and not avenue and seed % 7 != 0:
+		# Reserve large signs for a few shops. Leave the tower frames and
+		# most of the façades exposed, especially on the approach.
+		if tower or (avenue and int(block) not in [3, 8, 17, 22, 27, 33, 40, 47, 54, 59, 66, 72]) or (not avenue and seed % 14 != 0):
 			continue
 		var rise := 2. * float(shell.half[2])
 		if rise < 10. or not shell.has_all(["front", "vertices", "faces"]):
@@ -91,15 +93,15 @@ func build(layer: Node3D, obstacles: Array, lots: Array, replaced: Dictionary) -
 		var forward := front.rotated(Vector3.UP, -signf(front.x) * (0.68 if avenue else 0.34))
 		if not tower and seed % 4 == 0:
 			forward = front.rotated(Vector3.UP, signf(front.x) * 0.56)
-		if tower or (rise > 18. and seed % 3 != 2):
-			var tall := minf(3.02 * radius, minf(0.80 * rise, 43.))
-			var art := (int(block) * 5 + (0 if tower else 2)) % 8
-			var offset := minf(rise * 0.25, 14.) if tower else 0.5 * (rise - tall)
+		if rise > 18. and seed % 3 != 2:
+			var tall := minf(2.10 * radius, minf(0.60 * rise, 21.))
+			var art: int = [0, 2, 3, 4, 6, 7][int(block) % 6]
+			var offset := 0.54 * (rise - tall)
 			if _panel(shell, forward, art, tall * 0.5, tall, offset):
 				prints += 1
 		elif avenue or seed % 2 == 0:
-			var span := minf(1.56 * radius, minf(25., rise * 1.78))
-			if _panel(shell, forward, 8 + (int(block) + int(front.x > 0.)) % 4, span, span * 0.375, (rise - span * 0.375) * 0.5):
+			var span := minf(1.24 * radius, minf(16.5, rise * 1.55))
+			if _panel(shell, forward, 8 + (int(block) + int(front.x > 0.)) % 3, span, span * 0.375, (rise - span * 0.375) * 0.5):
 				wraps += 1
 	if not _points.is_empty():
 		var arrays := []
