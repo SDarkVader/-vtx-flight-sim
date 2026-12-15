@@ -3,11 +3,14 @@ import re
 import numpy as np
 
 ENVIRONMENT = "vaderland-33-meridian"
-VERSION = "33.1-meridian-r2"
+VERSION = "33.1-meridian-r3"
 PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 
 
-PIN = "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
+R02_PIN = "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
+
+
+PIN = "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
 
 
 def register_pin():
@@ -169,8 +172,12 @@ def make_meridian_world(seed=41031):
     grade(world)
     _install_stations(world)
     world.id = world.environment_key = ENVIRONMENT
-    world.version = VERSION
+    world.version = "33.1-meridian-r2"
     world.label = "VTX Meridian · continuous avenue"
+    if survey.world_fingerprint(world) != R02_PIN:
+        raise ValueError("Entry arches require the complete R02 survey")
+    _install_avenue_arches(world)
+    world.version = VERSION
     return world
 
 
@@ -199,3 +206,69 @@ def _install_stations(world):
     world.obstacles.extend(solids)
     for name,point in [("F01 freight",[-3340,5760]),("Outer West",[-6700,-1460]),("Outer East",[4600,-2940])]:
         world.vaderland["places"].append(dict(name=name,point=point))
+
+
+def _install_avenue_arches(world):
+    """R03. Sagittal sections of each arch are shared by MuJoCo and Godot.
+
+    ENU coordinates in metres. The solid shoulder begins 4 m outside the
+    pavement. Only overhead segments are excluded from the NV-001 support
+    search. Every segment remains a collidable hull for every vehicle.
+    """
+    from math import cos, pi, sin
+    from scipy.spatial import ConvexHull
+
+    avenue = next(r for r in world.vaderland["routes"] if r["name"] == "Meridian Avenue")
+    xy = np.asarray(avenue["points"])
+    if avenue["width_m"] != 70.0:
+        raise ValueError("Entry arches require the original Meridian carriageway")
+    entries = []
+    # Northing, rise to spring line, corner radius, radial members per side, depth, shell.
+    for number, (y, rise, radius, count, depth, gauge) in enumerate((
+            (1106., 23., 18., 7, 6., 4.4),
+            (1258., 22., 13., 4, 4.5, 3.6),
+            (1500., 24., 15., 6, 7., 5.0)), 1):
+        x = round(float(np.interp(y, xy[:, 1], xy[:, 0])), 6)
+        floor = round(float(world.terrain_z(x, y)), 6)
+        opening = 39.
+        shoulder = opening - radius
+        anchor = [x, y, floor]
+        entries.append(dict(index=number, center=anchor, spring_m=rise, radius_m=radius,
+                            depth_m=depth, thickness_m=gauge, clear_width_m=2*opening, facets=count))
+
+        def solid(part, side, index, profile):
+            verts = np.round([[x+side*u, y+v, floor+z] for v in (-depth/2, depth/2)
+                              for u, z in profile], 6)
+            center = (verts.min(axis=0) + verts.max(axis=0)) / 2.
+            local = np.round(verts - center, 7)
+            hull = ConvexHull(local)
+            faces = []
+            for (a, b, c), plane in zip(hull.simplices, hull.equations):
+                if np.dot(np.cross(local[b] - local[a], local[c] - local[a]), plane[:3]) < 0:
+                    b, c = c, b
+                tri = [int(a), int(b), int(c)]
+                start = tri.index(min(tri))
+                faces.append(tri[start:] + tri[:start])
+            planes = np.unique(np.round(hull.equations, 10), axis=0)
+            if len(planes) != 6 or len(faces) != 12:
+                raise ValueError("Entry arch has a non-planar section")
+            world.obstacles.append(dict(
+                id=f"meridian-entry-{number}-{part}-{side}-{index}", kind="mesh",
+                role="avenue-arch", part=part, gate=number, side=side, section=index,
+                center=np.round(center, 7).tolist(), half=np.max(abs(local), axis=0).tolist(),
+                landable=False, color="#273345", vertices=local.tolist(),
+                faces=sorted(faces), planes=planes.tolist()))
+
+        for side in (-1, 1):
+            solid("pier", side, 0, [(opening, -1.), (opening+gauge+1., -1.),
+                                   (opening+gauge, rise), (opening, rise)])
+            def corner(j, r):
+                theta = pi*j/(2*count)
+                return shoulder+r*cos(theta), rise+r*sin(theta)
+            for j in range(count):
+                solid("bend", side, j, [corner(j, radius), corner(j, radius+gauge),
+                                       corner(j+1, radius+gauge), corner(j+1, radius)])
+        high = rise + radius
+        solid("lintel", 1, 0, [(-shoulder, high), (-shoulder, high+gauge),
+                               (shoulder, high+gauge), (shoulder, high)])
+    world.vaderland["meridian_entrance"] = dict(parent_sha256=R02_PIN, arches=entries)

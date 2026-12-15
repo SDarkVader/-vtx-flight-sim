@@ -83,7 +83,8 @@ func configure(world: Dictionary) -> void:
 		var dry_bench: Dictionary = cirque.get("local_access", {}).get("dry_bench", {})
 		_trace(dry_bench.get("centreline", []), float(dry_bench.get("width_m", 4.0)), Color("#e2c68e"))
 	for item: Dictionary in world.get("obstacles", []):
-		if item.get("role") == "architecture" and _coordinate(item.get("center")) and _coordinate(item.get("half")):
+		var pier: bool = item.get("role") == "avenue-arch" and item.get("part") == "pier"
+		if (item.get("role") == "architecture" or pier) and _coordinate(item.get("center")) and _coordinate(item.get("half")):
 			var center := _point(item.center)
 			var extents := Vector2(item.half[0], item.half[1])
 			_buildings.append(Rect2(center - extents, extents * 2.0))
@@ -92,6 +93,8 @@ func configure(world: Dictionary) -> void:
 		var width := float(airfield.width)
 		runway = Rect2(Vector2(airfield.x0, -airfield.yc - width * 0.5), Vector2(airfield.x1 - airfield.x0, width))
 		runway_names = str(airfield.get("id", "")).split("/", false)
+	for arch: Dictionary in land.get("meridian_entrance", {}).get("arches", []):
+		_labels.append({"name": "Meridian Gate %d" % int(arch.index), "point": _point(arch.center), "overview": false})
 	for place: Dictionary in land.get("places", []):
 		var name: String = place.get("name", "")
 		if _coordinate(place.get("point")) and not name.is_empty():
@@ -297,7 +300,7 @@ static func _has_vaderland_33_layout(world: Dictionary, land: Dictionary) -> boo
 	if world.get("id") == "vaderland-33":
 		return true
 	if world.get("id") == "vaderland-33-meridian":
-		return world.get("displayed_world_sha256") == "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"
+		return world.get("displayed_world_sha256") == "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
 	if world.get("id") == "vaderland-33-loop-approaches":
 		return world.get("displayed_world_sha256") == "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 	if world.get("id") == "vaderland-33-proving-east-access":

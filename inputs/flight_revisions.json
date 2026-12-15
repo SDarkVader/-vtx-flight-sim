@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "6cb4e25eaf13027dd7f47fafcf5803b315c5366853c0eaa6e9194d30ee7977a8",
+  "integrated_runtime_sha256": "43a81d0f3b3047c61b8459f32d3800a58c00b627658440a95ce0b2639b4ef54b",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "6cb4e25eaf13027dd7f47fafcf5803b315c5366853c0eaa6e9194d30ee7977a8",
+      "commit": "181fc8e1419153cedef61f0fa91d1ef8fabd8eb2",
+      "superseded": "2026-12-15",
+      "reason": "Indicate coolant headroom independently from active power clamps.",
+      "previous_model": "Preserve the pre-advisory runtime for deterministic checkpoint continuation."
+    },
     {
       "sha256": "4c14ed96e2d7ce1d3103389bc68d0d19fe1fd47b47e2b4f2376ceffb779238c4",
       "commit": "bc3f4a9d08429fdbbd07fb834da08f0c8168d6f4",

@@ -186,6 +186,12 @@ class EnergyBus:
             remaining = math.floor(boosted + max(0.0, available - boosted * need) / (need + excess))
         if remaining is not None and remaining <= 60:
             lamps.append('BUFFER_LOW')
+        # The loop has a declared thermal limit, but no automatic derate.
+        # Report the measured margin separately from actual power clamps.
+        if self.loop_T >= self.loop_Tlim:
+            lamps.append('COOLANT_LIMIT')
+        elif self.loop_T >= self.loop_Tlim - 5.0:
+            lamps.append('COOLANT_HOT')
         if self.buf_T >= self.buf_Tmax - 5.0:
             lamps.append('BUFFER_HOT')
 
@@ -203,6 +209,7 @@ class EnergyBus:
         if reason and not fuel_exhausted:  # legacy fuel lamp already present
             lamps.append(reason)
         return dict(buffer_temperature_c=round(self.buf_T - 273.15, 1),
+                    loop_limit_c=round(self.loop_Tlim - 273.15, 1),
                     buffer_limit_c=round(self.buf_Tmax - 273.15, 1),
                     buffer_limit_kw=round(self.buffer_limits(0.01)[0] / 1000.0, 1),
                     buffer_min_soc=self.soc_min, takeoff_rating_remaining_s=math.floor(boost_left),

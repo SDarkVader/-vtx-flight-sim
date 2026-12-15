@@ -15,6 +15,9 @@ uniform sampler2D sky_day : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D sky_night : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D avenue_day : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D avenue_night : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D street_lens_map : hint_default_black, filter_nearest, repeat_disable;
+// World X/Z origin, cell width and lamp height. Zero height disables lookup.
+uniform vec4 street_lens_grid = vec4(0.0, 0.0, 1.0, 0.0);
 uniform vec3 storefronts[8];
 uniform int storefront_count;
 uniform vec3 iris_bollards[32];
@@ -114,6 +117,38 @@ vec3 storefront_bounce(vec3 ray, float wetness) {
 	return light;
 }
 
+// Project the mirror ray onto the plane through the nearby lamp heads.
+// The road grade sets that search plane. The actual reflected highlights
+// use the individual survey elevations and a roughness-dependent cone.
+// At grazing incidence the footprint naturally stretches toward the eye.
+vec3 street_lens_glint(vec3 grade, vec3 mirror, vec3 ray, float film, float polish) {
+	float reach = street_lens_grid.w * grade.y / max(0.025, dot(mirror, grade));
+	if (reach < 0.1 || reach > 132.0) {
+		return vec3(0.0);
+	}
+	vec2 hit = site.xz + mirror.xz * reach;
+	vec2 cell = floor((hit - street_lens_grid.xy) / street_lens_grid.z);
+	if (any(lessThan(cell, vec2(0.0))) || any(greaterThanEqual(cell, vec2(textureSize(street_lens_map, 0))))) {
+		return vec3(0.0);
+	}
+	vec4 lamp = texelFetch(street_lens_map, ivec2(cell), 0);
+	if (lamp.a < 0.25) {
+		return vec3(0.0);
+	}
+	vec2 lamp_xz = street_lens_grid.xy + (cell + vec2(0.5)) * street_lens_grid.z + lamp.rg;
+	vec3 delta = vec3(lamp_xz.x, lamp.b, lamp_xz.y) - site;
+	vec3 axis = normalize(mix(mirror, ray, 0.64));
+	float along = max(0.0, dot(delta, axis));
+	vec3 miss = delta - axis * along;
+	float spread = 0.20 + along * mix(0.015, 0.006, film);
+	float radius = dot(miss, miss) / (spread * spread);
+	float glint = exp(-radius) + 0.16 * exp(-0.16 * radius);
+	float level = vtx_street_light_level(vtx_city_light_at(vec2(lamp_xz.x, -lamp_xz.y)).a);
+	float transmission = (1.0 - smoothstep(76.0, 132.0, reach)) / (1.0 + along * 0.014);
+	vec3 tint = lamp.a > 0.75 ? mix(VTX_SKY_FILL, VTX_LANE_CYAN, 0.62) : VTX_WORK_LIGHT;
+	return tint * glint * level * transmission * (0.08 + 0.71 * film) * (0.65 + 0.35 * polish);
+}
+
 vec3 iris_bollard_spill(vec3 pavement_normal) {
 	float level = smoothstep(0.025, 0.65, night_amount) * (0.84 + 0.16 * night_amount);
 	float spill = 0.0;
@@ -136,6 +171,7 @@ void fragment() {
 	vec3 cloud_ray = reflect(-view, normal);
 	float shade = (1.0 - night_amount) * vtx_cloud_path(site, sun_direction);
 	float busy = smoothstep(0.09, 0.64, vtx_city_light_at(survey).a);
+	float city_dusk = (surface_kind == 0 || surface_kind == 3) ? smoothstep(0.16, 0.65, night_amount) * busy : 0.0;
 	vec3 surface;
 	float diffuse_share;
 	float reflectivity = .10;
@@ -182,6 +218,9 @@ void fragment() {
 		float retro = pow(1. - clamp(dot(normal, view), .0, 1.), 3.);
 		surface = paint * pigment * mix(1., .36, night_amount) * mix(1.,scan.w,.24);
 		surface += paint * VTX_SKY_FILL * (.04 + .10 * scan.y) * retro;
+		// Raise only existing retroreflective paint. Keep clipped line ends,
+		// broken dividers and amber vs. cool shoulder codes intact.
+		surface += paint * pigment * city_dusk * (.075 + .24 * retro) * (.60 + .40 * scan.y);
 		diffuse_share = .40;
 		reflectivity = .31 + .12 * scan.y;
 		ROUGHNESS = scan.x;
@@ -242,6 +281,10 @@ void fragment() {
 		// Keep the reflected windows legible in smooth patches. Pixel
 		// footprint still limits sharpness on distant or broken surfaces.
 		float blur = mix(.0056, .0014, film) + .003 * (1. - resolved);
+		// Water over the fine aggregate holds a narrower image than bare stone.
+		float evening = wet_road ? city_dusk : 0.0;
+		float mirror = evening * film;
+		blur *= 1.0 - 0.53 * mirror;
 		float city = district * (wet_road ? 0.62 + 0.12 * film : 0.30);
 		vec3 reflected = skyline(ray, cloud_ray, city, blur);
 		if (wet_road) {
@@ -275,6 +318,19 @@ void fragment() {
 		surface *= 1.-pore*(.24+.16*coarse);
 		ROUGHNESS = scan.x;
 		reflectivity = mix(.36+.11*binder, .68,film) * (1.-.64*pore);
+		if (evening > 0.001) {
+			// Light at the air/water interface sits above the dark porous
+			// binder. Let the aggregate break up the return at puddle edges.
+			float oblique = 1.0 - incidence;
+			float gloss = mirror * (0.62 + 0.38 * polish) * (1.0 - 0.42 * pore);
+			surface *= mix(vec3(1.0), vec3(0.77, 1.14, 1.04), evening);
+			surface += reflected * vec3(0.76, 1.32, 1.20) * gloss * (0.058 + 0.44 * oblique * oblique);
+			ROUGHNESS = mix(scan.x, max(0.035, scan.x * 0.62), mirror);
+			reflectivity = mix(reflectivity, 0.82, gloss);
+			if (street_lens_grid.w > 0.0) {
+				surface += street_lens_glint(normalize(normal_site), cloud_ray, ray, film, polish) * evening;
+			}
+		}
 		if (street) {
 			vec3 halfway = normalize(sun_direction+view);
 			float lobe = pow(max(0.,dot(halfway,normal)),mix(42.,162.,film));
@@ -307,6 +363,12 @@ void fragment() {
 			surface += edge * (lip * mix(0.19, 1.72, night_amount) + inlay * 0.37
 				+ band * night_amount * 0.31 + stud * mix(0.22, 1.72, night_amount)) * fade;
 			surface += vec3(0.60, 0.66, 0.72) * outer * fade;
+			// The luminous lip spills onto the same measured shoulder. A
+			// narrow bright return and a broken wet fringe lead into bends.
+			float shoulder = exp(-abs(u - 12.90) * 5.2);
+			float fringe = exp(-abs(u - 12.90) * 1.12) * (0.4 + 0.6 * polish) * film;
+			surface += edge * (0.25 * shoulder + 0.105 * fringe) * evening * fade;
+			surface += vec3(0.65, 0.82, 0.85) * lane * evening * fade * 0.15;
 		}
 	}
 	surface *= 1. - .24 * shade;

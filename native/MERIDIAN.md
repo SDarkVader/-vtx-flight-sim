@@ -13,6 +13,18 @@ Open **Mission**, select the vehicle, choose a preset or click the map to set de
 
 Habilis and NV-001 are manual sessions only. Ending either returns to setup. Both lack persistent saves, replays, full telemetry, Colin and tours in this build.
 
+## Drive into Meridian
+
+Choose NV-001 and drive north from the Meridian Avenue start. Three illuminated arches mark the approach at northings 1,106 m, 1,258 m and 1,500 m. The arch piers and overhead sections are solid. Aircraft need clear sky above a departure point. The centre openings are 41 m, 35 m and 39 m high. Clearance decreases towards the sides.
+
+In graphics settings, choose Detailed city for lit shopfronts, tower ribs, kerb lighting, reflections and drifting haze. Try dusk or night. Original keeps all three physical gateways and removes the added street detail.
+
+## Watch Phantom power
+
+The battery supplements the generator in powered hover. A full fuel tank alone cannot sustain hover indefinitely. Check BAT charge, battery temperature and generator boost time. The estimated time to reserve assumes the current demand and accounts for boost ending. It changes as the aircraft manoeuvres. A dash means there is no current discharge estimate.
+
+Watch for battery and coolant cautions. Plan to land while the aircraft still has power in reserve. The display identifies active limits and shows the shortfall in kW when available. The compact summary retains final power readings even with engineering telemetry off.
+
 ## Choose what to record
 
 For ordinary manual Phantom or R6 flights, leave **Record engineering telemetry** unchecked. The game saves a recovery checkpoint about every five simulated seconds, plus a short history of measured replay poses at roughly two per second. A crash can lose progress since the last committed save. **Flight records** opens history and shows saved flights eligible for resuming. Recovered flights open paused. Ending a run closes its checkpoint. Replay points are for viewing and cannot each restart the physics.

@@ -3,6 +3,7 @@ render_mode disable_fog;
 
 #include "res://world/vaderland_photo_sky.gdshaderinc"
 
+uniform bool meridian_detail = false;
 uniform vec3 solar_direction = vec3(-0.873, 0.186, -0.451);
 uniform float weather_cover : hint_range(0.0, 1.0) = 0.46;
 
@@ -28,5 +29,10 @@ void sky() {
 	vec3 veil_tint = mix(vec3(0.18, 0.259, 0.345), vec3(0.014, 0.023, 0.044), night_amount);
 	float veil = smoothstep(1.3, 10.0, air_density) * (0.36 + 0.61 * low);
 	sky = mix(sky, veil_tint, max(veil, closed * (0.46 + 0.25 * low)));
+	if (meridian_detail && blue_hour) {
+		float light = dot(sky, vec3(0.2126, 0.7152, 0.0722));
+		vec3 dusk = vec3(0.44, 1.00, 1.22) * light + vec3(0.008, 0.021, 0.023) * low;
+		sky = mix(sky, dusk, 0.84 - 0.52 * vtx_twilight_west(ray));
+	}
 	COLOR = mix(sky, dip, smoothstep(-0.015, 0.040, -ray.z));
 }

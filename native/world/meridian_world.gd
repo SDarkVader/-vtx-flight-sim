@@ -36,6 +36,7 @@ const VaderlandPlanting = preload("res://world/vaderland_planting.gd")
 const CathedralSpeedway = preload("res://world/cathedral_speedway.gd")
 const BUILDING_SHADER = preload("res://world/building_windows.gdshader")
 const DETAILED_BUILDING_SHADER = preload("res://world/building_windows_detail.gdshader")
+const Displays = preload("res://world/meridian_displays.gd")
 const FacadeGeometry = preload("res://world/meridian_facade_geometry.gd")
 const FACADE_SHADER = preload("res://world/meridian_facades.gdshader")
 # Detailed asphalt uses Road's sRGB binder colours. Vertex alpha selects the surface finish.
@@ -376,7 +377,7 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 	var use_courts: bool = world.get("displayed_world_sha256") in [
 		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 		"3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
-		"99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491"]
+		"671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"]
 	var steps := _terrain_steps(world.get("runway", {}), cutout, use_courts)
 	steps.append_array([
 		_build_cathedral_speedway.bind(speedway),
@@ -409,6 +410,7 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 
 
 func _finish_world(world: Dictionary, streets: Dictionary, started: int) -> void:
+	_visual_environment.set_meridian_detail(stats.has("frontage_displays"))
 	var public_realm := PublicRealm.new()
 	if public_realm.build(world, _visual_environment.get_night_amount()):
 		add_child(public_realm)
@@ -453,6 +455,7 @@ func set_city_appearance(detail: bool) -> bool:
 	_city_layers[detail].show()
 	detailed_city = detail
 	stats = _city_stats[detail]
+	_visual_environment.set_meridian_detail(stats.has("frontage_displays"))
 	return true
 
 
@@ -494,7 +497,12 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 		layer.add_child(cathedral)
 		replaced = _build_surveyed_facades(world, layer)
 		if stats.world_id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
+			preload("res://world/vtx_city_air.gd").add_haze(layer, _heights, _half)
+			stats["light_galleries"] = preload("res://world/meridian_arcades.gd").new().build(layer, _street_lamps)
+			stats["frontage_displays"] = Displays.new().build(layer, world.obstacles, streets.get("quarter", {}).get("lots", []), replaced)
 			stats["flyover_bays"] = Cathedral.flyover(layer, streets.get("cathedral_speedway", {}), _visual_environment.get_night_amount())
+	if stats.world_id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
+		stats["entry_sections"] = preload("res://world/meridian_entrance.gd").build(layer, world.obstacles, detailed_city)
 	_build_structures(world.get("obstacles", []), layer, build_shared, replaced)
 	_build_city_lighting(layer)
 	return true
@@ -1601,6 +1609,7 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 								floor_height = level if elevated else _height_at(pole)
 								_street_lamps[_lamps.size()] = {
 									"base": Vector3(pole.x, floor_height, -pole.y),
+									"avenue": at_avenue,
 									"inward": Vector3(-normal.x, 0.0, normal.y),
 									"yaw": atan2(b.x - a.x, a.y - b.y),
 									"level": level,
@@ -1620,7 +1629,10 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 	stats["meridian_poles_clearance_omissions"] = omitted_poles
 	_attach(avenue, "Meridian Avenue surveyed pavement", finish, layer)
 	_attach(avenue_paint, "Meridian Avenue surveyed markings", finish, layer)
-	_attach(race, "Night Velocity surveyed running surface", _surveyed_paving(SurveyedSurfaces.Paving.SPEEDWAY), layer)
+	var race_finish := _surveyed_paving(SurveyedSurfaces.Paving.SPEEDWAY)
+	if detailed_city:
+		SurveyedSurfaces.bind_lamp_reflections(finish as ShaderMaterial, race_finish, _street_lamps)
+	_attach(race, "Night Velocity surveyed running surface", race_finish, layer)
 	stats["speedway_triangles"] = floori(race.points.size() / 3.0)
 
 
@@ -1771,7 +1783,7 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var pier_finishes := Triangles.new()
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
-		if obstacle.get("role") == "station":
+		if obstacle.get("role") == "station" or (obstacle.get("role") == "avenue-arch" and stats.get("entry_sections", 0) > 0):
 			stats["structure_count"] += 1
 			continue
 		if _speedway != null and _speedway.owns_obstacle(str(obstacle.get("id", ""))):

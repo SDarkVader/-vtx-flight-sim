@@ -11,7 +11,7 @@ const PLAY := "vaderland-33-playgrounds"
 const LOOP := "vaderland-33-loop-approaches"
 const GRADE := "vaderland-33-meridian"
 const PINS := {
-	GRADE: "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491",
+	GRADE: "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197",
 	PLAY: "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	LOOP: "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 }
@@ -210,11 +210,15 @@ func run() -> void:
 			return
 		data = raw
 		var stations := 0
+		var entrance := 0
 		for obstacle: Dictionary in data.obstacles:
 			if obstacle.get("role") == "station":
 				stations += 1
+			if obstacle.get("role") == "avenue-arch":
+				entrance += 1
+		check(entrance == (43 if data.id == GRADE else 0), "Exact R03 entry arch sections")
 		check(stations == (490 if data.id == GRADE else 0), "Exact R02 freight support and station count")
-		check(data.obstacles.size() - stations == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")
+		check(data.obstacles.size() - stations - entrance == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")
 		check_chart(data, true)
 	else:
 		print("No survey supplied. Obstacle and native street batch checks skipped.")

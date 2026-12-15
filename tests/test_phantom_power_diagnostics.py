@@ -93,6 +93,12 @@ def test_pack_reserve_and_thermal_cautions_do_not_disable_limits():
     assert b.pilot_status()[0]['buffer_reserve_s'] is None
     b.last['buffer_w'] = -1000.
     assert b.pilot_status()[0]['buffer_reserve_s'] is None
+    b.loop_T = b.loop_Tlim - 1.
+    assert 'COOLANT_HOT' in b.pilot_status()[1]
+    b.loop_T = b.loop_Tlim
+    gauges, lamps = b.pilot_status()
+    assert 'COOLANT_LIMIT' in lamps and gauges['loop_limit_c'] == 95.
+    assert not gauges['power_limit_reason']
     b.buf_T = b.buf_Tmax - 1.
     assert 'BUFFER_HOT' in b.pilot_status()[1]
     b.motor_T[1] = b.motor_Tlim

@@ -12,7 +12,7 @@ const DRAW_MARGIN := 35.0
 const PINS := {
 	"vaderland-33": "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed",
 	"vaderland-33-playgrounds": "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
-	"vaderland-33-meridian": "99188c1472f474e035d9fd827375f0aece8afb07d9e60ba1fb30184de93bd491",
+	"vaderland-33-meridian": "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197",
 	"vaderland-33-loop-approaches": "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 	"vaderland-33-proving-east-access": "cd77696c6b53276a1a63712acd3308ecc4e9f62c55c0b48d191f325465fa0fdf",
 }

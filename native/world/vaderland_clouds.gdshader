@@ -9,6 +9,7 @@ uniform sampler3D density_field : filter_linear, repeat_enable;
 uniform vec3 sun_direction = vec3(-0.873, 0.186, -0.451);
 uniform float scenery_time = 0.0;
 uniform float night_amount = 0.65;
+uniform bool meridian_detail = false;
 uniform bool blue_hour = true;
 uniform float cloud_cover : hint_range(0.0, 1.0) = 0.5;
 uniform int sample_count = 8;
@@ -132,7 +133,10 @@ void fragment() {
 		float overcast = smoothstep(0.56, 0.98, cloud_cover);
 		vec3 shade = mix(vec3(0.085, 0.118, 0.178), vec3(0.004, 0.008, 0.019), night_amount);
 		vec3 direct = mix(vec3(0.84, 0.788, 0.71), vec3(0.044, 0.060, 0.107), night_amount);
-		if (blue_hour) {
+		if (blue_hour && meridian_detail) {
+			shade = vec3(0.014, 0.044, 0.071);
+			direct = mix(vec3(0.128, 0.231, 0.264), vec3(0.61, 0.276, 0.144), toward);
+		} else if (blue_hour) {
 			shade = vec3(0.052, 0.044, 0.102);
 			direct = mix(vec3(0.375, 0.211, 0.258), vec3(0.87, 0.369, 0.154), toward);
 		}

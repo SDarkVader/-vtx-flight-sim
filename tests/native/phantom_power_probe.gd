@@ -35,6 +35,11 @@ func exercise() -> void:
 	strip.present(obs)
 	check(strip._readout.text.contains("continuous") and strip._readout.text.contains("—"), "No time estimate during charge")
 	obs.buffer_reserve_s = 25
+	obs.warning_lamps = ["COOLANT_HOT"]
+	obs.loop_temperature_c = 91.2
+	obs.loop_limit_c = 95.
+	strip.present(obs)
+	check(strip._alert.text.contains("91.2 / 95°C"), "Coolant temperature and limit")
 	obs.warning_lamps = ["BUFFER_LOW"]
 	strip.present(obs)
 	check(strip._alert.visible and strip._alert.text.contains("landing"), "Usable reserve warning")

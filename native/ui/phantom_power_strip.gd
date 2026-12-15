@@ -81,12 +81,19 @@ func present(obs: Dictionary) -> void:
 		if obs.get("power_unmet_kw", 0.) >= 1.:
 			alert += "   ·   %.0f kW shortfall" % obs.power_unmet_kw
 		accent = LIMIT
+	elif "COOLANT_LIMIT" in lamps:
+		alert = "Coolant limit reached   ·   Reduce demand"
+		accent = LIMIT
 	elif "BUFFER_HOT" in lamps:
 		alert = "Battery near heat limit   ·   Reduce demand"
 	elif "BUFFER_LOW" in lamps:
 		alert = "Battery reserve approaching   ·   Plan landing"
+	elif "COOLANT_HOT" in lamps:
+		alert = "Coolant near limit   ·   Reduce demand"
 	elif "GENERATOR_RATING_ENDING" in lamps:
 		alert = "Takeoff power ending   ·   Check battery draw"
+	if ("COOLANT_HOT" in lamps or "COOLANT_LIMIT" in lamps) and obs.has_all(["loop_temperature_c", "loop_limit_c"]):
+		alert += "   ·   Loop %.1f / %.0f°C" % [obs.loop_temperature_c, obs.loop_limit_c]
 	if report != _readout.text or alert != _alert.text:
 		_readout.text = report
 		_alert.text = alert

@@ -31,6 +31,11 @@ void fragment() {
 	float close = 1.0 - smoothstep(0.020, 0.13, 1.0 - air_transmission);
 	float core = exp(-radius_squared * mix(3.2, 11.0, close) * spread * spread) * mix(1.62, 0.98, close);
 	float halo = 0.076 * exp(-radius_squared * 2.7) * smoothstep(0.35, 0.90, lamp_level);
-	ALBEDO = VTX_WORK_LIGHT * (core + halo) * lamp_level * air_transmission;
+	// Only the paired avenue lenses carry the cool vertex colour. The
+	// fixtures in the original city and the runway stay on the warm circuit.
+	bool cool = COLOR.b > COLOR.r;
+	vec3 tint = cool ? mix(VTX_SKY_FILL, VTX_LANE_CYAN, 0.62) : VTX_WORK_LIGHT;
+	float rim = cool ? close * 0.11 * exp(-abs(offset.y) * 15.0 - abs(offset.x) * 2.0) : 0.0;
+	ALBEDO = tint * (core + halo + rim) * lamp_level * air_transmission;
 	ALPHA = (1.0 - smoothstep(0.68, 1.0, radius_squared)) * (blue_hour ? 0.85 : night_amount);
 }

@@ -4,6 +4,7 @@ extends RefCounted
 
 const SignAtlas = preload("res://world/facade_textures/meridian_sign_atlas.gd")
 const SIGN_TEXTURE = preload("res://world/facade_textures/meridian_signs.png")
+const CYLINDER_FACETS := 32
 
 const MARKET_STYLES := {
 	"shopfront": 0, "apartments": 1, "workrooms": 2, "masonry": 3, "galleryhouse": 4,
@@ -82,6 +83,9 @@ class Frontage:
 	var district: int
 	var finish: Color
 	var alloy: int
+	var street_form := -1
+	var corner_leaf := -1
+	var corner_span := PackedVector3Array()
 
 	func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, kind: int, colour: Color, bay := 0) -> void:
 		var normal := (b - a).cross(c - a).normalized()
@@ -223,7 +227,7 @@ class Frontage:
 	# occupied bays, weather shoulders and an occasional open plant storey.
 	func ward(batch: Batch, corners: PackedVector3Array, centre: Vector3, datum: float,
 			tint: Color, style: Vector4, limits: Vector4, wall: PackedFloat32Array,
-			id: String) -> void:
+			id: String, landmark: bool) -> void:
 		mesh = batch
 		origin = centre
 		seed = style.z
@@ -237,6 +241,11 @@ class Frontage:
 		var hand := [-.37,.0,.37][family] as float
 		var breadth := minf(half*.28,2.3+2.2*seed)
 		var recess := minf(half*.12,1.14 if podium else .74)
+		if landmark:
+			breadth = minf(half*.44,5.4+3.2*seed)
+			# The frame meets the four limit planes of the survey.
+			# The curtain itself is folded behind that frame below.
+			recess = 0.
 		var sill := base + clampf(height*.062,.28,.69)
 		var head := base + height - clampf(height*.066,.43,1.12)
 		var plant := minf(height*.22,4.65) if height>13. and family!=0 and not crown else 0.
@@ -264,11 +273,30 @@ class Frontage:
 			var run := (shoe[j]-shoe[i]).normalized()
 			var normal := run.cross(Vector3.UP)
 			var pane := [foot[i],foot[j],spring[j],spring[i]]
+			if landmark:
+				var depth := minf(.125,2.45/absf((foot[i]-centre).dot(normal)))
+				_ward_frame(foot[i],foot[j],spring[j],spring[i],centre,depth,side,family)
+				for vertex in 4:
+					pane[vertex] = _recess(pane[vertex],centre,depth)
+				_edge(foot[i],foot[j],pane[1],pane[0],5)
+				_edge(pane[3],pane[2],spring[j],spring[i],7)
+				# The frame returns flank the original chamfered corners.
+				_edge(foot[i],pane[0],pane[3],spring[i],7)
+				_edge(foot[j],spring[j],pane[2],pane[1],7)
 			for index in [0,2,1,0,3,2]:
 				var point: Vector3 = pane[index]
 				var along := wall[side]+(point-shoe[i]).dot(run)
 				mesh.vertex(point,normal,Vector2(along,point.y-datum),tint,style,limits)
-			_edge(foot[j],foot[k],spring[k],spring[j],0)
+			if landmark:
+				var l := foot[j].lerp(foot[k],.27)
+				var r := foot[j].lerp(foot[k],.37)
+				var p := spring[j].lerp(spring[k],.57)
+				var q := spring[j].lerp(spring[k],.67)
+				_edge(foot[j],l,p,spring[j],6 if family == 0 else 5)
+				_light(l,r,q,p,family == 1)
+				_edge(r,foot[k],spring[k],q,7)
+			else:
+				_edge(foot[j],foot[k],spring[k],spring[j],0)
 			if plant>0.:
 				_edge(spring[i],spring[j],shoulder[j],shoulder[i],1)
 				_edge(spring[j],spring[k],shoulder[k],shoulder[j],3)
@@ -278,7 +306,7 @@ class Frontage:
 			# Two substantial steel haunches carry the canopy back to the
 			# shoe. Side returns close each rib into the recessed curtain.
 			var span := foot[i].distance_to(foot[j])
-			if crown or span<13. or (side+family)%2==1:
+			if landmark or crown or span<13. or (side+family)%2==1:
 				continue
 			var girth := clampf(span*.049,.68,1.64)
 			var runout := minf(.26*span,(high-low)*(.52 if family==1 else .32))
@@ -299,11 +327,398 @@ class Frontage:
 				_edge(toe-edge,seat-edge,collar-edge,heel-edge,3)
 				_edge(toe+edge,heel+edge,collar+edge,seat+edge,3)
 
+	# The wide, flat faces of the ward towers are divided into glazed
+	# wings around an off-centre vertical service core. The left wing
+	# carries either a deep truss or stepped balconies.
+	func _ward_frame(a: Vector3, b: Vector3, c: Vector3, d: Vector3, centre: Vector3,
+			depth: float, side: int, family: int) -> void:
+		var width := minf(a.distance_to(b), d.distance_to(c))
+		var phase := (side+family)%2
+		var start := .55 if phase == 0 else .71
+		var core := minf(.16,3.8/width)
+		_girder(a.lerp(b,start),a.lerp(b,start+core),d.lerp(c,start+core),d.lerp(c,start),
+			centre,depth,5,18 if phase == 0 else 17)
+		var l := a
+		var r := a.lerp(b,start)
+		var p := d
+		var q := d.lerp(c,start)
+		if family == 2 or (family == 1 and phase == 0):
+			var foot := l.lerp(r,.5)
+			var top := p.lerp(q,.5)
+			_lattice(l,foot,top,p,centre,depth,0,2,phase == 0)
+			_lattice(foot,r,q,top,centre,depth,1,2,phase == 0)
+		else:
+			var decks := clampi(floori((d.y-a.y)/16.),2,6)
+			for n in decks:
+				var level := (n+.62)/decks
+				var cut := .045 if n%2 == 0 else .30
+				_ledge(l.lerp(r,cut),r,q,p.lerp(q,cut),centre,depth,level,true,false,family == 0)
+		if width>16.:
+			for rib in 2:
+				var u := start+core+.026+rib*.049
+				_girder(a.lerp(b,u),a.lerp(b,u+.021),d.lerp(c,u+.021),d.lerp(c,u),
+					centre,depth,6)
+
+	# Cylindrical wards have a regular lower drum followed by the
+	# existing stepped clerestory. Replace the sides of the drum only.
+	func drum(batch: Batch, corners: PackedVector3Array, faces: Array, centre: Vector3,
+			datum: float, style: Vector4, tint: Color, limits: Vector4, wall: PackedFloat32Array) -> Array[int]:
+		var removed: Array[int] = []
+		var count := CYLINDER_FACETS
+		for n in faces.size():
+			var tri: Array = faces[n]
+			var lo := mini(tri[0],mini(tri[1],tri[2]))
+			var hi := maxi(tri[0],maxi(tri[1],tri[2]))
+			if lo < count and hi >= count and hi < 2*count:
+				removed.append(n)
+		if removed.size() != 2*count:
+			removed.clear()
+			return removed
+		mesh = batch
+		seed = style.z
+		finish = Color("44505c").srgb_to_linear()
+		var form := floori(fposmod(seed*37.31,1.)*3.)
+		for i in count:
+			var j := (i+1)%count
+			var v := wall[j] if wall[j] >= wall[i] else wall[j]+limits.z
+			_tower_wall(centre+corners[i],centre+corners[j],centre+corners[count+j],centre+corners[count+i],
+				wall[i],v,centre,datum,style,tint,limits,form,i,count,false)
+		return removed
+
+	# The end rings of each occupied lift coincide with the measured
+	# silhouette. Move inwards along the horizontal radius to form a glass
+	# curtain behind the load-bearing frame. Using the same fraction at a
+	# shared corner keeps even the tapered, off-centre courses closed.
+	func _recess(p: Vector3, centre: Vector3, amount: float) -> Vector3:
+		return Vector3(lerpf(p.x,centre.x,amount), p.y, lerpf(p.z,centre.z,amount))
+
+	func _light(a: Vector3, b: Vector3, c: Vector3, d: Vector3, warm: bool) -> void:
+		_face(a,b,c,d,17 if warm else 18,Color("ffbd68" if warm else "35fcfa").srgb_to_linear())
+
+	# A deep rail or column. The edges a-d and b-c return to the glazing
+	# and the two open ends meet a bearing slab or the next member.
+	func _girder(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+			centre: Vector3, depth: float, metal: int, lamp := 0) -> void:
+		_edge(a,d,_recess(d,centre,depth),_recess(a,centre,depth),7)
+		_edge(b,_recess(b,centre,depth),_recess(c,centre,depth),c,7)
+		if lamp == 0:
+			_edge(a,b,c,d,metal)
+			return
+		# The luminous inlay replaces part of the flange. No coincident
+		# decal faces, post-process glow or additional light nodes.
+		var l := a.lerp(b,.22)
+		var r := a.lerp(b,.47)
+		var p := d.lerp(c,.22)
+		var q := d.lerp(c,.47)
+		_edge(a,l,p,d,metal)
+		_edge(r,b,c,q,metal)
+		_light(l,r,q,p,lamp == 17)
+
+	# Fold a diamond across several facets. Keep the same section at
+	# each side of a seam so adjacent runs meet at the full depth.
+	func _lattice(a: Vector3, b: Vector3, c: Vector3, d: Vector3, centre: Vector3,
+			depth: float, station: int, bays: int, lit: bool, free_ends := false) -> void:
+		var height := d.y-a.y
+		var lifts := clampi(roundi(height / 22.),1,3)
+		var size := height/lifts
+		var gauge := minf(1.46,size*.125)
+		var run := float(station)/bays
+		var end := float(station+1)/bays
+		var start_slope := 1.-absf(run*2.-1.)
+		var end_slope := 1.-absf(end*2.-1.)
+		for level in lifts:
+			var middle := (level+.5)*size
+			var clear := size*.5-gauge
+			for hand: float in [-1.,1.]:
+				var l := (middle + hand*(gauge*.5 + clear*start_slope))/height
+				var r := (middle + hand*(gauge*.5 + clear*end_slope))/height
+				var half := gauge*.5/height
+				var lamp := 17 if lit and level == 0 and hand > 0 else 0
+				_girder(b.lerp(c,r-half),b.lerp(c,r+half),a.lerp(d,l+half),a.lerp(d,l-half),
+					centre,depth,5,lamp)
+			if free_ends and station == 0:
+				var foot := a.lerp(d,(middle-gauge)/height)
+				var top := a.lerp(d,(middle+gauge)/height)
+				_edge(foot,top,_recess(top,centre,depth),_recess(foot,centre,depth),7)
+			if free_ends and station == bays-1:
+				var foot := b.lerp(c,(middle-gauge)/height)
+				var top := b.lerp(c,(middle+gauge)/height)
+				_edge(foot,_recess(foot,centre,depth),_recess(top,centre,depth),top,7)
+
+	# Curved observation ledges project out of the recessed skin on
+	# selected sides only. Close both free ends back to the inner curtain.
+	func _ledge(a: Vector3, b: Vector3, c: Vector3, d: Vector3, centre: Vector3,
+			depth: float, level: float, start: bool, end: bool, warm: bool) -> void:
+		var thick := minf(.135,1.62/(d.y-a.y))
+		var l := a.lerp(d,level-thick)
+		var r := b.lerp(c,level-thick)
+		var p := a.lerp(d,level)
+		var q := b.lerp(c,level)
+		_girder(r,q,p,l,centre,depth,6 if warm else 5,17 if warm else 18)
+		if start:
+			_edge(l,p,_recess(p,centre,depth),_recess(l,centre,depth),7)
+		if end:
+			_edge(r,_recess(r,centre,depth),_recess(q,centre,depth),q,7)
+
+	func _glazing(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+			datum: float, style: Vector4, tint: Color, limits: Vector4) -> void:
+		var pane := [a,b,c,d]
+		var normal := (b-a).cross(c-a).normalized()
+		for index in [0,2,1,0,3,2]:
+			var point: Vector3 = pane[index]
+			mesh.vertex(point,normal,Vector2(u if index in [0,3] else v,point.y-datum),tint,style,limits)
+
+	func _tower_wall(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+			centre: Vector3, datum: float, style: Vector4, tint: Color, limits: Vector4,
+			form: int, bay: int, count: int, upper: bool) -> void:
+		var depth := [.13,.115,.16][form] as float
+		# Separate the recessed sill from the original bearing face.
+		# A short solid toe avoids two skins sharing the same plane.
+		var toe := minf(.05,.38/(d.y-a.y))
+		_edge(a,b,b.lerp(c,toe),a.lerp(d,toe),5)
+		a = a.lerp(d,toe)
+		b = b.lerp(c,toe)
+		var left := _recess(a,centre,depth)
+		var right := _recess(b,centre,depth)
+		var top_l := _recess(d,centre,depth)
+		var top_r := _recess(c,centre,depth)
+		_edge(a,b,right,left,5)
+		_edge(top_l,top_r,c,d,7)
+		_glazing(left,right,top_r,top_l,u,v,datum,style,tint,limits)
+
+		# Four faces per tower, split across 20, 24 or 32 surveyed
+		# facets. Stagger the bays by parcel, never by individual floor.
+		var width := count >> 2
+		var slot := (bay + floori(seed*119.)) % count
+		var quadrant := floori(float(slot)/width)
+		var lane := slot % width
+		var warm := (quadrant%2 == 1) != upper
+		var height := d.y - a.y
+		match form:
+			0:
+				# Broad asymmetrical raked piers support staggered terraces.
+				if lane == 0:
+					var l := .47 if upper else .07
+					_girder(a.lerp(b,l),a.lerp(b,l+.43),d.lerp(c,.93-l),d.lerp(c,.50-l),
+						centre,depth,5,18 if quadrant%2 == 0 else 0)
+				elif lane == 1:
+					_girder(a.lerp(b,.09),a.lerp(b,.24),d.lerp(c,.24),d.lerp(c,.09),
+						centre,depth,6)
+				else:
+					var level := .78 if warm else .42
+					_ledge(a,b,c,d,centre,depth,level,lane == 2,lane == width-1,warm)
+					if height > 23. and warm:
+						_ledge(a,b,c,d,centre,depth,.26,lane == 2,lane == width-1,true)
+			1:
+				# Express the steelwork as a full-height diagrid.
+				_lattice(a,b,c,d,centre,depth,lane,width,warm)
+			2:
+				# Split fins flank a deep glazed slot. Their foot narrows
+				# towards the street and the warmer ledges face across it.
+				if lane == 0:
+					_girder(a.lerp(b,.24),a.lerp(b,.72),d.lerp(c,.92),d.lerp(c,.10),
+						centre,depth,5,18)
+				elif lane == 1:
+					_girder(a.lerp(b,.16),a.lerp(b,.34),d.lerp(c,.40),d.lerp(c,.16),
+						centre,depth,6)
+				elif lane == width-1:
+					_girder(a.lerp(b,.61),a.lerp(b,.81),d.lerp(c,.81),d.lerp(c,.53),
+						centre,depth,7)
+				elif warm:
+					_lattice(a,b,c,d,centre,depth,lane-2,width-3,false,true)
+				else:
+					_ledge(a,b,c,d,centre,depth,.64,lane == 2,lane == width-2,true)
+
+	# The sloped lanterns and paired towers have no common upper plane.
+	# Finish the frame below the lowest roof corner, then follow the
+	# original rake with a stepped line of clerestory windows and trim.
+	func _raked_head(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+			datum: float, style: Vector4, tint: Color, limits: Vector4, form: int, bay: int) -> void:
+		var l := d.lerp(a,1.28/(d.y-a.y))
+		var r := c.lerp(b,1.28/(c.y-b.y))
+		var p := d.lerp(a,.84/(d.y-a.y))
+		var q := c.lerp(b,.84/(c.y-b.y))
+		if (bay+form)%5 == 0:
+			_edge(a,b,r,l,5)
+			_edge(l,r,q,p,7)
+		else:
+			_glazing(a,b,r,l,u,v,datum,style,tint,limits)
+			_light(l,r,q,p,form == 0)
+		_edge(p,q,c,d,6 if form == 0 else 5)
+
+	# A street corner is surveyed as four short chords. Recut the interior
+	# into a single chamfer or a pair of facets. The original lower and
+	# upper rings, side jambs and the full sign-bearing waist stay fixed.
+	func _chamfer(point: Vector3, edge: int, amount: float) -> Vector3:
+		if edge == 0 or edge == 4:
+			return point
+		var l := corner_span[0]
+		var r := corner_span[1]
+		var p := corner_span[2]
+		var q := corner_span[3]
+		var lane := edge*.25
+		var level := (point.y-l.y)/(p.y-l.y)
+		var target := l.lerp(r,lane).lerp(p.lerp(q,lane),level)
+		return point.lerp(target,amount)
+
+	func _corner_shop(a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+			u: float, v: float, datum: float, style: Vector4, tint: Color, limits: Vector4) -> void:
+		var h := d.y-a.y
+		var sill := minf(.08,.88/h)
+		var ledge := minf(.05,.49/h)
+		var shoulder := [.44,.54,.50,.46][street_form] as float
+		var width := ledge*(2.7 if street_form == 0 else 1.5)
+		var heavy := street_form in [1,3]
+		var lower := .38 if street_form == 2 else 1.
+		var upper := .26 if street_form == 0 else 1.
+		var leaf := corner_leaf
+		var foot_l := _chamfer(a.lerp(d,sill),leaf,lower)
+		var foot_r := _chamfer(b.lerp(c,sill),leaf+1,lower)
+		var head_l := _chamfer(a.lerp(d,shoulder-sill),leaf,lower)
+		var head_r := _chamfer(b.lerp(c,shoulder-sill),leaf+1,lower)
+		var l := a.lerp(d,shoulder)
+		var r := b.lerp(c,shoulder)
+		var p := a.lerp(d,shoulder+width)
+		var q := b.lerp(c,shoulder+width)
+		var step_l := _chamfer(a.lerp(d,shoulder+width+sill),leaf,upper)
+		var step_r := _chamfer(b.lerp(c,shoulder+width+sill),leaf+1,upper)
+		var top_l := _chamfer(a.lerp(d,1.-sill),leaf,upper)
+		var top_r := _chamfer(b.lerp(c,1.-sill),leaf+1,upper)
+		_edge(a,b,foot_r,foot_l,7)
+		if heavy and leaf == 0:
+			_edge(foot_l,foot_r,head_r,head_l,5)
+		else:
+			_glazing(foot_l,foot_r,head_r,head_l,u,v,datum,style,tint,limits)
+		_edge(head_l,head_r,r,l,7)
+		if street_form in [0,2]:
+			var band_l := a.lerp(d,shoulder+ledge*.54)
+			var band_r := b.lerp(c,shoulder+ledge*.54)
+			_light(l,r,band_r,band_l,street_form == 2)
+			_edge(band_l,band_r,q,p,5)
+		else:
+			_edge(l,r,q,p,6 if street_form == 1 else 7)
+		_edge(p,q,step_r,step_l,5)
+		if heavy and leaf == 3:
+			_edge(step_l,step_r,top_r,top_l,6)
+		else:
+			_glazing(step_l,step_r,top_r,top_l,u,v,datum,style,tint,limits)
+		_edge(top_l,top_r,c,d,7)
+
+	# Fold an opening into its actual surveyed bay. Use separate top and
+	# bottom widths for the stone portals and independent depths for the
+	# serrated workshop windows. The returns close on all four sides.
+	func _shop_bay(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+			centre: Vector3, datum: float, style: Vector4, tint: Color, limits: Vector4,
+			bay: int, row: int) -> void:
+		var span := minf(a.distance_to(b),d.distance_to(c))
+		var h := d.y-a.y
+		var inset := minf(.095,.51/span)
+		var foot := minf(.115,.62/h)
+		var head := minf(.18,1.07/h)
+		var left := inset
+		var right := inset
+		var jamb_l := left
+		var jamb_r := right
+		var depth_l := .13
+		var depth_r := .13
+		var metal := 5
+		var lamp := 0
+		var odd := (bay+row+floori(seed*173.))%2 == 1
+		match street_form:
+			0:
+				# Upper galleries project over the deeply undercut arcade.
+				depth_l = .045 if row == 1 else .26
+				depth_r = depth_l
+				jamb_l = inset*2.1 if odd else inset*.52
+				jamb_r = inset*.52 if odd else inset*2.1
+				metal = 6 if odd else 5
+				lamp = 18 if row == 0 else 0
+			1:
+				# Splayed portals with a broad lintel and inset warm soffit.
+				jamb_l = .21
+				jamb_r = .21
+				head *= 1.32
+				depth_l = .18
+				depth_r = .18
+				metal = 6 if odd else 7
+				lamp = 17
+			2:
+				# Offset winter gardens alternate with shallow glazed bays.
+				depth_l = .245 if odd else .035
+				depth_r = depth_l
+				metal = 6 if odd else 7
+				left = inset*1.8 if odd else inset*.42
+				right = inset*.42 if odd else inset*1.8
+				jamb_l = left
+				jamb_r = right
+				lamp = 17 if odd else 0
+			3:
+				depth_l = .035 if odd else .24
+				depth_r = .24 if odd else .035
+				jamb_l = inset*.58
+				jamb_r = inset*.58
+				metal = 5 if odd else 7
+				lamp = 18 if odd else 0
+		var lip_l := a.lerp(d,1.-head*.52)
+		var lip_r := b.lerp(c,1.-head*.52)
+		var l := _recess(a.lerp(d,foot).lerp(b.lerp(c,foot),left),centre,depth_l)
+		var r := _recess(b.lerp(c,foot).lerp(a.lerp(d,foot),right),centre,depth_r)
+		var p := _recess(d.lerp(a,head).lerp(c.lerp(b,head),jamb_l),centre,depth_l)
+		var q := _recess(c.lerp(b,head).lerp(d.lerp(a,head),jamb_r),centre,depth_r)
+		_edge(a,b,r,l,5)
+		_edge(a,l,p,lip_l,metal)
+		_edge(b,lip_r,q,r,metal)
+		_glazing(l,r,q,p,lerpf(u,v,left),lerpf(v,u,right),datum,style,tint,limits)
+		_edge(p,q,lip_r,lip_l,7)
+		if lamp != 0:
+			var strip_l := lip_l.lerp(d,.44)
+			var strip_r := lip_r.lerp(c,.44)
+			_light(lip_l,lip_r,strip_r,strip_l,lamp == 17)
+			lip_l = strip_l
+			lip_r = strip_r
+		_edge(lip_l,lip_r,c,d,metal)
+
+	func _shop_wall(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
+			centre: Vector3, datum: float, style: Vector4, tint: Color, limits: Vector4) -> void:
+		if corner_leaf < 4:
+			_corner_shop(a,b,c,d,u,v,datum,style,tint,limits)
+			return
+		var pitch := [10.2,6.5,8.6,5.7][street_form] as float
+		var count := clampi(roundi(a.distance_to(b)/pitch),2,6)
+		var rows := 1
+		if street_form == 0:
+			rows = 2
+		elif street_form == 2:
+			rows = clampi(roundi((d.y-a.y)/8.),2,4)
+		for bay in count:
+			var x := float(bay)/count
+			var y := float(bay+1)/count
+			# Full-height bearing strips remain on the original face.
+			# Survey-mounted lightboxes can span several of these bays.
+			var jamb := minf(.065/count,.26/a.distance_to(b))
+			_edge(a.lerp(b,x),a.lerp(b,x+jamb),d.lerp(c,x+jamb),d.lerp(c,x),7)
+			_edge(a.lerp(b,y-jamb),a.lerp(b,y),d.lerp(c,y),d.lerp(c,y-jamb),5)
+			x += jamb
+			y -= jamb
+			var l := a.lerp(b,x)
+			var r := a.lerp(b,y)
+			var p := d.lerp(c,x)
+			var q := d.lerp(c,y)
+			for row in rows:
+				var start := float(row)/rows
+				var end := float(row+1)/rows
+				if street_form == 0:
+					var shelf := .35 if bay%2 == 0 else .57
+					start = 0. if row == 0 else shelf
+					end = shelf if row == 0 else 1.
+				_shop_bay(l.lerp(p,start),r.lerp(q,start),r.lerp(q,end),l.lerp(p,end),
+					lerpf(u,v,x),lerpf(u,v,y),centre,datum,style,tint,limits,bay,row)
+
 	# A belt follows a complete structural storey. Inset by interpolating
 	# toward the centre plane so no face extends past the convex hull.
 	func _belt(a: Vector3, b: Vector3, c: Vector3, d: Vector3, u: float, v: float,
 			centre: Vector3, datum: float, style: Vector4, tint: Color, limits: Vector4,
-			form: int, bay: int) -> void:
+			form: int, bay: int, tower_facets: int) -> void:
 		var pitch := 3.53 / (d.y - a.y)
 		var upper := roundf((0.43 + 0.12*form) / pitch) * pitch
 		var left := a.lerp(d,upper-pitch)
@@ -320,10 +735,21 @@ class Frontage:
 		var sill_l := top_l.lerp(core,depth)
 		var sill_r := top_r.lerp(core,depth)
 		var normal := (b-a).cross(c-a).normalized()
-		for panel: Array in [[a,b,right,left],[rim_l,rim_r,c,d]]:
-			for k in [0,2,1,0,3,2]:
-				var point: Vector3 = panel[k]
-				mesh.vertex(point,normal,Vector2(u if k in [0,3] else v,point.y-datum),tint,style,limits)
+		if tower_facets in [20,24]:
+			# The transfer slab has a distinct soffit and bearing plane.
+			var seat_l := a.lerp(d,upper-pitch*1.12)
+			var seat_r := b.lerp(c,upper-pitch*1.12)
+			_tower_wall(a,b,seat_r,seat_l,u,v,centre,datum,style,tint,limits,form,bay,tower_facets,false)
+			_edge(seat_l,seat_r,right,left,5)
+			_tower_wall(rim_l,rim_r,c,d,u,v,centre,datum,style,tint,limits,form,bay,tower_facets,true)
+		elif street_form >= 0:
+			_shop_wall(a,b,right,left,u,v,centre,datum,style,tint,limits)
+			_shop_wall(rim_l,rim_r,c,d,u,v,centre,datum,style,tint,limits)
+		else:
+			for panel: Array in [[a,b,right,left],[rim_l,rim_r,c,d]]:
+				for k in [0,2,1,0,3,2]:
+					var point: Vector3 = panel[k]
+					mesh.vertex(point,normal,Vector2(u if k in [0,3] else v,point.y-datum),tint,style,limits)
 		_edge(left,right,back_r,back_l,0)
 		_edge(back_l,back_r,sill_r,sill_l,1)
 		_edge(sill_l,sill_r,top_r,top_l,3)
@@ -352,7 +778,7 @@ class Frontage:
 	# The intervening walls, steel yokes and clerestory all fold inward.
 	func gallery(batch: Batch, points: PackedVector3Array, faces: Array, centre: Vector3,
 			datum: float, tint: Color, style: Vector4, limits: Vector4, wall: PackedFloat32Array,
-			tower: bool, promenade: bool) -> Array[int]:
+			tower: bool, promenade: bool, street: Dictionary = {}) -> Array[int]:
 		var removed: Array[int] = []
 		if points.size() < 16:
 			return removed
@@ -360,6 +786,7 @@ class Frontage:
 		var top: Array[int] = []
 		var base := points[0].y
 		var peak := -INF
+		var eave := INF
 		for p in points:
 			base = minf(base, p.y)
 			peak = maxf(peak, p.y)
@@ -368,9 +795,13 @@ class Frontage:
 		for i in points.size():
 			if is_equal_approx(points[i].y, base):
 				bottom.append(i)
-			elif is_equal_approx(points[i].y, peak):
+			elif is_equal_approx(points[i].y, peak) or (tower and promenade and points[i].y > 0.):
 				top.append(i)
+				eave = minf(eave,points[i].y)
 		if top.size() != bottom.size() or bottom.size() * 2 != points.size():
+			return removed
+		var raked := not is_equal_approx(eave,peak)
+		if raked and (eave-base < 25. or top.size() not in [20,24]):
 			return removed
 		var winding := func(i: int, j: int) -> bool:
 			return atan2(-points[i].z, points[i].x) < atan2(-points[j].z, points[j].x)
@@ -390,8 +821,9 @@ class Frontage:
 				offset = candidate
 		for n in faces.size():
 			var tri: Array = faces[n]
-			var a := points[int(tri[0])]
-			if a.y != points[int(tri[1])].y or a.y != points[int(tri[2])].y:
+			# Never remove a roof triangle, including across a sloped cap.
+			var on_base := is_equal_approx(points[int(tri[0])].y,base)
+			if on_base != is_equal_approx(points[int(tri[1])].y,base) or on_base != is_equal_approx(points[int(tri[2])].y,base):
 				removed.append(n)
 		if removed.size() != count * 2:
 			removed.clear()
@@ -403,9 +835,24 @@ class Frontage:
 		var rise := peak - base
 		var depth := minf(0.32 * rise, (8.4 if tower else 3.1) + form * (2.35 if tower else 0.87))
 		var fraction := 1.0 - depth / rise
-		var modular := promenade and rise > 30.0
+		var modular := promenade and not raked and rise > 30.0
 		if modular:
 			batch.belt_styles[form] += 1
+		var first_curve := -1
+		if not street.is_empty() and count == 20 and not raked:
+			var direction := Vector3(street.front[0],0.,-street.front[1]).normalized()
+			for index in 5:
+				var side := (points[bottom[(index+1)%count]]-points[bottom[index]]).normalized()
+				var alignment := absf(side.dot(direction))
+				if alignment < .01 or alignment > .999:
+					first_curve = index+1
+					break
+			if first_curve >= 0:
+				street_form = {1:2,2:3,3:1,4:0}.get(int(style.x),0)
+				if street.street == "Exchange Boulevard":
+					street_form = 0 if seed < .5 else 1
+				elif street.street.begins_with("Terrace") and style.x == 4.:
+					street_form = 3
 		var fold := 0.76 if tower else 0.55
 		for i in count:
 			var j := (i + 1) % count
@@ -419,8 +866,27 @@ class Frontage:
 			var v := wall[bottom[j]]
 			if v < u:
 				v += limits.z
+			if street_form >= 0:
+				corner_leaf = posmod(i-first_curve,5)
+				if corner_leaf < 4:
+					var start := posmod(i-corner_leaf,count)
+					var end := (start+4)%count
+					corner_span = PackedVector3Array([centre+points[bottom[start]],centre+points[bottom[end]],
+						centre+points[top[posmod(start+offset,count)]],centre+points[top[posmod(end+offset,count)]]])
+				if not modular:
+					_shop_wall(centre+a,centre+b,centre+c,centre+d,u,v,centre,datum,style,tint,limits)
+					continue
+			if raked:
+				var shoulder := eave-base-4.2
+				toe_a = a.lerp(d,shoulder/(d.y-a.y))
+				toe_b = b.lerp(c,shoulder/(c.y-b.y))
+				_tower_wall(centre+a,centre+b,centre+toe_b,centre+toe_a,u,v,centre,datum,style,tint,limits,
+					form,i,count,true)
+				_raked_head(centre+toe_a,centre+toe_b,centre+c,centre+d,u,v,datum,style,tint,limits,form,i)
+				continue
 			if modular:
-				_belt(centre+a,centre+b,centre+toe_b,centre+toe_a,u,v,centre,datum,style,tint,limits,form,i)
+				_belt(centre+a,centre+b,centre+toe_b,centre+toe_a,u,v,centre,datum,style,tint,limits,
+					form,i,count if tower else 0)
 			else:
 				var normal := (b - a).cross(toe_b - a).normalized()
 				for k in [0,2,1,0,3,2]:
@@ -908,12 +1374,16 @@ static func _append_shell(
 				average[index] += normal
 
 	var openings: Array[int] = []
+	var promenade := meridian and absf(centre.x) < 335. and -centre.z > 620. and -centre.z < 3050.
+	var high_rise := promenade and id.begins_with("ward-") and id.ends_with("-body") and float(half[2]) > 15.
 	if folded:
-		Frontage.new().ward(batch,corners,centre,datum,tint,style,envelope,wall,id)
+		Frontage.new().ward(batch,corners,centre,datum,tint,style,envelope,wall,id,high_rise)
 		for n in faces.size():
 			var tri: Array = faces[n]
 			if corners[int(tri[0])].y != corners[int(tri[2])].y:
 				openings.append(n)
+	elif high_rise and shell_kind == "cylinder" and avenue:
+		openings = Frontage.new().drum(batch,corners,faces,centre,datum,style,tint,envelope,wall)
 	elif authored and (str(obstacle.id).begins_with("operations-facade-") or str(obstacle.id).begins_with("operations-cab-")):
 		openings = Frontage.new().curtain(batch, corners, faces, centre, obstacle.id, style.z)
 	elif not lot.is_empty() and str(obstacle.id).ends_with("-awning"):
@@ -921,9 +1391,11 @@ static func _append_shell(
 	elif not lot.is_empty() and obstacle.id != lot.id:
 		var tower := style.x == 5.0
 		var trade: bool = obstacle.get("skin","") in ["workrooms","masonry"]
-		if trade or tower or obstacle.id.ends_with("-podium") or lot.street in ["Meridian Avenue","Exchange Boulevard"] or style.z > 0.72:
-			openings = Frontage.new().gallery(batch, corners, faces, centre, datum, tint, style, envelope, wall, tower,
-				meridian and absf(centre.x) < 335. and -centre.z > 620. and -centre.z < 3050.)
+		var gallery: bool = trade or tower or obstacle.id.ends_with("-podium") or lot.street in ["Meridian Avenue","Exchange Boulevard"] or style.z > 0.72
+		var market_upper := promenade and id.begins_with("market-block-") and id.ends_with("-upper")
+		if gallery or market_upper:
+			openings = Frontage.new().gallery(batch, corners, faces, centre, datum, tint, style, envelope, wall,
+				tower,promenade and gallery,lot if market_upper else {})
 	elif not lot.is_empty():
 		openings = Frontage.new().cut(batch, corners, faces, centre, lot, terrain_height, style.z, entries)
 	for face_number in range(faces.size()):
@@ -976,7 +1448,7 @@ static func _prism(half: Array, box: bool, id := "", seed := 0.0) -> Array:
 	var c: float = half[2]
 	var vertices := []
 	var faces := []
-	var count := 4 if box else 32
+	var count := 4 if box else CYLINDER_FACETS
 	var rectangle := [[-a, -b], [a, -b], [a, b], [-a, b]]
 	# Recess clerestories below the original landable footprint. Keep
 	# the exact cap, base and every leading corner of the collision hull.

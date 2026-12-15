@@ -114,10 +114,11 @@ func bind_surface(material: ShaderMaterial) -> void:
 	material.set_shader_parameter("cloud_fraction", _cloud.get_shader_parameter("cloud_cover") if visible else 0.0)
 
 
-func set_light(direction: Vector3, night: float, blue_hour: bool) -> void:
+func set_light(direction: Vector3, night: float, blue_hour: bool, meridian_detail := false) -> void:
 	_cloud.set_shader_parameter("sun_direction", direction.normalized())
 	_cloud.set_shader_parameter("night_amount", night)
 	_cloud.set_shader_parameter("blue_hour", blue_hour)
+	_cloud.set_shader_parameter("meridian_detail", meridian_detail)
 
 
 func set_quality(quality: String) -> void:

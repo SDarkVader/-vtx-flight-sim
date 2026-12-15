@@ -41,11 +41,11 @@ static func build(heights: Array = [], half := 8000.0) -> MultiMeshInstance3D:
 
 # Keep just the city part of the south-first elevation field. The 20 m survey
 # needs less than 180 KiB, uploaded once when the high-quality layer is built.
-static func _bind_ground(material: ShaderMaterial, heights: Array, half: float) -> void:
+static func _bind_ground(material: ShaderMaterial, heights: Array, half: float, region := CITY) -> void:
 	var last := heights.size() - 1
 	var step := 2.0 * half / float(last)
-	var start := Vector2i(((CITY.position + Vector2.ONE * half) / step).floor()).clampi(0, last)
-	var finish := Vector2i(((CITY.end + Vector2.ONE * half) / step).ceil()).clampi(0, last)
+	var start := Vector2i(((region.position + Vector2.ONE * half) / step).floor()).clampi(0, last)
+	var finish := Vector2i(((region.end + Vector2.ONE * half) / step).ceil()).clampi(0, last)
 	var size := finish - start + Vector2i.ONE
 	var values := PackedFloat32Array()
 	values.resize(size.x * size.y)
@@ -56,3 +56,21 @@ static func _bind_ground(material: ShaderMaterial, heights: Array, half: float) 
 	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, values.to_byte_array())
 	material.set_shader_parameter("ground", ImageTexture.create_from_image(image))
 	material.set_shader_parameter("ground_grid", Vector3(start.x * step - half, start.y * step - half, 1.0 / step))
+
+
+static func add_haze(layer: Node3D, heights: Array, half: float) -> void:
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://world/meridian_haze.gdshader")
+	material.set_shader_parameter("city_light_density", DENSITY)
+	material.render_priority = -90
+	_bind_ground(material, heights, half, Rect2(-2800., 915., 5600., 3585.))
+	var haze := MeshInstance3D.new()
+	haze.name = "Meridian street haze"
+	var quad := QuadMesh.new()
+	quad.size = Vector2(2.,2.)
+	haze.mesh = quad
+	haze.custom_aabb = AABB(Vector3(-2800.,-3.,-4500.), Vector3(5600.,293.,3585.))
+	haze.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	haze.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	haze.material_override = material
+	layer.add_child(haze)

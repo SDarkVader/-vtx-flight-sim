@@ -40,6 +40,7 @@ var _sky_glow: MeshInstance3D
 var _sky_glow_material: ShaderMaterial
 var _lighting_mode: StringName = &"dusk"
 var _graphics_quality := "high"
+var _meridian_detail := false
 
 
 # One monotonic transfer function for all channels. Keep 0, 0.5 and 1
@@ -137,6 +138,13 @@ func set_simulation_time(seconds: float) -> void:
 		_particles.set_simulation_time(seconds)
 
 
+func set_meridian_detail(enabled: bool) -> void:
+	if _meridian_detail != enabled:
+		_meridian_detail = enabled
+		if is_node_ready():
+			_apply_lighting()
+
+
 func set_lighting_mode(mode: StringName) -> void:
 	if mode == _lighting_mode or mode not in [&"dawn", &"day", &"dusk", &"night"]:
 		return
@@ -172,6 +180,7 @@ func is_blue_hour() -> bool:
 func _apply_lighting() -> void:
 	var night := get_night_amount()
 	_sky_material.set_shader_parameter("night_amount", night)
+	_sky_material.set_shader_parameter("meridian_detail", _meridian_detail)
 	_sky_material.set_shader_parameter("blue_hour", is_blue_hour())
 	_sky_material.set_shader_parameter("solar_direction", get_sun_direction())
 	_sky_glow.visible = night > 0.0
@@ -203,8 +212,20 @@ func _apply_lighting() -> void:
 			sun_energy = 0.82
 			ambient_energy = 0.19
 			fog = Color(0.019, 0.026, 0.054).linear_to_srgb()
+	# Keep the runway visibility range and weather model. Cooler scattered
+	# light separates successive skylines at dusk without altering density.
+	if _meridian_detail and is_blue_hour():
+		look = Vector4(1.17, 0.94, 0.40, 1.02)
+		ambient = Color("#426377")
+		ambient_energy = 0.29
+		sunlight = Color("#88bdcf")
+		fog = Color(0.070, 0.164, 0.201).linear_to_srgb()
+	elif _meridian_detail and _lighting_mode == &"night":
+		look = Vector4(1.16, 0.98, 0.38, 1.03)
+		ambient = Color("#344962")
+		fog = Color(0.024, 0.052, 0.082).linear_to_srgb()
 	var air: Vector4 = CONDITIONS[_conditions]
-	_clouds.set_light(get_sun_direction(), night, is_blue_hour())
+	_clouds.set_light(get_sun_direction(), night, is_blue_hour(), _meridian_detail)
 	_particles.set_light(get_sun_direction(), _lighting_mode == &"night", is_blue_hour())
 	_sky_material.set_shader_parameter("weather_cover", air.x)
 	_clouds.set_weather(air.x)
