@@ -89,3 +89,42 @@ def test_explicit_pause_commits_once_and_retry_releases_recording(tmp_path,monke
     state=json.loads(lab.checkpoint_path.read_bytes())
     assert state["paused"] and state["time_scale"]==.5
     lab.stop("end")
+
+
+@pytest.mark.parametrize("variant", ["r6", "phantom-a10c"])
+@pytest.mark.parametrize("engineering", [False, True])
+def test_http_manual_actions_are_recorded_once(tmp_path, monkeypatch, variant, engineering):
+    import asyncio
+    from starlette.requests import Request
+    from vtx import live_server as s, player_journal as journal
+    monkeypatch.setenv("VTX_RECORDING_PROFILE", "compact")
+    lab = s.Laboratory(data_root=tmp_path)
+    monkeypatch.setattr(s, "lab", lab)
+    lab.start(s.Mission(airframe_variant=variant, engineering_recording=engineering))
+    action = dict(authority="manual", reason="Native control", expected_run_id=lab.run_id)
+    if variant == "r6":
+        action.update(engine=.75, collective_deg=[2.]*4, tilt_deg=[[0.,0.]]*4)
+    else:
+        action.update(schema="phantom-fbw-1", collective=.23)
+
+    async def body():
+        return dict(type="http.request", body=json.dumps(action).encode())
+
+    reply = asyncio.run(s.action(Request(dict(type="http"), body)))
+    assert reply["accepted"]
+    for _ in range(20):
+        lab.integrate()
+    lab.stop("test")
+    sidecar = lab.log_path / "pilot-api.jsonl"
+    s.get_recorder(tmp_path).drain()
+    if engineering:
+        row = json.loads(sidecar.read_bytes())
+        assert row["kind"] == "pilot_action_accepted" and row["payload"]["action"] == action
+        return
+    assert not sidecar.exists()
+    summary = json.loads((lab.log_path / "summary.json").read_bytes())
+    with (lab.log_path / journal.NAME).open("rb") as stream:
+        events = [json.loads(row) for offset, block in journal._index(stream, summary)
+                  for row in journal._read(stream, offset, block)[0]]
+    applied = [e["payload"] for e in events if e["kind"] == "control_applied"]
+    assert len(applied) == 1 and applied[0]["sequence"] == reply["sequence"]

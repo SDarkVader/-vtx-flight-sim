@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "aa9ca8198b9c1c644675239c1f63eb9c23b3def4219b867fd37121d2c0e4d59e",
+  "integrated_runtime_sha256": "4c14ed96e2d7ce1d3103389bc68d0d19fe1fd47b47e2b4f2376ceffb779238c4",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "aa9ca8198b9c1c644675239c1f63eb9c23b3def4219b867fd37121d2c0e4d59e",
+      "commit": "7ae9fe187b37e02fde4167ba2cdfcb030c875ba4",
+      "superseded": "2026-12-15",
+      "reason": "Remove redundant per-command writes from manual compact recording.",
+      "previous_model": "Retain the original integrated Meridian test build for its own profile and checkpoints."
+    },
     {
       "sha256": "27849fbda9d803857dfcf8ee451849e2d747a30767810d587761face80d3d936",
       "commit": "a2c6adc7080d7f84b6abdb229b00f622490073e4",

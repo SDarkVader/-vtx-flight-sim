@@ -1884,6 +1884,15 @@ async def recorded_frontend_identity(run_id:str):
     return dict(captured=bool(recorded),identity=recorded,
                 note='Server public files captured at mission start; browser-loaded content is not verified')
 
+def _record_accepted_action(body, result):
+    """The compact journal already commits the manual decision and application."""
+    if not lab.run_id or (lab.authority == 'manual' and getattr(lab.audit_file, 'compact', False)):
+        return
+    get_recorder(lab.data_root).emit(dict(schema_version=1, run_id=lab.run_id, decision_id=None,
+        wall_utc=datetime.now(timezone.utc).isoformat(), kind='pilot_action_accepted',
+        payload=dict(action=body, result=result)))
+
+
 class PilotCommand(BaseModel):
     model_config=ConfigDict(extra='forbid')
     text:str=Field(min_length=1,max_length=500)
@@ -1927,8 +1936,7 @@ async def pilot_command(c:PilotCommand):
     except ValidationError as e:
         return done(rejected=str(e),say='Command rejected: it is outside the control limits.')
     base.update(accepted=True,sequence=result['sequence'],apply_t_s=result['apply_t_s'],observation_id=before['observation_id'])
-    get_recorder(lab.data_root).emit(dict(schema_version=1,run_id=lab.run_id,decision_id=None,wall_utc=datetime.now(timezone.utc).isoformat(),
-        kind='pilot_action_accepted',payload=dict(action=a.model_dump(by_alias=True,exclude_none=True),result=result)))
+    _record_accepted_action(a.model_dump(by_alias=True,exclude_none=True), result)
     run=lab.run_id;deadline=time.perf_counter()+2.0;applied_ms=None;cancelled=False
     while time.perf_counter()<deadline and lab.active and lab.run_id==run and not lab.paused:
         queued=next((row for row in lab.action_log if row.get('sequence')==result['sequence']),None)
@@ -2199,10 +2207,7 @@ async def action(request:Request):
     a=parse_action(body)
     try:
         result=lab.accept_action(a)
-        if lab.run_id:
-            get_recorder(lab.data_root).emit(dict(schema_version=1,run_id=lab.run_id,
-                decision_id=None,wall_utc=datetime.now(timezone.utc).isoformat(),
-                kind='pilot_action_accepted',payload=dict(action=body,result=result)))
+        _record_accepted_action(body, result)
         return result
     except HTTPException as e:
         lab.log('rejected_pilot_action',dict(request=a.model_dump(by_alias=True),reason=e.detail))
