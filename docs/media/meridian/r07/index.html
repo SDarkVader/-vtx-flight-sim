@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VTX / A journey through Meridian</title>
+<style>
+:root{color-scheme:dark;--gold:#ffc360;--cyan:#71e1e8;--sky:#c4d5df;--stroke:#284050;--base:#080f16;--accent:var(--gold)}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1480px;padding:0 clamp(14px,3.4vw,50px) 22px;background:var(--base);color:#f4f8fa;font:16px/1.5 'Segoe UI',system-ui,sans-serif}
+header,nav,.meta,.controls,.links,footer,.strip{display:flex;align-items:center;gap:12px}
+header{padding:19px 0 16px;justify-content:space-between}
+.brand{font-weight:850;font-size:22px;font-style:italic;letter-spacing:.02em}
+.brand i{color:var(--gold);letter-spacing:-.08em}
+.micro,.count,header a,footer{font:13px/1.4 Consolas,monospace;text-transform:uppercase;letter-spacing:.075em}
+a{color:var(--cyan);text-decoration:none}
+a:hover{text-decoration:underline}
+button,a{touch-action:manipulation}
+button{color:inherit;background:transparent;font-size:14px;line-height:1.2;font-family:inherit;font-weight:600;cursor:pointer;padding:10px 15px;border:1px solid var(--stroke);border-radius:4px;min-height:40px}
+button:hover,button[aria-pressed=true]{color:var(--accent);border-color:var(--accent)}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+nav{margin-left:auto}
+header .micro{color:var(--sky)}
+#stage{position:relative;aspect-ratio:16/9;max-height:65vh;margin:auto;background:#05080b;overflow:hidden;touch-action:pan-y pinch-zoom}
+#stage img,video{width:100%;height:100%;display:block;object-fit:contain}
+#stage video{position:absolute;inset:0}
+[hidden]{display:none!important}
+#track{height:3px;background:#1f3543}
+#bar{display:block;height:100%;background:var(--accent);transition:width .28s}
+.count{font-size:14px;color:var(--accent)}
+.meta{min-height:108px;padding:16px 0;align-items:center;gap:22px}
+h1{font-size:clamp(21px,2vw,31px);letter-spacing:-.022em;line-height:1.2;margin:0 0 6px}
+p{margin:0;color:var(--sky);max-width:67ch}
+.controls{gap:6px;margin-left:auto}
+#run{min-width:81px}
+#play{border-color:var(--accent);color:var(--accent);min-width:135px}
+.strip{display:grid;grid-template-columns:repeat(15,minmax(30px,1fr));gap:5px;overflow-x:auto;padding:4px 0 10px}
+.strip button{display:block;padding:0;min-height:0;border:2px solid transparent;border-radius:0;overflow:hidden;opacity:.6}
+.strip button:hover,.strip button[aria-pressed=true]{border-color:var(--accent);opacity:1}
+.strip img{width:100%;display:block;aspect-ratio:16/9}
+footer{margin-top:8px;padding:14px 0 0;border-top:1px solid var(--stroke);color:#92a8b7;justify-content:space-between;flex-wrap:wrap}
+.links{flex-wrap:wrap;gap:18px}
+@media(max-width:990px){header,.meta{flex-wrap:wrap;gap:10px}.meta .copy{width:100%;order:0}.controls{margin-left:0;flex-wrap:wrap}.meta{align-items:start}.strip{grid-template-columns:repeat(15,84px)}button{padding:9px 10px}nav{width:100%;gap:6px}header .micro{margin-left:auto}.links{gap:10px}nav button{flex-grow:1}#stage{max-height:unset}}
+@media(max-width:530px){body{font-size:14px}header{padding:13px 0}button{font-size:13px}#play{min-width:114px}#run{min-width:64px}.controls{gap:6px}.micro,.count,footer{font-size:12px}#stage{margin:0 -14px}}
+@media(prefers-reduced-motion:reduce){#bar{transition:none}}
+</style>
+<header><span class="brand">VTX <i>//</i></span><span class="micro">Vaderland &nbsp; / &nbsp; Meridian R07</span>
+<nav aria-label="Chapters"><button>01 &nbsp; City</button><button>02 &nbsp; Mountain</button><button>03 &nbsp; Water</button></nav></header>
+<main>
+<section id="stage" aria-label="Native captures">
+<a id="full" title="Open original still"><img id="shot" alt=""></a>
+<video id="film" playsinline controls hidden preload="none"></video>
+</section><div id="track"><i id="bar"></i></div>
+<div class="meta">
+<span class="count" id="counter"></span>
+<div class="copy"><h1 id="title"></h1><p id="caption"></p></div>
+<div class="controls"><button id="prev" aria-label="Previous slide">←</button><button id="run"></button><button id="next" aria-label="Next slide">→</button><button id="play"></button></div>
+</div>
+<div class="strip" id="strip" aria-label="Skip to a still"></div>
+</main>
+<footer><div class="links"><a href="city.html">City streets ↗</a><a href="circuit.html">F01 profile ↗</a><a href="README.md">Capture notes ↗</a></div>
+<span>← → Move &nbsp; Space Play or pause &nbsp; Esc Close film</span></footer>
+<script>
+const slides=[
+  [
+    "avenue",
+    "Meridian Avenue",
+    "The three steel gateways lead north from the lower avenue. They narrow towards the piers."
+  ],
+  [
+    "lift",
+    "Phantom A10-D",
+    "The Phantom climbs out along the lower avenue as the wings extend."
+  ],
+  [
+    "gateway",
+    "Through the arches",
+    "The A10-D follows the climb through three openings at about 31 m/s."
+  ],
+  [
+    "exchange",
+    "Exchange Boulevard",
+    "The pilot drops beneath the elevated road before climbing through the next block."
+  ],
+  [
+    "plaza",
+    "Crest Plaza",
+    "The gold crest and its raised plaque stand between the plaza circuit and the stepped glass towers."
+  ],
+  [
+    "freight",
+    "F01 mountain circuit",
+    "The original hillside depot has four counterparts around the 15.115 km loop. This is the approach to CP 02."
+  ],
+  [
+    "bank",
+    "JS-Nevaldi NV-001",
+    "The bike leans through the first bend on the open shelf."
+  ],
+  [
+    "gallery",
+    "Valley gallery",
+    "The first open gallery puts the rock face on the left and the valley on the right."
+  ],
+  [
+    "collar",
+    "Inside the mountain",
+    "Steel collars break up the rock in the long third bore."
+  ],
+  [
+    "ridge",
+    "High above the ravine",
+    "The return leg crosses three shorter spans before turning back towards F01."
+  ],
+  [
+    "waterline",
+    "JS-Habilis R0.1",
+    "Only the upper hull sits above the surface while Habilis floats at rest."
+  ],
+  [
+    "skim",
+    "Into the dive",
+    "The hull picks up speed and the nose dips below the waterline."
+  ],
+  [
+    "channel",
+    "Below the surface",
+    "Habilis sweeps the wings and travels under water at about 25 m/s."
+  ],
+  [
+    "breach",
+    "Clear of the water",
+    "The hull clears the surface, then drops back into a skim. The pump-jet cuts thrust while dry."
+  ],
+  [
+    "return",
+    "Back on the surface",
+    "Habilis comes back up after the splash and settles into a skim at about 22 m/s."
+  ]
+];
+const chapters=[['phantom','Phantom','#ffc360'],['nevaldi','NV-001','#67e6e5'],['habilis','Habilis','#84caff']];
+const $=s=>document.getElementById(s), n=slides.length, num=i=>String(i).padStart(2,'0');
+let index=0,auto=false,clock,startX,chapter;
+const video=$('film'),tabs=[...document.querySelectorAll('nav button')];
+function schedule(playing){
+ clearInterval(clock);auto=playing;$('run').textContent=auto?'Pause':'Play';
+ if(auto)clock=setInterval(()=>show(index+1,true),4500)
+}
+function closeFilm(){if(!video.hidden){video.pause();video.hidden=true;video.removeAttribute('src');video.load()}}
+function show(value,play=false){
+ closeFilm();index=(value+n)%n;chapter=Math.floor(index/5);
+ const [file,title,description]=slides[index], [src,label,color]=chapters[chapter];
+ document.documentElement.style.setProperty('--accent',color);
+ $('shot').src=$('full').href=file+'.jpg';$('shot').alt=description;
+ $('title').textContent=title;$('caption').textContent=description;
+ $('counter').textContent=num(index+1)+' / '+num(n);
+ $('bar').style.width=100*(index+1)/n+'%';$('play').textContent='▶ '+label;
+ tabs.forEach((e,i)=>e.setAttribute('aria-pressed',i===chapter));
+ [...$('strip').children].forEach((e,i)=>e.setAttribute('aria-pressed',i===index));
+ const active=$('strip').children[index];$('strip').scrollLeft=active.offsetLeft-$('strip').offsetLeft-($('strip').clientWidth-active.clientWidth)/2;
+ schedule(play)
+}
+for(const [i,[file,title]] of slides.entries()){
+ const b=document.createElement('button'),im=new Image();
+ b.title=title;b.setAttribute('aria-label',num(i+1)+' '+title);im.alt='';im.src=file+'.jpg';b.append(im);b.onclick=()=>show(i);$('strip').append(b)
+}
+$('play').onclick=()=>{
+ if(!video.hidden){show(index);return}
+ schedule(false);video.src=chapters[chapter][0]+'.mp4';video.hidden=false;video.play().catch(()=>{});$('play').textContent='× Close film'
+};
+video.onended=()=>show(index);
+tabs.forEach((e,i)=>e.onclick=()=>show(5*i));
+$('prev').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1);
+$('run').onclick=()=>show(index,!auto);
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!video.hidden){show(index);return}
+ if(!video.hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.key==='ArrowRight')show(index+1);
+ if(e.key==='ArrowLeft')show(index-1);
+ if(e.key===' '&&!e.target.closest('button,a')){e.preventDefault();schedule(!auto)}
+});
+$('stage').addEventListener('touchstart',e=>startX=e.touches[0].clientX,{passive:true});
+$('stage').addEventListener('touchend',e=>{let dx=e.changedTouches[0].clientX-startX;if(video.hidden&&Math.abs(dx)>60)show(index-Math.sign(dx))},{passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){schedule(false);video.pause()}});
+show(0,!matchMedia('(prefers-reduced-motion: reduce)').matches)
+</script>
+</html>
