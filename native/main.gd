@@ -2559,6 +2559,7 @@ func _process(delta: float) -> void:
 		if is_instance_valid(road_portal_box):
 			road_portal_box.hide()
 		world.clear_ground_forces()
+		world.update_water_surface({})
 		_update_replay(delta)
 		return
 	# Ambient presentation continues through selection, preflight, stale snapshots
@@ -2567,7 +2568,9 @@ func _process(delta: float) -> void:
 		if is_instance_valid(link):
 			_update_tours(delta)
 		advance_world_clock(delta)
-		world.set_simulation_time(world_seconds, _tour_return.get("view", latest).get("iris", {}))
+		var world_view: Dictionary = _tour_return.get("view", latest)
+		world.set_simulation_time(world_seconds, world_view.get("iris", {}))
+		world.update_water_surface(latest.get("harbour", {}))
 	if latest.is_empty():
 		return
 	if _tour_return.is_empty() and live_vehicle_family != "unselected" and latest.get("vehicle_family", live_vehicle_family) == live_vehicle_family:

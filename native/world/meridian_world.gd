@@ -22,6 +22,8 @@ const VaderlandTerminal = preload("res://world/vaderland_terminal.gd")
 const SurveyedSurfaces = preload("res://world/vaderland_surfaces.gd")
 const Coast = preload("res://world/vaderland_coast.gd")
 const VaderlandWater = preload("res://world/vaderland_water.gd")
+const VaderlandTide = preload("res://world/vaderland_tide.gd")
+const UNDERWATER_SHADER := preload("res://world/vaderland_underwater.gdshader")
 const VaderlandTwinFalls = preload("res://world/vaderland_twin_falls.gd")
 const FallsBridge = preload("res://world/vaderland_falls_bridge.gd")
 const VerticalLoops := preload("res://world/vertical_loops.gd")
@@ -264,6 +266,12 @@ var _authored_owned: Dictionary = {}
 var _authored_routes: Dictionary = {}
 var _water_material: ShaderMaterial
 var _breakers: ShaderMaterial
+var _water_surface: MeshInstance3D
+var _water_wash: MeshInstance3D
+var _water_tide: VaderlandTide
+var _water_rings: Array[PackedVector2Array] = []
+var _underwater: MeshInstance3D
+var _underwater_material: ShaderMaterial
 const GroundCover := preload("res://world/ground_cover.gd")
 const GroundDisturbance := preload("res://world/ground_disturbance.gd")
 var _cover: GroundCover
@@ -1225,6 +1233,56 @@ func _height_at(p: Vector2) -> float:
 	return (1.0 - b) * float(first[col]) + (b - a) * float(second[col]) + a * float(second[col + 1])
 
 
+func update_water_surface(harbour: Dictionary) -> void:
+	if _water_tide == null:
+		return
+	var mesh := _water_tide.update(harbour)
+	if _water_surface.mesh != mesh:
+		_water_surface.mesh = mesh
+		_water_wash.mesh = mesh
+
+
+func _add_underwater_view(night: float) -> void:
+	_underwater_material = ShaderMaterial.new()
+	_underwater_material.shader = UNDERWATER_SHADER
+	_underwater_material.render_priority = 5
+	_underwater_material.set_shader_parameter("night_amount", night)
+	var screen := QuadMesh.new()
+	screen.size = Vector2(2.0, 2.0)
+	_underwater = MeshInstance3D.new()
+	_underwater.name = "Underwater distance attenuation"
+	_underwater.mesh = screen
+	_underwater.material_override = _underwater_material
+	_underwater.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_underwater.extra_cull_margin = _half * 4.0
+	_underwater.hide()
+	add_child(_underwater)
+
+
+func _is_in_water(survey: Vector2, elevation: float, surface: float) -> bool:
+	if elevation >= surface or not Geometry2D.is_point_in_polygon(survey, _water_rings[0]):
+		return false
+	for i in range(1, _water_rings.size()):
+		if Geometry2D.is_point_in_polygon(survey, _water_rings[i]):
+			return false
+	return elevation > _height_at(survey)
+
+
+func _process(_delta: float) -> void:
+	if _underwater == null:
+		return
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		_underwater.hide()
+		return
+	var eye := camera.global_position
+	var survey := Vector2(eye.x, -eye.z)
+	var surface := _water_tide.surface_at(survey)
+	_underwater.visible = _is_in_water(survey, eye.y, surface)
+	if _underwater.visible:
+		_underwater_material.set_shader_parameter("surface_m", surface)
+
+
 func _add_water(world: Dictionary) -> void:
 	var harbour: Dictionary = world.get("harbour", {})
 	_finished_piers = VaderlandWater.finished_piers(harbour, world.get("vaderland", {}))
@@ -1275,6 +1333,12 @@ func _add_water(world: Dictionary) -> void:
 	wash.material_override = _breakers
 	wash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(wash)
+	_water_surface = surface
+	_water_wash = wash
+	_water_rings = rings
+	_water_tide = VaderlandTide.new()
+	_water_tide.setup(surface.mesh, height)
+	_add_underwater_view(night)
 	_authored_owned.merge(VaderlandWater.attach_dock_details(self, harbour, world.get("vaderland", {}),
 		_visual_environment.get_night_amount(), world.get("obstacles", [])))
 

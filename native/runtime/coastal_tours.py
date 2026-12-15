@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from vtx import harpie_live as harpie
 from vtx.harbour_fleet import DT as WATER_DT, HarbourFleet
+from vtx.harbour_session import _public_fleet
 from vtx.world import world_fingerprint
 
 from harpie_visual import instruments_and_flow
@@ -195,7 +196,7 @@ class _Lantern:
         self.fleet.step()
 
     def view(self):
-        fleet = self.fleet.public()
+        fleet = _public_fleet(self.fleet)
         boat = fleet["boats"][0]
         truth = dict(variant=boat["variant"], t_s=fleet["t_s"], body_poses=boat["body_poses"],
                      provenance=boat["configuration"] | dict(profile_id=boat["profile_id"],

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, fog_disabled;
+render_mode unshaded, fog_disabled, cull_disabled;
 
 #include "res://world/vaderland_haze.gdshaderinc"
 #include "res://world/vaderland_cloud_light.gdshaderinc"
@@ -170,7 +170,19 @@ void fragment() {
 	long_slope += swell_slope(survey, vec2(.655,.756), 39., (gust-.5)*6.3+front*1.6, footprint)*.026;
 	long_slope += swell_slope(survey, vec2(-.192,.9814), 94., gust*4.5, footprint)*.017;
 	wave = wave * (1.+(.56*capillary-.13)*open) + long_slope*strength;
-	vec3 normal = normalize(vec3(wave.x, 1.0, -wave.y));
+	vec3 sheet = cross(dFdx(site), dFdy(site));
+	vec3 geometry_normal = abs(sheet.y) > 0.0000001 ? normalize(sheet) * sign(sheet.y) : vec3(0.0, 1.0, 0.0);
+	vec3 normal = normalize(geometry_normal + vec3(wave.x, 0.0, -wave.y));
+	if (!FRONT_FACING) {
+		if (site.y <= bed.x) { discard; }
+		// From below, light comes through the rippled free surface.
+		vec3 up_ray = normalize(site - CAMERA_POSITION_WORLD);
+		float angle = max(0.0, dot(up_ray, normal));
+		vec3 through = mix(vec3(0.022, 0.174, 0.210), vec3(0.24, 0.49, 0.52), angle);
+		float light_patch = smoothstep(0.24, 0.80, packet + dot(wave, sun_direction.xz));
+		ALBEDO = through * mix(1.0, 0.29, night_amount) * mix(0.76, 1.20, light_patch);
+		ALPHA = mix(0.82, 0.38, angle);
+	} else {
 	vec3 view = normalize(CAMERA_POSITION_WORLD - site);
 	vec3 reflected = reflect(-view, normal);
 	vec3 sky = reflected_sky(reflected) * mix(vec3(0.88, 0.95, 1.0), vec3(0.60, 0.71, 0.86), night_amount * 0.53);
@@ -272,4 +284,5 @@ void fragment() {
 		ALBEDO = mix(ALBEDO, vtx_open_sea(night_amount), far_sea);
 	}
 	ALPHA = opacity;
+	}
 }
