@@ -241,7 +241,19 @@ def summary_extras(lab):
     if p.step_log is not None and not isinstance(lab.audit_file, Journal):
         p.step_log.close(); p.step_log = None
     mp = p.mass_properties(); E = p.bus.energy
+    terminal = {}
+    if p.bus.closed_thermal:
+        # Compact and engineering runs both keep enough context to distinguish
+        # a thermal clamp from an empty pack, low fuel or peak-power clipping.
+        gauges, lamps = p.bus.pilot_status(p.fuel.sum() <= 1e-3)
+        b = p.bus.last
+        terminal['terminal_power'] = dict(
+            **gauges, power_lamps=lamps, buffer_soc=p.bus.soc, propulsion_scale=p.prop_scale,
+            generator_w=b.get('generator_w'), buffer_w=b.get('buffer_w'),
+            demand_w=b.get('demand_w'), unmet_w=b.get('unmet_w'),
+            loop_temperature_k=p.bus.loop_T, motor_temperature_k=list(p.bus.motor_T))
     return dict(variant=p.variant, config_sha256=p.P.config_sha256, time_scale=lab.time_scale, load_state=p.load_state,
+                **terminal,
                 mass_start_kg=p.provenance['ledger_mass_kg'], mass_end_kg=mp['mass_kg'], energy=E, events=p.events[-100:], faults=p.faults,
                 lease_expired=lab.lease_expired, cg_gate=getattr(lab, 'phantom_cg_gate', None),
                 landing_site=getattr(lab, 'phantom_landing_site', None), crash_capture='crash_ring.npz' if p.crashed and getattr(p, 'capture_crash_history', True) else None,

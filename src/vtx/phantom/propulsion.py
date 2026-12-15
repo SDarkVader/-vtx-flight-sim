@@ -29,6 +29,7 @@ class DuctedFan:
     j0: float = 0.8
     rho: float = 1.225
     ge_cap: float = 1.25
+    match_wake_endpoints: bool = False
 
     def __post_init__(self):
         self.omega_max = self.tip_speed_max_m_s / self.r_tip_m
@@ -42,12 +43,14 @@ class DuctedFan:
         rt, rh = P['pods.fan_r_tip_m'], P['pods.fan_r_hub_m']
         return cls(math.pi * (rt * rt - rh * rh), rt, P['pods.fm_open'], P['pods.duct_sigma'], P['pods.motor_power_peak_w'],
                    P['pods.motor_torque_peak_nm'], P['pods.tip_speed_max_m_s'], P['pods.design_speed_fraction'],
-                   P['pods.zero_thrust_advance_ratio'], P['atmosphere.density_kg_m3'], P['pods.ground_effect_cap'])
+                   P['pods.zero_thrust_advance_ratio'], P['atmosphere.density_kg_m3'], P['pods.ground_effect_cap'],
+                   match_wake_endpoints=P.requested_variant == 'phantom-a10d')
 
     @classmethod
     def booster(cls, P):
         return cls(P['boosters.exit_area_m2'], P['boosters.rotor_radius_m'], P['boosters.fm_open'], 1.0, P['boosters.shaft_power_max_w'],
-                   P['boosters.torque_max_nm'], P['boosters.tip_speed_max_m_s'], 0.97, 0.8, P['atmosphere.density_kg_m3'], 1.0)
+                   P['boosters.torque_max_nm'], P['boosters.tip_speed_max_m_s'], 0.97, 0.8, P['atmosphere.density_kg_m3'], 1.0,
+                   match_wake_endpoints=P.requested_variant == 'phantom-a10d')
 
     def ground_factor(self, height_m, axis_vertical_cos):
         if height_m is None or axis_vertical_cos < math.cos(math.radians(30)) or height_m <= 0:
@@ -65,8 +68,16 @@ class DuctedFan:
         x = v_axial / vh
         if x <= -2:
             return -v_axial / 2 - math.sqrt(v_axial * v_axial / 4 - vh * vh), False
-        k = [1.15, -1.125, -1.372, -1.718, -0.655]
-        return vh * (k[0] + k[1] * x + k[2] * x * x + k[3] * x ** 3 + k[4] * x ** 4), True
+        k = (1.15, -1.125, -1.372, -1.718, -0.655)
+        wake = k[0] + k[1] * x + k[2] * x * x + k[3] * x ** 3 + k[4] * x ** 4
+        if self.match_wake_endpoints:
+            # Both adjacent momentum branches give vi/vh = 1 at their endpoints.
+            # Remove the affine residual of the empirical fit (1.15 at hover,
+            # 1.176 at x=-2). This preserves its curvature and our static FM
+            # calibration. Model closure, not new measured fan-map data.
+            windmill = k[0] - 2*k[1] + 4*k[2] - 8*k[3] + 16*k[4]
+            wake -= (k[0] - 1.0) - 0.5 * x * (windmill - k[0])
+        return vh * wake, True
 
     def state(self, omega, v_axial=0.0, v_inplane=0.0, height_m=None, axis_vertical_cos=0.0):
         """Thrust, aerodynamic torque, shaft power, ram drag for a shaft speed (rad/s, >= 0)."""

@@ -14,6 +14,9 @@ import math
 class EnergyBus:
     def __init__(self, P, ledger):
         self.P = P
+        # Preserve the historical variants' exact thermal histories. Only the
+        # development A10-D uses the reconciled loss paths and pilot gauges.
+        self.closed_thermal = P.requested_variant == 'phantom-a10d'
         self.n_gen = int(P['generators.count'])
         self.gen_rating = P['generators.power_each_w']
         self.gen_to = P['generators.takeoff_power_each_w']
@@ -46,7 +49,8 @@ class EnergyBus:
         self.motor_T = [P['atmosphere.temperature_k']] * 4
         self.motor_C = P['thermal.motor_heat_capacity_j_k']; self.motor_UA = P['thermal.motor_cooling_ua_w_k']
         self.motor_Tlim = P['thermal.motor_winding_limit_k']
-        self.eta_drive = P['pods.motor_efficiency'] * P['pods.inverter_efficiency']
+        self.eta_inverter = P['pods.inverter_efficiency']
+        self.eta_drive = P['pods.motor_efficiency'] * self.eta_inverter
         self.energy = dict(fuel_kg=0.0, generator_j=0.0, buffer_out_j=0.0, buffer_in_j=0.0, propulsion_j=0.0, unmet_j=0.0, losses_j=0.0, residual_j=0.0)
         self.last = {}
         self.events = []
@@ -105,18 +109,31 @@ class EnergyBus:
         else:
             self.peak_credit = min(self.peak_time, self.peak_credit + dt * 0.1)
         buf_loss = (e_out - b_out * dt) / dt + (b_in - b_in * self.eta_buf)
-        self.buf_T += (buf_loss - 0.0) * dt / self.buf_C
         gen_loss = gen_used * (1 / self.gen_eff - 1)
         fuel = gen_used * self.sfc * dt
-        # loop thermal
-        q_in = gen_loss + 0.02 * prop + buf_loss * 0.5
+        # The lumped model already routes half the pack conversion loss
+        # directly into the liquid loop. Deposit the remainder in the pack
+        # node exactly once. Any conductive transfer must leave one reservoir
+        # and enter the other at the same rate. The split and 20 W/K path
+        # are existing model assumptions, not measured cooling improvements.
+        direct = 0.5 * buf_loss
+        exchange = max(0.0, self.buf_T - self.loop_T) * 20.0 if self.closed_thermal else 0.0
+        pack_heat = buf_loss - direct - exchange if self.closed_thermal else buf_loss
+        self.buf_T += pack_heat * dt / self.buf_C
+        dc_loss = (1.0 - self.eta_inverter if self.closed_thermal else 0.02) * prop
+        q_in = gen_loss + dc_loss + direct + exchange
         rej = (self.rad_static * (cooling_req / self.fan_power) + self.rad_ram * airspeed) * max(0.0, (self.loop_T - T0) / 60.0)
         self.loop_T += (q_in - rej) * dt / self.loop_C
-        self.buf_T -= max(0.0, self.buf_T - self.loop_T) * 20 * dt / self.buf_C
+        if not self.closed_thermal:
+            self.buf_T -= max(0.0, self.buf_T - self.loop_T) * 20 * dt / self.buf_C
         # motor nodes
         if motor_shaft_w is not None:
             for i, ps in enumerate(motor_shaft_w):
                 heat = abs(ps) * (1 / self.eta_drive - 1)
+                if self.closed_thermal and ps > 0.0:
+                    # Actual shaft power after arbitration. The DC side's 2%
+                    # share above is already rejected by the central loop.
+                    heat = ps * scale * (self.eta_inverter / self.eta_drive - 1.0)
                 cool = self.motor_UA * (0.2 + 0.8 * (fan_flow_frac[i] if fan_flow_frac else 1)) * (self.motor_T[i] - T0)
                 self.motor_T[i] += (heat - cool) * dt / self.motor_C
         unmet = want - load
@@ -138,6 +155,58 @@ class EnergyBus:
         if self.motor_T[i] >= self.motor_Tlim:
             return self.P['pods.motor_power_cont_w'] * 0.5
         return self.P['pods.motor_power_peak_w']
+
+    def pilot_status(self, fuel_exhausted=False):
+        """Advisory gauges from current bus measurements, with no extra dynamics.
+
+        Seconds to the lower SOC limit assume steady load, include the takeoff
+        rating expiry and ignore spool-down surplus. Not a flight-time promise.
+        Unknown during charge or at zero draw. Thresholds are UI cautions only.
+        """
+        if not self.closed_thermal:
+            return {}, []
+        lamps = []
+        boost_left = max(0.0, self.to_time - max(self.to_used, default=0.0)) if self.gen_to > self.gen_rating else 0.0
+        if self.gen_to > self.gen_rating:
+            if boost_left <= 0.0:
+                lamps.append('GENERATOR_CONTINUOUS')
+            elif boost_left <= 30.0:
+                lamps.append('GENERATOR_RATING_ENDING')
+        available = max(0.0, self.soc - self.soc_min) * self.e_total * self.eta_buf
+        draw = self.last.get('buffer_w', 0.0)
+        remaining = None
+        if available <= 0.0:
+            remaining = 0
+        elif draw > 0.0:
+            # If already power limited, use requested rather than capped load
+            # so the estimate cannot jump UP as soon as a limit is reached.
+            need = draw + max(0.0, self.last.get('unmet_w', 0.0))
+            excess = max(0.0, self.last.get('generator_w', 0.0) - self.n_gen * self.gen_rating)
+            boosted = min(available / need, boost_left)
+            remaining = math.floor(boosted + max(0.0, available - boosted * need) / (need + excess))
+        if remaining is not None and remaining <= 60:
+            lamps.append('BUFFER_LOW')
+        if self.buf_T >= self.buf_Tmax - 5.0:
+            lamps.append('BUFFER_HOT')
+
+        reason = ''
+        if fuel_exhausted:
+            reason = 'FUEL_EXHAUSTED'
+        elif available <= 0.0:
+            reason = 'BUFFER_RESERVE'
+        elif self.buf_T >= self.buf_Tmax:
+            reason = 'BUFFER_THERMAL'
+        elif max(self.motor_T) >= self.motor_Tlim:
+            reason = 'MOTOR_THERMAL'
+        elif self.last.get('propulsion_scale', 1.0) < 0.999:
+            reason = 'BUFFER_POWER'
+        if reason and not fuel_exhausted:  # legacy fuel lamp already present
+            lamps.append(reason)
+        return dict(buffer_temperature_c=round(self.buf_T - 273.15, 1),
+                    buffer_limit_c=round(self.buf_Tmax - 273.15, 1),
+                    buffer_limit_kw=round(self.buffer_limits(0.01)[0] / 1000.0, 1),
+                    buffer_min_soc=self.soc_min, takeoff_rating_remaining_s=math.floor(boost_left),
+                    buffer_reserve_s=remaining, power_limit_reason=reason), lamps
 
     def state(self):
         return dict(soc=self.soc, buf_T=self.buf_T, peak_credit=self.peak_credit, gen_power=self.gen_power, to_used=self.to_used, loop_T=self.loop_T,

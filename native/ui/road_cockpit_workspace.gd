@@ -71,6 +71,7 @@ var is_arranging_cockpit: bool:
 var _scene_surface := TextureRect.new()
 var _instrument := FlightInstrument.new()
 var _flight_strip := FlightStrip.new()
+var _power_strip := preload("phantom_power_strip.gd").new()
 var _view_compass := ViewCompass.new()
 var _left_width := 238.0
 var _right_width := 238.0
@@ -328,6 +329,7 @@ func update_recorded_view(frame: Dictionary, verified_terrain: bool) -> void:
 	_nav.set_chart_available(verified_terrain)
 	_nav.show_observation(recorded if verified_terrain else {}, false)
 	_next_readout_ms = 0
+	_power_strip.hide()
 	_instrument.present(recorded)
 	_flight_strip.present(_instrument)
 	_live_state.text = "Flight replay"
@@ -367,6 +369,7 @@ func update_view(view: Dictionary, fresh: bool) -> void:
 		_map_run = view.get("run_id")
 		_nav.clear_track()
 	_nav.show_observation(obs if view.get("active", false) else {})
+	_power_strip.present(obs)
 	_instrument.present(obs, view if fresh and view.get("active", false) else {})
 	_flight_strip.present(_instrument)
 	var life := "Live view" if fresh and mission_active else "Mission setup"
@@ -494,6 +497,10 @@ func _create_center_hud() -> void:
 	quick_controls.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_center.add_child(_floating_panels)
 	_floating_panels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_center.add_child(_power_strip)
+	_power_strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_power_strip.offset_top = -115.0
+	_power_strip.offset_bottom = -FlightStrip.HEIGHT - 6.0
 	_center.add_child(_flight_strip)
 	_flight_strip.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_flight_strip.offset_top = -FlightStrip.HEIGHT

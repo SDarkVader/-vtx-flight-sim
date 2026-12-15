@@ -1060,6 +1060,7 @@ class PhantomAircraft:
     def sensor_observation(self, rng, P=None):
         """Pilot-visible sensors only (no truth forces, thrust, inertia or contact manifold)."""
         P = self.P; d = self.data; n = rng.normal; att = self.attitude(); w = self.rates_body(); b = self.bus.last
+        power, power_lamps = self.bus.pilot_status(self.fuel.sum() <= 1e-3)
         rp = self.data.site_xpos[self.model.site('radar').id]
         h = self.ray_height(rp, np.array([0, 0, -1.0]))
         return dict(
@@ -1094,7 +1095,8 @@ class PhantomAircraft:
             fuel_kg=np.round(self.fuel, 3).tolist(), stability_mode=self.fcc.cmd['stability_mode'],
             pti_active=self.fcc.pti.active, faults=[f['fault'] for f in self.faults],
             warning_lamps=(['IMPACT'] if self.crashed else []) + (['POWER_LIMITED'] if self.prop_scale < 0.999 else []) + (['FUEL_EXHAUSTED'] if self.fuel.sum() <= 1e-3 else [])
-                          + (['HARD_LANDING'] if 'hard_landing' in self.flags else []),
+                          + (['HARD_LANDING'] if 'hard_landing' in self.flags else []) + power_lamps,
+            **power,
             **({'suspension_m': [round(self.joint(f'pod_{k}_susp')[0], 4) for k in PODS]} if 'pod_FL_susp' in self.jid else {}))
 
     def checkpoint_state(self):

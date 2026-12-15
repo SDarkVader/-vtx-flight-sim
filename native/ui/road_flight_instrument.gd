@@ -24,6 +24,7 @@ var _ground: Variant = null
 var _vertical: Variant = null
 var _fuel: Variant = null
 var _power: Variant = null
+var _generator := false
 var _rpm := "—"
 var _figures := SystemFont.new()
 var _captions := InstrumentStyle._face("Segoe UI", 650)
@@ -165,6 +166,7 @@ func present(obs: Dictionary, view: Dictionary = {}) -> void:
 		for quantity: Variant in _fuel:
 			total += float(quantity)
 		_fuel = total
+	_generator = obs.has("generator_kw")
 	_power = obs.get("generator_kw", obs.get("engine_shaft_kw"))
 	var speeds: Variant = obs.get("fan_rpm", obs.get("rotor_rpm"))
 	var labels := PackedStringArray()

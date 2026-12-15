@@ -295,7 +295,11 @@ class FlightControl:
                 # Use measured ground speed, pitch and pitch rate, with bounded trim.
                 speed = sensed['u_ground']
                 lead = sensed['pitch_up'] + 0.3 * sensed['q_up']
-                correction = kv * (speed if speed < 0.0 else 0.5 * speed) - max(0.0, lead) * 1.7
+                # Retain half gain on a forward approach. With the A10-D's
+                # continuous hover inflow, fade back to the declared drift
+                # gain in both directions once braking unloads the wing.
+                forward_gain = (1.0 - 0.5 * braking) if P.requested_variant == 'phantom-a10d' else 0.5
+                correction = kv * (speed if speed < 0.0 else forward_gain * speed) - max(0.0, lead) * 1.7
                 th_c += k * float(np.clip(correction, -3 * lim_v, lim_v))
                 phi_c += (1.0 - w_tr) * float(np.clip(kv * sensed.get('v_ground_left', 0.0), -lim_v, lim_v))
             ka_ = list(ka); kd_ = list(kd)

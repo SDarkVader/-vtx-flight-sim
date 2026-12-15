@@ -71,6 +71,7 @@ func present(instrument: Control) -> void:
 		if i == 1 and text != "—" and float(number) >= 0.005:
 			text = "+" + text
 		_numbers[i].text = text
+	_titles[3].text = "GENERATOR" if instrument._generator else TITLES[3]
 	_titles[0].text = "UNDER KEEL" if instrument._height_title == "Under keel" else "CLEARANCE"
 
 

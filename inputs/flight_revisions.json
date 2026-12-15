@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "4c14ed96e2d7ce1d3103389bc68d0d19fe1fd47b47e2b4f2376ceffb779238c4",
+  "integrated_runtime_sha256": "6cb4e25eaf13027dd7f47fafcf5803b315c5366853c0eaa6e9194d30ee7977a8",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "4c14ed96e2d7ce1d3103389bc68d0d19fe1fd47b47e2b4f2376ceffb779238c4",
+      "commit": "bc3f4a9d08429fdbbd07fb834da08f0c8168d6f4",
+      "superseded": "2026-12-15",
+      "reason": "Correct A10-D heat accounting, descending inflow continuity, low-speed braking and power diagnostics.",
+      "previous_model": "Preserve pre-repair A10-D checkpoints with their own physics runtime."
+    },
     {
       "sha256": "aa9ca8198b9c1c644675239c1f63eb9c23b3def4219b867fd37121d2c0e4d59e",
       "commit": "7ae9fe187b37e02fde4167ba2cdfcb030c875ba4",
