@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "00aaaef40a13f1480f765523d23a9443da3b60483162e0168fae8d007780c213",
+  "integrated_runtime_sha256": "27849fbda9d803857dfcf8ee451849e2d747a30767810d587761face80d3d936",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "00aaaef40a13f1480f765523d23a9443da3b60483162e0168fae8d007780c213",
+      "commit": "f1b315236dea1125d3dee55f9a0ab7dc315fb853",
+      "superseded": "2026-12-15",
+      "reason": "Test Phantom assisted collective and powered brake release.",
+      "previous_model": "Preserve the original flight runtime for existing checkpoints."
+    },
     {
       "sha256": "e8bdb74d1d0682fd61c426858d0840cdf0409d18f43104412dfb0cdf7a0c2325",
       "commit": "7af6f04073f4508b987f4038a254780d51c72678",

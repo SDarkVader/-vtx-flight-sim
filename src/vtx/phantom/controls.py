@@ -149,14 +149,20 @@ class FlightControl:
         self.transition = P.get('fbw_transition.enabled', 0.0) > 0.5
         self.other_lift_est_n = 0.0
         self.ecu_vz_prev = None
+        self.lift_axis_active = False
+        self.pre_airbrake_mode = None
         self.ecu_pitch_offset = 0.0     # rad: wing unloading while the fans sit on their braking floor
         self.ecu_airbrake_factor = 1.0  # 0..1: stabilator airbrake share left after attitude priority
 
     def ecu_state(self):
         return dict(other_lift_est_n=self.other_lift_est_n, ecu_vz_prev=self.ecu_vz_prev, ecu_pitch_offset=self.ecu_pitch_offset,
-                    ecu_airbrake_factor=self.ecu_airbrake_factor)
+                    ecu_airbrake_factor=self.ecu_airbrake_factor, pre_airbrake_mode=self.pre_airbrake_mode, lift_axis_active=self.lift_axis_active)
 
     def restore_ecu_state(self, s):
+        # Earlier checkpoints did not retain the mode displaced by braking.
+        fallback = 'attitude' if self.airbrake_engaged() and self.cmd['stability_mode'] == 'attitude_vs' else None
+        self.lift_axis_active = (s or {}).get('lift_axis_active', False)
+        self.pre_airbrake_mode = (s or {}).get('pre_airbrake_mode', fallback)
         if s:
             self.other_lift_est_n = float(s['other_lift_est_n']); self.ecu_vz_prev = s['ecu_vz_prev']
             self.ecu_pitch_offset = float(s.get('ecu_pitch_offset', 0.0)); self.ecu_airbrake_factor = float(s.get('ecu_airbrake_factor', 1.0))
@@ -201,6 +207,11 @@ class FlightControl:
         return float(np.clip((sensed.get('qdyn', 0.0) - q0) / (q1 - q0), 0.0, 1.0))
 
     def apply(self, action: dict, t):
+        braking = self.airbrake_engaged()
+        was_vs = self.cmd['stability_mode'] == 'attitude_vs'
+        chosen_mode = action.get('stability_mode')
+        if braking and chosen_mode is not None:
+            self.pre_airbrake_mode = None  # The pilot now owns the mode.
         for k in COMMAND_FIELDS:
             if action.get(k) is not None:
                 self.cmd[k] = action[k]
@@ -209,9 +220,33 @@ class FlightControl:
             if action['airbrake'] == 'on':
                 # ECU configuration for fan-assisted braking (written into the held command, so it is visible and the
                 # pilot can override any of it afterwards): pods facing down, boosters off, vertical-speed hold armed.
-                self.cmd.update(pod_tilt_deg=[90.0] * 4, booster_throttle=[0.0, 0.0], stability_mode='attitude_vs',
-                                collective=max(self.cmd['collective'], 0.5),
-                                vertical_speed_m_s=action['vertical_speed_m_s'] if action.get('vertical_speed_m_s') is not None else 0.0)
+                if not braking and chosen_mode is None:
+                    self.pre_airbrake_mode = self.cmd['stability_mode']
+                    self.cmd['stability_mode'] = 'attitude_vs'
+                self.cmd.update(pod_tilt_deg=[90.0] * 4, booster_throttle=[0.0, 0.0],
+                                collective=0.5 if not braking else self.cmd['collective'],
+                                vertical_speed_m_s=self.cmd['vertical_speed_m_s'] if braking or action.get('vertical_speed_m_s') is not None else 0.0)
+            elif braking and self.pre_airbrake_mode is not None:
+                self.cmd['stability_mode'] = self.pre_airbrake_mode
+                self.pre_airbrake_mode = None
+        if self.transition:
+            # Absolute lift lever in assisted flight. Keyboard rate commands
+            # remain authoritative until the pilot moves the lever again.
+            c = self.cmd
+            if c['stability_mode'] != 'attitude_vs':
+                if was_vs and action.get('collective') is None and self.last.get('mode') == 'attitude_vs':
+                    c['collective'] = self.last['collective_applied']
+                self.lift_axis_active = False
+            elif action.get('vertical_speed_m_s') is not None or not was_vs or (not braking and self.airbrake_engaged()):
+                self.lift_axis_active = action.get('collective') is not None
+                if action.get('collective') is None and (not was_vs or action.get('vertical_speed_m_s') is not None or c['collective'] <= 0.05):
+                    c['collective'] = 0.5
+                    if action.get('vertical_speed_m_s') is None:
+                        c['vertical_speed_m_s'] = 0.0
+            elif action.get('collective') is not None:
+                self.lift_axis_active = True
+                lever = c['collective'] - 0.5
+                c['vertical_speed_m_s'] = lever * (2.0 if lever < 0 else 6.0)
         if action.get('pti'):
             p = action['pti']
             if p.get('command') == 'abort':
@@ -289,8 +324,11 @@ class FlightControl:
             err = c['vertical_speed_m_s'] + (stick['heave'] * P['fbw.vs_max_m_s']) - sensed['vz']
             self.vs_int += (err - self.vs_int / P['fbw.vs_leak_tau_s']) * dt
             vs_contrib = float(np.clip(P['fbw.vs_kp_per_m_s'] * err + P['fbw.vs_ki_per_m'] * self.vs_int, -P['fbw.vs_authority'], P['fbw.vs_authority']))
-            coll = float(np.clip(trim + vs_contrib, 0, 1)) if c['collective'] > 0.05 else 0.0
-            if self.airbrake_engaged() and sensed.get('airborne', False) and c['collective'] > 0.05:
+            enabled = c['collective'] > 0.05 or (self.lift_axis_active and sensed.get('airborne', False))
+            if not enabled and self.lift_axis_active:
+                self.vs_int = 0.0
+            coll = float(np.clip(trim + vs_contrib, 0, 1)) if enabled else 0.0
+            if self.airbrake_engaged() and sensed.get('airborne', False) and enabled:
                 # braking floor: the fans keep a minimum collective (their ram drag is the brake, their differential the
                 # pitch/roll authority). If the floor over-lifts, the wing is unloaded by pitching down (vertical speed
                 # then held through pitch, as in a conventional transition); the offset relaxes as the wing unloads.
@@ -371,5 +409,6 @@ class FlightControl:
 
     def lease_failsafe(self):
         """5 s without a command: cut collective, boosters, wheel drive; brakes on; hold the rest."""
+        self.lift_axis_active = False
         self.cmd.update(collective=0.0, vertical_speed_m_s=0.0, booster_throttle=[0.0, 0.0], wheel_drive=[0.0] * 4, brake=[1.0] * 4)
         self.pti.abort(0.0, 'lease expired')

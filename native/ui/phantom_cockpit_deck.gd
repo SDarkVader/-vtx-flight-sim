@@ -515,8 +515,8 @@ func _refresh() -> void:
 	for i in range(FEEDBACK.size()):
 		_measurements[FEEDBACK[i]].text = readings[i]
 	var vs_hold: bool = _held.get("stability_mode") == "attitude_vs"
-	_collective_title.tooltip_text = "Collective enable" if vs_hold else "Collective"
-	_collective_output.text = ("V/S · FCC  " if vs_hold else "FCC output  ") + _format(fcc.get("collective_applied", ecu.get("collective_applied")), "")
+	_collective_title.tooltip_text = "Assisted collective: 50% holds, lower descends, higher climbs" if vs_hold else "Collective"
+	_collective_output.text = ("50% hold | FCC " if vs_hold else "FCC output  ") + _format(fcc.get("collective_applied", ecu.get("collective_applied")), "")
 	var feedback := {"pitch":_format(attitude.get("pitch"), "°"), "roll":_format(attitude.get("roll"), "°"), "yaw":rudder,
 		"booster_throttle":_pair(spool, "%"), "wheel_drive":front + " · " + rear if front != "—" or rear != "—" else "—"}
 	var attitude_target: Variant = fcc.get("attitude_cmd_deg")

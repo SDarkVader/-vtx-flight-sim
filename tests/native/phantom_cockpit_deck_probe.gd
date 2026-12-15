@@ -70,12 +70,12 @@ func run() -> void:
 	app.set_camera_mode(app.COCKPIT_CAMERA)
 	for _i in range(4): await process_frame
 	check(deck.is_visible_in_tree() and deck._section.button_pressed and deck._detail.is_visible_in_tree(), "Default cockpit shows Flight inputs and systems")
-	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and dock._rows[1].slider.is_visible_in_tree() and not side._vertical_speed.is_visible_in_tree(), "Only one V/S target is shown while the side controls are open")
-	check(dock._banks.size() == 5 and dock._rows.size() == 33
+	check(side._ecu.get_parent() == deck.ecu_host and side._collective.is_visible_in_tree() and dock._rows.all(func(r: Dictionary) -> bool: return r.field != "vertical_speed_m_s"), "Collective is available without a VS slider")
+	check(dock._banks.size() == 5 and dock._rows.size() == 32
 		and dock._banks.all(func(bank: GridContainer) -> bool: return bank.is_visible_in_tree()),
 		"The right dock retains each mechanical control group in cockpit")
 	var shared_rows := dock._rows.filter(func(row: Dictionary) -> bool: return row.field in dock.COCKPIT_AXES)
-	check(shared_rows.size() == 8 and shared_rows.all(func(row: Dictionary) -> bool: return row.container.is_visible_in_tree() and not row.slider.editable),
+	check(shared_rows.size() == 7 and shared_rows.all(func(row: Dictionary) -> bool: return row.container.is_visible_in_tree() and not row.slider.editable),
 		"Side and deck inputs are both present and respect the same lock")
 	shared_rows.front().slider.value = 0.6
 	check(app.bridge.patches.is_empty(), "A locked side control cannot send a delayed command")
@@ -116,7 +116,7 @@ func run() -> void:
 		and not side._collective_input.exact.editable and side._collective_input.zero.disabled, "Deck opens with all collective input paths locked")
 	deck._take.pressed.emit()
 	check(deck.engaged and deck._take.text == "Lock inputs" and app.bridge.patches.is_empty() and side._collective.editable, "Enabling cockpit inputs sends no solver or pilot handover action")
-	var side_pitch: HSlider = dock._rows[2].slider
+	var side_pitch: HSlider = dock._rows[1].slider
 	side_pitch.value = 0.46
 	check(app.bridge.patches.size() == 1 and is_equal_approx(app.bridge.patches[0].get("pitch",-1.0),0.46)
 		and is_equal_approx(deck._axes[0].slider.value,0.46), "One side command updates the matching deck input silently")
@@ -172,17 +172,13 @@ func run() -> void:
 	var count: int = app.bridge.patches.size()
 	deck._take.pressed.emit()
 	rows.Roll.slider.value = 0.8
-	side._vertical_speed.value = 1.0
-	check(not deck.engaged and app.bridge.patches.size() == count and not side._vertical_speed.editable, "Release stops deck input without changing held solver state")
+	side._collective.value = 0.1
+	check(not deck.engaged and app.bridge.patches.size() == count and not side._collective.editable, "Release stops deck input without changing held solver state")
 	deck._take.pressed.emit()
-	var speed_input: Control = dock._rows[1].slider.get_parent()
-	count = app.bridge.patches.size()
-	speed_input.zero.pressed.emit()
-	check(app.bridge.patches.size() == count + 1 and app.bridge.patches.back() == {"stability_mode":"attitude_vs", "vertical_speed_m_s":0.0},
-		"An explicit zero vertical-speed input requests hover through the existing flight computer")
+	app.edit_phantom_target({"stability_mode":"attitude_vs"})
 	side._collective.value = 0.32
-	check(app.bridge.patches.back() == {"collective":0.32}, "Collective-enable edit preserves existing V/S semantics")
-	check(side._direct_lift.visible and side._ecu_state.text == "Direct collective · changing",
+	check(app.bridge.patches.back() == {"collective":0.32}, "Assisted lift sends only collective")
+	check(side._direct_lift.visible and side._ecu_state.text.begins_with("Direct collective · changing"),
 		"The cockpit reports the applied mode while waiting for the ECU to change")
 	side._direct_lift.pressed.emit()
 	check(app.bridge.patches.back() == {"stability_mode":"attitude", "airbrake":"off"},
@@ -215,7 +211,7 @@ func run() -> void:
 	app.open_road_page("Controls")
 	await process_frame
 	app.sync_phantom_deck()
-	check(side._vertical_speed.is_visible_in_tree() and side._collective.is_visible_in_tree(),
+	check(side._collective.is_visible_in_tree(),
 		"Closing Controls keeps the cockpit ECU available on the deck")
 	check(deck._switch_grid.get_parent() == deck._switch_deck and deck._switch_grid.get_child_count() == 6,
 		"Closing the side dock leaves the six switches on the orbit deck")

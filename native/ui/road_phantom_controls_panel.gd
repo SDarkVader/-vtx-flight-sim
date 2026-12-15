@@ -8,15 +8,14 @@ const InstrumentStyle = preload("road_instrument_style.gd")
 const PrecisionAxis = preload("road_precision_axis.gd")
 const BANKS := ["Flight", "Surfaces", "Wheels and brakes", "Pods and legs", "Boosters"]
 const MODES := ["attitude", "rate_damping", "attitude_vs", "off"]
-const MODE_NAMES := ["Direct collective", "Rate damping", "Vertical-speed hold", "Stability off"]
-const VS_COLLECTIVE_GATE := 0.05
+const MODE_NAMES := ["Direct collective", "Rate damping", "Assisted collective", "Stability off"]
 const CORNERS := ["Front left", "Front right", "Rear left", "Rear right"]
 const FLIGHT_AXES := [
-	["Collective", "collective", 0, 1, 0.01], ["VS target", "vertical_speed_m_s", -3, 3, 0.1],
+	["Collective", "collective", 0, 1, 0.01],
 	["Pitch", "pitch", -1, 1, 0.02], ["Roll", "roll", -1, 1, 0.02],
 	["Yaw", "yaw", -1, 1, 0.01], ["Engine", "engine", 0, 1, 0.05],
 ]
-const COCKPIT_AXES := ["pitch", "roll", "yaw", "aileron_trim_deg", "vertical_speed_m_s", "collective"]
+const COCKPIT_AXES := ["pitch", "roll", "yaw", "aileron_trim_deg",  "collective"]
 const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg",
 	"canard_pitch_deg": "canard_pitch_deg", "pod_tilt_deg": "pod_tilt_deg", "leg_extension_m": "leg_extension_m"}
 
@@ -25,14 +24,12 @@ var switch_host := VBoxContainer.new()
 var _ecu_axes := GridContainer.new()
 var _ecu_header := BoxContainer.new()
 var _ecu_manual := VBoxContainer.new()
-var _ecu_speed := VBoxContainer.new()
 var _ecu_title: Label
 var _ecu_editable := true
 var _direct_lift := Button.new()
 var _collective_name: Label
 var _collective: HSlider
 var _collective_input: PrecisionAxis
-var _vertical_speed: HSlider
 var _collective_feedback: Label
 var _ecu_state: Label
 var _banks: Array[GridContainer] = []
@@ -173,7 +170,6 @@ func sync_actions(deck: Control) -> void:
 		target.disabled = not _enabled or source.disabled
 		target.tooltip_text = source.tooltip_text
 		target.add_theme_color_override("font_color", InstrumentStyle.COMMAND if source.button_pressed else InstrumentStyle.INK)
-	# Preserve the deck's V/S control if the entire right bank has been hidden.
 	_ecu.visible = _ecu.get_parent() != self and not is_visible_in_tree()
 
 
@@ -183,7 +179,7 @@ func _build_ecu() -> void:
 	add_child(_ecu)
 	_ecu_header.vertical = true
 	_ecu.add_child(_ecu_header)
-	_ecu_title = _label("Lift and vertical speed")
+	_ecu_title = _label("Lift")
 	_ecu_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_ecu_title.add_theme_color_override("font_color", InstrumentStyle.SELECTED)
 	_ecu_header.add_child(_ecu_title)
@@ -195,7 +191,7 @@ func _build_ecu() -> void:
 	_direct_lift.pressed.connect(_request_direct_lift)
 	_ecu_header.add_child(_direct_lift)
 	_ecu.add_child(_ecu_axes)
-	for column: VBoxContainer in [_ecu_manual, _ecu_speed]:
+	for column: VBoxContainer in [_ecu_manual]:
 		column.add_theme_constant_override("separation", 0)
 		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_ecu_axes.add_child(column)
@@ -207,15 +203,6 @@ func _build_ecu() -> void:
 			_send({"collective": value}))
 	_collective_input = _precision(_ecu_manual, _collective, "Collective", 0.1)
 	_collective_feedback = _readout(_ecu_manual)
-	_ecu_speed.add_child(_label("VS target"))
-	_vertical_speed = _slider(-3, 3, 0.1)
-	_vertical_speed.tooltip_text = "Command climb (+) or descent (−) in metres per second"
-	_vertical_speed.value_changed.connect(_set_vertical_speed)
-	var speed_input := _precision(_ecu_speed, _vertical_speed, "Vertical speed", 0.5, "m/s")
-	speed_input.zero.pressed.connect(_request_v_s_hold)
-	speed_input.exact.get_line_edit().text_submitted.connect(func(value: String) -> void:
-		if value.is_valid_float() and value.to_float() == 0.0:
-			_request_v_s_hold())
 	_ecu_state = _readout(_ecu)
 
 
@@ -227,20 +214,18 @@ func mount_ecu(host: Container, editable: bool) -> void:
 		return
 	if _ecu.get_parent() != destination:
 		_ecu.reparent(destination, false)
-		_ecu_axes.columns = 1 if host == null else 2
+		_ecu_axes.columns = 1
 		_ecu_header.vertical = host == null
 		if host != null and host.has_method("mount_collective"):
 			host.call("mount_collective", _collective_input)
 			_ecu_title.hide()
 			_ecu_manual.hide()
-			_ecu_speed.reparent(_ecu_header, false)
 			_ecu_axes.hide()
 		elif _collective_input.get_parent() != _ecu_manual:
 			_collective_input.set_readout_host(null)
 			InstrumentStyle.style_axis(_collective_input.rail)
 			_collective_input.reparent(_ecu_manual, false)
 			_ecu_manual.move_child(_collective_input, 1)
-			_ecu_speed.reparent(_ecu_axes, false)
 			_ecu_manual.show()
 			_ecu_axes.show()
 			_ecu_title.show()
@@ -257,20 +242,6 @@ func _request_direct_lift() -> void:
 			_send(patch)
 
 
-func _request_v_s_hold() -> void:
-	if _held.get("stability_mode") != "attitude_vs":
-		_set_vertical_speed(0.0)
-
-
-func _set_vertical_speed(value: float) -> void:
-	if not _enabled or not _ecu_editable:
-		return
-	var patch := {"vertical_speed_m_s": value}
-	if _held.get("stability_mode") != "attitude_vs":
-		patch["stability_mode"] = "attitude_vs"
-	_send(patch)
-
-
 func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	var selected := MODES.find(_held.get("stability_mode"))
 	_mode.disabled = not _enabled or not _ecu_editable or selected < 0
@@ -278,19 +249,14 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	var vs: bool = _held.get("stability_mode") == "attitude_vs"
 	_direct_lift.visible = vs
 	_direct_lift.disabled = not _enabled or not _ecu_editable
-	_collective_name.text = "Collective enable" if vs else "Manual collective"
-	_collective.tooltip_text = "Above 0.05 enables FCC lift" if vs else "Direct collective demand"
+	_collective_name.text = "Assisted collective" if vs else "Manual collective"
+	_collective.tooltip_text = "Below 50% descends, 50% holds, above 50% climbs" if vs else "Direct collective demand"
 	var collective: Variant = _held.get("collective")
-	var target: Variant = _held.get("vertical_speed_m_s")
 	_collective.editable = _enabled and _ecu_editable and _number(collective)
-	_vertical_speed.editable = _enabled and _ecu_editable and _number(target)
 	if _number(collective):
 		_collective.set_value_no_signal(float(collective))
-	if _number(target):
-		_vertical_speed.set_value_no_signal(float(target))
 	_collective_input.exact.visible = _number(collective)
 	_collective_input.sync()
-	(_vertical_speed.get_parent() as PrecisionAxis).sync()
 	var fcc: Dictionary = truth.fcc if truth.get("fcc") is Dictionary else {}
 	var ecu: Dictionary = truth.get("phantom", {}).get("transition_ecu", {})
 	var applied: Variant = fcc.get("collective_applied", ecu.get("collective_applied"))
@@ -299,8 +265,8 @@ func _refresh_ecu(truth: Dictionary, observation: Dictionary) -> void:
 	var state := PackedStringArray()
 	if actual_mode >= 0:
 		state.append(MODE_NAMES[actual_mode] + (" · changing" if selected >= 0 and actual_mode != selected else ""))
-	if vs and _number(collective) and float(collective) <= VS_COLLECTIVE_GATE:
-		state.append("V/S inhibited · collective ≤ 0.05")
+	if vs:
+		state.append("50% holds altitude")
 	_ecu_state.text = "\n".join(state)
 	_ecu_state.visible = not state.is_empty()
 	_mode.tooltip_text = _ecu_state.text
@@ -347,12 +313,6 @@ func _add_row(bank: int, caption: String, field: String, low: float, high: float
 	var unit := "°" if field.ends_with("_deg") else ("m" if field.ends_with("_m") else "")
 	var precision := _precision(row, slider, caption, 1.0 if unit == "°" else (0.05 if unit == "m" else 0.1), unit)
 	precision.compact_bank(output)
-	if field == "vertical_speed_m_s":
-		precision.zero.pressed.connect(func() -> void:
-			if row.is_visible_in_tree() and _enabled and _ecu_editable: _request_v_s_hold())
-		precision.exact.get_line_edit().text_submitted.connect(func(value: String) -> void:
-			if value.is_valid_float() and value.to_float() == 0 and row.is_visible_in_tree() and _enabled and _ecu_editable:
-				_request_v_s_hold())
 	var meter := ProgressBar.new()
 	meter.show_percentage = false
 	meter.min_value = low
@@ -395,9 +355,6 @@ func _readout(parent: Control) -> Label:
 
 func _edit(value: float, field: String, index: int, count: int, row: Control) -> void:
 	if not _enabled or not row.is_visible_in_tree() or not is_finite(value) or (field in COCKPIT_AXES and not _ecu_editable):
-		return
-	if field == "vertical_speed_m_s":
-		_set_vertical_speed(value)
 		return
 	if index < 0:
 		_send({field: value})

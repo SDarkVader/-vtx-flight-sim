@@ -200,9 +200,9 @@ func _index_aircraft() -> void:
 			_key(row.actual, path + "/actual")
 	if phantom != null:
 		_key(phantom, "phantom")
-		_fields(phantom, "phantom/", "_ecu _ecu_axes _ecu_header _ecu_manual _ecu_speed _direct_lift _collective_name _collective_input _collective_feedback _flap_warning _ecu_state _mode _actions switch_host")
-		for field: String in ["collective", "vertical_speed_m_s"]:
-			var slider: Control = phantom.get("_collective" if field == "collective" else "_vertical_speed")
+		_fields(phantom, "phantom/", "_ecu _ecu_axes _ecu_header _ecu_manual _direct_lift _collective_name _collective_input _collective_feedback _flap_warning _ecu_state _mode _actions switch_host")
+		for field: String in ["collective"]:
+			var slider: Control = phantom.get("_collective")
 			if slider != null:
 				var row_alias := _phantom_alias(field)
 				_key(slider.get_parent(), "phantom/" + field + "-input", row_alias)

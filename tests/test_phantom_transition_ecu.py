@@ -56,9 +56,51 @@ def test_airbrake_engagement_configures_the_transition_and_release_returns_contr
     a.set_command(dict(airbrake='on', vertical_speed_m_s=-1.0, yaw=0.3))   # pilot inputs stay the pilot's
     assert a.command['vertical_speed_m_s'] == -1.0 and a.command['yaw'] == 0.3
     a.set_command(dict(airbrake='off'))
-    assert a.command['airbrake'] == 'off' and a.command['pod_tilt_deg'] == [90.0] * 4   # release changes nothing else
+    assert a.command['airbrake'] == 'off' and a.command['pod_tilt_deg'] == [90.0] * 4
     assert not a.fcc.airbrake_engaged()
     assert a.physical_snapshot()['phantom']['transition_ecu']['airbrake'] == 'off'
+    assert a.command['stability_mode'] == 'attitude'
+    for collective in (0.70, 0.85, 1.0):
+        a.set_command(dict(collective=collective))
+        a.control_update(0.01)
+        assert a.fcc.last['collective_applied'] == collective
+
+
+def test_airbrake_returns_prior_mode_and_respects_pilot_selection():
+    a = PhantomAircraft(TestWorld(), 'phantom-a10c', overrides=ecu())
+    for previous in ('off', 'rate_damping', 'attitude', 'attitude_vs'):
+        a.set_command(dict(stability_mode=previous))
+        a.set_command(dict(airbrake='on'))
+        a.set_command(dict(airbrake='on'))
+        assert a.command['stability_mode'] == 'attitude_vs'
+        a.set_command(dict(airbrake='off'))
+        assert a.command['stability_mode'] == previous
+    for chosen in ('rate_damping', 'attitude_vs'):
+        a.set_command(dict(stability_mode='attitude'))
+        a.set_command(dict(airbrake='on'))
+        a.set_command(dict(stability_mode=chosen))
+        a.set_command(dict(airbrake='on'))
+        a.set_command(dict(airbrake='off'))
+        assert a.command['stability_mode'] == chosen
+        a.set_command(dict(airbrake='off'))
+        assert a.command['stability_mode'] == chosen
+    a.set_command(dict(airbrake='on'))
+    a.set_command(dict(airbrake='off', stability_mode='off'))
+    assert a.command['stability_mode'] == 'off'
+
+
+def test_airbrake_release_after_new_and_legacy_checkpoint():
+    a = PhantomAircraft(TestWorld(), 'phantom-a10c', overrides=ecu())
+    a.set_command(dict(stability_mode='rate_damping'))
+    a.set_command(dict(airbrake='on'))
+    saved = json.loads(json.dumps(a.checkpoint_state(), allow_nan=False))
+    for old_format, expected in ((False, 'rate_damping'), (True, 'attitude')):
+        if old_format:
+            del saved['evolving']['transition_ecu']['pre_airbrake_mode']
+        restored = PhantomAircraft(TestWorld(), 'phantom-a10c', overrides=ecu())
+        restored.restore_state(json.loads(json.dumps(saved)))
+        restored.set_command(dict(airbrake='off'))
+        assert restored.command['stability_mode'] == expected
 
 
 def test_a_dormant_ecu_does_not_change_the_physics_or_the_random_sequence():
@@ -135,3 +177,71 @@ def test_neutral_brake_arrest(limited, reverse_limit):
         assert not a.crashed
         assert a.data.qvel[0] > -reverse_limit
     assert abs(a.data.qvel[0]) < 0.5
+
+@pytest.mark.parametrize('previous', [0.20, 0.63])
+def test_powered_collective_descent(previous):
+    a = PhantomAircraft(TestWorld(), 'phantom-a10d', start_configuration='vtol')
+    a.spawn(0, 0, a.world.surface_z(0, 0))
+    def run(n, **cmd):
+        a.set_command(cmd)
+        for _ in range(n):
+            a.step()
+            assert not a.crashed
+    run(400)
+    run(1600, collective=0.84)
+    run(1800, airbrake='on')
+    assert a.airborne and a.data.qpos[2] > 3
+    run(80, collective=previous)
+    run(400, collective=0.)
+    assert a.airborne and a.fcc.last['collective_applied'] > .4
+    assert -2.5 < a.data.qvel[2] < -.25
+    run(400, collective=.5)
+    run(400, collective=.75)
+    assert a.data.qvel[2] > .25
+    run(400, collective=.5)
+    for c in (.051, .05, .049, 0.):
+        run(12, collective=c)
+        assert a.fcc.last['collective_applied'] > .35
+    for _ in range(8000):
+        a.step()
+        if a.support_count():
+            break
+    run(800)
+    print('touchdown',previous,a.first_contact_sink,a.support_count(),a.data.qvel[2])
+    assert a.support_count() == 4 and abs(a.data.qvel[2]) < .1
+    assert 0 < a.first_contact_sink < 2
+    assert a.fcc.last['collective_applied'] == 0.
+
+
+def test_powered_release_from_low_lever():
+    a = PhantomAircraft(TestWorld(), 'phantom-a10d', start_configuration='vtol')
+    a.spawn(0, 0, a.world.surface_z(0, 0))
+    for steps, action in [(400, {}), (1600, dict(collective=.84)), (1600, dict(airbrake='on')), (160, dict(collective=0.))]:
+        a.set_command(action)
+        for _ in range(steps):
+            a.step()
+    before = a.fcc.last['collective_applied']
+    a.set_command(dict(airbrake='off'))
+    for _ in range(80):
+        a.step()
+        assert a.fcc.last['collective_applied'] == before > .35
+    assert a.command['stability_mode'] == 'attitude'
+    a.set_command(dict(collective=.8))
+    for _ in range(600):
+        a.step()
+    assert not a.crashed and a.data.qvel[2] > 0
+
+
+def test_brake_descent_checkpoint_and_lease_cut():
+    a = PhantomAircraft(TestWorld(), 'phantom-a10d', start_configuration='vtol')
+    a.spawn(0, 0, a.world.surface_z(0, 0))
+    a.set_command(dict(airbrake='on'))
+    a.set_command(dict(collective=0.))
+    a.set_command(dict(airbrake='on'))
+    assert a.command['vertical_speed_m_s'] == -1
+    saved = json.loads(json.dumps(a.checkpoint_state(), allow_nan=False))
+    a.restore_state(saved)
+    assert a.fcc.lift_axis_active
+    a.lease_failsafe()
+    a.control_update(.01)
+    assert not a.fcc.lift_axis_active and a.fcc.last['collective_applied'] == 0

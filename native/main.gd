@@ -2519,7 +2519,7 @@ func sync_power(command: Dictionary, changed_run: bool) -> void:
 	var pair: Array = command.get("booster_throttle", [])
 	if pair.size() != 2 or not command.has("collective"):
 		return
-	if changed_run or (rebase_after_airbrake and not _cockpit_in_transit("airbrake")):
+	if changed_run or (rebase_after_airbrake and not _cockpit_in_transit("airbrake") and not _cockpit_in_transit("stability_mode")):
 		pilot.set_power_targets(float(command.collective), (float(pair[0]) + float(pair[1])) * 0.5)
 		rebase_after_airbrake = false
 	elif not rebase_after_airbrake:
@@ -3184,6 +3184,7 @@ func edit_phantom_target(patch: Dictionary) -> void:
 		pilot.release_vertical_speed_lever(true)
 	if patch.get("airbrake") == "on":
 		pilot.clear_manual_pitch()
+	if patch.has("airbrake") or patch.has("stability_mode"):
 		rebase_after_airbrake = true
 	if patch.has("pitch"):
 		pilot.set_manual_pitch(float(patch.pitch))
