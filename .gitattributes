@@ -205,3 +205,4 @@ public/vendor/fonts/*-OFL.txt text eol=crlf
 
 /src/vtx/phantom/energy_bus.py text eol=lf
 /src/vtx/player_storage.py text eol=lf
+/src/vtx/player_journal.py text eol=crlf

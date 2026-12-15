@@ -32,8 +32,20 @@ def test_legacy_mission_dump_has_no_phantom_key():
     d = mission_dump(Mission(**DEP))
     assert 'phantom' not in d
     assert 'departure_heading_deg' not in d
-    assert d == {k: v for k, v in Mission(**DEP).model_dump().items()
-                 if k not in ('phantom', 'departure_heading_deg')}
+    assert 'engineering_recording' not in d
+    # Pin the pre-recorder R6 metadata independently of the evolving request schema.
+    legacy = dict(departure=[13.7, -28.4], destination=[-45.0, 18.0], authority='manual',
+                  time_scale=1.0, stability_assist=0.0, reference_rpm=1200.0,
+                  gear_variant='critical-damping-proposal', airframe_variant='r6',
+                  fuel_kg=10.0, engine_power_limit_kw=300.0, atmosphere_model='constant',
+                  wind_world_mps=[0.0, 0.0, 0.0], ignore_scenery_collisions=False,
+                  landing_precision_m=None, label='user selected mission',
+                  landing_requested=False, environment=None)
+    assert json.dumps(d) == json.dumps(legacy)
+    assert Mission(**DEP).model_dump() == dict(legacy, phantom=None, departure_heading_deg=None,
+                                              engineering_recording=False)
+    assert mission_dump(Mission(**DEP, engineering_recording=False)) == legacy
+    assert mission_dump(Mission(**DEP, engineering_recording=True)) == dict(legacy, engineering_recording=True)
     assert mission_dump(Mission(**DEP, departure_heading_deg=212.3))['departure_heading_deg'] == 212.3
 
 

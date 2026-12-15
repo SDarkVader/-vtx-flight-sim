@@ -79,6 +79,7 @@ def test_ai_text_macro_refused_but_human_instant_configuration_and_status_remain
         paused=True,
         run_id="unit-run",
         authority="manual",
+        audit_file=None,
         data_root=tmp_path,
         sensor_observation=lambda: dict(obs),
         log=lambda *args: None,
@@ -167,8 +168,9 @@ def test_ai_cannot_arm_a_timed_fcc_program_but_can_abort_one():
     assert accepted["accepted"] and len(lab.action_log) == 1
 
 
+@pytest.mark.parametrize("compact", [False, True])
 def test_command_readback_does_not_claim_cancelled_action_was_executed(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, compact
 ):
     obs = dict(observation_id=7, t_s=1.0, pod_tilt_deg=[90.0] * 4)
     lab = SimpleNamespace(
@@ -181,6 +183,7 @@ def test_command_readback_does_not_claim_cancelled_action_was_executed(
         paused=False,
         run_id="unit-run",
         authority="manual",
+        audit_file=SimpleNamespace(compact=compact),
         data_root=tmp_path,
         sensor_observation=lambda: dict(obs),
         log=lambda *args: None,
@@ -188,10 +191,10 @@ def test_command_readback_does_not_claim_cancelled_action_was_executed(
     )
     lab.accept_action = lambda action: dict(sequence=1, apply_t_s=1.02)
     monkeypatch.setattr(server, "lab", lab)
-    monkeypatch.setattr(
-        server, "get_recorder", lambda *args: SimpleNamespace(emit=lambda *args: None)
-    )
+    recorded = []
+    monkeypatch.setattr(server, "get_recorder", lambda *args: SimpleNamespace(emit=recorded.append))
     result = asyncio.run(server.pilot_command(server.PilotCommand(text="deploy wings")))
+    assert [row["kind"] for row in recorded] == ([] if compact else ["pilot_action_accepted"])
     assert (
         result["accepted"]
         and not result["executed"]
