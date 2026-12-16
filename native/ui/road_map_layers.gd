@@ -1,17 +1,18 @@
 extends RefCounted
 ## Surveyed map geometry from Road's tactical-minimap and harbour-map renderers.
 
+const Stages := preload("res://world/meridian_stages.gd")
 const MeridianLinks = preload("res://world/meridian_links.gd")
 const MeridianStreets = preload("res://world/meridian_streets.gd")
 const BASE_WORLD_HASH := "3333e153ac809f473db60750c57f181207e0378e99e078a872a9a3d854317bed"
-const BACKGROUND := Color("#1c2826")
-const WATER := Color(75.0 / 255.0, 140.0 / 255.0, 175.0 / 255.0, 0.75)
+const BACKGROUND := Color("#0b1725")
+const WATER := Color("#0c4b71")
 const SHORE := Color("#68b5d8")
 const GRID := Color(150.0 / 255.0, 195.0 / 255.0, 180.0 / 255.0, 0.08)
-const BUILDING := Color("#a6a4a1")
+const BUILDING := Color("#8296a7")
 const RUNWAY := Color("#f4e2b7")
 const TEXT := Color("#f6eed7")
-const TEXT_OUTLINE := Color("#152522")
+const TEXT_OUTLINE := Color("#06131f")
 const STREET_COLORS := {
 	"viaduct": Color("#edb770"), "express": Color("#b99acb"), "boulevard": Color("#b9a48b"),
 	"lane": Color("#706e65"), "cycleway": Color("#a38471"),
@@ -70,9 +71,8 @@ func configure(world: Dictionary) -> void:
 	if surveyed:
 		for road: Dictionary in MeridianStreets.ROUTES:
 			_street(road)
-		if MeridianLinks.supports(world.get("id", ""), world.get("displayed_world_sha256", "")):
-			for link: Dictionary in MeridianLinks.ROUTES:
-				_street(link)
+		for link: Dictionary in MeridianLinks.for_survey(world.get("id", ""), world.get("displayed_world_sha256", "")):
+			_street(link)
 		_build_alpine()
 	if world.get("id") in ["vaderland-33-playgrounds", "vaderland-33-proving-east-access", "vaderland-33-loop-approaches", "vaderland-33-meridian"]:
 		for route: Dictionary in land.get("cathedral_speedway", {}).get("routes", []):
@@ -97,22 +97,32 @@ func configure(world: Dictionary) -> void:
 		_labels.append({"name": "Meridian Gate %d" % int(arch.index), "point": _point(arch.center), "overview": false})
 	var alpine: Dictionary = land.get("meridian_alpine", {})
 	if not alpine.is_empty():
-		_trace(alpine.points + alpine.original, 16., Color("#f6bf65"), false, true)
+		_trace_widths(alpine.points, alpine.widths_m, Color("#f6bf65"))
+		_trace(alpine.original, 8., Color("#f6bf65"))
 		for bore: Dictionary in alpine.tunnels:
-			_trace(alpine.points.slice(int(bore.first), int(bore.last)+1), 12., Color("#2d5367"), true)
+			_trace(alpine.points.slice(int(bore.first), int(bore.last)+1), 4., Color("#2d5367"), true)
 		for gap: Dictionary in alpine.gaps:
-			_trace(alpine.points.slice(int(gap.first), int(gap.last)+1), 16., STREET_COLORS.viaduct)
+			_trace_widths(alpine.points.slice(int(gap.first), int(gap.last)+1),
+				alpine.widths_m.slice(int(gap.first), int(gap.last)+1), STREET_COLORS.viaduct)
 		for check: Dictionary in alpine.checkpoints:
-			if int(check.index) > 0:
-				_labels.append({"name": "F01 · CP %02d" % int(check.index), "point":_point(check.center), "overview":true})
+			var index := int(check.index)
+			if index >= 0 and index < Stages.STATIONS.size() and check.has("yaw_rad"):
+				var bay := Stages.cargo_bay(check)
+				_labels.push_front({"name": Stages.STATIONS[index], "point": Vector2(bay.x, -bay.y), "overview": true, "icon": "freight"})
+	for course: Dictionary in Stages.courses(land):
+		_labels.append({"name": course.name + " start", "point": _point(course.start), "overview": true, "icon": "start"})
+	if runway.has_area():
+		_labels.append({"name": "Runway " + "/".join(runway_names), "point": runway.get_center(), "overview": true, "icon": "runway"})
 	var bridge: Dictionary = land.get("meridian_crossing",{})
 	if bridge.has_all(["points","widths_m","crossing_xy"]):
-		_trace(bridge.points, float(bridge.widths_m[0]), STREET_COLORS.viaduct)
+		_trace_widths(bridge.points, bridge.widths_m, STREET_COLORS.viaduct)
 		_labels.append({"name": "Exchange flyover", "point":_point(bridge.crossing_xy), "overview":false})
 	for place: Dictionary in land.get("places", []):
 		var name: String = place.get("name", "")
+		if name == "F01 freight" and not alpine.is_empty():
+			continue
 		if _coordinate(place.get("point")) and not name.is_empty():
-			_labels.append({"name": name, "point": _point(place.point), "overview": name in OVERVIEW_PLACES})
+			_labels.append({"name": name, "point": _point(place.point), "overview": name in OVERVIEW_PLACES, "icon": _landmark_icon(name)})
 
 
 func draw_geometry(map: Control, view: Rect2, origin: Vector2, metres_to_pixels: float, interval: float) -> void:
@@ -173,31 +183,73 @@ func draw_geometry(map: Control, view: Rect2, origin: Vector2, metres_to_pixels:
 	map.draw_set_transform(Vector2.ZERO)
 
 
+static func _landmark_icon(name: String) -> String:
+	var key := name.to_lower()
+	if "start" in key or "circuit" in key or "race" in key:
+		return "start"
+	if "marina" in key or "harbour" in key or "falls" in key:
+		return "dock"
+	if "crossing" in key or "viaduct" in key:
+		return "bridge"
+	if "tower" in key or "exchange" in key or "plaza" in key:
+		return "tower"
+	return "survey"
+
+
+static func _symbol(map: Control, point: Vector2, icon: String) -> void:
+	var ink := Color("#84e6f1")
+	map.draw_circle(point, 5.0, TEXT_OUTLINE, true, -1, true)
+	match icon:
+		"start":
+			map.draw_colored_polygon(PackedVector2Array([point+Vector2(-2,-3), point+Vector2(4,0), point+Vector2(-2,3)]), Color("#a5edaf"))
+		"freight":
+			map.draw_rect(Rect2(point - Vector2(3,3), Vector2(6,6)), Color("#ffc06c"), false, 1.5, true)
+			map.draw_line(point - Vector2(1.5,0), point + Vector2(1.5,0), Color("#ffc06c"), 1.0)
+		"tower":
+			map.draw_polyline(PackedVector2Array([point+Vector2(-3,3),point+Vector2(0,-4),point+Vector2(3,3)]), ink, 1.6, true)
+		"runway", "bridge":
+			for offset in [-2,2]:
+				map.draw_line(point+Vector2(-3,offset), point+Vector2(3,offset), RUNWAY, 1.5, true)
+		"dock":
+			map.draw_arc(point+Vector2(0,-1), 3, 0, PI, 9, ink, 1.5, true)
+			map.draw_line(point-Vector2(0,3),point+Vector2(0,2),ink,1.0)
+		_:
+			map.draw_circle(point, 2.4, ink, true, -1, true)
+
+
 func draw_place_names(map: Control, origin: Vector2, metre_scale: float, exclusions: Array[Rect2]) -> void:
-	var display := Rect2(Vector2(4.0, 4.0), map.size - Vector2(8.0, 8.0))
-	var text_size := 15 if map.size.x >= 380.0 else 14
+	var display := Rect2(Vector2(3,3), map.size - Vector2(6,6))
+	var text_size := 12 if map.size.x >= 380 else 10
 	var font := map.get_theme_default_font()
-	# Broad places first. Local names appear only when the operator has room to read them.
+	var visible: Array[Dictionary] = []
+	# Mark surveyed positions first. Names can move or disappear, never the marker.
 	for overview: bool in [true, false]:
 		if not overview and metre_scale < 0.032:
 			continue
 		for entry: Dictionary in _labels:
 			if entry.overview != overview:
 				continue
-			var point: Vector2 = origin + entry.point * metre_scale
-			if not display.has_point(point):
+			var point: Vector2 = (origin + entry.point * metre_scale).round()
+			var symbol := Rect2(point - Vector2(5,5), Vector2(10,10))
+			if not display.encloses(symbol) or exclusions.any(func(other: Rect2) -> bool: return other.intersects(symbol)):
 				continue
-			var width := font.get_string_size(entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size).x
-			if width > display.size.x:
-				continue
-			var left := clampf(point.x - width * 0.5, display.position.x, display.end.x - width)
-			var baseline := Vector2(left, point.y - 5.0)
-			var label := Rect2(baseline - Vector2(2.0, text_size), Vector2(width + 4.0, text_size + 5.0))
+			_symbol(map, point, entry.get("icon", "survey"))
+			exclusions.append(symbol)
+			visible.append({"point": point, "name": entry.name, "major": overview})
+	for item: Dictionary in visible:
+		var size := text_size if item.major else text_size - 1
+		var span := font.get_string_size(item.name, HORIZONTAL_ALIGNMENT_LEFT, -1, size).ceil()
+		var point: Vector2 = item.point
+		for direction: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+			var corner := (point + direction * (span * 0.5 + Vector2(8,8)) - span * 0.5).round()
+			var label := Rect2(corner, span).grow(2)
 			if not display.encloses(label) or exclusions.any(func(other: Rect2) -> bool: return other.intersects(label)):
 				continue
 			exclusions.append(label)
-			map.draw_string_outline(font, baseline, entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, 4, TEXT_OUTLINE)
-			map.draw_string(font, baseline, entry.name, HORIZONTAL_ALIGNMENT_LEFT, -1, text_size, TEXT)
+			var baseline := corner + Vector2(0, ceilf(font.get_ascent(size)))
+			map.draw_string_outline(font, baseline, item.name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 3, TEXT_OUTLINE)
+			map.draw_string(font, baseline, item.name, HORIZONTAL_ALIGNMENT_LEFT, -1, size, TEXT if item.major else Color("#c1d9e8"))
+			break
 
 
 func on_harbour_water(east_north: Vector2) -> bool:
@@ -244,7 +296,7 @@ func _build_harbour(harbour: Dictionary) -> void:
 				"size": Vector2(pier.length, pier.width), "angle": float(pier.heading)})
 	for mark: Dictionary in layout.get("landmarks", []):
 		if mark.get("kind") in ["marina", "harbour", "landing", "cargo", "dock"] and mark.has_all(["x", "y", "name"]):
-			_labels.append({"name": mark.name, "point": center + Vector2(mark.x, mark.y), "overview": false})
+			_labels.append({"name": mark.name, "point": center + Vector2(mark.x, mark.y), "overview": false, "icon": "dock"})
 
 
 func _build_alpine() -> void:
@@ -260,6 +312,22 @@ func _build_alpine() -> void:
 func _street(road: Dictionary) -> void:
 	var fallback: Color = STREET_COLORS.get(road.get("kind"), Color("#868988"))
 	_trace(road.get("points", []), float(road.get("width_m", 4.0)), Color.from_string(str(road.get("edge_color", "")), fallback))
+
+
+func _trace_widths(points: Array, widths: Array, ink: Color) -> void:
+	# Equal-width runs share one polyline. At a taper, never advertise
+	# more usable width than the narrower of its surveyed ends.
+	if points.size() != widths.size() or points.size() < 2:
+		return
+	var start := 0
+	var width := minf(widths[0], widths[1])
+	for i in range(1, points.size() - 1):
+		var next := minf(widths[i], widths[i+1])
+		if not is_equal_approx(width, next):
+			_trace(points.slice(start, i+1), width, ink)
+			start = i
+			width = next
+	_trace(points.slice(start), width, ink)
 
 
 func _trace(points: Array, width: float, color: Color, dashed := false, closed := false) -> void:
@@ -314,7 +382,7 @@ static func _has_vaderland_33_layout(world: Dictionary, land: Dictionary) -> boo
 	if world.get("id") == "vaderland-33":
 		return true
 	if world.get("id") == "vaderland-33-meridian":
-		return world.get("displayed_world_sha256") == "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
+		return world.get("displayed_world_sha256") == "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"
 	if world.get("id") == "vaderland-33-loop-approaches":
 		return world.get("displayed_world_sha256") == "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 	if world.get("id") == "vaderland-33-proving-east-access":
@@ -339,13 +407,13 @@ static func _terrain_texture(heights: Array) -> Texture2D:
 		var southeast: Array = heights[maxi(north - 2, 0)]
 		for col in image_size:
 			var east := roundi(float(col) * (side - 1) / (image_size - 1))
-			# Road's elevation palette, with slope relief from neighbouring measured heights.
-			var shade := clampi(roundi(35.0 + float(samples[east]) * 0.9), 18, 85)
+			# VTX chart relief from the actual elevation grid.
+			var shade := clampi(roundi(13.0 + sqrt(maxf(float(samples[east]), 0.0)) * 1.68), 9, 72)
 			var relief := clampi(roundi((float(southeast[mini(east + 2, side - 1)]) - float(northwest[maxi(east - 2, 0)])) * 0.35), -22, 22)
-			shade = maxi(14, shade + relief)
+			shade = maxi(6, shade + relief)
 			pixels[at] = shade
 			pixels[at + 1] = shade + 22
-			pixels[at + 2] = shade + 14
+			pixels[at + 2] = shade + 34
 			at += 3
 	var image := Image.create_from_data(image_size, image_size, false, Image.FORMAT_RGB8, pixels)
 	image.generate_mipmaps()

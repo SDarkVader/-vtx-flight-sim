@@ -157,5 +157,15 @@ func _run() -> void:
 	_check(saved.assignment("phantom", "idle").is_empty() and saved.assignment("r6", "idle").get("volume") == 70 \
 		and saved.assignment("r6", "idle").get("sha256") == a.sha256 and saved.assignment(profile, "idle").get("sha256") == a.sha256,
 		"Relaunch preserves edited and shared sounds")
+	# Let the mixer process queued changes and release stopped voices before teardown.
+	await create_timer(0.15).timeout
+	for voice: AudioStreamPlayer in root.find_children("*", "AudioStreamPlayer", true, false):
+		voice.stop()
+		voice.stream = null
+	await create_timer(0.15).timeout
+	for child in root.get_children():
+		child.queue_free()
+	await process_frame
+	await create_timer(0.2).timeout
 	print("Studio audio failures ", failures)
 	quit(1 if failures else 0)

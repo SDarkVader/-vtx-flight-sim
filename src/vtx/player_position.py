@@ -119,13 +119,23 @@ class Positions:
         point = dict(schema='meridian-position-v1', variant=key[0], world=WORLD, world_sha256=key[1],
                      seed=key[2], xy_m=list(xy), heading_deg=heading % 360., configuration=configuration)
         self._validate(point, key, lab.world.half)
-        data = encode(dict(position=point, sha256=digest(point)))
+        checksum = digest(point)
+        data = encode(dict(position=point, sha256=checksum))
         if len(data) > LIMIT:
             raise ValueError('Position record exceeds limit')
         self.directory.mkdir(parents=True, exist_ok=True)
         if redirected(self.directory.lstat()):
             raise ValueError('Redirected positions directory')
         path = self.directory / (key[0] + '.json')
+        if checksum == expected:
+            # Repeated departures often yield the same point. Verify the on-disk
+            # record under the writer lock before skipping the durable replacement.
+            with _writer(self.directory):
+                if digest(self._read(key, lab.world.half)) != expected:
+                    raise ValueError('Another session changed the saved position')
+            self._cached = None
+            self.warning = None
+            return point
         stream = tempfile.NamedTemporaryFile(dir=self.directory, delete=False, suffix='.tmp')
         temporary = Path(stream.name)
         try:
@@ -183,8 +193,15 @@ class PositionRun:
         heading = getattr(lab.aircraft, 'departure_heading_deg', None)
         if heading is None:
             heading = request.get('departure_heading_deg', 180. if request['airframe_variant']=='r6' else 90.)
+        checked = set()
         for candidate in (self.settled, previous, (xy, heading)):
-            if candidate is not None and valid(*candidate):
+            if candidate is None:
+                continue
+            key = (tuple(candidate[0]), candidate[1])
+            if key in checked:
+                continue
+            checked.add(key)
+            if valid(*candidate):
                 xy, heading = candidate
                 self.settled = candidate
                 break

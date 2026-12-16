@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled;
 
+#include "res://world/meridian_spill.gdshaderinc"
 #include "res://world/vaderland_haze.gdshaderinc"
 #include "res://world/vaderland_cloud_light.gdshaderinc"
 #include "res://world/vaderland_iris_ground.gdshaderinc"
@@ -702,6 +703,8 @@ void fragment() {
 		rock += vtx_wet_sheen(cut_n,normalize(CAMERA_POSITION_WORLD-site),sun_direction,direct,secondary.r)*ao*(1.-bed.a);
 		surface = mix(surface,rock,cut);
 	}
+	surface += pavement_spill(site, CAMERA_POSITION_WORLD, night_amount, cloud_drift_m)
+		* (0.38 + 0.34 * clamp(surface.g * 12., 0., 1.)) * max(normal.y, 0.);
 	vec3 shaded = vtx_aerial_haze(surface, site, CAMERA_POSITION_WORLD, night_amount);
 	if (rim_m > 0.0) {
 		// The visual apron reaches 300 grid cells (6 km) beyond the survey.

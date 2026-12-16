@@ -2,6 +2,7 @@ extends Control
 ## North-up map of the verified Road survey, with live navigation above its base chart.
 
 signal mission_point_selected(point: Vector2)
+signal departure_selected(point: Vector2)
 signal pick_outside_survey
 signal region_changed(regional: bool)
 
@@ -31,6 +32,7 @@ var _press_start: Variant = null
 var _press_action := ""
 var _last_pointer := Vector2.ZERO
 var _click := Timer.new()
+var _pending_departure := false
 var _candidate := Vector2.ZERO
 var pick_enabled := false
 var departure_shortcut := false
@@ -44,7 +46,7 @@ func _ready() -> void:
 	clip_contents = true
 	focus_mode = Control.FOCUS_CLICK
 	custom_minimum_size = Vector2(170.0, 136.0)
-	tooltip_text = "Click to place A or choose Set B for the destination. Drag to pan, scroll to zoom, double-click to change region."
+	tooltip_text = "Right-click for start A. Left-click sets the selected marker. Drag to pan, scroll to zoom, double-click to change region."
 	# A double-click starts with a complete first click. Keep it local until
 	# we can distinguish the region shortcut from a departure edit.
 	_click.one_shot = true
@@ -121,6 +123,7 @@ func show_departure_heading(bearing: Variant) -> void:
 
 
 func cancel_pick() -> void:
+	_pending_departure = false
 	if pick_pending():
 		queue_redraw()
 	_click.stop()
@@ -144,9 +147,35 @@ func commit_pending_pick() -> void:
 
 
 func _commit_pick() -> void:
+	var for_departure := _pending_departure
+	_pending_departure = false
 	queue_redraw()
 	if pick_enabled and _chart_available and is_visible_in_tree():
-		mission_point_selected.emit(_candidate)
+		if for_departure:
+			if departure_shortcut:
+				departure_selected.emit(_candidate)
+		else:
+			mission_point_selected.emit(_candidate)
+
+
+func share_chart(source: Control) -> void:
+	if source == self:
+		return
+	_layers = source._layers
+	_world_span = source._world_span
+	_airport_span = source._airport_span
+	_airport_center = source._airport_center
+	set_chart_available(source._chart_available)
+	_set_region(true)
+
+
+func focus_on(point: Vector2, span_m: float) -> void:
+	if not _chart_available or not point.is_finite() or not is_finite(span_m):
+		return
+	cancel_pick()
+	_center = Vector2(point.x, -point.y)
+	_span = clampf(span_m, 100.0, _world_span * 1.1)
+	_redraw_map()
 
 
 func toggle_region() -> void:
@@ -244,6 +273,7 @@ func _queue_point(at: Vector2) -> void:
 	if not _layers.bounds.has_point(point):
 		pick_outside_survey.emit()
 		return
+	_pending_departure = secondary_pressed()
 	_candidate = Vector2(point.x, -point.y).snapped(Vector2(0.01, 0.01))
 	_click.start()
 	queue_redraw()

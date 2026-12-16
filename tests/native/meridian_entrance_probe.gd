@@ -1,12 +1,12 @@
 extends SceneTree
 const Entrance := preload("res://world/meridian_entrance.gd")
-const PIN := "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
+const PIN := "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"
 
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(args[0]))
-	if world.get("displayed_world_sha256") != PIN or world.obstacles.size() != 29819:
+	if world.get("displayed_world_sha256") != PIN or world.obstacles.size() != 30211:
 		quit(1)
 		return
 	var count := 0

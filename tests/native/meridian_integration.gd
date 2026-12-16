@@ -31,17 +31,21 @@ func run() -> void:
 			failed = true)
 	if not await expect(func(): return app._startup_scene_ready(), "world", 155.):
 		return
-	var selector = app.road_vehicle_selector._current
+	var selector = app.road_vehicle_selector
 	var positions := OS.get_environment("VTX_PLAYER_SAVE") != "compact"
 	var relaunch := OS.get_environment("VTX_POSITION_RELAUNCH") == "1"
 	for family in ["nevaldi-nv001","habilis","r6","phantom"]:
-		if not await expect(func(): return not selector.disabled, "selector ready"):
+		if not await expect(func(): return not selector._change.disabled, "selector ready"):
 			return
-		for i in selector.item_count:
-			if selector.get_item_metadata(i) == family:
-				selector.item_selected.emit(i)
-				break
-		if not await expect(func(): return app.live_vehicle_family == family and app.can_start_flight(), family + " select"):
+		selector._change.pressed.emit()
+		if not await expect(func(): return selector.page_open() and selector.page._rows.has(family), family + " available"):
+			return
+		selector.page._rows[family].pressed.emit()
+		if not await expect(func(): return not selector.page._load.disabled, family + " load available"):
+			return
+		selector.page._load.pressed.emit()
+		if not await expect(func(): return app.live_vehicle_family == family and selector.confirmed_family() == family \
+				and not selector.page_open() and app.can_start_flight(), family + " select"):
 			return
 		if family == "nevaldi-nv001":
 			var panel = app.cockpit_workspace.mission_panel

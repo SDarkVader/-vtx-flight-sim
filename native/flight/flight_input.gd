@@ -2,6 +2,7 @@ extends RefCounted
 ## Samples keyboard and Xbox input, including the pinned Phantom's pilot commands.
 
 const YawTrim = preload("res://flight/yaw_trim.gd")
+const Steering = preload("res://flight/steering_response.gd")
 const PitchHold = preload("res://flight/pitch_hold.gd")
 const PadCalibration = preload("res://ui/pad_calibration.gd")
 const JoystickProfile = preload("res://flight/joystick_profile.gd")
@@ -50,6 +51,7 @@ const R6_TRANSLATION_KEYS := [KEY_UP, KEY_DOWN, KEY_RIGHT, KEY_LEFT]
 const PHANTOM_MAX_VERTICAL_SPEED_M_S := 3.0
 
 var calibration := PadCalibration.new()
+var steering := Steering.new()
 var joystick: JoystickProfile
 var pad_id := -1
 var pad_name := ""
@@ -219,6 +221,18 @@ func set_keyboard_capture(active: bool) -> void:
 		return
 	_suppress_held_keys()
 	_keyboard_capture = active
+
+
+func vehicle_family() -> String:
+	return _vehicle_family
+
+
+func save_steering(family: String, percent: int) -> Error:
+	var result := steering.save_vehicle(family, percent)
+	if result == OK and family == _vehicle_family:
+		_suppress_held_keys()
+		disarm_pad()
+	return result
 
 
 func set_vehicle_family(family: String) -> void:
@@ -394,7 +408,7 @@ func _axes_centered() -> bool:
 				return false
 		elif _stick(axis) != 0.0:
 			return false
-	return _vehicle_family != "r6" or is_zero_approx(_stick(JOY_AXIS_RIGHT_Y))
+	return _vehicle_family not in ["r6", "nevaldi-nv001"] or is_zero_approx(_stick(JOY_AXIS_RIGHT_Y))
 
 
 func _stick(axis: int) -> float:
@@ -554,10 +568,16 @@ func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_all
 	var yaw_stick := _stick(JOY_AXIS_RIGHT_X) if pad_armed else 0.0
 	var pilot_rolling := not is_zero_approx(roll_keys) or absf(roll_stick) > 0.01
 	var yaw_keys := _key_axis("yaw_right", "yaw_left")
-	var yaw := snappedf(_yaw_trim.command(yaw_keys, yaw_stick, pilot_rolling, delta), 0.001)
+	# Let trim see the original stick for takeover. Tune only manual
+	# input and heading key increments, never the heading correction.
+	var gain := Steering.gain(steering.percent("phantom"))
+	var demand := _yaw_trim.command(yaw_keys * gain, yaw_stick, pilot_rolling, delta)
+	if not is_zero_approx(yaw_stick):
+		demand = Steering.shape(demand, gain)
+	var yaw := snappedf(demand, 0.001)
 	if calibration.full_keys and not is_zero_approx(yaw_keys):
 		_yaw_trim.clear_heading()
-		yaw = clampf(yaw_keys + yaw_stick, -1.0, 1.0)
+		yaw = Steering.shape(clampf(yaw_keys + yaw_stick, -1.0, 1.0), gain)
 	if _axis_changed("yaw", yaw):
 		patch.yaw = yaw
 	var wheel_drive := 1.0 if wheel_drive_allowed and _key_pressed("wheel_drive") else 0.0
@@ -613,6 +633,17 @@ func road_axes(direct_fans := false) -> Dictionary:
 		axes["yaw"] = clampf(yaw_keys + _shoulder_axis(), -1.0, 1.0)
 	elif _vehicle_family == "ricochet":
 		axes["differential"] = _booster_rate()
+	elif _vehicle_family == "nevaldi-nv001":
+		# The power lever keeps the same two triggers on both vehicles.
+		# J and the calibrated right stick brake without occupying pitch.
+		var brake_stick := _stick(JOY_AXIS_RIGHT_Y) if pad_armed else 0.0
+		axes["brake"] = maxf(float(_key_pressed("wheel_drive")), brake_stick)
+		axes["nv_lift"] = _booster_rate()
+	# Pass sensitivity only to the local mixer. NV steering combines both
+	# sticks on road, while R6 uses bumpers for turn rate in the mixed layout.
+	var percent := steering.percent(_vehicle_family)
+	if percent != Steering.DEFAULT:
+		axes["steering_percent"] = percent
 	return axes
 
 

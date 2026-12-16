@@ -18,7 +18,6 @@ import math
 import os
 import re
 from pathlib import Path
-import subprocess
 import sys
 import time
 import uuid
@@ -40,7 +39,7 @@ from .r6_historical_valley import R6_HISTORICAL_VARIANT
 from .r6_hold import R6HoldController
 from .phantom import live as phantom_live
 from .phantom.controls import PhantomAction
-from .phantom.identity import asset_sha256
+from .phantom.identity import asset_sha256, source_commit
 from .ricochet import live as ricochet_live
 from .ricochet.live import RicochetAction, normalize_ricochet_action
 from .frontend_identity import server_frontend_manifest
@@ -1322,10 +1321,7 @@ class Laboratory:
         self.log_path=self.data_root/'evidence/flights'/self.run_id;self.log_path.mkdir(parents=True)
         self.audit_file=(player_journal.Journal(self.log_path, compact=player_journal.compact_selected()) if player
                          else (self.log_path/'events.jsonl').open('w'))
-        try:commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True,stderr=subprocess.DEVNULL).strip()
-        except (subprocess.CalledProcessError,FileNotFoundError):
-            pin=ROOT/'BUILD_COMMIT'
-            commit=pin.read_text().strip() if pin.exists() else 'UNKNOWN_BUILD_COMMIT'
+        commit=source_commit(ROOT) or 'UNKNOWN_BUILD_COMMIT'
         meta=dict(run_id=self.run_id,mission=self.mission,operator=request.authority,request=mission_dump(request),
                   airframe=self.aircraft.provenance,software_commit=commit,
                   server_frontend_identity=self.server_frontend_identity,
@@ -2121,6 +2117,13 @@ async def model_preview(request:dict):
     phantom={**(options.get('phantom') or {}),'start_configuration':request.get('start_configuration','vtol')}
     options.update(environment=request.get('environment'),airframe_variant=variant,departure=request.get('departure',dep_default),phantom=phantom)
     if 'departure_heading_deg' in request:options['departure_heading_deg']=request['departure_heading_deg']
+    # An inspection from an earlier sortie must not override the current
+    # collision setting, especially on decks supported by scenery geometry.
+    if 'ignore_scenery_collisions' in request:
+        ignore=request['ignore_scenery_collisions']
+        if type(ignore) is not bool:
+            raise HTTPException(422,'Expected a boolean scenery collision setting')
+        options['ignore_scenery_collisions']=ignore
     try:selection=Mission(**options)
     except ValidationError as e:raise HTTPException(422,str(e))
     flight_world=copy.copy(target_world) if selection.ignore_scenery_collisions else target_world

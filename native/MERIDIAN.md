@@ -4,12 +4,14 @@ Use the **Meridian** shortcut or **Play Meridian.cmd**. Opening the executable d
 
 ## Start a run
 
-Open **Mission**, select the vehicle, choose a preset or click the map to set departure A, then adjust the heading. B is an optional target. Wait for the placement to be confirmed before pressing **Go**. If clearance or support fails, choose a clear, surveyed point. **C** switches between cockpit and orbit. Use **End** to finish a run.
+Open **Mission → Change vehicle** to compare the six vehicles and their specifications. The map shows VTX Playground, including Meridian, the airport, the freight stations and the coast. Drag to pan and scroll to zoom. Choose a named start or right-click to set A where the vehicle allows it. Adjust the heading manually or choose **Align to road** near a road. Load your selection to confirm. Back cancels the change.
+
+For another run in the same vehicle, edit the start in **Mission**. B is an optional target. Wait for the placement to be confirmed before pressing **Go**. If clearance or support fails, choose a clear, surveyed point. **C** switches between cockpit and orbit. Use **End** to finish a run.
 
 - **Phantom A10-D** uses the collective for powered descent and hover recovery. Release the airbrake before returning to direct lever control.
 - **Argon R6** starts with heading hold on manual Meridian flights. Q and E steer. Release to hold the new heading. Direct fan tilt edits disengage the assist.
-- **JS-Nevaldi R0.1 · NV-001** uses the land presets, map and heading controls. R and F adjust power, A and D or Q and E steer, S brakes, L toggles hover and K cuts power.
-- **JS-Habilis R0.1** starts in deep water. R and F adjust signed power, Q and E turn, W and S pitch, A and D roll, L toggles skim mode and K cuts power. Use the external camera for the full vehicle.
+- **JS-Nevaldi R0.1 · NV-001** uses the land presets, map and heading controls. R and F adjust drive. On the road, A and D or Q and E steer, and S brakes. J is the separate brake. L switches between road and hover. T and Y adjust lift. In hover, W and S pitch, A and D roll, and Q and E yaw. K cuts drive. B cuts both drive and lift. Balance and height are manual. The parked bike can tip over without support.
+- **JS-Habilis R0.1** starts in deep water. R and F adjust signed power, Q and E turn, W and S pitch, A and D roll, L toggles skim mode and K cuts power. Use C to look forward from inside the vehicle.
 
 Habilis and NV-001 are manual sessions only. Ending either returns to setup. Both lack persistent saves, replays, full telemetry, Colin and tours in this build.
 
@@ -19,15 +21,19 @@ Choose NV-001 and drive north from the Meridian Avenue start. Three illuminated 
 
 In graphics settings, choose Detailed city for lit shopfronts, tower ribs, kerb lighting, reflections and drifting haze. Try dusk or night. Original keeps all three physical gateways and removes the added street detail.
 
-The elevated Exchange lanes carry east–west traffic over Meridian Avenue. Both ramps return to city streets. Brake for the narrower streets off the avenue.
+The elevated Exchange lanes cross Meridian Avenue from east to west. Both ramps return to city streets. Brake for the narrower streets off the avenue.
 
 ## Drive the F01 mountain circuit
 
-Select **JS-Nevaldi R0.1 · NV-001** in **Mission** and choose **F01 · Circuit start · brake for exit**. You start 35 m before the timing line. Take the right turn inside the original freight depot slowly. Its radius is only 12 m. Press **S** to brake. The road opens out to 16 m across and narrows to 8 m at the stations.
+Select **JS-Nevaldi R0.1 · NV-001** in **Mission** and choose **F01 Cargo Bay · brake for exit**. You start 35 m before the timing line. Take the right turn inside the original freight depot slowly. Its radius is only 12 m. Press **S** to brake. The road opens out to 16 m across and narrows to 8 m at the stations.
 
-Follow the road clockwise through CP 01, 02, 03 and 04, then return through F01. The timer starts when you cross the F01 line going forward and shows the last lap on your return. It clears when you end the session. The four CP presets let you practice individual approaches. To see the route before driving, choose **F01 · Mountain circuit overview** from the viewpoint list while parked.
+Follow the road clockwise through CP 01, 02, 03 and 04, then return through F01. The timer starts when you cross the F01 line going forward and shows the last lap on your return. It clears when you end the session. Practise individual approaches at **01 North Shelf**, **02 East Crest**, **03 East Return** and **04 West Return**. Phantom and Argon pilots can choose a road approach roughly 108 m upstream or a **VTOL deck** inside each station, including the original cargo bay. The deck requires scenery collisions and a vertical departure, even after a change of heading. To see the route before driving, choose **F01 · Mountain circuit overview** from the viewpoint list while parked.
 
 The 15.115 km loop has five equal legs on the map. The round tunnels have cool lighting, the lower elliptical vaults have amber lighting, and two galleries open towards the valley. Two bridge crossings have five steel spans between them. The roofs, ribs, stations and bridge parapets are physical. The outer cliff sections have open edges.
+
+## Race downhill
+
+For NV-001, choose **Scree Pass · 4.712 km timed** to start at the summit building or **Twin Falls · 2.156 km timed** for the dry bank above the falls. Cross the line in the forward direction and follow the gates in sequence. Use the start menu to reach the separate F01 loop or Twin Falls road from the city.
 
 ## Watch Phantom power
 
@@ -37,9 +43,15 @@ Watch for battery and coolant cautions. Plan to land while the aircraft still ha
 
 ## Adjust controls and the camera
 
+Press **C** for the forward view in NV-001 or Habilis. In the Argon or Phantom, enable **Down view** to look straight down from outside the belly while keeping your main camera. It works during live flight in chase, cockpit and 360° orbit. If the aircraft stops sending fresh measurements, the panel waits for a new pose.
+
+Under **Steering sensitivity**, select the vehicle and set its response from 25% to 200% in 1% steps. The default is 100%. Adjusting one family leaves the others alone.
+
 In **Controls**, select the intended controller. For a joystick, assign the axes and buttons for your device. Set neutral, release the buttons and centre the controls before arming. Recheck the response and direction before takeoff. Pausing or disconnecting disarms the controller.
 
-In graphics settings, **Motion blur** softens outer scenery at speed and **Depth of field** softens the distant background in Chase, Cockpit and close orbit views. Both start at zero. Adjust each independently from 0 to 100. **Light motion blur** has its own setting.
+In graphics settings, **Motion blur** softens passing scenery in Chase, Cockpit and close orbit. Try **Low** at 25%, **Medium** at 50% or **High** at 100%. Zero turns it off. The centre and instruments stay sharp. Look for the change while moving after you resume the run.
+
+**Light motion blur** adds trails to bright lights. **Depth of field** softens the distant background. All three sliders are independent. Motion blur and depth of field start off. Light motion blur starts at 25%.
 
 ## Use the radio and vehicle sounds
 

@@ -5,6 +5,7 @@ render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_dis
 #include "res://world/vaderland_haze.gdshaderinc"
 
 uniform int layer = 0;
+uniform bool headwater_join = false;
 uniform float scenery_time = 0.0;
 uniform float channel_half_width_m = 23.0;
 uniform float wake_length_m = 62.1;
@@ -15,6 +16,7 @@ varying vec3 site;
 varying vec3 terrain_normal;
 varying float water_aeration;
 varying float water_entry;
+varying float water_grade;
 varying vec2 spray_axis;
 varying float spray_kind;
 varying float spray_phase;
@@ -52,6 +54,7 @@ void vertex() {
 	terrain_normal = MODEL_NORMAL_MATRIX * NORMAL;
 	water_aeration = COLOR.r;
 	water_entry = COLOR.g;
+	water_grade = COLOR.b;
 	if (layer == 3) {
 		vec4 seed = INSTANCE_CUSTOM;
 		vec2 stride = MODEL_MATRIX[0].xz;
@@ -100,14 +103,22 @@ void fragment() {
 	float opacity;
 	if (layer == 0) {
 		float along = uv.y;
-		// Fade the upstream end into the same bank profile as the two sides.
-		// The 24 mm geometry lift prevents depth fighting against the terrain.
-		float side = min(1.0, length(vec2(uv.x, max(0.0, 1.0 - along / channel_half_width_m))));
+		// Only the reference survey has the upstream cirque. Other reaches
+		// retain their original end treatment.
+		bool feeder = headwater_join && along < 0.0;
+		float cap = headwater_join ? 0.0 : max(0.0, 1.0 - along / channel_half_width_m);
+		float side = min(1.0, length(vec2(uv.x, cap)));
+		// Gravel lobes break up the shore below the final turn.
+		if (headwater_join && along > -54.0 && along < 190.0) {
+			float apron = smoothstep(-54.0, -28.0, along) * (1.0 - smoothstep(88.0, 190.0, along));
+			float gravel = water_noise(vec2(uv.x * 3.0, along * 0.069));
+			side += apron * smoothstep(0.42, 0.92, side) * (0.038 + 0.25 * smoothstep(0.34, 0.79, gravel));
+		}
 		float bank_edge = 0.78 + 0.13 * water_noise(vec2(uv.x * 6.0, along * 0.09));
 		float cover = 1.0 - smoothstep(bank_edge, 1.0, side);
 		// Road v33 wetChannel. Sample both current speeds in route metres, then
 		// blend their amplitudes so a change of slope cannot split the phase.
-		float slope = 1.0 - abs(normalize(terrain_normal).y);
+		float slope = feeder ? water_grade : 1.0 - abs(normalize(terrain_normal).y);
 		float chute = smoothstep(0.04, 0.55, slope);
 		float fall = smoothstep(0.30, 0.75, slope);
 		float breakers = water_noise(vec2(uv.x * 8.0, (along - scenery_time * 2.0) * 0.11));
@@ -119,12 +130,35 @@ void fragment() {
 		float sheet = 0.0;
 		// The draped mesh has one normal per face. Skip the additional layers
 		// on the long, shallow reaches above and below the two drops.
-		if (chute > 0.0) {
+		if (chute > 0.0 && !feeder) {
 			float strands = water_noise(vec2(uv.x * 23.0 + sin(along * 0.042) * 0.5, (along - scenery_time * 8.0) * 0.095));
 			foam += smoothstep(0.27, 0.76, strands) * chute;
 			w1 = mix(w1, water_noise(r1 - vec2(0.0, scenery_time * 2.94)), fall);
 			w2 = mix(w2, water_noise(r2 - vec2(0.0, scenery_time * 10.34)), fall);
 			sheet = fall * smoothstep(0.35, 0.70, water_noise(vec2(uv.x * 8.0 + 0.23 * w2, (along - scenery_time * 17.0) * 0.22)));
+		}
+		if (feeder) {
+			// The terrain grade drives white water. Stone shelves split the
+			// current into several strands that rejoin below each ledge.
+			float upstream = mix(1.0, smoothstep(0.0, 24.0, -along), water_entry);
+			float bed = water_noise(vec2(uv.x * 3.3, along * 0.056));
+			float seam = uv.x * 6.0 + 3.7 * (bed - 0.5);
+			float ribs = water_noise(vec2(seam, along * 0.033));
+			float ledges = water_noise(vec2(uv.x * 2.5, along * 0.24 + 1.45 * bed));
+			float sheets = water_noise(vec2(seam * 2.6, (along - scenery_time * 13.2) * 0.143));
+			float spray = filtered_noise(vec2(seam * 4.7, (along - scenery_time * 9.0) * 0.74));
+			float rapids = smoothstep(0.001, 0.23, slope);
+			float wake = (1.0 - smoothstep(5.0, 42.0, abs(along + 49.0))) * water_entry;
+			float channel = 0.49 + 0.95 * (bed - 0.5) + 0.85 * (ribs - 0.5)
+				+ 0.51 * (ledges - 0.5) - 0.46 * side * side;
+			float broken = smoothstep(0.22, 0.48, channel);
+			float white = smoothstep(0.18, 0.80, sheets * 0.68 + spray * 0.32);
+			float impact = smoothstep(0.46, 0.74, ledges);
+			float torrent = 0.045 + 0.49 * white + 0.53 * impact + 0.31 * (ribs - 0.5);
+			foam = mix(foam, torrent, upstream * rapids) + wake * (0.07 + 0.44 * white + 0.18 * impact);
+			sheet = mix(sheet, 0.57 * white + 0.35 * impact, upstream * rapids);
+			float mask = mix(0.04, 1.0, broken) * (1.0 - smoothstep(0.58, 1.0, side + 0.76 * (0.5 - bed)));
+			cover *= water_aeration * mix(1.0, mask, upstream * (0.39 + 0.61 * rapids));
 		}
 		vec3 ripple = normalize(vec3((w1 - 0.5) * 0.22 + (w2 - 0.5) * 0.12, 1.0, -(w2 - 0.5) * 0.16));
 		vec3 eye = normalize(CAMERA_POSITION_WORLD - site);

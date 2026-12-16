@@ -99,11 +99,30 @@ def test_crash_and_airborne_end_skip_invalid_ground_and_never_save_current_pose(
     lab.aircraft.crashed = crashed
     run = position.PositionRun(dict(airframe_variant="r6", departure=[7., 8.]), lab)
     run.settled = ([12., 54.], 44.)
+    probes = []
     with pytest.raises(ValueError, match="No supported restart"):
-        run.save(lab, lambda *_: False)
+        run.save(lab, lambda *args: probes.append(args) or False)
+    assert probes == [([12., 54.], 44.), ([7., 8.], lab.aircraft.departure_heading_deg)]
     assert not lab.positions.directory.exists()
     point = run.save(lab, lambda xy, heading: xy == [7., 8.])
     assert point["xy_m"] == [7., 8.] and point["heading_deg"] == lab.aircraft.departure_heading_deg
     run = position.PositionRun(dict(airframe_variant="r6", departure=[7., 8.]), lab)
     run.settled = ([12., 54.], 44.)
     assert run.save(lab, lambda *_: True)["xy_m"] == [12., 54.]
+
+
+def test_unchanged_retry_skips_replacement_and_still_detects_a_concurrent_change(tmp_path, monkeypatch):
+    lab = session(tmp_path)
+    old = save(lab)
+    expected = position.digest(old)
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("No temporary bookmark should be written for an unchanged retry")
+
+    with monkeypatch.context() as m:
+        m.setattr(position.tempfile, "NamedTemporaryFile", unexpected)
+        assert save(lab, expected=expected) == old
+    newer = save(session(tmp_path), expected=expected, x=9.)
+    with pytest.raises(ValueError, match="Another session"):
+        save(lab, expected=expected)
+    assert lab.positions.get(lab, refresh=True) == newer

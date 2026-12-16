@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "c40c63b4dcf8ccd7981f9fd9a395dc0302dc624b7b06862a888ce4f779ce5cbb",
+  "integrated_runtime_sha256": "6c29ada7dd3f0f8c1de38316d9e2ffb4ae9ca4f4293375c39429b57817749d88",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "c40c63b4dcf8ccd7981f9fd9a395dc0302dc624b7b06862a888ce4f779ce5cbb",
+      "commit": "6aad264113c12a9252b11f2a74b728c0da5f92b2",
+      "superseded": "2026-12-16",
+      "reason": "Isolated preflight candidate for compact position saves and recording identity. Release checks pending.",
+      "previous_model": "Keep R07 and its archived runtime intact. This previous source checkpoint was not exported."
+    },
     {
       "sha256": "ce366e73f6d41a6099e09fc56db8b98cf377cec30234dd1a60879f5b50961d5d",
       "commit": "61da7262bdd1ecca161b052cfb13134fc44ff039",

@@ -1,6 +1,7 @@
 extends VBoxContainer
 ## The main vehicles and Ricochet choices from Road's model selector.
 
+signal page_requested
 signal vehicle_requested(family: String, berth: String, profile: String)
 
 const VEHICLES := {
@@ -14,14 +15,18 @@ const VEHICLES := {
 const BERTHS := {"ricochet-airport": "Airport Landing", "ricochet-marina": "Lantern Marina"}
 const PROFILES := {"rc01-planing-3pt-v1": "RC01-P1-R1 · Planing skis", "rc01-hydrofoil-ski-v1": "RC01-H1-R1 · Hydrofoil skis"}
 
+const ChangePage = preload("change_vehicle.gd")
+var page: ChangePage
+var pending: Dictionary = {}
+var _change: Button
 var meridian := false
-var _current := OptionButton.new()
-var _dialog := VBoxContainer.new()
-var _load := Button.new()
-var _cancel := Button.new()
-var _berth := OptionButton.new()
-var _profile := OptionButton.new()
-var _message := Label.new()
+var _current: OptionButton
+var _dialog: VBoxContainer
+var _load: Button
+var _cancel: Button
+var _berth: OptionButton
+var _profile: OptionButton
+var _message: Label
 var _family := "phantom"
 var _boat_id := ""
 var _active := false
@@ -30,10 +35,32 @@ var _enabled := false
 
 func _ready() -> void:
 	name = "RoadVehicleSelector"
+	if meridian:
+		_change = Button.new()
+		_change.name = "ChangeVehicle"
+		_change.text = "Change vehicle"
+		_change.disabled = true
+		_change.focus_mode = Control.FOCUS_NONE
+		_change.pressed.connect(func() -> void: page_requested.emit())
+		add_child(_change)
+		var layer := CanvasLayer.new()
+		layer.layer = 16
+		add_child(layer)
+		page = ChangePage.new()
+		layer.add_child(page)
+		page.setup(BERTHS, PROFILES)
+		page.requested.connect(_request_change)
+		return
+	_current = OptionButton.new()
+	_dialog = VBoxContainer.new()
+	_load = Button.new()
+	_cancel = Button.new()
+	_berth = OptionButton.new()
+	_profile = OptionButton.new()
+	_message = Label.new()
 	var choices := VEHICLES.duplicate()
-	if not meridian:
-		choices.erase("habilis")
-		choices.erase("nevaldi-nv001")
+	choices.erase("habilis")
+	choices.erase("nevaldi-nv001")
 	_labeled(self, "Vehicle", _current, choices, "Choose a vehicle")
 	_current.name = "MainVehicle"
 	_current.fit_to_longest_item = false
@@ -76,13 +103,38 @@ func update_view(family: String, boat_id: String, active: bool, enabled: bool) -
 	_boat_id = boat_id
 	_active = active
 	_enabled = enabled
+	if meridian:
+		_change.disabled = not enabled
+		_change.tooltip_text = VEHICLES.get(family, "Choose a vehicle")
+		page.update_view(family, active, enabled)
+		return
 	_select(_current, family)
 	_current.disabled = not enabled
 	if _dialog.visible:
 		_update_dialog()
 
 
+func confirmed_family() -> String:
+	return page._confirmed_family if meridian else str(_current.get_selected_metadata())
+
+
+func page_open() -> bool:
+	return is_instance_valid(page) and page.visible
+
+
+func _request_change(family: String, berth: String, profile: String, data: Dictionary) -> void:
+	if not _enabled or not pending.is_empty():
+		page.finish("The simulator is busy.")
+		return
+	pending = data
+	vehicle_requested.emit(family, berth, profile)
+
+
 func finish(error: String) -> void:
+	if meridian:
+		pending = {}
+		page.finish(error)
+		return
 	if not _dialog.visible:
 		return
 	if error.is_empty():

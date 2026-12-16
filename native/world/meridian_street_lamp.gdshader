@@ -15,6 +15,9 @@ void vertex() {
 	vec4 centre = MODELVIEW_MATRIX * vec4(0.0, 0.0, 0.0, 1.0);
 	vec3 site = MODEL_MATRIX[3].xyz;
 	lamp_level = vtx_street_light_level(vtx_city_light_at(vec2(site.x, -site.z)).a);
+	if (COLOR.a < 0.75) {
+		lamp_level = 1.25 + 0.6 * lamp_level;
+	}
 	float lit = blue_hour ? 0.85 : night_amount;
 	float spread = 1.0 + 0.38 * smoothstep(0.35, 1.0, lamp_level);
 	float size = max(0.49, -centre.z * 0.00155) * spread * lit * step(0.01, lamp_level);

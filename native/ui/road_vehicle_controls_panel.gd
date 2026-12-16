@@ -40,6 +40,12 @@ var _level: CheckBox
 var _feedback: Label
 var _names := {}
 var _drive_keys: Label
+var _drive_status: Label
+var _switches := {}
+var _selectors := {}
+var _overrides := {}
+# Keep the original Habilis stick scale on the wire. Show real angles to the pilot.
+const HYDRO_RAD_PER_UNIT := {"pitch": 0.25, "roll": 0.5}
 
 
 static func input_legend(family: String, input: FlightInput, xbox: bool) -> String:
@@ -63,11 +69,18 @@ static func input_legend(family: String, input: FlightInput, xbox: bool) -> Stri
 			if xbox:
 				return "Ricochet · Left stick controls elevator and ailerons. Right stick steers. Triggers adjust throttle, bumpers adjust differential thrust. A reverses, D-pad right or hold B cuts throttle."
 			return "Ricochet · Pitch, roll and yaw operate elevator, ailerons and rudder. Lift adjusts throttle, boost adjusts differential thrust. {legs} reverses, {brakes} or {airbrake} cuts throttle.".format(key)
-		"habilis", "nevaldi-nv001":
-			var name_text := "Habilis · Pitch, roll and steer. " if family == "habilis" else "NV-001 · Roll or yaw to steer. Pitch down to brake. "
+		"habilis":
 			if xbox:
-				return name_text + "Triggers adjust power. A switches mode. D-pad right or hold B cuts power."
-			return name_text + "{collective_up} / {collective_down} adjust power. {legs} switches mode. {brakes} or {airbrake} cuts power.".format(key)
+				return "Habilis · Left stick pitches and rolls. Right stick steers. Triggers adjust signed thrust. A toggles skim. D-pad right or hold B cuts throttle."
+			return ("Habilis · {collective_up} / {collective_down} adjust signed thrust. {pitch_up} / {pitch_down} pitch, {roll_left} / {roll_right} roll, {yaw_left} / {yaw_right} steer. " +
+				"{legs} toggles skim. {brakes} or {airbrake} cuts throttle.").format(key)
+		"nevaldi-nv001":
+			if xbox:
+				return ("NV-001 · Triggers adjust drive. Bumpers adjust lift. A selects road or hover. Right stick steers or yaws, pull back to brake. " +
+					"Left stick steers and brakes on road, pitches and rolls in hover. D-pad right cuts drive. Hold B to cut drive and lift.")
+			return ("NV-001 · {collective_up} / {collective_down} drive, {boost_up} / {boost_down} lift, {yaw_left} / {yaw_right} steer or yaw, {wheel_drive} brake. " +
+				"Road uses {roll_left} / {roll_right} to steer and {pitch_down} to brake. Hover uses {pitch_up} / {pitch_down} pitch and {roll_left} / {roll_right} roll. " +
+				"{legs} switches mode. {brakes} cuts drive. {airbrake} cuts drive and lift.").format(key)
 	return ""
 
 
@@ -84,11 +97,18 @@ func _update_key_names() -> void:
 		_yaw.text = "Hold heading · {yaw_left} / {yaw_right} to turn".format(_names)
 	if _family in ["habilis", "nevaldi-nv001"] and is_instance_valid(_drive_keys):
 		var hydro := _family == "habilis"
-		_drive_keys.text = ("{collective_up} / {collective_down}   Power     {yaw_left} / {yaw_right}   Steer\n" +
-			("{pitch_up} / {pitch_down}   Pitch     {roll_left} / {roll_right}   Roll" if hydro else
-			"{roll_left} / {roll_right}   Steer     {pitch_down}   Brake")).format(_names)
+		var guide := "{collective_up} / {collective_down}   Power     {yaw_left} / {yaw_right}   Steer"
+		if not hydro:
+			guide += "\n{boost_up} / {boost_down}   Lift     {wheel_drive}   Brake"
+		if hydro or _held.get("mode", false):
+			guide += "\n{pitch_up} / {pitch_down}   Pitch     {roll_left} / {roll_right}   Roll"
+		else:
+			guide += "\n{roll_left} / {roll_right}   Steer     {pitch_down}   Brake"
+		_drive_keys.text = guide.format(_names)
 		_actions[0].text = _names.legs + ("   Dive / skim" if hydro else "   Road / hover")
-		_actions[1].text = _names.brakes + "   Cut power"
+		_actions[1].text = _names.brakes + ("   Cut throttle" if hydro else "   Cut drive")
+		if not hydro:
+			_actions[2].text = _names.airbrake + "   Cut drive and lift"
 
 
 func update_view(family: String, view: Dictionary, held: Dictionary, enabled: bool) -> void:
@@ -110,12 +130,7 @@ func update_view(family: String, view: Dictionary, held: Dictionary, enabled: bo
 		"ricochet":
 			_update_helm()
 		"habilis", "nevaldi-nv001":
-			var vehicle: Dictionary = view.get("meridian_vehicle", {})
-			var mode := "Skim" if family == "habilis" else "Hover"
-			if not held.get("mode", false):
-				mode = "Dive" if family == "habilis" else "Road"
-			_feedback.text = "%s   ·   %.1f m/s\nPower demand   %+.0f%%" % [
-				mode, float(vehicle.get("speed", 0.0)), 100.0 * float(held.get("power", 0.0))]
+			_update_meridian(family == "habilis")
 
 
 func _rebuild() -> void:
@@ -128,6 +143,10 @@ func _rebuild() -> void:
 	_posture = null
 	_feedback = null
 	_drive_keys = null
+	_drive_status = null
+	_switches.clear()
+	_selectors.clear()
+	_overrides.clear()
 	_fan = -1
 	_direct_fans = null
 	_fan_selector = null
@@ -143,15 +162,7 @@ func _rebuild() -> void:
 		"harpie":
 			_build_harpie()
 		"habilis", "nevaldi-nv001":
-			var hydro := _family == "habilis"
-			_title("Pump jets and gyro" if hydro else "Drive and lift")
-			var keys := _label("R / F   Power     Q / E   Steer\n" + (
-				"W / S   Pitch     A / D   Roll" if hydro else "A / D   Steer     S   Brake"))
-			keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			_drive_keys = keys
-			add_child(keys)
-			_action("L   Dive / skim" if hydro else "L   Road / hover", "legs")
-			_action("K   Cut power", "brakes")
+			_build_meridian(_family == "habilis")
 		"ricochet":
 			_title("Helm")
 			for spec in HELM_ROWS:
@@ -164,6 +175,8 @@ func _rebuild() -> void:
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feedback.add_theme_color_override("font_color", DIM)
 	add_child(_feedback)
+	if _family == "habilis":
+		_build_hydro_surfaces()
 
 
 func yaw_enabled() -> bool:
@@ -181,6 +194,159 @@ func selected_fan() -> int:
 func release_yaw() -> void:
 	if yaw_enabled():
 		_yaw.button_pressed = false
+
+
+func _build_meridian(hydro: bool) -> void:
+	_title("Pump jet and gyro" if hydro else "Drive and lift")
+	_drive_status = _label("")
+	_drive_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_drive_status.add_theme_font_override("font", InstrumentStyle.DISPLAY)
+	add_child(_drive_status)
+	_drive_keys = _label("")
+	_drive_keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(_drive_keys)
+	_action("Dive / skim" if hydro else "Road / hover", "legs")
+	_action("Cut throttle" if hydro else "Cut drive", "brakes")
+	if hydro:
+		_hydro_switch("zero_power", "Cut all power", "Disable thrust, gyro and servos. Clear to restore at zero throttle.")
+		_slider("power", "Throttle (+ forward)", -1, 1, 0.001, "")
+		_hydro_switch("overboost", "Overboost", "Request up to 450 kW within the 15 second boost budget.")
+	else:
+		_action("Cut drive and lift", "airbrake")
+		_slider("power", "Drive / surge", 0, 1, 0.001, "")
+		_slider("brake", "Brake", 0, 1, 0.001, "")
+	_slider("yaw", "Steer / yaw (+ left)", -1, 1, 0.001, "")
+	if not hydro:
+		_title("Hover targets")
+		_slider("lift", "Lift", 0, 1, 0.001, "")
+	_slider("pitch", "Pitch (+ nose up)", -90 if hydro else -1, 90 if hydro else 1,
+		0.01 if hydro else 0.001, "°" if hydro else "")
+	_slider("roll", "Roll (+ right)", -180 if hydro else -1, 180 if hydro else 1,
+		0.01 if hydro else 0.001, "°" if hydro else "")
+	_title("Measured forces")
+
+
+func _hydro_switch(key: String, title: String, tip: String) -> void:
+	var toggle := CheckBox.new()
+	toggle.text = title
+	toggle.tooltip_text = tip
+	toggle.focus_mode = Control.FOCUS_NONE
+	toggle.toggled.connect(func(active: bool) -> void:
+		if _enabled and not toggle.disabled:
+			target_changed.emit(key, active, []))
+	_switches[key] = toggle
+	add_child(toggle)
+
+
+func _hydro_mode(key: String, title: String) -> void:
+	add_child(_label(title))
+	var options: Array = InputTargets.HYDRO_MODES[key]
+	var selector := OptionButton.new()
+	selector.focus_mode = Control.FOCUS_NONE
+	for value: String in options:
+		selector.add_item(value)
+	selector.item_selected.connect(func(index: int) -> void:
+		if _enabled and not selector.disabled and index >= 0 and index < options.size():
+			target_changed.emit(key, options[index], []))
+	_selectors[key] = selector
+	add_child(selector)
+
+
+func _build_hydro_surfaces() -> void:
+	_title("Depth and trim")
+	_slider("trim_ballast_l", "Trim ballast", 0, 90, 0.01, " L")
+	var max_depth: float = _view.get("meridian_vehicle", {}).get("max_depth_m", 7.0)
+	_slider("depth_hold_m", "Depth", 0, max_depth, 0.001, " m")
+	_title("Gyro and cockpit")
+	_hydro_mode("cmg_mode", "Gyro mode")
+	_hydro_switch("desaturate_cmg", "Desaturate gyro", "Allow CMG momentum desaturation.")
+	var rate: float = InputTargets.HYDRO_LIMITS.roll_rate_deg_s
+	_slider("roll_rate_deg_s", "Free-roll rate", -rate, rate, 0.1, "°/s")
+	_hydro_mode("cradle_mode", "Cockpit cradle")
+	_title("Wings and X-tail")
+	_hydro_mode("wing_sweep_mode", "Wing sweep")
+	var note := _label("Tick Set to override a surface. Clear it to return that surface to automatic control.")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	add_child(note)
+	var surfaces := {"wing_collective_deg": "Wing collective", "wing_diff_deg": "Wing differential",
+		"xtail_pitch_deg": "X-tail pitch", "xtail_yaw_deg": "X-tail yaw", "xtail_roll_deg": "X-tail roll"}
+	for key: String in surfaces:
+		var bound: float = InputTargets.HYDRO_LIMITS[key]
+		_slider(key, surfaces[key], -bound, bound, 0.01, "°")
+
+
+func _add_override(key: String, line: HBoxContainer) -> void:
+	var toggle := CheckBox.new()
+	toggle.text = "Hold" if key == "depth_hold_m" else "Set"
+	toggle.focus_mode = Control.FOCUS_NONE
+	toggle.tooltip_text = "Hold current depth or release" if key == "depth_hold_m" else "Override or return to automatic"
+	toggle.toggled.connect(func(active: bool) -> void:
+		if _enabled and not toggle.disabled:
+			target_changed.emit(key, _sliders[key].control.value if active else null, []))
+	_overrides[key] = toggle
+	line.add_child(toggle)
+
+
+func _update_meridian(hydro: bool) -> void:
+	var vehicle: Dictionary = _view.get("meridian_vehicle", {})
+	var metrics: Dictionary = vehicle.get("telemetry", {})
+	var mode := "Skim" if hydro else "Hover"
+	if not _held.get("mode", false):
+		mode = "Dive" if hydro else "Road"
+	var cut: bool = _held.get("zero_power", false)
+	_drive_status.text = "%s   ·   %.1f m/s" % [mode, float(vehicle.get("speed", 0.0))]
+	_drive_status.add_theme_color_override("font_color", Color("#ffa47a") if cut else InstrumentStyle.FEEDBACK)
+	if cut:
+		_drive_status.text += "\nALL POWER OFF"
+	elif hydro and _number(_held.get("depth_hold_m")):
+		_drive_status.text += "\nDepth hold controls pitch"
+	_update_key_names()
+	for key: String in _switches:
+		var toggle: CheckBox = _switches[key]
+		toggle.disabled = not _enabled or not _held.get(key) is bool
+		toggle.set_pressed_no_signal(_held.get(key) == true)
+	for key: String in _selectors:
+		var index: int = InputTargets.HYDRO_MODES[key].find(_held.get(key))
+		var selector: OptionButton = _selectors[key]
+		selector.disabled = not _enabled or index < 0
+		selector.select(index)
+	for key: String in _sliders:
+		var value: Variant = _held.get(key)
+		if _overrides.has(key):
+			var toggle: CheckBox = _overrides[key]
+			toggle.disabled = not _enabled or not _held.has(key)
+			toggle.set_pressed_no_signal(_number(value))
+			if value == null:
+				var depth := key == "depth_hold_m"
+				_display(key, metrics.get("depth_m", 0.0) if depth else 0.0, false)
+				_sliders[key].target.text = "Off" if depth else "Auto"
+				continue
+		if hydro and key in HYDRO_RAD_PER_UNIT and _number(value):
+			value = rad_to_deg(value * HYDRO_RAD_PER_UNIT[key])
+		_display(key, value, key != "power" or not cut)
+	var lines: Array[String] = []
+	if hydro:
+		_reading(lines, "Jet thrust", metrics.get("thrust_n"), " N")
+		_reading(lines, "Lift", metrics.get("lift_total_n"), " N")
+		_reading(lines, "Drag", metrics.get("drag_total_n"), " N")
+		_reading(lines, "Shaft", metrics.get("shaft_power_kw"), " kW")
+		_reading(lines, "Boost left", metrics.get("boost_remaining_s"), " s")
+		_reading(lines, "Depth", metrics.get("depth_m"), " m")
+		_reading(lines, "Keel clearance", metrics.get("keel_clearance_m"), " m")
+		_reading(lines, "Wing sweep", metrics.get("wing_sweep_deg"), "°")
+		_reading(lines, "Cradle roll", metrics.get("cradle_world_roll_deg"), "°")
+		_series(lines, "Gyro XYZ", metrics.get("cmg_tau_body_nm"), " Nm")
+	else:
+		_reading(lines, "Steer", metrics.get("steer_deg"), "°")
+		_reading(lines, "Rear torque", metrics.get("rear_drive_torque_nm"), " Nm")
+		_reading(lines, "Front brake", metrics.get("front_brake_torque_nm"), " Nm")
+		_reading(lines, "Front load", metrics.get("front_normal_n"), " N")
+		_reading(lines, "Rear load", metrics.get("rear_normal_n"), " N")
+		_reading(lines, "Surge", metrics.get("hover_surge_n"), " N")
+		_reading(lines, "Yaw", metrics.get("hover_yaw_nm"), " Nm")
+		_reading(lines, "Lift", metrics.get("lift_n"), " N")
+		_series(lines, "FL / FR / RL / RR", metrics.get("lift_stations_n"), " N")
+	_feedback.text = "\n".join(lines) if not lines.is_empty() else "Waiting for telemetry"
 
 
 func _build_r6() -> void:
@@ -311,6 +477,8 @@ func _slider(key: String, title: String, lo: float, hi: float, step: float, unit
 	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	line.add_child(label)
+	if _family == "habilis" and key in InputTargets.HYDRO_OVERRIDES:
+		_add_override(key, line)
 	var target := _label("—")
 	target.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	line.add_child(target)
@@ -332,6 +500,8 @@ func _on_slider(value: float, key: String) -> void:
 	if not _enabled or not _sliders[key].control.editable:
 		return
 	if _family != "r6":
+		if _family == "habilis" and key in HYDRO_RAD_PER_UNIT:
+			value = deg_to_rad(value) / HYDRO_RAD_PER_UNIT[key]
 		target_changed.emit(key, value, [])
 		return
 	if _individual_rows.has(key):

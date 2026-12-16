@@ -1,7 +1,7 @@
 """Meridian adapters for the two owner-pinned 400 Hz VTX-Lab packages.
 
-No replacement model is chosen on failure. The package controllers remain the
-sole owners of mj_step. Each inspection is a separate transient manual session.
+No replacement model is chosen on failure. Each transient manual session
+has one owner of mj_step, the Habilis plant or the direct NV-001 driver.
 """
 import asyncio
 from dataclasses import asdict
@@ -28,6 +28,29 @@ from vtx.world import world_fingerprint
 MANIFEST = "d9985c430fbc7ff444c2624d7beb40f715247cdd429893f27b5aa0ae84425201"
 SPAWNS = {"habilis": ([640., -1290.], 90.), "nevaldi-nv001": ([0., 800.], 0.)}
 NEUTRAL = dict(power=0., yaw=0., pitch=0., roll=0., brake=0., mode=False)
+NV_NEUTRAL = dict(NEUTRAL, lift=0.)
+HABILIS_NEUTRAL = dict(
+    NEUTRAL, overboost=False, roll_rate_deg_s=0., wing_sweep_mode="AUTO",
+    wing_collective_deg=None, wing_diff_deg=None, xtail_pitch_deg=None,
+    xtail_yaw_deg=None, xtail_roll_deg=None, cmg_mode="LOCK",
+    cradle_mode="HORIZON-LOCK", trim_ballast_l=40., depth_hold_m=None,
+    desaturate_cmg=True, zero_power=False,
+)
+HABILIS_MODES = {
+    "wing_sweep_mode": ("AUTO", "DEPLOY", "SWEEP"),
+    "cmg_mode": ("LOCK", "SPORT", "FREE-ROLL", "OFF"),
+    "cradle_mode": ("HORIZON-LOCK", "SPORT-BANK", "HULL-LOCK"),
+}
+# Original stick units are 0.25 rad of pitch and 0.5 rad of bank. Allow the
+# exact angle editors to reach the full Euler ranges, including inverted bank.
+# Round the wire boundary outwards for Godot's JSON representation of tau.
+HABILIS_RANGES = {
+    "pitch": (-6.28318530718, 6.28318530718), "roll": (-6.28318530718, 6.28318530718),
+    "brake": (0., 0.),  # Older neutral packets include this unused field.
+    "roll_rate_deg_s": (-360., 360.), "trim_ballast_l": (0., 90.),
+    "wing_collective_deg": (-18., 18.), "wing_diff_deg": (-18., 18.),
+    "xtail_pitch_deg": (-25., 25.), "xtail_yaw_deg": (-25., 25.), "xtail_roll_deg": (-25., 25.),
+}
 HZ = 400
 
 
@@ -60,7 +83,7 @@ def _compose(world, source, path):
     asset, body = root.find("asset"), root.find("worldbody")
     low = float(world.heights.min())
     span = float(world.heights.max()) - low
-    ET.SubElement(asset, "hfield", name="meridian_survey", nrow=str(world.n), ncol=str(world.n),
+    ET.SubElement(asset, "hfield", name="terrain", nrow=str(world.n), ncol=str(world.n),
                   size=f"{world.half} {world.half} {span} 2")
     ground = body.find("geom[@name='ground']")
     if ground is None:
@@ -68,10 +91,19 @@ def _compose(world, source, path):
                                friction=".45 .005 .0005", solref=".01 1", solimp=".9 .95 .001")
     for key in ("quat", "euler", "size"):
         ground.attrib.pop(key, None)
-    ground.attrib.update(type="hfield", hfield="meridian_survey", pos=f"0 0 {low}")
+    ground.attrib.update(type="hfield", hfield="terrain", pos=f"0 0 {low}")
     contact = {k: ground.get(k, v) for k, v in
                dict(contype="1", conaffinity="1", condim="3", group="0").items()}
     ground.set("group", "5")
+    # Cathedral cuts away the coarse terrain beneath its local road mesh.
+    # Include its actual replacement field in both contact and placement rays.
+    if getattr(world, "contact_hfield", None):
+        world.add_contact_geometry(asset, body)
+        road = body.find(f"geom[@name='{world.contact_hfield}']")
+        if road is None:
+            raise ValueError("Missing local Speedway contact surface")
+        road.attrib.update({k: v for k, v in ground.attrib.items()
+                            if k in {"contype", "conaffinity", "condim", "group", "friction", "solref", "solimp"}})
     for item in world.obstacles:
         # Reserve a ray group for actual world geometry, excluding the vehicle.
         role = item.get("role")
@@ -79,7 +111,7 @@ def _compose(world, source, path):
                     or (role == "meridian-alpine" and item.get("part") in ("roof","liner","collar"))
                     or (role == "meridian-rib" and item.get("part") in
                         ("crown", "vault", "hood", "arch", "hanger", "brace"))
-                    or role == "freight-copy"
+                    or role in ("freight-copy", "meridian-summit")
                     or (role == "station" and item["id"].startswith("f01-")
                         and not item["id"].startswith(("f01-lane-", "f01-left-", "f01-right-"))))
         contact["group"] = "4" if overhead else "5"
@@ -120,6 +152,8 @@ def _hydro(module, path, chart):
 
 
 def _road(module, path, world):
+    from nevaldi_manual import ManualNV001
+
     class MeridianRoad(module.NevaldiEnvironment):
         def read_contacts(self):
             summary = super().read_contacts()
@@ -147,7 +181,9 @@ def _road(module, path, world):
     env = MeridianRoad(module.PROFILES["nv001"], xml_path=str(path))
     deck_ids = {env.model.geom(o["id"]).id for o in world.obstacles
                 if o.get("landable") or o["id"].startswith("vertical-loop-full-")}
-    return env, module.NevaldiController(env)
+    if getattr(world, "contact_hfield", None):
+        deck_ids.add(env.model.geom(world.contact_hfield).id)
+    return env, ManualNV001(env, module, getattr(world, "contact_step", mj.mj_step))
 
 
 def _poses(data, ids):
@@ -158,12 +194,31 @@ def _number(value, low, high):
     return type(value) in (int, float) and low <= value <= high
 
 
+def _hydro_command(module, a):
+    def override(field):
+        return None if a[field] is None else math.radians(a[field])
+
+    return module.ControlCommand(
+        throttle=a["power"], overboost=a["overboost"], yaw_cmd=a["yaw"],
+        pitch_cmd_rad=a["pitch"] * .25, roll_cmd_rad=a["roll"] * .5,
+        roll_rate_cmd_rad_s=math.radians(a["roll_rate_deg_s"]),
+        wing_sweep_mode=a["wing_sweep_mode"],
+        wing_collective_rad=override("wing_collective_deg"), wing_diff_rad=override("wing_diff_deg"),
+        xtail_pitch_rad=override("xtail_pitch_deg"), xtail_yaw_rad=override("xtail_yaw_deg"),
+        xtail_roll_rad=override("xtail_roll_deg"), cmg_mode=a["cmg_mode"],
+        cradle_mode=a["cradle_mode"], trim_ballast_l=a["trim_ballast_l"],
+        depth_hold_m=a["depth_hold_m"], skim_hold=a["mode"],
+        desaturate_cmg=a["desaturate_cmg"], zero_power=a["zero_power"],
+    )
+
+
 class Vehicle:
     def __init__(self, root, world, family):
         spec, location, module = package(root, family)
         self.spec, self.module, self.family = spec, module, family
         self.hydro = family == "habilis"
         self.chart = HarbourWorld(world)
+        self._overlaps_water = world.harbour_overlaps
         self.supports = {o["id"] for o in world.obstacles if o.get("landable") or o["id"].startswith("vertical-loop-full-deck-")} | {"ground"}
         with tempfile.TemporaryDirectory(prefix="vtx-meridian-") as scratch:
             xml = Path(scratch) / "survey.xml"
@@ -172,7 +227,13 @@ class Vehicle:
                                       else _road(module, xml, world))
             self.composed_hash = hashlib.sha256(xml.read_bytes()).hexdigest()
         self.model, self.data = self.plant.model, self.plant.data
-        self.model.hfield_data[:] = heights
+        if getattr(world, "contact_hfield", None):
+            world.load_contact_geometry(self.model)
+            self.supports.add(world.contact_hfield)
+        # The package ground is offset by the survey minimum. Only fill its
+        # own slice, preserving the separately normalised contact field.
+        begin = self.model.hfield_adr[self.model.hfield("terrain").id]
+        self.model.hfield_data[begin:begin + heights.size] = heights
         self.scenery = native_scenery(self.model, self.data, world)
         if self.model.opt.timestep != 1 / HZ:
             raise ValueError("The original 400 Hz solver timebase is required.")
@@ -211,6 +272,8 @@ class Vehicle:
                                         down, group, True, -1, hit)
                 if distance_to < 0 or self.model.geom(hit[0]).name not in self.supports:
                     raise ValueError("An obstacle blocks the NV-001 departure.")
+                if self.model.geom(hit[0]).name == "ground" and self._overlaps_water(*point, .35):
+                    raise ValueError("NV-001 needs a dry bank or a supported road above the water.")
                 heights.append(3000. - distance_to)
         z = np.array(heights).reshape(3, 3)
         slope = (z[2,1] - z[0,1]) / 2.42
@@ -255,7 +318,7 @@ class Vehicle:
         self.xy, self.heading = xy, heading
         self.generation, self.run_id = uuid4().hex, None
         self.sequence, self.ticks, self.paused = -1, 0, False
-        self.held, self.report = NEUTRAL.copy(), None
+        self.held, self.report = (HABILIS_NEUTRAL if self.hydro else NV_NEUTRAL).copy(), None
         self.scrape = None
 
     def _road_scrape(self):
@@ -284,13 +347,7 @@ class Vehicle:
         return None
 
     def advance(self, ticks):
-        a = self.held
-        if self.hydro:
-            cmd = self.module.ControlCommand(throttle=a["power"], yaw_cmd=a["yaw"],
-                    pitch_cmd_rad=a["pitch"]*.25, roll_cmd_rad=a["roll"]*.5, skim_hold=a["mode"])
-        else:
-            cmd = self.module.ControlCommand(target_speed_mps=a["power"]*25.,
-                    target_yaw_rate_radps=a["yaw"], brake_fraction=a["brake"], request_hover=a["mode"])
+        cmd = _hydro_command(self.module, self.held) if self.hydro else self.held
         for _ in range(ticks):
             if self.scenery:
                 self.scenery.apply(self.data)
@@ -315,11 +372,22 @@ class Vehicle:
         live = self.run_id is not None
         metrics = {}
         if self.report:
-            fields = (["depth_m", "submerged_fraction", "thrust_n", "roll_deg", "rotor_rpm"]
+            fields = (["depth_m", "keel_clearance_m", "submerged_fraction", "thrust_n",
+                        "lift_total_n", "drag_total_n", "roll_deg", "pitch_deg", "rotor_rpm",
+                        "shaft_power_kw", "wing_sweep_deg", "cradle_world_roll_deg"]
                       if self.hydro else ["mode", "steer_deg", "front_normal_n", "rear_normal_n",
-                                          "tyre_clearance_m", "hull_contacts"])
+                                          "tyre_clearance_m", "hull_contacts", "hover_surge_n",
+                                          "rear_drive_torque_nm", "front_brake_torque_nm", "road_wheel_power_kw"])
             metrics = {key: getattr(self.report, key) for key in fields}
+            if self.hydro:
+                metrics.update(cmg_tau_body_nm=self.report.cmg_tau_body_nm.tolist(),
+                               boost_remaining_s=max(0., self.plant.params.boost_duration_s
+                                                     - self.plant.boost_energy_used_s))
+            else:
+                metrics.update(self.owner.feedback())
         vehicle = self.rig | dict(body=poses, speed=speed, ticks=self.ticks, telemetry=metrics)
+        if self.hydro:
+            vehicle["max_depth_m"] = self.plant.env.water_depth_m
         if self.scrape is not None and live and not self.paused:
             vehicle["scrape"] = self.scrape
         self.scrape = None
@@ -343,12 +411,25 @@ class Vehicle:
 
 def _command(vehicle, request):
     patch = request.get("command")
-    if not isinstance(patch, dict) or not patch.keys() <= NEUTRAL.keys():
+    schema = HABILIS_NEUTRAL if vehicle.hydro else NV_NEUTRAL
+    if not isinstance(patch, dict) or not patch.keys() <= schema.keys():
         raise ValueError("Invalid manual vehicle command.")
     fields = vehicle.held | patch
     for key, value in fields.items():
-        minimum = 0. if key == "brake" or (key == "power" and not vehicle.hydro) else -1.
-        if not (type(value) is bool if key == "mode" else _number(value, minimum, 1.)):
+        if isinstance(schema[key], bool):
+            valid = type(value) is bool
+        elif vehicle.hydro and key in HABILIS_MODES:
+            valid = value in HABILIS_MODES[key]
+        elif schema[key] is None and value is None:
+            # JSON null disengages just this override, distinct from a zero target.
+            continue
+        elif vehicle.hydro and key == "depth_hold_m":
+            valid = _number(value, 0., vehicle.plant.env.water_depth_m)
+        elif vehicle.hydro:
+            valid = _number(value, *HABILIS_RANGES.get(key, (-1., 1.)))
+        else:
+            valid = _number(value, 0. if key in ("brake", "lift", "power") else -1., 1.)
+        if not valid:
             raise ValueError("Invalid " + key + " command.")
     return fields
 

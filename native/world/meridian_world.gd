@@ -298,6 +298,7 @@ var _terrain_cutout := Rect2()
 var _lamps := PackedVector3Array()
 var _street_lamps: Dictionary = {}
 var _street_irradiance: StreetIrradiance
+var _light_field: Texture2D
 var _merges := RoadMerges.new()
 var _city_layers: Dictionary[bool, Node3D] = {}
 var _city_stats: Dictionary[bool, Dictionary] = {}
@@ -377,7 +378,7 @@ func _world_build_steps(world: Dictionary, prepare_appearances: bool, lighting_m
 	var use_courts: bool = world.get("displayed_world_sha256") in [
 		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 		"3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
-		"db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"]
+		"676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"]
 	var steps := _terrain_steps(world.get("runway", {}), cutout, use_courts)
 	steps.append_array([
 		_build_cathedral_speedway.bind(speedway),
@@ -457,6 +458,7 @@ func set_city_appearance(detail: bool) -> bool:
 	detailed_city = detail
 	stats = _city_stats[detail]
 	_visual_environment.set_meridian_detail(stats.has("frontage_displays"))
+	_refresh_atmosphere()
 	return true
 
 
@@ -498,6 +500,9 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 		layer.add_child(cathedral)
 		replaced = _build_surveyed_facades(world, layer)
 		if stats.world_id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
+			var field := preload("res://world/meridian_light_field.gd").new()
+			_light_field = field.bake(_street_lamps, streets.get("quarter", {}).get("lots", []), world.obstacles)
+			stats["spill"] = field.counts
 			preload("res://world/vtx_city_air.gd").add_haze(layer, _heights, _half)
 			stats["light_galleries"] = preload("res://world/meridian_arcades.gd").new().build(layer, _street_lamps)
 			stats["frontage_displays"] = Displays.new().build(layer, world.obstacles, streets.get("quarter", {}).get("lots", []), replaced)
@@ -673,6 +678,9 @@ func _refresh_atmosphere() -> void:
 				names[String(uniform_info.name)] = true
 			declarations[material.shader] = names
 		var uniforms: Dictionary = declarations[material.shader]
+		if uniforms.has("meridian_spill"):
+			material.set_shader_parameter("meridian_spill", _light_field)
+			material.set_shader_parameter("meridian_spill_active", detailed_city and _light_field != null)
 		if uniforms.has("cloud_fraction"):
 			_visual_environment.bind_clouds(material)
 			_cloud_surfaces.append(material)
@@ -799,6 +807,10 @@ func _build_iris(world: Dictionary) -> void:
 
 
 func _build_mountain(world: Dictionary) -> void:
+	var summit: Dictionary = world.get("vaderland", {}).get("meridian_summit", {})
+	if not summit.is_empty():
+		var ribbon := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET + 0.004)
+		stats["summit_sections"] = preload("res://world/meridian_summit.gd").build(self, summit, world.obstacles, ribbon)
 	var course: Dictionary = world.get("vaderland", {}).get("meridian_alpine", {})
 	if not course.is_empty():
 		var rock := SurveyedSurfaces.terrain(Rect2(), 2.0*_half, _visual_environment.get_sun_direction(), _visual_environment.get_night_amount())
@@ -882,6 +894,7 @@ func _build_alpine_scenery(world: Dictionary) -> void:
 	var draper := func(offset: float) -> CourseRibbon:
 		return CourseRibbon.new(_half, _step, _grid - 1, _height_at, offset)
 	stats.merge(_twin_falls.build(world, _height_at, draper, _visual_environment.get_night_amount()))
+	stats["meridian_timing_lines"] = preload("res://world/meridian_stages.gd").paint(self, world.get("vaderland", {}), draper)
 	stats["twin_falls_wet_rock_tiles"] = _wet_fall_rocks(_twin_falls.terrain_wet_segments)
 
 
@@ -1468,9 +1481,10 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 	for route in MeridianStreets.ROUTES:
 		surveyed.append(route)
 	if MeridianLinks.supports(stats["world_id"], stats["world_sha256"]):
-		for link: Dictionary in MeridianLinks.ROUTES:
+		var connected_roads := MeridianLinks.for_survey(stats.world_id, stats.world_sha256)
+		for link: Dictionary in connected_roads:
 			surveyed.append(link)
-		stats["city_links"] = MeridianLinks.ROUTES.size()
+		stats["city_links"] = connected_roads.size()
 	var ownership := RoadOwnership.new()
 	var airport_ownership := RoadOwnership.new(AIRPORT_LANDING_JUNCTION)
 	var merges := _merges
@@ -1611,7 +1625,7 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 					if absf(station.x) < 3600.0 and station.y > 570.0 and station.y < 4830.0:
 						# Pair lights on wide avenues. Both kerbs obey the junction exclusion.
 						for side in (2 if detailed_city and width >= 40.0 else 1):
-							if _lamps.size() >= LAMP_LIMIT:
+							if not detailed_city and _lamps.size() >= LAMP_LIMIT:
 								break
 							var normal := ortho if side == 0 else -ortho
 							var actual_width := merges.width(road_index, segment, (next_lamp-phase)/length)
@@ -1688,7 +1702,14 @@ func _road_markings(road: Dictionary, kind: String, width: float, urban: bool) -
 	# Paint follows the clipped native ribbon, including its graded joins.
 	# Cool paired shoulder cues lead to the warm bridge threshold bands.
 	if stats.get("world_id") == "vaderland-33-meridian" and stats.get("world_sha256") == MeridianLinks.PINS["vaderland-33-meridian"]:
-		if road.get("name") == "Meridian Avenue" and width >= 60.:
+		if road.get("name") in ["Scree pass", "Twin Falls descent", "Canyon climb", "Ward 7 Access", "Ward 11 Access"]:
+			# Survey-clipped reflectors mark the shoulder without narrowing the
+			# four-metre bank trail or adding obstacle-free solid fixtures.
+			var bank: bool = road.get("name") == "Twin Falls descent"
+			for side: float in [-1.,1.]:
+				var ink := Color("#78e2ee") if side < 0.0 else Color("#ffd29c")
+				marks.append([side * (half - 0.22), 0.13 if bank else 0.19, ink, 8. if bank else 14., 2. if bank else 3.5])
+		elif road.get("name") == "Meridian Avenue" and width >= 60.:
 			for side: float in [-1.,1.]:
 				marks.append([side*(half-1.54),.32,Color(.17,.81,.88),24.,14.])
 				marks.append([side*(half-2.18),.19,Color(.42,.85,.90),24.,4.])
@@ -1798,6 +1819,9 @@ func _build_structures(obstacles: Array, layer: Node3D, build_trees: bool, repla
 	var pier_finishes := Triangles.new()
 	var trees := PackedVector3Array()
 	for obstacle in obstacles:
+		if obstacle.get("role") == "meridian-summit" and stats.get("summit_sections", 0) > 0:
+			stats["structure_count"] += 1
+			continue
 		if obstacle.get("role") in ["meridian-alpine","meridian-rib","freight-copy"] and stats.get("mountain_sections",0) > 0:
 			stats["structure_count"] += 1
 			continue
@@ -1954,8 +1978,9 @@ func _build_market(market: Dictionary, world_id: String, world_pin: String) -> v
 		var links: RoadOwnership
 		if MeridianLinks.supports(world_id, world_pin):
 			links = RoadOwnership.new()
-			for i in MeridianLinks.ROUTES.size():
-				var road: Dictionary = MeridianLinks.ROUTES[i]
+			var connected_roads := MeridianLinks.for_survey(world_id, world_pin)
+			for i in connected_roads.size():
+				var road: Dictionary = connected_roads[i]
 				var alignment := _street_points(road)
 				links.add(i, road, alignment, _miter_vectors(alignment), ROAD_STEP)
 			_merges.add_footway_exclusions(links)
@@ -2075,7 +2100,10 @@ func _build_city_lighting(layer: Node3D) -> void:
 				basis.z.y = (_height_at(site + along) - _height_at(site - along)) / 16.0
 			else:
 				centre.y = level + 0.07
-			bulbs.set_instance_color(index, Color(0.76, 0.85, 1.0) if cool else Color(1.0, 0.56, 0.21))
+			# The alpha tag separates surveyed kerb fixtures from the runway lights in this batch.
+			var lens_color := Color(0.76, 0.85, 1.0) if cool else Color(1.0, 0.56, 0.21)
+			lens_color.a = 0.5 if _street_lamps.has(index) else 1.0
+			bulbs.set_instance_color(index, lens_color)
 			pools.set_instance_transform(index, Transform3D(basis * Basis.from_scale(pool_size), centre))
 			pools.set_instance_color(index, Color(0.36, 0.48, 0.62) if cool else Color(0.67, 0.35, 0.16))
 		stats["lamp_count"] = _lamps.size()

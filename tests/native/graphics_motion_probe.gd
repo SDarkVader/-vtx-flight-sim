@@ -71,6 +71,14 @@ func _run() -> void:
 	var scene_motion := panel.motion_blur_slider
 	var focus := panel.depth_of_field_slider
 	_check(scene_motion.value == 0 and focus.value == 0, "new effects default off")
+	var level_readout := scene_motion.get_node("../Level") as Label
+	for pair in [
+		[0, "Off"], [25, "Low 25%"], [33, "Low 33%"], [34, "Medium 34%"],
+		[50, "Medium 50%"], [66, "Medium 66%"], [67, "High 67%"], [100, "High 100%"]
+	]:
+		scene_motion.value = pair[0]
+		_check(level_readout.text == pair[1], "scene blur readout " + str(pair[0]))
+	scene_motion.value = 0
 	_check(scene_motion.step == 1 and focus.step == 1, "independent fine levels")
 	_check(slider.min_value == 0 and slider.max_value == 100 and slider.step == 1, "slider range")
 	_check(_motion() == 0.25 and slider.value == 25 and panel._light_motion_readout.text == "25%", "load old profile")
@@ -98,6 +106,7 @@ func _run() -> void:
 	root.add_child(simulated)
 	_open(simulated)
 	_check(is_equal_approx(_motion(), 0.61) and panel.light_motion_slider.value == 61, "reopen")
+	_check((panel.motion_blur_slider.get_node("../Level") as Label).text == "Low 29%", "restored blur readout")
 	_check(panel.motion_blur_slider.value == 29 and panel.depth_of_field_slider.value == 42, "recall lens levels")
 	panel._dlss.select(1)
 	panel._dlss.item_selected.emit(1)

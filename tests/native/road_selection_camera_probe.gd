@@ -42,15 +42,15 @@ func check_vehicle_picker() -> void:
 		"Ricochet details open without changing the confirmed Mission selection")
 	check(selector._dialog.find_children("*", "OptionButton", true, false).size() == 2,
 		"The dialog has only berth and profile, so the Mission picker is the only vehicle list")
-	check(selector._dialog.get_ok_button().disabled, "A profile must be chosen explicitly")
+	check(selector._load.disabled, "A profile must be chosen explicitly")
 
 	pick(selector._berth, "ricochet-marina")
 	pick(selector._profile, "rc01-hydrofoil-ski-v1")
-	selector._dialog.confirmed.emit()
+	selector._load.pressed.emit()
 	check(requests == [["ricochet", "ricochet-marina", "rc01-hydrofoil-ski-v1"]], "One action requests the chosen berth and profile")
-	check(selector._current.get_selected_metadata() == "phantom" and selector._dialog.get_ok_button().disabled
+	check(selector._current.get_selected_metadata() == "phantom" and selector._load.disabled
 		and selector._profile.disabled and selector._berth.disabled, "Pending selection cannot change the confirmed vehicle or submit again")
-	selector._dialog.confirmed.emit()
+	selector._load.pressed.emit()
 	check(requests.size() == 1, "A second confirmation is ignored while pending")
 
 	selector.update_view("phantom", "", false, true)
@@ -64,7 +64,7 @@ func check_vehicle_picker() -> void:
 		"Only the simulator's confirmed selection sets the Mission vehicle")
 	pick(selector._current, "ricochet")
 	check(selector._dialog.visible and selector._berth.get_selected_metadata() == "ricochet-marina"
-		and selector._profile.selected == 0 and selector._dialog.get_ok_button().disabled
+		and selector._profile.selected == 0 and selector._load.disabled
 		and requests.size() == 1, "The same Ricochet reopens profile choice at its confirmed berth without another request")
 	selector._dialog.hide()
 	pick(selector._current, "r6")

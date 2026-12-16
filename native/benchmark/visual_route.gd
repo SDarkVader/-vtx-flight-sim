@@ -66,7 +66,7 @@ class Playback extends "res://runtime/bridge.gd":
 	func has_fresh_snapshot() -> bool:
 		return true
 
-const GRADED := "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
+const GRADED := "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"
 const ORIGINAL_Z := {"CityWide": 23.70, "CityNight": 23.70, "LeftLane": 24.45, "Junction": 24.65}
 var _directory: String
 var _receipt: FileAccess
@@ -337,7 +337,7 @@ func _harpie_pass(film: bool) -> void:
 				refresh_flight_controls()
 				update_road_hud()
 				if road_vehicle_identity.text != RoadVehicleSelector.VEHICLES.harpie \
-						or road_vehicle_selector._current.get_selected_metadata() != live_vehicle_family \
+						or road_vehicle_selector.confirmed_family() != live_vehicle_family \
 						or panel.departure_draft().start != latest.departure:
 					push_error("Replay HUD disagrees with the recorded flight")
 					get_tree().quit(9)

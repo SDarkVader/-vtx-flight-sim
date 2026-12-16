@@ -1,7 +1,8 @@
 extends RefCounted
-## Convert manual inputs to the wire targets used by Road's three additional vehicles.
+## Convert manual inputs to the wire targets used by Road's additional vehicles.
 ## The caller supplies the last held command, including edits still in transit.
 
+const Steering = preload("res://flight/steering_response.gd")
 const HARPIE_POSTURES := ["standing", "swan_dive", "horizontal_prone"]
 const HARPIE_AXES := ["pitch", "roll", "yaw"]
 const HELM_AXES := {"pitch": "elevator_deg", "roll": "aileron_deg", "yaw": "rudder_deg"}
@@ -9,15 +10,29 @@ const RICOCHET_CHANNELS := [
 	"throttle", "rudder_deg", "reverse_bucket", "differential_thrust", "elevator_deg", "aileron_deg",
 	"ski_incidence_deg", "ski_differential_deg", "aft_ski_incidence_deg", "ecu_assist",
 ]
+const HYDRO_MODES := {
+	"wing_sweep_mode": ["AUTO", "DEPLOY", "SWEEP"],
+	"cmg_mode": ["LOCK", "SPORT", "FREE-ROLL", "OFF"],
+	"cradle_mode": ["HORIZON-LOCK", "SPORT-BANK", "HULL-LOCK"],
+}
+const HYDRO_OVERRIDES := [
+	"wing_collective_deg", "wing_diff_deg", "xtail_pitch_deg", "xtail_yaw_deg", "xtail_roll_deg", "depth_hold_m",
+]
+const HYDRO_LIMITS := {
+	"wing_collective_deg": 18.0, "wing_diff_deg": 18.0, "xtail_pitch_deg": 25.0,
+	"xtail_yaw_deg": 25.0, "xtail_roll_deg": 25.0, "roll_rate_deg_s": 360.0,
+}
 const POWER_RATE := 0.42
 const MAX_STEP_S := 0.10
 
 var _family := ""
 var _owned_axes: Dictionary = {}
+var _direct_targets: Dictionary = {}
 
 
 func reset_axes() -> void:
 	_owned_axes.clear()
+	_direct_targets.clear()
 
 
 func step(family: String, axes: Dictionary, held: Dictionary, delta: float,
@@ -30,20 +45,7 @@ func step(family: String, axes: Dictionary, held: Dictionary, delta: float,
 	var seconds := clampf(delta, 0.0, MAX_STEP_S)
 	match family:
 		"habilis", "nevaldi-nv001":
-			var bike := family == "nevaldi-nv001"
-			var power := clampf(float(held.get("power", 0.0)) + seconds * _axis(axes, "lift") * POWER_RATE,
-				0.0 if bike else -1.0, 1.0)
-			var pitch := _axis(axes, "pitch")
-			var roll := _axis(axes, "roll")
-			var yaw := clampf(-_axis(axes, "yaw") - (roll if bike else 0.0), -1.0, 1.0)
-			var patch := {"power": power, "yaw":yaw, "pitch":0.0 if bike else pitch,
-				"roll":0.0 if bike else roll, "brake":maxf(0.0, -pitch) if bike else 0.0}
-			if patch.brake > 0.0:
-				patch.power = 0.0
-			for field in patch.keys():
-				if is_equal_approx(float(patch[field]), float(held.get(field, 0.0))):
-					patch.erase(field)
-			return patch
+			return _meridian_step(family, axes, held, seconds)
 		"r6":
 			return _r6_step(axes, held, seconds, cockpit_heading)
 		"harpie":
@@ -53,9 +55,84 @@ func step(family: String, axes: Dictionary, held: Dictionary, delta: float,
 	return {}
 
 
+func _meridian_step(family: String, axes: Dictionary, held: Dictionary, seconds: float) -> Dictionary:
+	var patch := {}
+	var bike := family == "nevaldi-nv001"
+	var road: bool = bike and not held.get("mode", false)
+	var pitch := _axis(axes, "pitch")
+	var roll := _axis(axes, "roll")
+	var yaw := clampf(-_raw_axis(axes, "yaw") - (roll if road else 0.0), -1.0, 1.0)
+	var demands := {
+		"yaw": Steering.shape(yaw, _steering_gain(axes)),
+		"pitch": 0.0 if road else pitch,
+		"roll": 0.0 if road else roll,
+	}
+	if bike:
+		demands.brake = maxf(_axis(axes, "brake"), maxf(0.0, -pitch) if road else 0.0)
+	# Release only the axis we moved, once. A newer exact edit takes
+	# precedence over a stationary stick, including when it returns to centre.
+	for field: String in demands:
+		var demand: float = demands[field]
+		var previous: Variant = _owned_axes.get(field)
+		if not _direct_moved(field, demand) or demand == held.get(field):
+			continue
+		if demand != 0.0 or (_number(held.get(field)) and is_equal_approx(previous, held[field])):
+			patch[field] = demand
+	var rates := {"power": _axis(axes, "lift")}
+	if bike:
+		rates.lift = _axis(axes, "nv_lift")
+	elif held.get("zero_power", false):
+		rates.clear()
+	for field: String in rates:
+		var rate: float = rates[field]
+		if rate != 0.0:
+			var current := float(held.get(field, 0.0))
+			var value := clampf(current + seconds * rate * POWER_RATE, 0.0 if bike else -1.0, 1.0)
+			if value != current:
+				patch[field] = value
+	return patch
+
+
+static func _edit_meridian(family: String, field: String, value: Variant, held: Dictionary,
+		limits: Dictionary) -> Dictionary:
+	var hydro := family == "habilis"
+	if field == "mode":
+		return {field: value} if value is bool else {}
+	if hydro:
+		if field in HYDRO_MODES:
+			return {field: value} if value in HYDRO_MODES[field] else {}
+		if field in ["overboost", "desaturate_cmg"]:
+			return {field: value} if value is bool else {}
+		if field == "zero_power" and value is bool:
+			return {"zero_power": value, "power": 0.0}
+		if field in HYDRO_OVERRIDES and value == null:
+			return {field: null}
+	if not _number(value):
+		return {}
+	if field == "power":
+		if hydro and held.get("zero_power", false):
+			return {}
+		return {field: clampf(value, -1.0 if hydro else 0.0, 1.0)}
+	if field in ["pitch", "roll", "yaw"]:
+		var bound := TAU if hydro and field != "yaw" else 1.0
+		return {field: clampf(value, -bound, bound)}
+	if not hydro:
+		return {field: clampf(value, 0.0, 1.0)} if field in ["lift", "brake"] else {}
+	if field == "depth_hold_m":
+		return {field: clampf(value, 0.0, limits.get("max_depth_m", 7.0))}
+	if field == "trim_ballast_l":
+		return {field: clampf(value, 0.0, 90.0)}
+	if field in HYDRO_LIMITS:
+		var bound: float = HYDRO_LIMITS[field]
+		return {field: clampf(value, -bound, bound)}
+	return {}
+
+
 static func edit_patch(family: String, field: String, value: Variant, held: Dictionary,
 		limits: Dictionary = {}, index: Array = [], keep_other_axis := false) -> Dictionary:
 	match family:
+		"habilis", "nevaldi-nv001":
+			return _edit_meridian(family, field, value, held, limits)
 		"r6":
 			return _edit_r6(field, value, held, index, keep_other_axis)
 		"harpie":
@@ -76,6 +153,8 @@ static func action_patch(family: String, action: String, held: Dictionary,
 		"habilis", "nevaldi-nv001":
 			if action == "legs":
 				return {"mode": not held.get("mode", false)}
+			if family == "nevaldi-nv001" and action == "airbrake":
+				return {"power": 0.0, "lift": 0.0}
 			if action in ["airbrake", "brakes"]:
 				return {"power": 0.0}
 		"r6":
@@ -154,7 +233,9 @@ func _direct_step(family: String, axes: Dictionary, held: Dictionary, seconds: f
 	var patch := {}
 	for axis: String in directions:
 		var field: String = axis if family == "harpie" else HELM_AXES[axis]
-		var requested := _axis(axes, axis)
+		var requested := _raw_axis(axes, axis)
+		if axis == "yaw":
+			requested = Steering.shape(requested, _steering_gain(axes))
 		var owned := _owned_axes.has(field)
 		if requested != 0.0:
 			_owned_axes[field] = true
@@ -191,9 +272,11 @@ func direct_fan_step(axes: Dictionary, held: Dictionary, delta: float, fan: int)
 	var governor := _axis(axes, "governor")
 	if governor != 0.0 and _number(held.get("engine")):
 		patch.engine = clampf(held.engine + governor * 0.40 * seconds, 0.0, 1.0)
-	var yaw := _axis(axes, "yaw")
-	if _number_list(held.get("cabin_deg"), 3) and _direct_moved("cabin_yaw", yaw):
+	var yaw := Steering.shape(_raw_axis(axes, "yaw"), _steering_gain(axes))
+	if _number_list(held.get("cabin_deg"), 3) and _direct_change("cabin_yaw", yaw, held.cabin_deg[2]):
 		patch.merge(_edit_r6("cabin_deg", yaw * 180.0, held, [2]))
+		if yaw != 0.0:
+			_direct_targets["cabin_yaw"] = yaw * 180.0
 	var lift := _axis(axes, "lift") * POWER_RATE * seconds * 30.0
 	if lift != 0.0 and _number_list(held.get("collective_deg"), 4):
 		var collective: Array = held.collective_deg.duplicate()
@@ -209,19 +292,41 @@ func direct_fan_step(axes: Dictionary, held: Dictionary, delta: float, fan: int)
 		var selected := fan == -1 or fan == i
 		var x := _axis(axes, "roll") if selected else 0.0
 		var y := _axis(axes, "pitch") if selected else 0.0
-		var move_x := _direct_moved("x%d" % i, x)
-		var move_y := _direct_moved("y%d" % i, y)
+		var key_x := "x%d" % i
+		var key_y := "y%d" % i
+		var move_x := _direct_change(key_x, x, tilts[i][0])
+		var move_y := _direct_change(key_y, y, tilts[i][1])
 		if not move_x and not move_y:
 			continue
-		if (move_x or x != 0.0) and (move_y or y != 0.0):
+		# Only reproject a held axis if a newer independent trim has not replaced it.
+		var pair := (move_x or _direct_matches(key_x, tilts[i][0])) and (move_y or _direct_matches(key_y, tilts[i][1]))
+		if pair:
 			tilts[i] = _limit_tilt(20.0 * x, 20.0 * y)
 		elif move_x:
 			tilts[i][0] = _single_tilt(20.0 * x, tilts[i][1])
 		else:
 			tilts[i][1] = _single_tilt(20.0 * y, tilts[i][0])
+		# Store the actual target after the cone limit, not the raw stick value.
+		if x != 0.0 and (move_x or pair):
+			_direct_targets[key_x] = tilts[i][0]
+		if y != 0.0 and (move_y or pair):
+			_direct_targets[key_y] = tilts[i][1]
 	if tilts != held.tilt_deg:
 		patch.tilt_deg = tilts
 	return patch
+
+
+func _direct_matches(field: String, current: float) -> bool:
+	return _direct_targets.has(field) and is_equal_approx(float(_direct_targets[field]), current)
+
+
+func _direct_change(field: String, demand: float, current: float) -> bool:
+	var moved := _direct_moved(field, demand)
+	if demand != 0.0:
+		return moved
+	var ours := _direct_matches(field, current)
+	_direct_targets.erase(field)
+	return moved and ours
 
 
 func _direct_moved(field: String, value: float) -> bool:
@@ -340,7 +445,19 @@ static func _number_list(value: Variant, size: int) -> bool:
 	return true
 
 
+static func _steering_gain(axes: Dictionary) -> float:
+	return Steering.gain(axes.get("steering_percent", Steering.DEFAULT))
+
+
+# The two R6 yaw-rate mixers consume the calibrated turn input. Keep
+# feedback and individual fan edits independent of the pilot's sensitivity.
+# Other vehicles shape their raw axes after combining steering channels.
 static func _axis(axes: Dictionary, channel: String) -> float:
+	var raw := _raw_axis(axes, channel)
+	return raw * _steering_gain(axes) if channel == "yaw" else raw
+
+
+static func _raw_axis(axes: Dictionary, channel: String) -> float:
 	var value: Variant = axes.get(channel)
 	return clampf(value, -1.0, 1.0) if _number(value) else 0.0
 

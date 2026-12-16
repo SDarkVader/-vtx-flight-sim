@@ -155,6 +155,10 @@ func _ready() -> void:
 		control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_nav.pick_outside_survey.connect(func() -> void:
 		mission_panel.show_placement_error("Choose a point inside the surveyed map."))
+	_nav.departure_selected.connect(func(point: Vector2) -> void:
+		if not _map_pick.is_empty():
+			mission_panel.show_placement_error("")
+			mission_panel.set_map_point(true, point))
 	_nav.mission_point_selected.connect(func(point: Vector2) -> void:
 		mission_panel.show_placement_error("")
 		if _map_pick == "B":
@@ -283,6 +287,10 @@ func configure(world: Dictionary, scenario: Dictionary = {}) -> void:
 	_nav.configure(world)
 	_mission_label.text = str(world.get("label", "Vaderland"))
 	mission_panel.configure(world, scenario)
+
+
+func navigation_chart() -> NavigationMap:
+	return _nav
 
 
 func mission_route() -> Dictionary:
@@ -486,7 +494,7 @@ func _set_map_pick(marker: String) -> void:
 		_nav.cancel_pick()
 	_map_pick = marker
 	_nav.pick_enabled = not marker.is_empty()
-	_nav.departure_shortcut = marker == "A"
+	_nav.departure_shortcut = not marker.is_empty()
 	_set_a.set_pressed_no_signal(marker == "A")
 	_set_b.set_pressed_no_signal(marker == "B")
 

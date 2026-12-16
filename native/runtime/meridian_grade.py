@@ -3,7 +3,7 @@ import re
 import numpy as np
 
 ENVIRONMENT = "vaderland-33-meridian"
-VERSION = "33.1-meridian-r7"
+VERSION = "33.1-meridian-r8"
 PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 
 
@@ -14,7 +14,10 @@ R03_PIN = "671a9ee2c8fb5e7f294eb4da5fd66767f056582c322536e21a5edc7f78c55197"
 
 
 R04_PIN = "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
-PIN = "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
+R07_PIN = "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
+
+
+PIN = "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"
 
 
 def register_pin():
@@ -241,8 +244,37 @@ def make_meridian_world(seed=41031):
     install_alpine(world)
     install_freight(world)
     install_ribs(world)
+    world.version = "33.1-meridian-r7"
+    if survey.world_fingerprint(world) != R07_PIN:
+        raise ValueError("Summit requires the intact Meridian R07 survey")
+    from meridian_summit import install_summit
+    from meridian_headwaters import install_headwaters
+    install_summit(world)
+    install_headwaters(world)
+    _eastern_shelf(world)
+    world.label = "VTX Playground · Meridian"
     world.version = VERSION
     return world
+
+
+def _eastern_shelf(world):
+    """Carry the 18 m Eastern descent across the shelf above the ravine.
+
+    The old centreline ran across a 12.5 m transverse drop. Blend into
+    the measured neighbouring shelf between unchanged road junctions.
+    """
+    from scipy.ndimage import gaussian_filter1d
+
+    road = next(r for r in world.vaderland["routes"] if r["name"] == "Eastern descent")
+    xy = np.asarray(road["points"], dtype=float)
+    if xy.shape != (600, 2) or road["width_m"] != 18:
+        raise ValueError("Unexpected Eastern descent survey")
+    chainage = np.r_[0., np.cumsum(np.linalg.norm(np.diff(xy, axis=0), axis=1))]
+    forward = gaussian_filter1d(np.gradient(xy, axis=0), 4., axis=0)
+    forward /= np.linalg.norm(forward, axis=1, keepdims=True)
+    left = forward[:, ::-1] * [-1., 1.]
+    weight = _ramp(np.minimum((chainage - 1820.) / 570., (2900. - chainage) / 480.))
+    road["points"] = np.round(xy + left * (88. * weight)[:, None], 2).tolist()
 
 
 def _install_stations(world):
@@ -268,6 +300,10 @@ def _install_stations(world):
     for solid in solids:
         solid["role"] = "station"
     world.obstacles.extend(solids)
+    # Index the original physical F01 meshes for surface_z, just as the
+    # four checkpoint copies are indexed by install_freight.
+    world._shells.extend((o, np.asarray(o["planes"])) for o in solids
+                         if o["kind"] == "mesh" and o["id"].startswith("f01-"))
     for name,point in [("F01 freight",[-3340,5760]),("Outer West",[-6700,-1460]),("Outer East",[4600,-2940])]:
         world.vaderland["places"].append(dict(name=name,point=point))
 

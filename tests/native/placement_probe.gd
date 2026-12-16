@@ -169,9 +169,15 @@ func run() -> void:
 	check(not map.pick_pending() and panel.route().start[0] < 0.0 and workspace._set_b.button_pressed,
 		"An immediate switch to B commits the preceding A click")
 	var first: Array = panel.route().start
+	var saved_b: Array = panel.route().destination.duplicate()
 	mouse(map, center, true, false, MOUSE_BUTTON_RIGHT)
 	mouse(map, center, false, false, MOUSE_BUTTON_RIGHT)
-	check(not map.pick_pending() and workspace._set_b.button_pressed, "Secondary click leaves a pending destination alone")
+	check(map.pick_pending() and not app.can_start_flight(), "Right-click placement must validate before Start")
+	map.commit_pending_pick()
+	check(not map.pick_pending() and workspace._set_b.button_pressed and panel.route().destination == saved_b,
+		"Right-click leaves the pending destination and its coordinates alone")
+	check(panel.route().start == [0.0, 0.0] and panel.route().start != first, "Right-click always edits A even during B selection")
+	first = panel.route().start
 	click(map, center + Vector2(10.0, -4.0))
 	map.commit_pending_pick()
 	check(panel.route().start == first and panel.route().destination[0] > 0.0 and workspace._set_a.button_pressed,
@@ -180,13 +186,15 @@ func run() -> void:
 	mouse(map, center, false)
 	check(map._regional and not map.pick_pending(), "A late double click cannot toggle after the first point committed")
 	app.set_camera_mode(app.CITY_CAMERA)
-	click(map, center + Vector2(24.0, -12.0))
+	mouse(map, center + Vector2(24.0, -12.0), true, false, MOUSE_BUTTON_RIGHT)
+	mouse(map, center + Vector2(24.0, -12.0), false, false, MOUSE_BUTTON_RIGHT)
 	await create_timer(0.55).timeout
 	var point: Array = panel.departure_draft().start
 	check(point[0] > 0.0 and point[1] > 0.0 and not app.can_start_flight(), "A uses east and north and queues a placement")
 	app.dispatch()
 	check(app.transport.sent.size() == 1 and app.transport.sent[0].path == "/api/model-preview"
 		and app.transport.sent[0].body.departure == point and app.transport.sent[0].body.departure_heading_deg == 35.0
+		and app.transport.sent[0].body.get("ignore_scenery_collisions") == false
 		and app.transport.sent[0].body.airframe_variant == "phantom-a10d", "One atomic click uses the selected model")
 	check(app.aircraft.global_position == Vector3(7, 1, -11), "A draft alone cannot teleport the vehicle")
 	app.confirm(point, 35.0)
@@ -391,6 +399,14 @@ func run() -> void:
 	app.pilot_button.pressed.emit()
 	check(app.bridge._session_command.get("body") == {"run_id":"pilot-fixture","paused":true,"authority":"colin"},
 		"Returning control uses the same live flight without a fresh launch")
+	app.bridge._session_command.clear()
+	app.bridge._last_snapshot_msec = Time.get_ticks_msec()
+	var safe := {"start":[25., 20.], "heading_deg":10., "position_sha256":"a".repeat(64)}
+	check(app.bridge.select_vehicle("r6", "", "", "calm", safe), "Request Argon safe position on switch")
+	app.dispatch()
+	check(app.transport.sent.back().path == "/api/model-preview" and app.transport.sent.back().body.get("position_sha256") == safe.position_sha256,
+		"Selection forwards the same position digest as placement")
+	app.transport.response.emit({"data":{}, "error":"Position changed"})
 	surface.queue_free()
 	await process_frame
 	print(JSON.stringify({"placement_checks": checks, "failures": failures}))

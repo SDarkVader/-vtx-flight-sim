@@ -207,6 +207,8 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                         raise ValueError("An idle verified Meridian session is required")
                     meridian_grade.register_pin()
                     simulator._UNIFIED_WORLD = meridian_grade.ENVIRONMENT
+                    import meridian_freight
+                    meridian_freight.install_departures(simulator, root)
                     import ovb_service
                     ovb_service.install(simulator, root)
                 fleet = None

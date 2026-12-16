@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
+#include "res://world/meridian_spill.gdshaderinc"
 #include "res://world/vtx_palette.gdshaderinc"
 #include "res://world/vtx_aggregate.gdshaderinc"
 #include "res://world/vaderland_cloud_light.gdshaderinc"
@@ -380,6 +381,10 @@ void fragment() {
 			surface += edge * (0.25 * shoulder + 0.105 * fringe) * evening * fade;
 			surface += vec3(0.65, 0.82, 0.85) * lane * evening * fade * 0.15;
 		}
+	}
+	if (surface_kind != 2) {
+		float gain = .56 + .44 * clamp(surface.g * 12., 0., 1.);
+		surface += pavement_spill(site, CAMERA_POSITION_WORLD, night_amount, cloud_drift_m) * gain;
 	}
 	surface *= 1. - .24 * shade;
 	// Keep the photographic sky lobe. Local lights use the measured finish.

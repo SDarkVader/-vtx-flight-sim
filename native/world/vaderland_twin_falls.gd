@@ -1,5 +1,5 @@
 extends Node3D
-## The original visual Twin Falls reach, clipped to the canonical terrain.
+## Twin Falls and its headwaters, clipped to the canonical terrain.
 
 const WATER := preload("res://world/vaderland_twin_falls.gdshader")
 const SKY_DAY := preload("res://world/facade_textures/sky-day.webp")
@@ -12,11 +12,84 @@ const WET_BED_OFFSET_M := 0.024
 const PLUNGE_OFFSET_M := 0.070
 const WAKE_WIDTHS := 1.35
 
+const HEADWATER_ROCK := preload("res://world/vaderland_cuts.gdshader")
+const GNEISS := preload("res://world/surface_textures/gneiss.jpg")
+const SURFACES := preload("res://world/vaderland_surfaces.gd")
+const FEEDER_PARTICLES := 192
+const STAGING_M := 20.0
+const BANK_OFFSET_M := 28.0
+const BANK_FINISH := 134 # Leave the final 100 m before the first cliff as runout.
+# East, north and full width in metres. The two smaller gullies terminate on
+# the central meltwater path. The last section is the original surveyed sill.
+const HEADWATERS := [
+	[
+		[-5497, 7042, 0.6], [-5495, 7022, 4], [-5507, 6982, 7], [-5529, 6953, 10],
+		[-5539, 6928, 11], [-5528, 6898, 8], [-5505, 6865, 12], [-5487, 6830, 10],
+		[-5479, 6792, 13], [-5492, 6750, 17], [-5512, 6711, 13], [-5540, 6678, 19],
+		[-5563, 6646, 15], [-5574, 6605, 13], [-5580, 6565, 19], [-5577, 6531, 23],
+		[-5583, 6502, 18], [-5590, 6478, 24], [-5590, 6451, 38], [-5589, 6430, 43],
+		[-5580, 6410, 46],
+	],
+	[
+		[-5620, 6942, 0.6], [-5620, 6928, 3], [-5616, 6884, 10], [-5629, 6825, 7],
+		[-5620, 6777, 11], [-5626, 6740, 10], [-5623, 6690, 9], [-5615, 6642, 14],
+		[-5595, 6592, 10], [-5580, 6565, 12],
+	],
+	[
+		[-5332, 6954, 0.6], [-5346, 6921, 3], [-5343, 6896, 6], [-5365, 6854, 8],
+		[-5360, 6814, 6], [-5388, 6769, 8], [-5402, 6710, 10], [-5441, 6677, 7],
+		[-5462, 6636, 11], [-5474, 6595, 8], [-5500, 6564, 8], [-5537, 6539, 12],
+		[-5583, 6502, 11],
+	],
+]
+
 var _materials: Array[ShaderMaterial] = []
 var _terrain_wet_segments := PackedVector4Array()
 var terrain_wet_segments: PackedVector4Array:
 	get:
 		return _terrain_wet_segments
+
+
+static func _surveyed_head(stream: Dictionary) -> bool:
+	var points: Array = stream.get("points", [])
+	return stream.get("name") == "Twin Falls" and float(stream.get("width_m", 0.0)) == 46.0 \
+		and not points.is_empty() and _point(points[0]) == Vector2(-5580, 6410)
+
+
+static func _point(row: Array) -> Vector2:
+	return Vector2(row[0], row[1])
+
+
+static func headwater_paths(stream: Dictionary) -> Array[Dictionary]:
+	var paths: Array[Dictionary] = []
+	if _surveyed_head(stream):
+		for source: Array in HEADWATERS:
+			var points := []
+			var widths := PackedFloat32Array()
+			for station: Array in source:
+				points.append([station[0], station[1]])
+				widths.append(station[2])
+			paths.append({"points": points, "widths_m": widths, "width_m": 12.0 if paths.is_empty() else 8.0})
+	return paths
+
+
+static func bank_route(stream: Dictionary) -> Dictionary:
+	if not _surveyed_head(stream):
+		return {}
+	var river: Array = stream.points
+	if river.size() <= BANK_FINISH + 1 or _point(river[BANK_FINISH]).distance_to(Vector2(-4847.41, 4469.46)) > 1.0:
+		return {}
+	# Right bank looking downstream. 28 m from the axis leaves 3 m of
+	# dry shoulder between the 4 m trail and the 46 m channel.
+	var start := Vector2(-5614, 6408)
+	var points := [[start.x, start.y]]
+	for index in range(1, BANK_FINISH + 1):
+		var bank := _point(river[index]) - BANK_OFFSET_M * _across(_point(river[index - 1]), _point(river[index + 1]))
+		if index == 1:
+			var gate := start.move_toward(bank, STAGING_M)
+			points.append([gate.x, gate.y])
+		points.append([bank.x, bank.y])
+	return {"name": "Twin Falls descent", "kind": "track", "width_m": 4.0, "points": points, "start_gate_m": STAGING_M}
 
 
 func build(world: Dictionary, terrain_height: Callable, draper: Callable, night := 0.65) -> Dictionary:
@@ -29,7 +102,7 @@ func build(world: Dictionary, terrain_height: Callable, draper: Callable, night 
 			route.append(_scene(en, float(terrain_height.call(en))))
 		var width := float(stream.get("width_m", 0.0))
 		if route.size() >= 2 and width > 0.0:
-			return _build_reach(route, width, terrain_height, draper, night)
+			return _build_reach(route, width, terrain_height, draper, night, _surveyed_head(stream))
 	return {}
 
 
@@ -39,7 +112,8 @@ func set_simulation_time(seconds: float) -> void:
 			material.set_shader_parameter("scenery_time", seconds)
 
 
-func _build_reach(route: PackedVector3Array, width: float, height: Callable, draper: Callable, night: float) -> Dictionary:
+func _build_reach(route: PackedVector3Array, width: float, height: Callable, draper: Callable,
+		night: float, with_feeders: bool) -> Dictionary:
 	var wet: Object = draper.call(WET_BED_OFFSET_M)
 	var progress := 0.0
 	var previous := PackedVector4Array()
@@ -59,7 +133,9 @@ func _build_reach(route: PackedVector3Array, width: float, height: Callable, dra
 			wet._drape(PackedVector4Array([previous[0], row[0], previous[1]]), Color.WHITE)
 			wet._drape(PackedVector4Array([row[0], row[1], previous[1]]), Color.WHITE)
 		previous = row
+	var feeders := _headwaters(wet, route, banks[0], height, draper, night) if with_feeders else {}
 	var channel := _material(0, night)
+	channel.set_shader_parameter("headwater_join", with_feeders)
 	channel.set_shader_parameter("channel_half_width_m", width * 0.5)
 	_attach("Twin Falls wet bed", wet.make_mesh(channel))
 
@@ -98,14 +174,135 @@ func _build_reach(route: PackedVector3Array, width: float, height: Callable, dra
 		wake_material.set_shader_parameter("wake_length_m", wake_length)
 		_attach("Twin Falls plunge pools", pools.make_mesh(wake_material))
 	_attach_mist(route, spans, width, height, night)
-	return {
+	return feeders.merged({
 		"twin_falls_route_points": route.size(), "twin_falls_route_m": progress,
 		"twin_falls_width_m": width, "twin_falls_wet_bed_triangles": wet.points.size() / 3,
 		"twin_falls_curtains": spans.size(), "twin_falls_curtain_triangles": indices.size() / 3,
 		"twin_falls_drops_m": drop_metres, "twin_falls_plunge_triangles": pools.points.size() / 3,
-		"twin_falls_mist_sites": spans.size(), "twin_falls_mist_quads": spans.size() * PARTICLES_PER_FALL,
+		"twin_falls_mist_sites": spans.size() + int(with_feeders),
+		"twin_falls_mist_quads": spans.size() * PARTICLES_PER_FALL + (FEEDER_PARTICLES if with_feeders else 0),
 		"twin_falls_batches": get_child_count(),
-	}
+	})
+
+
+# Clip each feeder against the same heightfield triangles as the main reach.
+# UV.y is negative *surface* distance to the outlet, so drops on the nearly
+# vertical cirque wall get the same texture scale as the valley floor.
+func _headwaters(wet: Object, route: PackedVector3Array, outlet: PackedVector4Array,
+		height: Callable, draper: Callable, night: float) -> Dictionary:
+	var rocks: Object = draper.call(0.0)
+	rocks.surface_offset = func(sample: Vector4, _y: float) -> float: return sample.z
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 30815
+	var drops := PackedFloat32Array()
+	var stone_count := 0
+	var start: int = wet.points.size()
+	var trunk := PackedVector3Array()
+	for branch in HEADWATERS.size():
+		var path: Array = HEADWATERS[branch]
+		var channel := PackedVector3Array()
+		var chainage := PackedFloat64Array([0.0])
+		for station: Array in path:
+			var point := _point(station)
+			channel.append(_scene(point, float(height.call(point))))
+			if channel.size() > 1:
+				chainage.append(chainage[-1] + channel[-2].distance_to(channel[-1]))
+		drops.append(channel[0].y - channel[-1].y)
+		var previous := PackedVector4Array()
+		for i in path.size():
+			var en := _point(path[i])
+			var across := _across(_point(path[maxi(0, i - 1)]), _point(path[mini(path.size() - 1, i + 1)]))
+			var reach := across * (0.5 * float(path[i][2]))
+			var station := chainage[i] - chainage[-1]
+			var row := PackedVector4Array([Vector4(en.x - reach.x, en.y - reach.y, -1.0, station),
+				Vector4(en.x + reach.x, en.y + reach.y, 1.0, station)])
+			if branch == 0 and i == path.size() - 1:
+				row = outlet # Identical bank positions and UVs at the old endpoint.
+			if i > 0:
+				var first: int = wet.points.size()
+				var slope_a := _grade(channel, i - 1)
+				var slope_b := _grade(channel, i)
+				wet._drape(PackedVector4Array([previous[0], row[0], previous[1]]), Color.WHITE)
+				wet._drape(PackedVector4Array([row[0], row[1], previous[1]]), Color.WHITE)
+				# Fade in from snow and fade the tributaries into the shared bed.
+				for vertex in range(first, wet.points.size()):
+					var along: float = wet.alignment[vertex].y
+					var coverage := smoothstep(0.0, 26.0, along + chainage[-1])
+					if branch != 0:
+						coverage *= smoothstep(0.0, 16.0, -along)
+					var fraction := (along - previous[0].w) / (station - previous[0].w)
+					wet.colors[vertex] = Color(coverage, 1.0 if branch == 0 else 0.0, lerpf(slope_a, slope_b, fraction))
+				stone_count += _outcrops(rocks, rng, path[i - 1], path[i])
+			previous = row
+		# The terrain shader accepts at most 24 local segments. Treat the
+		# wider, exposed trunk. Tributary spray is confined to the wet sheet.
+		if branch == 0:
+			trunk = channel
+			for i in range(2, path.size(), 2):
+				var a := _point(path[i - 2])
+				var b := _point(path[i])
+				_terrain_wet_segments.append(Vector4(a.x, a.y, b.x, b.y))
+	# Continue the stone apron below the cascade. Keep the largest
+	# fragments inside the existing shoreline and clear of the trail.
+	for i in range(1, mini(11, route.size())):
+		var a := _survey(route[i - 1])
+		var b := _survey(route[i])
+		stone_count += _outcrops(rocks, rng, [a.x, a.y, 46.0], [b.x, b.y, 46.0])
+	var rock := ShaderMaterial.new()
+	rock.shader = HEADWATER_ROCK
+	rock.set_shader_parameter("night_amount", night)
+	rock.set_shader_parameter("rock", GNEISS)
+	rock.set_shader_parameter("relief", SURFACES.TERRAIN_MAPS.relief)
+	_attach("Twin Falls channel stone", rocks.make_mesh(rock))
+	# Mist issues from the foot of the final steep pitch, where the flow
+	# loses most of its downhill velocity as the basin opens.
+	var foot := trunk.size() - 4
+	var pitches: Array[Vector2i] = [Vector2i(foot - 1, foot)]
+	_attach_mist(trunk, pitches, float(HEADWATERS[0][foot][2]), height, night, true)
+	return {"twin_falls_feeder_drops_m": drops, "twin_falls_feeder_rocks": stone_count,
+		"twin_falls_feeder_triangles": (wet.points.size() - start) / 3,
+		"twin_falls_feeder_rock_triangles": rocks.points.size() / 3}
+
+
+# Smooth the grade across the joins in the survey's 20 m facets.
+static func _grade(channel: PackedVector3Array, index: int) -> float:
+	var top := channel[maxi(0, index - 1)]
+	var bottom := channel[mini(channel.size() - 1, index + 1)]
+	return 1.0 - _survey(top).distance_to(_survey(bottom)) / top.distance_to(bottom)
+
+
+# Embedded ribs and scattered loose stone, all low relief. Clip both the
+# projecting and buried parts to the carrier facets, even at grid creases.
+static func _outcrops(rocks: Object, rng: RandomNumberGenerator, a: Array, b: Array) -> int:
+	var tangent := _point(a).direction_to(_point(b))
+	var across := Vector2(-tangent.y, tangent.x)
+	var count := 0
+	for side: float in [-1.0, 1.0]:
+		var station := rng.randf_range(0.10, 0.92)
+		var half_width := 0.5 * lerpf(a[2], b[2], station)
+		var radius := minf(half_width * 0.33, rng.randf_range(1.2, 3.8))
+		var offset := half_width * side * rng.randf_range(0.68, 1.0)
+		var ledge := _point(a).lerp(_point(b), station)
+		for i in rng.randi_range(4, 8):
+			var size := radius * rng.randf_range(0.34, 1.0)
+			var reach := half_width - 1.2 * size
+			var lateral := clampf(offset + radius * rng.randf_range(-1.1, 1.1), -reach, reach)
+			var centre := ledge + across * lateral + tangent * radius * rng.randf_range(-0.7, 0.7)
+			var crown := minf(0.58, size * rng.randf_range(0.18, 0.48))
+			var tip := Vector4(centre.x, centre.y, crown, 0.0)
+			var ring := PackedVector4Array()
+			for corner in 6:
+				var angle := (corner + rng.randf_range(-0.25, 0.25)) * TAU / 6.0
+				var rim := centre + (across * sin(angle) + tangent * (0.67 * cos(angle))) * size * rng.randf_range(0.7, 1.2)
+				ring.append(Vector4(rim.x, rim.y, -0.16, 0.0))
+			var first: int = rocks.points.size()
+			var colour := Color(0.126, 0.142, 0.158) * rng.randf_range(0.64, 1.12)
+			for corner in 6:
+				rocks._drape(PackedVector4Array([tip, ring[corner - 1], ring[corner]]), colour)
+			for vertex in range(first, rocks.points.size()):
+				rocks.alignment[vertex] = Vector2(0.42, -0.12)
+			count += 1
+	return count
 
 
 static func _fall_spans(route: PackedVector3Array) -> Array[Vector2i]:
@@ -212,17 +409,22 @@ func _append_terrain_wet_segments(route: PackedVector3Array, chainage: PackedFlo
 
 
 func _attach_mist(route: PackedVector3Array, spans: Array[Vector2i], width: float,
-		height: Callable, night: float) -> void:
+		height: Callable, night: float, feeder := false) -> void:
 	if spans.is_empty():
 		return
+	var count := FEEDER_PARTICLES if feeder else PARTICLES_PER_FALL
+	var spray := roundi(0.79 * count) if feeder else SPRAY_START
 	var quad := QuadMesh.new()
 	quad.size = Vector2(2.0, 2.0)
-	quad.material = _material(3, night)
+	var material := _material(3, night)
+	material.set_shader_parameter("particles_per_fall", count)
+	material.set_shader_parameter("spray_start", spray)
+	quad.material = material
 	var instances := MultiMesh.new()
 	instances.mesh = quad
 	instances.transform_format = MultiMesh.TRANSFORM_3D
 	instances.use_custom_data = true
-	instances.instance_count = spans.size() * PARTICLES_PER_FALL
+	instances.instance_count = spans.size() * count
 	var bounds := AABB(route[spans[0].y], Vector3.ZERO)
 	var state := 6151
 	for emitter in range(spans.size()):
@@ -235,16 +437,19 @@ func _attach_mist(route: PackedVector3Array, spans: Array[Vector2i], width: floa
 		var downstream := _scene(tangent, 0.0)
 		var strength := clampf(sqrt((route[span.x].y - foot.y) / 42.0), 0.65, 1.45)
 		var basis := Basis(downstream, Vector3.UP, downstream.cross(Vector3.UP)).scaled(Vector3.ONE * strength)
-		for particle in range(PARTICLES_PER_FALL):
+		for particle in range(count):
 			var seed := Color()
 			for channel in range(4):
 				state = (state * 1664525 + 1013904223) & 0xFFFFFFFF
 				seed[channel] = float(state) / 4294967296.0
-			var across := (seed.r - 0.5) * width * (0.34 if particle >= SPRAY_START else 0.44)
-			var point := en + tangent * (seed.g * 2.5) + lateral * across
-			var elevation := clampf(float(height.call(point)), foot.y, foot.y + 2.2)
+			var across := (seed.r - 0.5) * width * (0.34 if particle >= spray else 0.44)
+			var run := seed.g * 17.0 - 6.0 if feeder else seed.g * 2.5
+			var point := en + tangent * run + lateral * across
+			var elevation := float(height.call(point))
+			if not feeder:
+				elevation = clampf(elevation, foot.y, foot.y + 2.2)
 			var origin := _scene(point, elevation + 0.30)
-			var index := emitter * PARTICLES_PER_FALL + particle
+			var index := emitter * count + particle
 			bounds = bounds.expand(origin)
 			instances.set_instance_transform(index, Transform3D(basis, origin))
 			instances.set_instance_custom_data(index, seed)
@@ -252,7 +457,7 @@ func _attach_mist(route: PackedVector3Array, spans: Array[Vector2i], width: floa
 	var padding := Vector3(40.0, 14.0, 40.0)
 	instances.custom_aabb = AABB(bounds.position - padding, bounds.size + padding * 2.0)
 	var mist := MultiMeshInstance3D.new()
-	mist.name = "Twin Falls mist"
+	mist.name = "Twin Falls headwater mist" if feeder else "Twin Falls mist"
 	mist.multimesh = instances
 	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mist)
@@ -267,9 +472,6 @@ func _material(layer: int, night: float) -> ShaderMaterial:
 	material.set_shader_parameter("blue_hour", night > 0.05 and night < 0.95)
 	material.set_shader_parameter("survey_sky_day", SKY_DAY)
 	material.set_shader_parameter("survey_sky_night", SKY_NIGHT)
-	if layer == 3:
-		material.set_shader_parameter("particles_per_fall", PARTICLES_PER_FALL)
-		material.set_shader_parameter("spray_start", SPRAY_START)
 	_materials.append(material)
 	return material
 

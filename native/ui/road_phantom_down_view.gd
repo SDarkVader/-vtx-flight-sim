@@ -1,6 +1,7 @@
 extends PanelContainer
-## Optical belly view rendered from the selected Phantom and its live world.
+## External belly lens looking vertically down in the selected aircraft’s world.
 
+const RoadAirVehicle = preload("res://flight/road_air_vehicle.gd")
 const PhantomView = preload("res://flight/phantom_view.gd")
 const InstrumentStyle = preload("road_instrument_style.gd")
 const PANEL_SIZE := Vector2i(246, 150)
@@ -8,6 +9,10 @@ const PANEL_SIZE := Vector2i(246, 150)
 # sits 15 mm below that datum and leaves the sensor and physics model untouched.
 const BELLY_LENS := Vector3(0.0, 0.0, 0.17 - 0.015)
 
+# The R6 turbine heat shield starts at z=0.225 in the connected airframe.
+# A virtual lens below it is clear of the gear at full compression.
+const ARGON_LENS := Vector3(0.0, 0.0, 0.210)
+var title := Label.new()
 var _viewport := SubViewport.new()
 var _camera := Camera3D.new()
 var _picture := TextureRect.new()
@@ -29,7 +34,6 @@ func _ready() -> void:
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rows.add_theme_constant_override("separation", 3)
 	add_child(rows)
-	var title := Label.new()
 	title.text = "Phantom belly view"
 	title.add_theme_font_override("font", InstrumentStyle.DISPLAY)
 	title.add_theme_font_size_override("font_size", 12)
@@ -93,12 +97,13 @@ func set_enabled(enabled: bool) -> void:
 
 
 func present(actor: Node3D, view: Dictionary, enabled: bool, fresh: bool) -> void:
-	_eligible = enabled and is_instance_valid(actor) and actor is PhantomView and actor.is_visible_in_tree()
+	var argon: bool = is_instance_valid(actor) and actor is RoadAirVehicle and actor.family == "r6" and actor.asset_sha256 == RoadAirVehicle.R6_DISPLAY_SHA
+	_eligible = enabled and is_instance_valid(actor) and (actor is PhantomView or argon) and actor.is_visible_in_tree()
 	_sync_visibility()
 	if not is_visible_in_tree():
 		return
-	var phantom := actor as PhantomView
-	if not _has_world or not fresh or not phantom.pose_ready or not _aim_camera(phantom.global_transform):
+	title.text = "Argon belly view" if argon else "Phantom belly view"
+	if not _has_world or not fresh or not actor.pose_ready or not _aim_camera(actor.global_transform, argon):
 		_suspend_rendering()
 		return
 	var observation: Variant = view.get("observation")
@@ -111,13 +116,13 @@ func present(actor: Node3D, view: Dictionary, enabled: bool, fresh: bool) -> voi
 		_waiting.hide()
 
 
-func _aim_camera(body_pose: Transform3D) -> bool:
+func _aim_camera(body_pose: Transform3D, argon := false) -> bool:
 	if not body_pose.is_finite():
 		return false
-	var nose := body_pose.basis.x.slide(Vector3.UP)
+	var nose := (-body_pose.basis.y if argon else body_pose.basis.x).slide(Vector3.UP)
 	if nose.length_squared() >= 0.0001:
 		_nose = nose.normalized()
-	var origin := body_pose * BELLY_LENS
+	var origin := body_pose * (ARGON_LENS if argon else BELLY_LENS)
 	_camera.global_position = origin
 	_camera.global_basis = Basis.looking_at(Vector3.DOWN, _nose)
 	return true
@@ -149,10 +154,10 @@ func _suspend_rendering() -> void:
 
 
 func _update_readout(observation: Dictionary) -> void:
-	var velocity: Variant = observation.get("velocity_world_m_s")
+	var velocity: Variant = observation.get("velocity_world_m_s", observation.get("gnss_velocity_mps"))
 	var rate: Variant = velocity[2] if velocity is Array and velocity.size() >= 3 else null
 	_readout.text = "Radar height %s  ·  V/S %s" % [
-		_units(observation.get("radar_altimeter_m"), "m"), _units(rate, "m/s", true)]
+		_units(observation.get("radar_altimeter_m", observation.get("radar_clearance_m")), "m"), _units(rate, "m/s", true)]
 
 
 static func _units(value: Variant, unit: String, signed := false) -> String:

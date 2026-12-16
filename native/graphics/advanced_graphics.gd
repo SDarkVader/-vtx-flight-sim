@@ -388,14 +388,14 @@ func _build_panel() -> void:
 	light_motion_slider.step = 1
 	light_motion_slider.scrollable = false
 	light_motion_slider.focus_mode = Control.FOCUS_ALL
-	light_motion_slider.tooltip_text = "Adjust motion blur on lights. Set to zero to turn it off."
+	light_motion_slider.tooltip_text = "Streaks bright lights as the camera moves. Zero turns light trails off."
 	motion_row.add_child(light_motion_slider)
 	_light_motion_readout = _label("", 14, INK)
 	_light_motion_readout.custom_minimum_size.x = 48
 	motion_row.add_child(_light_motion_readout)
 	light_motion_slider.value_changed.connect(_light_motion_changed)
 	motion_blur_slider = _lens_slider(options, "Motion blur",
-		"Short exposure on the outer scenery at speed in Chase, Cockpit and close orbit. Zero turns this off.")
+		"Blurs passing scenery in Chase, Cockpit and close orbit. Try 25% for Low, 50% for Medium or 100% for High. Zero turns this off.", true)
 	depth_of_field_slider = _lens_slider(options, "Depth of field",
 		"Softens the distant background in Chase, Cockpit and close orbit. Zero keeps the full view sharp.")
 
@@ -499,7 +499,14 @@ func _picker(options: Array) -> OptionButton:
 	return picker
 
 
-func _lens_slider(options: GridContainer, title: String, hint: String) -> HSlider:
+static func _blur_label(level: int) -> String:
+	if level <= 0:
+		return "Off"
+	var band := "Low" if level <= 33 else ("Medium" if level <= 66 else "High")
+	return "%s %d%%" % [band, level]
+
+
+func _lens_slider(options: GridContainer, title: String, hint: String, graded := false) -> HSlider:
 	options.add_child(_label(title, 14, SUBDUED))
 	var row := HBoxContainer.new()
 	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -517,17 +524,17 @@ func _lens_slider(options: GridContainer, title: String, hint: String) -> HSlide
 	var readout := _label("Off", 14, INK)
 	readout.name = "Level"
 	readout.add_theme_font_override("font", InstrumentStyle.READOUT)
-	readout.custom_minimum_size.x = 48
+	readout.custom_minimum_size.x = 96 if graded else 48
 	row.add_child(readout)
 	slider.value_changed.connect(func(level: float) -> void:
-		readout.text = _light_motion_label(int(level))
+		readout.text = _blur_label(int(level)) if graded else _light_motion_label(int(level))
 		_setting_changed(level))
 	return slider
 
 
 func _set_lens_level(slider: HSlider, level: int) -> void:
 	slider.set_value_no_signal(level)
-	(slider.get_node("../Level") as Label).text = _light_motion_label(level)
+	(slider.get_node("../Level") as Label).text = _blur_label(level) if slider == motion_blur_slider else _light_motion_label(level)
 
 
 func _read_controls(values: Dictionary) -> void:

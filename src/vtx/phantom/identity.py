@@ -3,7 +3,7 @@
 inputs/aircraft_identity.json lists, per pinned variant, the configuration hash, the parameter-file hash
 (line endings normalised) and the visual asset with its hash. verify() compares a built aircraft against the pin."""
 from __future__ import annotations
-import hashlib, json, subprocess
+import hashlib, json, os, re, subprocess
 from functools import lru_cache
 from pathlib import Path
 from .params import ROOT
@@ -31,15 +31,55 @@ def asset_sha256(uri):
     return _asset_sha256(str(path), st.st_mtime_ns, st.st_size)
 
 
+def _packaged_commit(root):
+    """Read provenance only from this bundle. The unsigned manifest checks consistency only."""
+    marker = root / 'BUILD_COMMIT'
+    manifest = root.parent / 'BUILD_MANIFEST.json'
+    if any(p.is_symlink() or not p.is_file() for p in (marker, manifest)):
+        return None
+    with marker.open('rb') as stream:
+        raw = stream.read(43)
+    if not re.fullmatch(rb'[0-9a-f]{40}\r?\n', raw):
+        return None
+    size = manifest.stat().st_size
+    if size > 8 * 1024 * 1024:
+        return None
+    with manifest.open('rb') as stream:
+        data = stream.read(size + 1)
+    if len(data) != size:
+        return None
+    build = json.loads(data)
+    commit = raw[:40].decode('ascii')
+    if (isinstance(build, dict) and build.get('physics_source') == commit
+            and build.get('source_git_commit', commit) == commit
+            and isinstance(build.get('files'), dict)
+            and build['files'].get('game/BUILD_COMMIT') == hashlib.sha256(raw).hexdigest()):
+        return commit
+    return None
+
+
+def source_commit(root):
+    """Never launch Git in a bundle or attribute a loose copy to a parent repository."""
+    try:
+        if root.name.lower() == 'game' and ((root / 'launch_backend.py').exists()
+                or (root / 'BUILD_COMMIT').exists() or (root.parent / 'BUILD_MANIFEST.json').exists()):
+            return _packaged_commit(root)
+        if not (root / '.git').exists():  # A linked worktree uses a file here.
+            return None
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith('GIT_')}
+        out = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'],
+                             capture_output=True, text=True, timeout=5, env=env)
+        commit = out.stdout.strip()
+        if out.returncode == 0 and re.fullmatch(r'[0-9a-f]{40}', commit):
+            return commit
+    except (OSError, ValueError, RecursionError, subprocess.SubprocessError):
+        pass
+    return None
+
+
 @lru_cache(maxsize=1)
 def git_commit():
-    """Commit of the running checkout, or None outside a git checkout (e.g. a packaged build)."""
-    try:
-        out = subprocess.run(['git', '-C', str(ROOT), 'rev-parse', 'HEAD'], capture_output=True, text=True, timeout=5)
-        return out.stdout.strip() or None if out.returncode == 0 else None
-    except (OSError, subprocess.SubprocessError):
-        version = ROOT / 'VERSION.txt'
-        return None if not version.exists() else None
+    return source_commit(ROOT)
 
 
 def pins():

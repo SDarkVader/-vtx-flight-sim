@@ -172,6 +172,12 @@ func run() -> void:
 		rows[axis].slider.value = -0.4
 		var field: String = rows[axis].spec[1]
 		check(is_equal_approx(app.bridge.patches.back().get(field,1.0),-0.4), axis + " demand goes through normal route")
+	var waiting: int = app.bridge.patches.size()
+	dock._buttons.Brakes.pressed.emit()
+	check(app.bridge.patches.size() == waiting and app.bridge.pending.has("brake"), "Pending individual brake prevents double patch")
+	app.bridge.pending.erase("brake")
+	view.rendering_truth.command.brake = app.bridge.held.brake.duplicate()
+	app.sync_phantom_deck()
 	for caption: String in ["Brakes","Pods","Legs","Wings","Canards","Air brake"]:
 		var choice: Variant = deck._choices[caption][1]
 		if caption in ["Pods", "Wings", "Brakes"]:

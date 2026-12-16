@@ -2,6 +2,8 @@ extends VBoxContainer
 ## Accepted Road departure presets, custom A/B coordinates and heading.
 
 const InstrumentStyle = preload("road_instrument_style.gd")
+const Stages := preload("res://world/meridian_stages.gd")
+const STATIONS := Stages.STATIONS
 
 signal configuration_suggested(configuration: String)
 signal locations_changed(start: Array, destination: Array)
@@ -12,6 +14,12 @@ var launch_row := HFlowContainer.new()
 var heading_controls := VBoxContainer.new()
 var _presets := OptionButton.new()
 var _last_stop := -1
+var _first_special := -1
+var _decks: Array[Dictionary] = []
+var _approaches: Array[Dictionary] = []
+var _stages: Array[Dictionary] = []
+var _deck_selected := false
+var _ignore_before_deck := false
 var _preset_label: Label
 var _sites := OptionButton.new()
 var _placement_error := Label.new()
@@ -22,6 +30,10 @@ var _heading := SpinBox.new()
 var _heading_label := Label.new()
 var _heading_slider := HSlider.new()
 var _cardinals: Array[Button] = []
+var _align_road := Button.new()
+var _road_slabs: Array[Dictionary] = []
+var _road_point := Vector2.INF
+var _road_axis := NAN
 var _ignore := CheckButton.new()
 var _landing_precision := LineEdit.new()
 var _authority := OptionButton.new()
@@ -110,6 +122,16 @@ func _add_heading_controls() -> void:
 		button.pressed.connect(_snap_heading.bind(angle))
 		snaps.add_child(button)
 		_cardinals.append(button)
+	_align_road.focus_mode = Control.FOCUS_NONE
+	_align_road.add_theme_font_size_override("font_size", 12)
+	_align_road.tooltip_text = "Face the closer of the two directions along this mountain road. You can still set any heading."
+	InstrumentStyle.style_key(_align_road)
+	_align_road.pressed.connect(align_to_road)
+	_ignore.toggled.connect(func(_on: bool) -> void:
+		_show_alignment()
+		if _family in ["phantom", "r6"] and not _presets.disabled:
+			departure_edited.emit())
+	heading_controls.add_child(_align_road)
 
 
 func _snap_heading(angle: int) -> void:
@@ -117,7 +139,64 @@ func _snap_heading(angle: int) -> void:
 		_heading.value = angle
 
 
+func _measure_road(point: Vector2) -> float:
+	# Use the actual upper face, including the tapered panels on the
+	# mountain circuit and the eleven original F01 underpass slabs.
+	for slab in _road_slabs:
+		var local := Vector2(point.x - slab.center[0], point.y - slab.center[1])
+		if absf(local.x) > slab.half[0] or absf(local.y) > slab.half[1]:
+			continue
+		var face := PackedVector2Array()
+		var corners := [3, 1, 7, 5] if slab.role == "station" else [4, 5, 6, 7]
+		for i: int in corners:
+			face.append(Vector2(slab.vertices[i][0], slab.vertices[i][1]))
+		if Geometry2D.is_point_in_polygon(local, face):
+			var along := (face[2] - face[1]) + (face[3] - face[0])
+			return rad_to_deg(atan2(along.x, along.y))
+	return NAN
+
+
+func road_heading() -> Variant:
+	# Preserve exact positions from saved records and dedicated starts.
+	if not _heading.editable or _presets.disabled or _family not in ["phantom", "r6", "nevaldi-nv001"] \
+			or _special_selected() or _presets.selected == _last_stop \
+			or (_family != "nevaldi-nv001" and _ignore.button_pressed):
+		return null
+	var point := Vector2(_fields[0].value, _fields[1].value)
+	if _road_point != point:
+		_road_point = point
+		_road_axis = _measure_road(point)
+	if not is_finite(_road_axis):
+		return null
+	var bearing := _road_axis
+	if absf(wrapf(bearing - _heading.value, -180.0, 180.0)) > 90.0:
+		bearing += 180.0
+	return fposmod(snappedf(bearing, _heading.step), 360.0)
+
+
+func align_to_road() -> void:
+	var bearing: Variant = road_heading()
+	if bearing != null:
+		_heading.value = bearing
+
+
+func _show_alignment() -> void:
+	var bearing: Variant = road_heading()
+	_align_road.visible = bearing != null
+	if bearing != null:
+		_align_road.text = "Align to road · %.1f°" % bearing
+		_align_road.disabled = is_equal_approx(_heading.value, bearing)
+
+
 func configure(world: Dictionary, scenario: Dictionary) -> void:
+	_road_point = Vector2.INF
+	_road_slabs.clear()
+	for o: Dictionary in world.get("obstacles", []):
+		if not o.get("landable", false) or o.get("vertices", []).size() != 8:
+			continue
+		if (o.get("role") == "meridian-alpine" and o.get("part") == "deck") \
+				or (o.get("role") == "station" and str(o.id).begins_with("f01-lane-")):
+			_road_slabs.append(o)
 	var span := maxf(4000.0, float(world.get("half_m", 0.0)))
 	for control in _fields:
 		control.min_value = -span
@@ -131,14 +210,25 @@ func configure(world: Dictionary, scenario: Dictionary) -> void:
 	_add_preset("Runway west start", world.get("default_departure"), world.get("default_destination"), 90.0, "")
 	var survey: Dictionary = world.get("vaderland", {})
 	var proving: Dictionary = survey.get("proving_loop", {})
+	_stages = Stages.courses(survey)
+	_decks.clear()
+	_approaches.clear()
 	var gates: Array = survey.get("meridian_alpine", {}).get("checkpoints", [])
 	for gate: Dictionary in gates:
 		var number := int(gate.index)
 		var bearing := fposmod(90.0 - rad_to_deg(gate.yaw_rad), 360.0)
 		var start_xy := Vector2(gate.center[0], gate.center[1]) - Vector2.from_angle(gate.yaw_rad)*35.
 		var next: Array = gates[(number + 1) % gates.size()].center
-		var label := "F01 · Circuit start · brake for exit" if number == 0 else "F01 · Mountain CP %02d" % number
-		_add_preset(label, [start_xy.x, start_xy.y], next.slice(0,2), bearing, "road")
+		var label: String = STATIONS[number] if number < STATIONS.size() else "F01 · Mountain CP %02d" % number
+		_add_preset(label + (" · brake for exit" if number == 0 else " · approach"), [start_xy.x, start_xy.y], next.slice(0,2), bearing, "road")
+		var item := _presets.item_count - 1
+		var road: Dictionary = _presets.get_item_metadata(item)
+		var air := Stages.aircraft_approach(survey.meridian_alpine, gate, road)
+		_approaches.append({"item": item, "road": road, "air": air})
+		# The cargo floor is on the right of the lane in the local station frame.
+		var deck := Stages.cargo_bay(gate)
+		_decks.append({"name": label, "start": [deck.x, deck.y], "destination": next.slice(0, 2),
+			"heading_deg": fposmod(180.0 - rad_to_deg(gate.yaw_rad), 360.0)})
 	_add_preset("Grand Loop · West straight · 90°", proving.get("west_start"), proving.get("finish"), 90.0, "road")
 	_add_preset("Grand Loop · East straight · 270°", proving.get("east_start"), proving.get("finish"), 270.0, "road")
 	_add_preset("Proving Apron · Grand Loop", proving.get("start"), proving.get("finish"), proving.get("start_heading_deg"), "road")
@@ -151,6 +241,8 @@ func configure(world: Dictionary, scenario: Dictionary) -> void:
 	var bay := airport_bay(survey)
 	if not bay.is_empty():
 		_add_preset("Airport · West bay W1", bay.start, destination, bay.heading_deg, bay.start_configuration)
+	_first_special = _presets.item_count
+	_set_special_presets()
 	if start.size() == 2 and destination.size() == 2:
 		_set_coordinates(start, destination, direction)
 		for index in range(1, _presets.item_count):
@@ -162,10 +254,79 @@ func configure(world: Dictionary, scenario: Dictionary) -> void:
 	_emit_locations()
 
 
+func departure_choices() -> OptionButton:
+	return _presets
+
+
+func departure_heading() -> SpinBox:
+	return _heading
+
+
+func _set_special_presets() -> void:
+	if _first_special < 0:
+		return
+	if _presets.selected >= _first_special:
+		_presets.select(0)
+	while _presets.item_count > _first_special:
+		_presets.remove_item(_presets.item_count - 1)
+	for entry in _approaches:
+		_presets.set_item_metadata(entry.item, entry.air if _family in ["phantom", "r6"] else entry.road)
+	if _family == "nevaldi-nv001":
+		for stage in _stages:
+			_add_preset("%s · %.3f km timed" % [stage.name, stage.length_m / 1000.0],
+				stage.start, stage.destination, stage.heading_deg, "road")
+	elif _family in ["phantom", "r6"]:
+		for deck in _decks:
+			_add_preset(deck.name + " · VTOL deck", deck.start, deck.destination, deck.heading_deg, "vtol")
+	_sync_deck()
+
+
+func _special_selected() -> bool:
+	return _first_special > 0 and _presets.selected >= _first_special and _presets.selected != _last_stop
+
+
+func preview_ignores_scenery(point: Array) -> bool:
+	# The selector may be previewing another aircraft while the current
+	# panel still shows the previous vehicle. Compare the requested XY.
+	if point.size() == 2:
+		for deck in _decks:
+			if Vector2(point[0], point[1]).distance_to(Vector2(deck.start[0], deck.start[1])) < 0.01:
+				return false
+	return _ignore.button_pressed
+
+
+func on_cargo_deck() -> bool:
+	return _deck_selected
+
+
+func _sync_deck() -> void:
+	# Changing only the bearing makes the picker custom, but does not move
+	# the aircraft off the deck. Compare within the centimetre readout.
+	var on_deck := false
+	if _family in ["phantom", "r6"]:
+		var xy := Vector2(_fields[0].value, _fields[1].value)
+		for deck in _decks:
+			if xy.distance_to(Vector2(deck.start[0], deck.start[1])) < 0.01:
+				on_deck = true
+				break
+	if _deck_selected != on_deck:
+		if on_deck:
+			_ignore_before_deck = _ignore.button_pressed
+		_ignore.set_pressed_no_signal(false if on_deck else _ignore_before_deck)
+		_ignore.text = "Deck requires scenery collisions" if on_deck else "Ignore scenery collisions"
+		_deck_selected = on_deck
+	_ignore.disabled = _presets.disabled or on_deck
+
+
 func route() -> Dictionary:
 	if not _dirty:
 		return {}
 	var selected := maxi(0, _presets.selected)
+	if _special_selected():
+		var draft := departure_draft()
+		draft.destination = [_fields[2].value, _fields[3].value]
+		draft.name = _presets.get_item_text(selected)
+		return draft
 	if selected == _last_stop and _last_stop > 0:
 		var saved: Dictionary = _presets.get_selected_metadata()
 		return {"start": saved.start, "destination": [_fields[2].value, _fields[3].value],
@@ -182,7 +343,7 @@ func set_editable(enabled: bool) -> void:
 	_heading_slider.editable = _heading.editable
 	for button in _cardinals:
 		button.disabled = not _heading.editable
-	_ignore.disabled = not enabled
+	_ignore.disabled = not enabled or _deck_selected
 	_landing_precision.editable = enabled
 	_authority.disabled = not enabled or _family in ["habilis", "nevaldi-nv001"]
 	_time_scale.disabled = not enabled
@@ -192,6 +353,7 @@ func set_editable(enabled: bool) -> void:
 		field.editable = enabled
 	for i in _fields.size():
 		_fields[i].editable = enabled and (i >= 2 or _family != "harpie")
+	_show_alignment()
 
 
 func mount_launch(card: Control) -> void:
@@ -209,6 +371,7 @@ func set_family(family: String) -> void:
 	_showing_live_pilot = false
 	_family = family
 	_offer_last_stop(null)
+	_set_special_presets()
 	record_engineering.button_pressed = false
 	record_engineering.visible = family in ["r6", "phantom"]
 	var aircraft := family in ["unselected", "phantom", "r6"]
@@ -342,6 +505,9 @@ func airport_bay(survey: Dictionary) -> Dictionary:
 
 
 func departure_draft() -> Dictionary:
+	if _special_selected():
+		var data: Dictionary = _presets.get_selected_metadata()
+		return {"start": data.start, "heading_deg": data.heading_deg}
 	if _last_stop > 0 and _presets.selected == _last_stop:
 		var saved: Dictionary = _presets.get_selected_metadata()
 		return {"start": saved.start, "heading_deg": saved.heading_deg, "position_sha256": saved.position_sha256}
@@ -361,7 +527,7 @@ func restore_departure(position: Array, heading: Variant) -> void:
 	if _family == "harpie":
 		_sites.select(_nearest_site(Vector2(position[0], position[1])))
 	var direction := float(heading) if heading is int or heading is float else _heading.value
-	if _last_stop > 0 and _presets.selected == _last_stop:
+	if _special_selected() or (_last_stop > 0 and _presets.selected == _last_stop):
 		var saved: Dictionary = _presets.get_selected_metadata()
 		if absf(position[0] - saved.start[0]) < 0.002 and absf(position[1] - saved.start[1]) < 0.002 \
 				and absf(direction - saved.heading_deg) < 0.0001:
@@ -515,7 +681,9 @@ func _choose_preset(index: int) -> void:
 		return
 	if index > 0:
 		var data: Dictionary = _presets.get_item_metadata(index)
-		var destination: Array = [_fields[2].value, _fields[3].value] if index == _last_stop else data.destination
+		# A deck is a departure only. Do not target the next enclosed road lane.
+		var keep_b := index == _last_stop or (_special_selected() and _family in ["phantom", "r6"])
+		var destination: Array = [_fields[2].value, _fields[3].value] if keep_b else data.destination
 		_set_coordinates(data.start, destination, data.heading_deg)
 		if not data.configuration.is_empty():
 			configuration_suggested.emit(data.configuration)
@@ -536,7 +704,7 @@ func _set_coordinates(start: Array, destination: Array, direction: float) -> voi
 
 func _mark_custom(_value: float, departure := true) -> void:
 	if not _assigned and not _presets.disabled:
-		if departure or _presets.selected != _last_stop:
+		if departure or not (_special_selected() or _presets.selected == _last_stop):
 			_presets.select(0)
 		_dirty = true
 		_emit_locations()
@@ -545,5 +713,7 @@ func _mark_custom(_value: float, departure := true) -> void:
 
 
 func _emit_locations() -> void:
-	locations_changed.emit(departure_draft().start if _last_stop > 0 and _presets.selected == _last_stop \
+	_sync_deck()
+	_show_alignment()
+	locations_changed.emit(departure_draft().start if _special_selected() or (_last_stop > 0 and _presets.selected == _last_stop) \
 		else [_fields[0].value, _fields[1].value], [_fields[2].value, _fields[3].value])

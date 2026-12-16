@@ -11,7 +11,7 @@ const PLAY := "vaderland-33-playgrounds"
 const LOOP := "vaderland-33-loop-approaches"
 const GRADE := "vaderland-33-meridian"
 const PINS := {
-	GRADE: "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3",
+	GRADE: "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715",
 	PLAY: "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	LOOP: "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 }
@@ -59,7 +59,7 @@ func check(ok: bool, message: String) -> void:
 func check_chart(data: Dictionary, enabled: bool) -> void:
 	var chart := Layers.new()
 	chart.configure(data)
-	for road: Dictionary in Links.ROUTES:
+	for road: Dictionary in Links.ROUTES + Links.EXTENSIONS:
 		var line := city._street_points(road)
 		for i in line.size():
 			line[i].y *= -1.0
@@ -67,7 +67,8 @@ func check_chart(data: Dictionary, enabled: bool) -> void:
 		for path: Dictionary in chart._paths:
 			if path.points == line and path.width == road.width_m:
 				count += 1
-		check(count == int(enabled), "%s chart expected %d copies of %s, found %d" % [data.id, int(enabled), road.name, count])
+		var expected := int(enabled and (data.id == GRADE or EXPECTED.has(road.name)))
+		check(count == expected, "%s chart expected %d copies of %s, found %d" % [data.id, expected, road.name, count])
 
 
 func check_pins() -> void:
@@ -165,6 +166,46 @@ func check_links(data: Dictionary) -> void:
 	check(absf(totals.length_m - 14333.455) < 0.1, "Surveyed connection lengths are unchanged")
 
 
+func check_extensions(data: Dictionary) -> void:
+	var streets := {}
+	for road: Dictionary in Streets.ROUTES + Links.ROUTES + data.vaderland.routes:
+		if not road.has("deck_z_m"):
+			streets[road.name] = city._street_points(road)
+	var wards := {}
+	var length_m := 0.0
+	var worst_gap_m := 0.0
+	var joins_checked := 0
+	check(Links.EXTENSIONS.size() == 25, "Eleven city connections and fourteen ward accesses")
+	for i in Links.EXTENSIONS.size():
+		var road: Dictionary = Links.EXTENSIONS[i]
+		var points := city._street_points(road)
+		var joins := city._miter_vectors(points)
+		var index := Links.ROUTES.size() + i
+		owner.add(index, road, points, joins, World.ROAD_STEP)
+		check(owner.has(index) and not streets.has(road.name), road.name + " is a unique owned road")
+		check_clearance(road, points, joins, data.obstacles)
+		for k in range(1, points.size()):
+			var distance := points[k - 1].distance_to(points[k])
+			length_m += distance
+			check(distance >= 0.1 and distance < 100.0, road.name + " has continuous segments")
+		for side in 2:
+			var title: String = road.connects[side]
+			var alignment: PackedVector2Array = streets.get(title, PackedVector2Array())
+			var at := points[0 if side == 0 else -1]
+			var gap := INF
+			for k in range(1, alignment.size()):
+				var closest := Geometry2D.get_closest_point_to_segment(at, alignment[k - 1], alignment[k])
+				gap = minf(gap, at.distance_to(closest))
+			check(gap < 0.01, "%s misses %s by %.5f m" % [road.name, title, gap])
+			worst_gap_m = maxf(worst_gap_m, gap)
+			joins_checked += 1
+			if title.begins_with("Ward Loop "):
+				wards[title] = true
+	for i in range(1, 15):
+		check(wards.has("Ward Loop %d" % i), "Access to ward %d" % i)
+	totals.extensions = {"joins": joins_checked, "max_error_m": worst_gap_m, "length_m": length_m, "wards": wards.size()}
+
+
 func check_crossings() -> void:
 	if alignments.has("Market Cross") and alignments.has("West Arcade"):
 		var bend := Vector2(-755.0, 1770.0)
@@ -212,7 +253,7 @@ func run() -> void:
 		var stations := 0
 		var entrance := 0
 		var crossing := 0
-		var mountain := {"meridian-alpine": 0, "freight-copy": 0, "meridian-rib": 0}
+		var mountain := {"meridian-alpine": 0, "freight-copy": 0, "meridian-rib": 0, "meridian-summit": 0}
 		for obstacle: Dictionary in data.obstacles:
 			if mountain.has(obstacle.get("role")):
 				mountain[obstacle.role] += 1
@@ -227,7 +268,7 @@ func run() -> void:
 		check(crossing == (304 if data.id == GRADE else 0), "Exact Exchange deck, rail and support count")
 		var alpine_count := 0
 		for key in mountain:
-			var expected: int = {"meridian-alpine":6131, "freight-copy":180, "meridian-rib":1281}[key]
+			var expected: int = {"meridian-alpine":6131, "freight-copy":180, "meridian-rib":1281, "meridian-summit":392}[key]
 			check(mountain[key] == (expected if data.id == GRADE else 0), "Exact " + key + " survey")
 			alpine_count += int(mountain[key])
 		check(data.obstacles.size() - stations - entrance - crossing - alpine_count == (21390 if data.id == GRADE else 21387), "Complete pinned survey obstacle geometry")
@@ -236,10 +277,12 @@ func run() -> void:
 		print("No survey supplied. Obstacle and native street batch checks skipped.")
 	check_links(data)
 	check_crossings()
+	if data.get("id") == GRADE:
+		check_extensions(data)
 	if not data.is_empty():
 		city.detailed_city = true
 		if city.build(data):
-			check(city.stats.get("city_links") == 10, "The detailed world includes all links")
+			check(city.stats.get("city_links") == (35 if data.id == GRADE else 10), "The detailed world includes all links")
 			check(city.stats.get("meridian_road_triangles", 0) > 0, "Draped street geometry exists")
 			check(city.stats.get("meridian_poles_clearance_omissions", 0) > 0, "Junctions exclude lamps")
 			totals.poles = city._street_lamps.size()

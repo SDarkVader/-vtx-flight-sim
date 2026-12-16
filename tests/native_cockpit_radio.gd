@@ -95,9 +95,13 @@ func run() -> void:
 	check(again.index == 1 and again.folder == music, "remembers folder and song")
 	DirAccess.remove_absolute(radio.settings_path)
 	print("radio checks %d, failures %s, tracks %d" % [checks, str(failures), count])
+	# Let the mixer process queued changes and release stopped voices before teardown.
+	await create_timer(0.15).timeout
 	for panel in [radio, again]:
 		panel.player.stop()
 		panel.player.stream = null
+	await create_timer(0.15).timeout
+	for panel in [radio, again]:
 		panel.queue_free()
 	await process_frame
 	AudioServer.remove_bus(AudioServer.get_bus_index(Radio.BUS))

@@ -3,6 +3,10 @@ extends Node3D
 ## as the mounted camera. The public actor basis follows Road's +X forward, +Z up.
 
 const ENU := Basis(Vector3.RIGHT, Vector3.FORWARD, Vector3.UP)
+# Vehicle-frame metres, +X forward and +Z up. The NV-001 rider looks
+# from the inner face of vis_rider_visor (centre x=.380, half-depth=.035).
+const RIDER_EYE := Vector3(.345, 0., 1.18)
+const CRADLE_EYE := Vector3(.04, 0., .14) # MJCF cockpit_eye_site
 const SPECS := {
 	"habilis": ["hull_outer", 18, "habilis/assets/vtx_habilis/finish/js_habilis_r01_finish.glb",
 		"79cbc508a6991d559a1550399d7327c3cb07b8b901faaa78d9f40b76182948e0",
@@ -23,6 +27,12 @@ var _sparks: CPUParticles3D
 var _last_scrape := -1
 var _bindings: Array[Dictionary] = []
 var _eye := Transform3D.IDENTITY
+var _hull: MeshInstance3D
+var _cradle: MeshInstance3D
+var _display_surface := -1
+var _lining: ShaderMaterial
+var _clear: ShaderMaterial
+var _in_cockpit := false
 
 
 static func valid_identity(selected: String, rig: Dictionary) -> bool:
@@ -86,6 +96,8 @@ func setup(view: Dictionary) -> bool:
 		source.basis = source.basis * ENU.inverse()
 		_bindings.append({"key":key, "part":part, "depth":depth, "offset":source.affine_inverse()*bind})
 	_bindings.sort_custom(func(a,b): return a.depth < b.depth)
+	if family == "habilis" and not _bind_habilis():
+		return false
 	asset_sha256 = rig.glb_sha256
 	articulation_ready = true
 	visible = false
@@ -112,8 +124,8 @@ func update_from_view(view: Dictionary, _delta: float) -> void:
 		var pose: Transform3D = measured[bind.key]
 		pose.basis = pose.basis * ENU.inverse()
 		bind.part.global_transform = pose * bind.offset
-	_eye = global_transform.affine_inverse() * measured.cockpit_cradle if family == "habilis" \
-		else Transform3D(Basis.IDENTITY, Vector3(.3, 0., 1.18))
+	var mount: Transform3D = measured.cockpit_cradle if family == "habilis" else global_transform
+	_eye = mount.translated_local(CRADLE_EYE if family == "habilis" else RIDER_EYE)
 	pose_ready = true
 	visible = true
 	if family == "nevaldi-nv001":
@@ -177,16 +189,72 @@ func camera_tracking_point() -> Vector3:
 	return global_position + global_basis.z * (.05 if family == "habilis" else .6)
 
 
+func cockpit_fov() -> float:
+	return 57.0 if family == "habilis" else 74.0
+
+
 func aim_cockpit(camera: Camera3D, yaw: float, pitch: float) -> bool:
 	if not pose_ready:
 		return false
-	var eye := global_transform * _eye
-	var direction := Vector3(cos(yaw) * cos(pitch), sin(yaw) * cos(pitch), sin(pitch))
-	camera.global_position = eye.origin
-	camera.global_basis = Basis.looking_at(eye.basis * direction, eye.basis.z)
+	# Keep both grips in the rider's lower field of view. Follow the measured
+	# chassis bank or independently rolling cradle, including at zero speed.
+	var tilt := pitch - .125 if family == "nevaldi-nv001" else pitch
+	var direction := Vector3(cos(yaw) * cos(tilt), sin(yaw) * cos(tilt), sin(tilt))
+	camera.global_position = _eye.origin
+	camera.global_basis = Basis.looking_at(_eye.basis * direction, _eye.basis.z)
+	return true
+
+
+func _bind_habilis() -> bool:
+	_hull = _model.find_child("hull_outer", true, false) as MeshInstance3D
+	_cradle = _model.find_child("cockpit_cradle", true, false) as MeshInstance3D
+	if not _hull or not _cradle:
+		return false
+	# The opaque accent is centred directly across the physical eye site.
+	# Leave the original titanium hoops, suit, seat and rails in place.
+	for surface in _cradle.mesh.get_surface_count():
+		var material := _cradle.get_active_material(surface)
+		if material and material.resource_name == "MAT_Habilis_Cyan_Telemetry":
+			_display_surface = surface
+			break
+	if _display_surface < 0:
+		return false
+	_clear = ShaderMaterial.new()
+	_clear.shader = Shader.new()
+	_clear.shader.code = "shader_type spatial; render_mode unshaded, shadows_disabled; void fragment() { discard; }"
+	_lining = ShaderMaterial.new()
+	_lining.shader = Shader.new()
+	_lining.shader.code = """
+shader_type spatial;
+render_mode cull_front;
+varying float station;
+
+void vertex() {
+	station = VERTEX.x;
+}
+
+void fragment() {
+	// Shade the inside of the original shell around the forward hoop
+	// (x = 1.2975 to 1.3425 m), opening the nose and side sight lines.
+	if (station < 1.20 || station > 1.397) { discard; }
+	float rim = smoothstep(1.29, 1.33, station);
+	vec3 lining = mix(vec3(.008, .035, .048), vec3(.026, .079, .097), rim);
+	float trim = 1.0 - smoothstep(.004, .005, abs(station - 1.25));
+	float seam = 1.0 - smoothstep(.00065, .0013, abs(station - 1.272));
+	NORMAL = -NORMAL;
+	ALBEDO = mix(lining, vec3(.14, .21, .26), trim);
+	ROUGHNESS = .46;
+	METALLIC = .32;
+	EMISSION = vec3(.018, .71, .85) * seam + lining * .22;
+}
+"""
 	return true
 
 
 func set_cockpit_cutaway(enabled: bool) -> void:
-	if articulation_ready:
-		_model.visible = not enabled
+	# The NV-001 skin has no rider geometry. Keep the complete steering rig.
+	if not articulation_ready or family != "habilis" or _in_cockpit == enabled:
+		return
+	_in_cockpit = enabled
+	_hull.material_override = _lining if enabled else null
+	_cradle.set_surface_override_material(_display_surface, _clear if enabled else null)

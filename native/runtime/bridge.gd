@@ -18,7 +18,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "c40c63b4dcf8ccd7981f9fd9a395dc0302dc624b7b06862a888ce4f779ce5cbb"
+const ROAD_RUNTIME_SHA256 := "6c29ada7dd3f0f8c1de38316d9e2ffb4ae9ca4f4293375c39429b57817749d88"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -218,6 +218,10 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 		options.departure = preview.start
 	if preview.has("heading_deg"):
 		options.departure_heading_deg = preview.heading_deg
+	if family in ["phantom", "r6"] and preview.get("ignore_scenery_collisions") is bool:
+		options.ignore_scenery_collisions = preview.ignore_scenery_collisions
+	if family in ["phantom", "r6"] and preview.get("position_sha256") is String:
+		options.position_sha256 = preview.position_sha256
 	if placement_only:
 		# A map edit must never become a switch, a save or a launch.
 		if not can_place_vehicle(family) or not options.has("departure") or not options.has("departure_heading_deg"):
@@ -226,8 +230,6 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 			options = {"departure": options.departure, "departure_heading_deg": options.departure_heading_deg}
 			if family == "harpie":
 				options.weather = weather
-		elif preview.get("position_sha256") is String:
-			options.position_sha256 = preview.position_sha256
 		_queue_vehicle(_dispatch_placement.bind(family, options), "vehicle/place")
 		return true
 	if last_view.get("active") and vehicle_family() in ["phantom", "r6"]:

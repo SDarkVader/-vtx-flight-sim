@@ -132,14 +132,37 @@ vec3 swept_collar(vec3 surface, vec3 probe, float vertical, float rise,
 	return mix(surface, casing, outer * ends) + lamps * power * ends;
 }
 
+// The bank key belongs to a surveyed suite, independent of the camera.
+// Keep staffed suites on, dim a few others between shifts. Both ends of
+// each interval reference the same state at the seam, even during scrubs.
+float suite_level(float key, float seed) {
+	float phase = fract(17.23 * key + seed * 5.71);
+	if (phase < 0.48 || night_amount <= 0.28) return 1.0;
+	float clock = scenery_clock / mix(26.0, 67.0, fract(phase * 9.73)) + phase * 17.0;
+	float shift = floor(clock);
+	float offset = phase * 71.0;
+	float a = room_hash(vec2(offset, shift));
+	float b = room_hash(vec2(offset, shift + 1.0));
+	float use = mix(smoothstep(0.18, 0.52, a), smoothstep(0.18, 0.52, b),
+		smoothstep(0.72, 0.96, fract(clock)));
+	return mix(1.0, mix(0.33, 1.17, use), smoothstep(0.28, 0.89, night_amount));
+}
+
 vec3 distant_glazing(vec2 metres, float seed, vec3 reflection, float illumination) {
 	// Use overlapping tenancy groups for the unresolved component.
 	vec2 scale_m = mix(vec2(9.6,13.5),vec2(28.2,6.9),fract(seed*21.7));
 	vec2 tenants = metres / scale_m + seed * vec2(29.31, 17.71);
 	float bank = smoothstep(.31,.74,.68*facade_noise(tenants)+.32*facade_noise(tenants*vec2(.43,2.31)+7.2));
-	vec3 colour = tenancy_light(fract(seed * 9.41)) * 0.145;
+	// Keep a warm occupied core after the windows fall below a pixel.
+	// A continuous field avoids animating the whole tower or aliasing
+	// individual floors as the pilot climbs.
+	float evening = smoothstep(0.28, 0.89, night_amount);
+	float shift = sin(scenery_clock * mix(0.041, 0.098, fract(seed * 15.7)) + seed * 61.0 + bank * 11.0);
+	float occupied = bank * (1.0 + 0.12 * evening * shift);
+	vec3 colour = mix(tenancy_light(fract(seed * 9.41)), VTX_WORK_LIGHT,
+		evening * (0.13 + 0.28 * bank)) * (0.145 + 0.108 * evening);
 	vec3 glass = vec3(0.009, 0.023, 0.034) + reflection * vec3(0.21, 0.36, 0.40);
-	return glass * (.81+.56*bank) + colour * illumination * (.035 + 1.87*bank*bank);
+	return glass * (.81+.56*bank) + colour * illumination * (.035 + 1.87*occupied*occupied);
 }
 
 float room_activity(vec2 cell, float selector, float building_seed) {
@@ -546,7 +569,10 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	float concourse = float(!residence && !shop) * smoothstep(0.82, 0.96, lease);
 	float exposure = 0.58 * bank + 0.18 * room + 0.14 * lease + 0.10 * floors;
 	float occupied = max(smoothstep(0.43, 0.63, exposure), concourse * 0.82);
-	float after_hours = step(0.77 - 0.10 * night_amount, fract(seed * 7.31 + 0.17));
+	// Individual closing times blend through dusk. A threshold here
+	// previously switched every window on one building at once.
+	float closing = fract(seed * 7.31 + 0.17) + 0.10 * night_amount;
+	float after_hours = night_amount == 0.0 ? step(0.77, closing) : smoothstep(0.75, 0.79, closing);
 	float schedule = mix(1.0, 0.54, after_hours);
 	// Set the service risers back into smoked glass. Large unlit areas
 	// alternate with the occupied gallery strips on the terrace blocks.
@@ -562,6 +588,9 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	if (tower) {
 		level *= 1.0 + nightfall * mix(0.33, 0.17, ward_view) * smoothstep(0.59, 0.84, exposure);
 	}
+	float evening = smoothstep(0.28, 0.89, night_amount);
+	float shift = suite_level(shop ? business : bank, seed);
+	level *= mix(1.0, shift, (1.0 - distant) * (shop ? 0.57 : 1.0));
 	float temperature = fract(lease * 4.79 + floors * 0.37 + parcel * 3.29);
 	if (shop) temperature = fract(seed * 13.61 + tenant_group * 0.37);
 	if (residence) temperature = mix(0.32, 1.0, temperature);
@@ -609,6 +638,26 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		glazing += reflection * vec3(0.12, 0.19, 0.25) * (0.73 + fresnel);
 		glazing = mix(glazing, glazing * (0.50 + 0.45 * reveal) + reflection * (0.026 + 0.091 * fresnel), venue);
 	}
+	// Reuse the room intersection above. A pair of recessed work lights
+	// washes the lobby wall, spreads towards the floor and picks up the
+	// threshold from above. Smaller offices use one off-centre desk lamp.
+	// The pools move behind the fixed steel as the sightline changes.
+	vec3 bounce = mix(lamp, VTX_WORK_LIGHT, shop ? 0.73 : 0.38);
+	bounce *= evening * level * blinds * (1.0 - 0.87 * venue);
+	if (close_detail > 0.0 && evening > 0.0) {
+		float x = shop ? abs(back.x - 0.5) - 0.253 : back.x - mix(0.28, 0.72, bank);
+		float drop = clamp(1.0 - back.y, 0.0, 1.0);
+		float radius = 0.085 + 0.30 * drop + aa / portal.x;
+		float cone = 1.0 - smoothstep(0.0, radius, abs(x));
+		float wall_wash = cone * (0.61 - 0.33 * drop);
+		float floor_pool = smoothstep(0.74, 1.0, drop) * (0.14 + 0.78 * cone);
+		float lens = vtx_cut(abs(x) * portal.x, 0.093, aa)
+			* vtx_cut(abs(drop - 0.056) * portal.y, 0.045, aa);
+		vec3 wash = bounce * (shop ? 1.61 : 0.68) * close_detail * transmission;
+		// Preserve silhouettes and dark furniture in the photographed bay.
+		glazing += wash * ((wall_wash + floor_pool) * (0.32 + 0.68 * smoothstep(0.01, 0.24, luminance))
+			+ 1.73 * lens);
+	}
 	// Compress the luminous photograph before mixing it with opaque reveals.
 	glazing = lit_glass(glazing * (1.0 - 0.54 * side_wall));
 	float joint = 0.0;
@@ -645,6 +694,12 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	opaque = mix(opaque, casting * 1.18, max(sill_face * edge_resolved, cap) * 0.95);
 	vec3 jamb = casting * (0.36 + 0.51 * max(sightline.y, 0.0) / (1.0 + abs(sightline.y)));
 	jamb += lamp * nightfall * min(level, 1.0) * (0.038 + 0.14 * finish);
+	// Catch the same light in the return, lower edge and adjacent alloy.
+	// Keep dark piers between the pools, with no new geometry or light nodes.
+	float return_light = (shop ? 0.33 : 0.16) * (1.0 - smoothstep(0.02, 0.48, inside.y));
+	jamb += bounce * (0.08 + return_light) * (0.41 + finish);
+	opaque += bounce * (shop ? 0.18 : 0.073) * close_detail
+		* vtx_cut(abs(edge), shop ? 0.24 : 0.12, aa) * (0.33 + 0.67 * downlight);
 	glazing = mix(glazing, jamb, (1.0 - reveal) * close_detail);
 	if (shop) {
 		// Join each group of five panes with a shadowed steel transom.
@@ -667,7 +722,9 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	}
 	vec3 surface = mix(opaque, glazing, pane);
 	if (!shop && distant > 0.0) {
-		float illumination = nightfall * density * schedule;
+		// Density controls reflected city light. A lone occupied building
+		// still has its own power on the outskirts.
+		float illumination = nightfall * mix(density, 1.0, evening * 0.63) * schedule;
 		vec3 far_window = distant_glazing(wall, seed, reflection, illumination);
 		if (ward) {
 			vec3 stack_window = reflection * vec3(0.18, 0.24, 0.35) + vec3(0.014, 0.020, 0.032);
@@ -767,6 +824,7 @@ vec3 civic_tower_finish(vec3 normal, vec3 view, vec3 tint, float axis, float hei
 	vec3 office = office_bay(vec2(room, bank), room_uv, dFdx(bays), dFdy(bays));
 	vec3 glass = sky * vec3(0.41, 0.69, 0.88) * (0.46 + 0.42 * fresnel) + tint * 0.11;
 	float strip = ribbon(vertical - pitch * 0.87, pitch, 0.073);
+	occupancy *= mix(suite_level(bank, seed), 1.0, distant);
 	float energy = occupancy * (0.57 + night_amount * 1.54) * (1.0 - 0.62 * fresnel);
 	glass += balanced_photo(office, lamp) * (energy + 0.23 * (1.0 - night_amount));
 	glass += lamp * (0.043 + 0.34 * strip) * energy;
@@ -1147,6 +1205,7 @@ vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 refle
 		}
 	}
 	float activity = close_photo > 0.35 && kind != 13 ? room_activity(room_id, room, seed) : 1.0;
+	activity *= mix(1.0, suite_level(bank, seed), close_photo);
 	if (kind!=13 && !atrium) {
 		vec2 sight = vec2(angle,view.y)/max(0.22,abs(dot(normal,view)));
 		vec4 box = vtx_room_box(fract(cells),sight*pitch.y/pitch,0.56,footprint,
@@ -1165,8 +1224,12 @@ vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 refle
 		float ceiling = ribbon(vertical - pitch.y * 0.88, pitch.y, 0.085);
 		glass += lamp * energy * ceiling * 0.37;
 	} else if (atrium) {
+		float wall_wash = 1.0 - smoothstep(0.03, 0.42, abs(fract(cells.x - 0.09 * angle) - 0.5));
+		float threshold = 1.0 - smoothstep(0.0, 0.44, fract(cells.y));
 		glass = interior * mix(vec3(1.15, 0.94, 0.75), lamp, 0.35) * (0.90 + night_amount * 0.38)
 			+ reflection * vec3(0.45, 0.61, 0.96) * (0.09 + 0.27 * fresnel);
+		glass += VTX_WORK_LIGHT * (0.08 + 0.48 * wall_wash) * (0.35 + threshold)
+			* smoothstep(0.28, 0.89, night_amount) * close_photo * activity * (1.0 - fresnel);
 	} else {
 		float downlight = ribbon(vertical - pitch.y * 0.86, pitch.y, 0.070);
 		glass += lamp * energy * downlight * 0.24;
@@ -1247,6 +1310,7 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	if (!shop && footprint < 1.4) {
 		rooms *= room_activity(tenant, room, seed);
 	}
+	rooms *= mix(suite_level(room, seed), 1.0, smoothstep(0.54, 2.1, footprint));
 	vec3 display = balanced_photo(photo, lamp);
 	float lighting = ribbon(wall.y - pitch.y * 0.79, pitch.y, 0.071);
 	vec3 daylight = mix(photo, display, opening * 0.68) * (0.85 + 0.64 * direct) + reflection * (0.026 + fresnel * 0.105);
@@ -1255,7 +1319,8 @@ vec3 market_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	vec3 finish = mix(daylight, evening, night_amount);
 	float distant = distant_weight(bays);
 	if (!shop && distant > 0.0) {
-		vec3 far_window = distant_glazing(wall, seed, reflection, density * night_amount);
+		vec3 far_window = distant_glazing(wall, seed, reflection,
+			mix(density, 1.0, 0.63 * smoothstep(0.28, 0.89, night_amount)) * night_amount);
 		finish = mix(finish, mix(photo * mix(0.17, 0.063, night_amount), far_window, 0.56), distant);
 	}
 	float mullions = max(ribbon(wall.y, pitch.y, 0.075), ribbon(wall.x, pitch.x, 0.042));

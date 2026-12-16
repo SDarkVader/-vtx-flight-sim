@@ -66,8 +66,10 @@ func _run() -> void:
 		actor.set_cockpit_cutaway(true)
 		_check(actor.aim_cockpit(camera, 0.0, 0.0), "Missing measured cockpit pose")
 		world._process(0.0)
-		var z := float(shot.meridian_vehicle.body.cockpit_cradle[0][2])
-		_check(absf(camera.global_position.y - z) < 0.0001 and world._underwater.visible == (z < level),
+		var cradle: Transform3D = Actor._pose(shot.meridian_vehicle.body.cockpit_cradle)
+		var eye := cradle * Vector3(.04, 0., .14)
+		var z := eye.y
+		_check(camera.global_position.distance_to(eye) < 0.0001 and world._underwater.visible == (z < level),
 			"Underwater effect did not track the cockpit camera")
 		lens.append([z, world._underwater.visible])
 	camera.current = true

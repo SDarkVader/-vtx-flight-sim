@@ -237,7 +237,19 @@ func check_opt_in_joystick() -> void:
 	var command := pilot.get_axis_patch(0.1)
 	near(command.get("pitch"), 0.34, "Keyboard and joystick remain simultaneous")
 	near(command.get("roll"), -0.5, "Joystick inversion retains analogue magnitude")
+	# A released trigger at -1 with a 5% dead zone reaches half useful travel at +0.05.
+	near(axes[JOY_AXIS_TRIGGER_RIGHT], 0.45 / 0.95, "Trigger centre accounts for its dead zone")
+	near(command.get("collective"), 0.020, "Physical midpoint uses calibrated travel, rounded to 0.001")
+	profile.raw[1] = 0.05
+	axes[JOY_AXIS_TRIGGER_RIGHT] = profile.value(JOY_AXIS_TRIGGER_RIGHT)
+	near(axes[JOY_AXIS_TRIGGER_RIGHT], 0.5, "Half of usable trigger travel")
+	pilot.collective = 0.0
+	pilot.sample_state(true, 7, axes, {}, {KEY_W:true})
+	command = pilot.get_axis_patch(0.1)
 	near(command.get("collective"), 0.021, "Endpoint trigger maps to a proportional rate")
+	profile.raw[1] = 1.0
+	near(profile.value(JOY_AXIS_TRIGGER_RIGHT), 1.0, "Full trigger range remains available")
+	profile.raw[1] = 0.0
 	var press := InputEventJoypadButton.new()
 	press.device = 7
 	press.button_index = JOY_BUTTON_A

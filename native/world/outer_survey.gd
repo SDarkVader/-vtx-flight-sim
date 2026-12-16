@@ -12,7 +12,7 @@ const SITES := {
 
 static func supported(world_hash: String) -> bool:
 	return world_hash in [
-		"db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3",
+		"676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715",
 		"3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	]
 

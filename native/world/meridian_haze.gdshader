@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+#include "res://world/meridian_spill.gdshaderinc"
 #include "res://world/vaderland_city_density.gdshaderinc"
 
 uniform sampler2D opaque_depth : hint_depth_texture, repeat_disable, filter_nearest;
@@ -35,6 +36,7 @@ void fragment() {
 	float run = clamp(last-first,0.,840.);
 	float density = 0.;
 	float warmth = 0.;
+	vec3 scatter = vec3(0.);
 	if (run>0.) {
 		// Use the existing weather volume at street scale. A weak vertical
 		// component simulates rising thermals. Both motions stop on pause.
@@ -52,6 +54,10 @@ void fragment() {
 			float layer = exp(-max(z,0.)/(32.+31.*plume)) * smoothstep(-8.,2.,z);
 			float sample_weight = cover * layer * sources * (0.63+0.81*plume);
 			density += sample_weight;
+			if (meridian_spill_active && night_amount > 0.0) {
+				vec4 watts = textureLod(meridian_spill, spill_uv(en), 3.4);
+				scatter += sample_weight * spill_colour(watts, en, cloud_drift_m) * (1. + plume);
+			}
 			warmth += sample_weight * (0.25+0.75*plume)*smoothstep(0.10,0.68,city.a);
 		}
 	}
@@ -59,7 +65,8 @@ void fragment() {
 	vec3 mist = mix(vec3(0.43,0.55,0.64),vec3(0.076,0.162,0.225),twilight);
 	mist *= 1.0-0.56*smoothstep(0.75,1.0,night_amount);
 	mist += vec3(0.20,0.068,0.035)*twilight*(warmth/max(density,0.001));
+	mist += twilight * scatter * 3.8 / max(density, .001);
 	ALBEDO = mist;
-	float tau = (run/5.)*density*mix(0.00050,0.00102,twilight)*(0.82+0.31*cloud_fraction);
+	float tau = (run/5.)*density*mix(0.00050,0.00152,twilight)*(0.82+0.31*cloud_fraction);
 	ALPHA = 0.32*(1.-exp(-tau/0.32));
 }
