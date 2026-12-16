@@ -367,12 +367,12 @@ def _restart_boat(world, fleet, body):
     return result
 
 
-def _run(connection, rate, seed, snapshot, environment):
+def _run(connection, rate, seed, snapshot, environment, periodic):
     with ThreadPoolExecutor(max_workers=2, thread_name_prefix="harbour-water") as water_workers:
-        _serve_fleet(connection, rate, seed, snapshot, environment, water_workers)
+        _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, periodic)
 
 
-def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers):
+def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, periodic):
     """Only this process mutates the fleet. Commands and snapshots run between solver steps."""
     try:
         import mujoco as mj
@@ -448,6 +448,10 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers):
                         result=fleet.scenery.doors(fleet.data)
                     elif action == "snapshot":
                         result = _encode(fleet)
+                    elif action == "publish":
+                        _publish(current, _encode(fleet))
+                        published = time.monotonic()
+                        result = None
                     elif action == "model":
                         result = fleet.visual_geometry(body)
                     elif action == "status":
@@ -515,12 +519,14 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers):
                     fleet.step()
                     due -= DT
                     if fleet.step_count - last_sample_step >= sample_steps:
-                        journal.sample(fleet)
+                        if periodic.value:
+                            journal.sample(fleet)
                         last_sample_step = fleet.step_count
                 else:
                     time.sleep(min((DT - due) / speed, 0.01))
                 if now - published >= 2.0:
-                    _publish(current, _encode(fleet))
+                    if periodic.value:
+                        _publish(current, _encode(fleet))
                     published = now
             except Exception as exc:
                 fault = str(exc)
@@ -542,8 +548,9 @@ class FleetWorker:
         ctx = multiprocessing.get_context("spawn")
         self.generation = uuid.uuid4().hex
         self.rate = ctx.Value("d", 0.0, lock=False)
+        self.periodic = ctx.Value("b", True, lock=False)
         self.pipe, child = ctx.Pipe()
-        self.process = ctx.Process(target=_run, args=(child, self.rate, seed, payload, environment), daemon=True)
+        self.process = ctx.Process(target=_run, args=(child, self.rate, seed, payload, environment, self.periodic), daemon=True)
         try:
             self.process.start()
             child.close()
@@ -592,6 +599,7 @@ class HarbourSession:
         self.worker = None
         self.lock = threading.RLock()
         self.rate = 0.0
+        self.periodic = True
         self.iris_targets={}
 
     @property
@@ -607,6 +615,23 @@ class HarbourSession:
         worker = self.worker
         if worker:
             worker.rate.value = rate
+
+    def set_periodic(self, enabled):
+        """Keep water moving during position flights without background recording.
+
+        Ownership changes, explicit saves, errors and shutdown stay durable.
+        A previously started publication is allowed to complete atomically.
+        """
+        with self.lock:
+            self.periodic = enabled
+            if self.worker:
+                self.worker.periodic.value = enabled
+
+    def finish_position(self):
+        """Publish the water state at the same orderly boundary as the flight."""
+        with self.lock:
+            if self.worker and not self.periodic:
+                self.worker.request("publish")
 
     def _replace(self, seed, payload):
         incoming = FleetWorker(seed, payload, self.environment)
@@ -630,6 +655,7 @@ class HarbourSession:
                 for door,opened in self.iris_targets.items():
                     incoming.request('iris',dict(door=door,open=opened,snap=True))
             self.worker = incoming
+            self.worker.periodic.value = self.periodic
             self.worker.rate.value = self.rate
             if outgoing:
                 outgoing.close()

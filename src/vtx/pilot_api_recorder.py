@@ -102,11 +102,13 @@ def _event(run_id, decision_id, kind, payload):
 
 
 def record_decision(*, run_id: str, instruction: str, observation: dict,
-                    model: str, transport, data_root: str | Path,
+                    model: str, transport, data_root: str | Path | None,
                     decision_id: str | None = None):
     """Record exact API request and raw response; transport(request)->response.
 
     The caller supplies a transport, allowing offline tests without credentials.
+    A position-only run supplies no data_root. It does not start a recorder,
+    queue a payload, create a file, or return a fictitious audit path.
     Returns the API response and decision ID. A model response is NOT a flight action.
     """
     if not run_id or not run_id.replace("-", "").replace("_", "").isalnum():
@@ -123,6 +125,8 @@ def record_decision(*, run_id: str, instruction: str, observation: dict,
             {"role": "user", "content": json.dumps({"instruction": instruction, "observation": observation}, allow_nan=False)}
         ],
     }
+    if data_root is None:
+        return {"decision_id": decision_id, "response": transport(request), "audit_path": None}
     path = Path(data_root) / "evidence" / "flights" / run_id / "pilot-api.jsonl"
     recorder = get_recorder(data_root)
     recorder.emit(_event(run_id, decision_id, "openai_request", request))

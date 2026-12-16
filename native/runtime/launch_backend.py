@@ -122,6 +122,11 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
         "version": scenario["version"],
         "world_hash": scenario["world_hash"],
     }
+    if (scenario_key == "meridian" and scenario.get("multi_vehicle")
+            and not diagnostic_preview and manifest["recording_profile"] == "compact"):
+        manifest["player_save"] = os.environ.get("VTX_PLAYER_SAVE", "position")
+        if manifest["player_save"] not in ("compact", "position"):
+            raise ValueError("Unknown Meridian player save mode.")
     write_json(session / "native-scenario.json", manifest)
 
     import uvicorn
@@ -241,7 +246,9 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     world = await simulator.world()
                     monitor = None
                     if road_workspace and scenario_key == "meridian":
-                        from vtx import player_storage
+                        from vtx import player_storage, player_position
+                        if manifest.get("player_save") == "position":
+                            lab.positions = player_position.Positions(session.parent / "positions")
                         ready = asyncio.Event()
                         monitor = asyncio.create_task(player_storage.watch(lab, session, ready))
                         await ready.wait()

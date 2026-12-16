@@ -129,7 +129,7 @@ async def watch(lab, session, ready):
             status = dict(blocked=True, warning="Cannot verify recording space. " + str(exc))
         lab.recording_space = status
         ready.set()
-        if status["blocked"] and lab.active and not lab.paused:
+        if status["blocked"] and lab.active and not lab.paused and getattr(lab, "position_run", None) is None:
             lab.paused = True
             lab.clock_epoch += 1
             try:

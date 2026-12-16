@@ -221,6 +221,9 @@ var start_button: Button
 var pause_button: Button
 var pilot_button: Button
 var end_button: Button
+var position_button: Button
+var _exit_after_save := false
+var _save_failure_dialog: ConfirmationDialog
 var departure_picker: OptionButton
 var pad_status: Label
 var pad_setup: PadSetup
@@ -552,6 +555,12 @@ func create_hud() -> void:
 	end_button.hide()
 	end_button.pressed.connect(end_flight)
 	launch_tools.add_child(end_button)
+	position_button = Button.new()
+	position_button.name = "RestartPosition"
+	position_button.focus_mode = Control.FOCUS_NONE
+	position_button.hide()
+	position_button.pressed.connect(_restart_or_retry_position)
+	launch_tools.add_child(position_button)
 	if bridge.scenario.get("speedway_routes", false) and not verify_only:
 		create_speedway_picker(hud, header_row)
 
@@ -3019,12 +3028,23 @@ func update_hud() -> void:
 		return
 	if not flight_command.is_empty():
 		status.text = {"vehicle/place": "Placing vehicle…", "/api/mission": "Starting flight…", "/api/operator": "Updating flight…",
+			"/api/retry": "Starting at saved position…", "/api/restart-flight": "Saving and restarting…",
 			"/api/stop": "Ending flight…", "/api/restore-flight": "Restoring flight paused…"}.get(flight_command,
 			"Restoring flight paused…" if flight_command.ends_with("/restore") else "Waiting for the simulator…")
 		status.modulate = SUBDUED
 		return
 	var space: Dictionary = latest.get("recording_space", {})
-	if not str(space.get("warning", "")).is_empty():
+	if latest.get("recording_mode") == "position" and latest.get("error"):
+		status.text = "Position save failed"
+		status.tooltip_text = str(latest.error)
+		status.modulate = WARNING
+		return
+	if latest.get("position_warning") and not latest.get("active", false):
+		status.text = "Position unavailable"
+		status.tooltip_text = str(latest.position_warning)
+		status.modulate = WARNING
+		return
+	if latest.get("recording_mode") != "position" and not str(space.get("warning", "")).is_empty():
 		status.text = ("Save paused" if space.get("blocked", false) else "Storage low")
 		status.tooltip_text = space.warning
 		status.modulate = WARNING
@@ -3049,6 +3069,11 @@ func update_hud() -> void:
 			status.text += "  ·  Hold %s for VTOL lift" % ("RT" if help_device == GUIDE_XBOX else pilot.key_name("collective_up"))
 		if latest.get("recording_mode") == "engineering":
 			status.text += " · REC"
+		elif latest.get("recording_mode") == "position":
+			status.tooltip_text += " Recording off. Last safe position saved on End, Restart, vehicle change or clean exit."
+			if latest.get("position_warning"):
+				status.text += " · Check save"
+				status.tooltip_text += " " + str(latest.position_warning)
 		elif latest.get("recording_mode") == "compact":
 			status.tooltip_text = "Lightweight save and replay points · automatic checkpoint every 5 s"
 		status.modulate = WARNING if paused else Color("#8df0af")
@@ -3132,6 +3157,14 @@ func refresh_flight_controls() -> void:
 	status.custom_minimum_size.x = 166.0 if external and pilot_button.visible else 0.0
 	end_button.visible = active and not verify_only and not locked
 	end_button.disabled = not can_manage or verify_only
+	end_button.tooltip_text = "End and save your last safe position" if latest.get("recording_mode") == "position" else "End the current flight and retain its record"
+	position_button.visible = not locked and not verify_only and not replay_active() and is_instance_valid(cockpit_workspace) \
+		and live_vehicle_family in ["phantom", "r6"] and latest.get("position_enabled") == true \
+		and (latest.get("recording_mode") == "position" if active else latest.get("last_position") is Dictionary)
+	position_button.disabled = not (can_manage if active else can_start)
+	position_button.text = "Restart" if active else "Retry"
+	position_button.tooltip_text = "Save and start a fresh run at the last safe position with the current pilot mode." if active \
+		else "Use this aircraft’s last safe position and bearing with the selected pilot and recording options."
 	if is_instance_valid(speedway_picker):
 		speedway_picker.disabled = not can_start
 	if is_instance_valid(flight_records):
@@ -3182,7 +3215,7 @@ func on_session_command_finished(path: String, error: String) -> void:
 		else:
 			# Resynchronise the draft on the next verified pose.
 			_parked_origin = Vector3.INF
-	if path == "/api/mission":
+	if path in ["/api/mission", "/api/retry", "/api/restart-flight"]:
 		if error.is_empty() and is_instance_valid(cockpit_workspace):
 			cockpit_workspace.mission_panel.record_engineering.button_pressed = false
 		if not (error.is_empty() and start_pad_id >= 0 and start_pad_id == pilot.pad_id \
@@ -3206,6 +3239,25 @@ func on_session_command_finished(path: String, error: String) -> void:
 		road_vehicle_selector.finish(error)
 		if error.is_empty() and (parked_phantom() or camera_mode == CITY_CAMERA):
 			show_road_aircraft()
+	if _exit_after_save:
+		_exit_after_save = false
+		if error.is_empty():
+			request_close.call_deferred()
+		else:
+			_warn_before_exit(error)
+
+
+func _restart_or_retry_position() -> void:
+	if verify_only or not is_instance_valid(cockpit_workspace) or not position_button.visible:
+		return
+	if latest.get("active", false):
+		if can_manage_flight() and bridge.restart_position():
+			begin_flight_command("/api/restart-flight")
+	elif can_start_flight():
+		var route: Dictionary = cockpit_workspace.mission_route()
+		route.merge(cockpit_workspace.mission_options(), true)
+		if bridge.retry_position(route):
+			begin_flight_command("/api/retry")
 
 
 func start_flight(from_pad := false) -> void:
@@ -3621,6 +3673,9 @@ func on_readiness_timeout() -> void:
 func on_fault(message: String) -> void:
 	status.text = message
 	status.modulate = WARNING
+	if _exit_after_save:
+		_exit_after_save = false
+		_warn_before_exit(message)
 	if startup_load_active():
 		startup_screen.show_failure(message)
 	if verify_only:
@@ -3633,8 +3688,33 @@ func _notification(what: int) -> void:
 
 
 func request_close(exit_code: int = 0) -> void:
-	if closing:
+	if closing or _exit_after_save:
 		return
+	if exit_code == 0 and not verify_only and not benchmark_requested and latest.get("recording_mode") == "position" and not _tour_locked():
+		if not flight_command.is_empty():
+			_exit_after_save = true
+		elif bridge.end_flight():
+			_exit_after_save = true
+			begin_flight_command("/api/stop")
+		else:
+			_warn_before_exit("Could not confirm the current flight.")
+		return
+	_finish_close(exit_code)
+
+
+func _warn_before_exit(message: String) -> void:
+	if not is_instance_valid(_save_failure_dialog):
+		_save_failure_dialog = ConfirmationDialog.new()
+		_save_failure_dialog.title = "Position save unconfirmed"
+		_save_failure_dialog.ok_button_text = "Exit anyway"
+		_save_failure_dialog.cancel_button_text = "Stay"
+		_save_failure_dialog.confirmed.connect(_finish_close.bind(0))
+		add_child(_save_failure_dialog)
+	_save_failure_dialog.dialog_text = message + "\nStay to retry End, or exit and risk losing your latest position."
+	_save_failure_dialog.popup_centered()
+
+
+func _finish_close(exit_code: int) -> void:
 	closing = true
 	if not benchmark_requested:
 		bridge.quit()

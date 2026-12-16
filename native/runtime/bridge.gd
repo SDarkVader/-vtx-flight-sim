@@ -226,6 +226,8 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 			options = {"departure": options.departure, "departure_heading_deg": options.departure_heading_deg}
 			if family == "harpie":
 				options.weather = weather
+		elif preview.get("position_sha256") is String:
+			options.position_sha256 = preview.position_sha256
 		_queue_vehicle(_dispatch_placement.bind(family, options), "vehicle/place")
 		return true
 	if last_view.get("active") and vehicle_family() in ["phantom", "r6"]:
@@ -239,8 +241,29 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 
 
 func start_flight(route: Dictionary = {}, configuration := "") -> bool:
+	return _launch_flight(route, configuration, false)
+
+
+func retry_position(route: Dictionary) -> bool:
+	return _launch_flight(route, "", true)
+
+
+func _launch_flight(route: Dictionary, configuration: String, from_position: bool) -> bool:
 	if not _session_available() or last_view.get("active", false) or vehicle_family() == "unselected":
 		return false
+	if from_position:
+		var point: Variant = last_view.get("last_position")
+		if vehicle_family() not in ["phantom", "r6"] or not point is Dictionary \
+				or point.get("variant") != _stock_variant or not _hex_identity(point.get("position_sha256"), 64):
+			return false
+		route = route.duplicate()
+		route.start = point.xy_m
+		route.heading_deg = point.heading_deg
+		route.position_sha256 = point.position_sha256
+		route.name = "Retry from last safe position"
+		configuration = point.configuration
+		if not route.has("destination") and last_view.get("mission") is Dictionary:
+			route.destination = last_view.mission.destination
 	if vehicle_family() in ["harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		var weather: String = route.get("weather", last_view.get("harpie", {}).get("weather", "calm"))
 		var authority: String = route.get("authority", "manual")
@@ -283,7 +306,13 @@ func start_flight(route: Dictionary = {}, configuration := "") -> bool:
 	else:
 		body.departure_heading_deg = float(route.get("heading_deg", scenario.start_heading_deg))
 		body.phantom = {"start_configuration": configuration}
-	_queue_session_command("/api/mission", body)
+	if route.get("position_sha256") is String:
+		body.position_sha256 = route.position_sha256
+	_queue_session_command("/api/retry" if from_position else "/api/mission", body)
+	if last_view.get("position_enabled") == true:
+		_session_command.expected_recording = "engineering" if body.get("engineering_recording") else "position"
+	if body.has("position_sha256"):
+		_session_command.expected_position = {"xy_m": departure, "heading_deg": body.departure_heading_deg}
 	return true
 
 
@@ -353,7 +382,16 @@ func end_flight() -> bool:
 		_queue_vehicle(_vehicles.end, "/api/stop")
 		return true
 	var reason := "Operator ended Cathedral Speedway run" if scenario.get("speedway_routes", false) else "Operator ended the live attempt"
-	_queue_session_command("/api/stop", {"reason": reason})
+	_queue_session_command("/api/stop", {"reason": reason, "run_id": last_view.run_id})
+	return true
+
+
+func restart_position() -> bool:
+	if not can_manage_run() or vehicle_family() not in ["phantom", "r6"] or last_view.get("recording_mode") != "position":
+		return false
+	_queue_session_command("/api/restart-flight", {"run_id": last_view.run_id, "authority": last_view.authority,
+		"pilot_epoch": int(last_view.pilot_epoch)})
+	_session_command.expected_recording = "position"
 	return true
 
 
@@ -549,6 +587,20 @@ func _resume_snapshot_polling(now: int) -> bool:
 	return true
 
 
+func _confirm_started_flight() -> String:
+	if last_view.get("authority") != _session_command.body.authority:
+		return "The active pilot differs from the one requested."
+	if _session_command.has("expected_recording") and last_view.get("recording_mode") != _session_command.expected_recording:
+		return "The simulator did not confirm the selected recording mode."
+	if _session_command.has("expected_position"):
+		var point: Dictionary = _session_command.expected_position
+		var mission: Variant = last_view.get("mission")
+		if not mission is Dictionary or mission.get("departure") != point.get("xy_m") \
+				or last_view.get("departure_heading_deg") != point.get("heading_deg"):
+			return "The simulator did not confirm the saved departure and heading."
+	return ""
+
+
 func _process_session_command(now: int) -> void:
 	if _session_command.is_empty() or not _command_path.is_empty() or _session_command.has("reconcile_started"):
 		return
@@ -562,10 +614,9 @@ func _process_session_command(now: int) -> void:
 			_finish_session_command()
 			return
 		match _session_command.path:
-			"/api/mission":
+			"/api/mission", "/api/retry", "/api/restart-flight":
 				if active and run_id == _session_command.new_run_id:
-					var matched: bool = last_view.get("authority") == _session_command.body.authority
-					_finish_session_command("" if matched else "The active pilot differs from the one requested.")
+					_finish_session_command(_confirm_started_flight())
 					return
 			"/api/operator":
 				if active and run_id == _session_command.fence[0] \
@@ -1075,7 +1126,7 @@ func _send(path: String, value: Dictionary) -> bool:
 		_poll_axes(_axis_started)
 		return true
 	_command_request.timeout = float(START_TIMEOUT_MSEC) / 1000.0 \
-		if path == "/api/mission" or _session_command.has("restore_variant") else COMMAND_TIMEOUT_SEC
+		if path in ["/api/mission", "/api/retry", "/api/restart-flight"] or _session_command.has("restore_variant") else COMMAND_TIMEOUT_SEC
 	if _command_request.request(_url(path), _headers(), HTTPClient.METHOD_POST, JSON.stringify(value)) != OK:
 		_command_path = ""
 		return false
@@ -1110,10 +1161,15 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 		if _session_command.has("recovery_action"):
 			_confirm_recovery_command(value)
 			return
-		if path == "/api/mission":
-			if not value is Dictionary or not value.get("run_id") is String:
+		if path in ["/api/mission", "/api/retry", "/api/restart-flight"]:
+			if not value is Dictionary or not value.get("run_id") is String or value.run_id.is_empty() or value.run_id == _session_command.fence[0]:
 				_finish_session_command("The simulator returned no run ID for the new flight.")
 				return
+			if path == "/api/restart-flight":
+				if not value.get("position") is Dictionary or value.position.get("variant") != _stock_variant:
+					_finish_session_command("The simulator did not confirm the saved aircraft.")
+					return
+				_session_command.expected_position = value.position
 			_session_command["new_run_id"] = value.run_id
 		elif path == "/api/scenery/iris":
 			if not value is Dictionary or not value.get("iris") is Dictionary \

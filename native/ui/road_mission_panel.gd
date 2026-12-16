@@ -11,6 +11,7 @@ var record_engineering := CheckBox.new()
 var launch_row := HFlowContainer.new()
 var heading_controls := VBoxContainer.new()
 var _presets := OptionButton.new()
+var _last_stop := -1
 var _preset_label: Label
 var _sites := OptionButton.new()
 var _placement_error := Label.new()
@@ -124,6 +125,7 @@ func configure(world: Dictionary, scenario: Dictionary) -> void:
 	var start: Array = scenario.get("departure", world.get("default_departure", []))
 	var destination: Array = scenario.get("destination", world.get("default_destination", []))
 	var direction := float(scenario.get("start_heading_deg", 90.0))
+	_last_stop = -1
 	_presets.clear()
 	_presets.add_item("Custom point")
 	_add_preset("Runway west start", world.get("default_departure"), world.get("default_destination"), 90.0, "")
@@ -164,6 +166,11 @@ func route() -> Dictionary:
 	if not _dirty:
 		return {}
 	var selected := maxi(0, _presets.selected)
+	if selected == _last_stop and _last_stop > 0:
+		var saved: Dictionary = _presets.get_selected_metadata()
+		return {"start": saved.start, "destination": [_fields[2].value, _fields[3].value],
+			"heading_deg": saved.heading_deg, "name": _presets.get_item_text(selected),
+			"position_sha256": saved.position_sha256}
 	return {"start": [_fields[0].value, _fields[1].value], "destination": [_fields[2].value, _fields[3].value],
 		"heading_deg": _heading.value, "name": _presets.get_item_text(selected)}
 
@@ -201,6 +208,7 @@ func set_family(family: String) -> void:
 	_authority.select(_pilot_drafts.get(family, initial))
 	_showing_live_pilot = false
 	_family = family
+	_offer_last_stop(null)
 	record_engineering.button_pressed = false
 	record_engineering.visible = family in ["r6", "phantom"]
 	var aircraft := family in ["unselected", "phantom", "r6"]
@@ -226,9 +234,16 @@ func show_pilot(view: Dictionary, can_start: bool) -> void:
 	# A retained flight can be restarted even when map placement is locked.
 	# A live pilot change never rewrites the next mission's selection.
 	var active: bool = view.get("active", false)
+	if not active:
+		_offer_last_stop(view.get("last_position"))
+	var position_enabled: bool = view.get("position_enabled", false)
+	if position_enabled:
+		record_engineering.tooltip_text = "Off saves only the last safe position at End, Restart, vehicle change or clean exit. Turn on for one flight with full telemetry and replay. Changing pilot keeps your recording choice."
+	else:
+		record_engineering.tooltip_text = "Next run only. Save full inputs, observations and solver telemetry. Leave off for lightweight saves and replay points."
 	record_engineering.visible = not active and _family in ["r6", "phantom"] and OS.get_environment("VTX_RECORDING_PROFILE") == "compact"
-	record_engineering.disabled = not can_start or _authority.selected == 1
-	if _authority.selected == 1:
+	record_engineering.disabled = not can_start or (not position_enabled and _authority.selected == 1)
+	if not position_enabled and _authority.selected == 1:
 		record_engineering.text = "Colin · full recording"
 	elif record_engineering.text != "Record engineering telemetry":
 		record_engineering.text = "Record engineering telemetry"
@@ -242,6 +257,28 @@ func show_pilot(view: Dictionary, can_start: bool) -> void:
 	elif _showing_live_pilot:
 		_authority.select(_pilot_drafts.get(_family, 0))
 	_showing_live_pilot = active
+
+
+func _offer_last_stop(point: Variant) -> void:
+	# Update the last item only. An existing custom departure always wins until selected.
+	var variant := "phantom-a10d" if _family == "phantom" else "r6" if _family == "r6" else ""
+	var valid: bool = not variant.is_empty() and point is Dictionary and point.get("variant") == variant \
+		and point.get("xy_m") is Array and point.xy_m.size() == 2 and _finite(point.xy_m[0]) \
+		and _finite(point.xy_m[1]) and _finite(point.get("heading_deg")) and point.get("configuration") is String
+	if _last_stop > 0:
+		var data: Dictionary = _presets.get_item_metadata(_last_stop)
+		if valid and data.position_sha256 == point.get("position_sha256") and data.start == point.xy_m and data.heading_deg == point.heading_deg and data.configuration == point.configuration:
+			return
+		if _presets.selected == _last_stop:
+			_presets.select(0)
+		_presets.remove_item(_last_stop)
+		_last_stop = -1
+	if valid and _presets.item_count > 0:
+		_last_stop = _presets.item_count
+		_add_preset("Last safe position", point.xy_m, [_fields[2].value, _fields[3].value], point.heading_deg, point.configuration)
+		var metadata: Dictionary = _presets.get_item_metadata(_last_stop)
+		metadata.position_sha256 = point.get("position_sha256")
+		_presets.set_item_metadata(_last_stop, metadata)
 
 
 func set_release_sites(sites: Array) -> void:
@@ -305,6 +342,9 @@ func airport_bay(survey: Dictionary) -> Dictionary:
 
 
 func departure_draft() -> Dictionary:
+	if _last_stop > 0 and _presets.selected == _last_stop:
+		var saved: Dictionary = _presets.get_selected_metadata()
+		return {"start": saved.start, "heading_deg": saved.heading_deg, "position_sha256": saved.position_sha256}
 	if _family == "harpie" and _sites.selected >= 0:
 		# The ledge survey has finer resolution than the two decimal readout.
 		return {"start": _sites.get_selected_metadata().departure, "heading_deg": _heading.value}
@@ -321,6 +361,11 @@ func restore_departure(position: Array, heading: Variant) -> void:
 	if _family == "harpie":
 		_sites.select(_nearest_site(Vector2(position[0], position[1])))
 	var direction := float(heading) if heading is int or heading is float else _heading.value
+	if _last_stop > 0 and _presets.selected == _last_stop:
+		var saved: Dictionary = _presets.get_selected_metadata()
+		if absf(position[0] - saved.start[0]) < 0.002 and absf(position[1] - saved.start[1]) < 0.002 \
+				and absf(direction - saved.heading_deg) < 0.0001:
+			return
 	if absf(_fields[0].value - position[0]) <= 0.005 and absf(_fields[1].value - position[1]) <= 0.005 \
 			and absf(_heading.value - direction) <= 0.05:
 		return
@@ -470,7 +515,8 @@ func _choose_preset(index: int) -> void:
 		return
 	if index > 0:
 		var data: Dictionary = _presets.get_item_metadata(index)
-		_set_coordinates(data.start, data.destination, data.heading_deg)
+		var destination: Array = [_fields[2].value, _fields[3].value] if index == _last_stop else data.destination
+		_set_coordinates(data.start, destination, data.heading_deg)
 		if not data.configuration.is_empty():
 			configuration_suggested.emit(data.configuration)
 	_dirty = true
@@ -490,7 +536,8 @@ func _set_coordinates(start: Array, destination: Array, direction: float) -> voi
 
 func _mark_custom(_value: float, departure := true) -> void:
 	if not _assigned and not _presets.disabled:
-		_presets.select(0)
+		if departure or _presets.selected != _last_stop:
+			_presets.select(0)
 		_dirty = true
 		_emit_locations()
 		if departure:
@@ -498,4 +545,5 @@ func _mark_custom(_value: float, departure := true) -> void:
 
 
 func _emit_locations() -> void:
-	locations_changed.emit([_fields[0].value, _fields[1].value], [_fields[2].value, _fields[3].value])
+	locations_changed.emit(departure_draft().start if _last_stop > 0 and _presets.selected == _last_stop \
+		else [_fields[0].value, _fields[1].value], [_fields[2].value, _fields[3].value])

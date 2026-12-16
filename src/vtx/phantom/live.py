@@ -210,6 +210,12 @@ def integrate(lab):
     for e in p.fcc.pti.log:
         if not e.get('_logged'):
             e['_logged'] = True; lab.log('pti_event', {k: v for k, v in e.items() if k != '_logged'})
+    if getattr(lab, 'position_run', None) is not None:
+        # Keep only the live display and the command interlock's recent events.
+        if len(p.events) > 20:
+            del p.events[:-20]
+        if len(p.fcc.pti.log) > 2:
+            del p.fcc.pti.log[:-2]
     if p.crashed and not was_crashed:
         if getattr(p, 'capture_crash_history', True):
             p.dump_ring(lab.log_path / 'crash_ring.npz')
@@ -217,7 +223,7 @@ def integrate(lab):
     if p.data.time - lab.last_audit_t >= .05:
         lab.last_audit_t = float(p.data.time)
         journal = getattr(lab, 'audit_file', None)
-        if not getattr(journal, 'compact', False) or journal.pose_due(p.data.time):
+        if journal is not None and (not getattr(journal, 'compact', False) or journal.pose_due(p.data.time)):
             lab.log('physics_audit', p.physical_snapshot())
         lab.sensor_observation()
         lab.checkpoint()

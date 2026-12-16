@@ -125,6 +125,7 @@ src/vtx/frontend_identity.py text eol=lf
 src/vtx/public_assets.py text eol=lf
 src/vtx/governor.py text eol=crlf
 src/vtx/live_server.py text eol=lf
+src/vtx/player_position.py text eol=lf
 src/vtx/mission_selection.py text eol=crlf
 src/vtx/phantom/__init__.py text eol=crlf
 src/vtx/phantom/controls.py text eol=crlf

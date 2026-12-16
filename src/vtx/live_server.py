@@ -30,7 +30,7 @@ from fastapi import FastAPI,HTTPException,WebSocket,WebSocketDisconnect,Request
 from fastapi.responses import FileResponse,HTMLResponse,JSONResponse,RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel,Field,field_validator,ConfigDict
-from . import player_journal
+from . import player_journal, player_position
 from ._rotation import Rotation
 from .aircraft import Aircraft,DT,ROOT
 from .mission_selection import MapPoint,SurfaceDecision,select_mission
@@ -169,6 +169,9 @@ class Mission(BaseModel):
     label:str='user selected mission'
     landing_requested:bool=False
     engineering_recording:bool=Field(default=False,strict=True)
+    # One launch only. Persist the resolved coordinates, never a reference
+    # to a mutable bookmark in old mission metadata or checkpoint requests.
+    position_sha256:str|None=Field(default=None,pattern='^[a-f0-9]{64}$',exclude=True)
     environment:str|None=None
     phantom:phantom_live.PhantomOptions|None=None
     @field_validator('environment')
@@ -305,6 +308,8 @@ class Laboratory:
         self.active=False;self.paused=False;self.time_scale=1.;self.authority='manual';self.run_id=None
         self.mission=None;self.objective=None;self.pilot_owner=None;self.pending_pilot=None;self.pilot_epoch=0;self.fallback_controller=None;self.fallback_status=None;self.action_log=[];self.action_sequence=0;self.next_pending_action=0;self.last_command_time=0.;self.lease_expired=False
         self.obs_id=0;self.last_obs=None;self.observations={};self.last_sensor_t=-1.;self.sensor_rng=np.random.default_rng(41031)
+        self.positions=None
+        self.position_run=None
         self.audit_file=None;self.log_path=None;self.last_audit_t=-1.;self.settled_s=0.;self.left_ground=False;self.landing_recorded=False;self.last_landing=None
         self.error=None;self.recovery_notice=None;self.preview_generation=0;self.clock_lag_s=0.;self.wall_started=None;self.end_summary=None;self.clock_epoch=0
         self.retry_hint=None
@@ -526,10 +531,57 @@ class Laboratory:
         os.replace(temporary,target)
         self.last_checkpoint_t=float(d.time)
 
+    def finish_position(self):
+        """Write the one bookmark before retiring the run. A failed write is retryable."""
+        self.paused=True
+        self.clock_epoch+=1
+        self._invalidate_position_samples()
+        run=self.position_run
+        def valid(xy,heading):
+            # The map centre alone cannot certify tyres, gear travel or obstructions.
+            # Use the launch stance and the same native placement on separate data.
+            variant=run.request['airframe_variant']
+            surface=landing_support(self.world,MapPoint(*xy),'departure',variant)
+            if not surface.valid:return False
+            probe=copy.copy(self.aircraft)
+            probe.data=mj.MjData(probe.model)
+            probe.data.qpos[7:]=run.joints
+            selection=Mission(airframe_variant=variant,departure=xy,departure_heading_deg=heading)
+            try:place_at_departure(probe, selection, surface.terrain_z_m)
+            except ValueError:return False
+            return True
+        try:
+            self.harbour_session.finish_position()
+            point=run.save(self,valid)
+        except (OSError,ValueError,OverflowError,RecursionError) as exc:
+            self.error='Position save failed. Previous location retained. '+str(exc)
+            raise HTTPException(507,self.error) from exc
+        self.active=False
+        self.harbour_session.set_periodic(True)
+        self.observations.clear()
+        self.pilot_owner=self.pending_pilot=self.fallback_controller=self.fallback_status=None
+        self.action_log=[];self.next_pending_action=0;self.error=None
+        self.position_run=None
+        saved={**run.request, 'departure':point['xy_m'], 'departure_heading_deg':point['heading_deg']}
+        self.retry_hint=dict(run_id=self.run_id,mission={**self.mission,'departure':point['xy_m']},request=saved,
+                             position_sha256=player_position.digest(point))
+        return point
+
+    def selected_position(self,token,variant,world):
+        """Resolve exactly the selected bookmark, including after a relaunch."""
+        point=self.positions.get(self,refresh=True) if self.positions else None
+        if (not point or not self.inspection_selection_known or self.active or self.recovery_blocked
+                or point['variant']!=variant or point['world']!=world or player_position.digest(point)!=token):
+            raise HTTPException(409,'Saved position changed or unavailable. Select it again.')
+        return point
+
     def save_flight_for_switching(self,expected_run_id):
         """Park an unfinished flight without ending it or discarding its checkpoint."""
         if not self.active or not self.run_id:raise HTTPException(409,'No active flight to save')
         if expected_run_id!=self.run_id:raise HTTPException(409,'Flight changed; refresh before saving')
+        if self.position_run is not None:
+            point=self.finish_position()
+            return dict(run_id=self.run_id,environment=point['world'],saved=True,kind='position',position=point)
         saved=self.saved_flights_path/(self.run_id+'.json')
         if saved.exists():raise HTTPException(409,'A saved checkpoint for this flight already exists')
         if getattr(self.aircraft,'is_phantom',False) and self.aircraft.step_log:
@@ -1099,22 +1151,32 @@ class Laboratory:
                 return
             self.audit_file.write(json.dumps(row,separators=(',',':'),allow_nan=False)+'\n');self.audit_file.flush()
 
+    def _remember_observation(self, obs):
+        self.last_obs=obs
+        # The pilot fence only needs the ID and timestamp. Do not buffer the
+        # last 150 seconds of instruments, pose and control history in RAM.
+        if self.position_run is not None:
+            if self.authority=='colin':
+                self.observations[self.obs_id]={'t_s':obs['t_s'],'wall_utc':obs.get('wall_utc')}
+        else:
+            self.observations[self.obs_id]=obs
+            self.log('observation',obs)
+        if len(self.observations)>3000:del self.observations[next(iter(self.observations))]
+        return obs
+
+    def _invalidate_position_samples(self):
+        if self.position_run is not None:
+            self.observations.clear()
+            self.last_obs=None
+
     def sensor_observation(self):
         p=self.aircraft;d=p.data;m=p.model
         if self.last_obs is not None and d.time-self.last_sensor_t<.05:return self.last_obs
         self.last_sensor_t=float(d.time);self.obs_id+=1
         if getattr(p,'is_phantom',False):
-            obs=phantom_live.sensor_observation(self)
-            self.last_obs=obs;self.observations[self.obs_id]=obs
-            if len(self.observations)>3000:del self.observations[min(self.observations)]
-            self.log('observation',obs)
-            return obs
+            return self._remember_observation(phantom_live.sensor_observation(self))
         if getattr(p,'is_ricochet',False):
-            obs=ricochet_live.sensor_observation(self)
-            self.last_obs=obs;self.observations[self.obs_id]=obs
-            if len(self.observations)>3000:del self.observations[min(self.observations)]
-            self.log('observation',obs)
-            return obs
+            return self._remember_observation(ricochet_live.sensor_observation(self))
         bid=p.bids['airframe'];q=d.xquat[bid]
         euler=Rotation.from_quat([q[1],q[2],q[3],q[0]]).as_euler('xyz',degrees=True)
         velocity=np.zeros(6);mj.mj_objectVelocity(m,d,mj.mjtObj.mjOBJ_BODY,bid,velocity,0)
@@ -1163,10 +1225,7 @@ class Laboratory:
             gyro_world_deg_s='world axes',gyro_body_deg_s='airframe body axes',gnss_velocity_mps='world axes',velocity_body_mps='airframe body axes',
             radar_clearance_m='min of downward rays from each gear foot and the airframe centre to terrain, buildings or trees; ~0 on the gear; null if no return',
             cabin_heading_body_deg='cabin forward in airframe body axes',cabin_attitude_xyz_deg='cabin extrinsic xyz, sharing the attitude sensor error')
-        self.last_obs=obs;self.observations[self.obs_id]=obs
-        if len(self.observations)>3000:del self.observations[min(self.observations)]
-        self.log('observation',obs)
-        return obs
+        return self._remember_observation(obs)
 
     def world_for(self,ignore_scenery):
         if not ignore_scenery:return self.world
@@ -1180,9 +1239,16 @@ class Laboratory:
             raise HTTPException(409,'This cockpit is pinned to R6; use a separate experimental runtime for other airframes')
         if self.recovery_blocked:raise HTTPException(409,'Saved checkpoint requires recovery before starting another mission')
         if self.active:raise HTTPException(409,'End the current sortie explicitly before a new mission')
-        space=getattr(self,'recording_space',{})
-        if space.get('blocked'):raise HTTPException(507,space['warning'])
+        if request.position_sha256:
+            point=self.selected_position(request.position_sha256,request.airframe_variant,
+                                         request.environment or self.world.environment_key)
+            request=request.model_copy(update=dict(departure=point['xy_m'],departure_heading_deg=point['heading_deg']))
         player=player_journal.selected(request.authority) and not request.engineering_recording
+        position=(self.positions is not None and not request.engineering_recording and player_journal.compact_selected()
+                  and request.airframe_variant in player_position.VARIANTS
+                  and (request.environment or self.world.environment_key)==player_position.WORLD)
+        space=getattr(self,'recording_space',{})
+        if space.get('blocked') and not position:raise HTTPException(507,space['warning'])
         target_world=self.world
         if request.environment is not None:
             target_env=resolve_environment_key(request.environment)
@@ -1239,13 +1305,23 @@ class Laboratory:
         self.objective=None
         self.pilot_owner=None;self.pending_pilot=None;self.pilot_epoch=0
         self.fallback_controller=None;self.fallback_status=None
-        self.log_path=self.data_root/'evidence/flights'/self.run_id;self.log_path.mkdir(parents=True)
-        self.audit_file=(player_journal.Journal(self.log_path, compact=player_journal.compact_selected()) if player
-                         else (self.log_path/'events.jsonl').open('w'))
         self.wall_started=time.monotonic();self.action_log=[];self.action_sequence=0;self.next_pending_action=0;self.last_command_time=0.;self.lease_expired=False
         self.last_obs=None;self.obs_id=0;self.last_sensor_t=-1.;self.last_audit_t=-1.;self.observations={}
         self.settled_s=0.;self.left_ground=False;self.landing_recorded=False;self.last_landing=None;self.error=None;self.end_summary=None
         self.sensor_rng=np.random.default_rng(self.world.seed)
+        if position:
+            self.log_path=None
+            self.audit_file=None
+            self.position_run=player_position.PositionRun(mission_dump(request),self,request.position_sha256)
+            self.harbour_session.set_periodic(False)
+            if getattr(self.aircraft,'is_phantom',False):
+                self.aircraft.capture_crash_history=False
+                self.aircraft.step_log=None
+                self.phantom_wall=dict(started=time.monotonic())
+            return dict(run_id=self.run_id,observation=self.sensor_observation())
+        self.log_path=self.data_root/'evidence/flights'/self.run_id;self.log_path.mkdir(parents=True)
+        self.audit_file=(player_journal.Journal(self.log_path, compact=player_journal.compact_selected()) if player
+                         else (self.log_path/'events.jsonl').open('w'))
         try:commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True,stderr=subprocess.DEVNULL).strip()
         except (subprocess.CalledProcessError,FileNotFoundError):
             pin=ROOT/'BUILD_COMMIT'
@@ -1319,6 +1395,8 @@ class Laboratory:
             raise HTTPException(409,'Timed test excitation is offline only; pilot decisions must be individual telemetry-based commands')
         if self.authority=='colin':
             from .pilot_policy import observation_error
+            if getattr(self,'position_run',None) is not None and (self.paused or self.pilot_owner is None):
+                raise HTTPException(409,'Resume and take the current pilot seat before sending controls')
             prior=None
             # The existing feedback hold is a server-owned connection hold,
             # not a new external pilot decision or waypoint navigator.
@@ -1358,7 +1436,10 @@ class Laboratory:
     def compact_actions(self):
         # The append-only event log remains the full history. Keep recent
         # decisions and every pending action in memory and in checkpoints.
-        if self.next_pending_action>64:
+        if self.position_run is not None and self.next_pending_action>8:
+            del self.action_log[:self.next_pending_action-8]
+            self.next_pending_action=8
+        elif self.next_pending_action>64:
             count=self.next_pending_action-32
             del self.action_log[:count]
             self.next_pending_action-=count
@@ -1416,7 +1497,7 @@ class Laboratory:
             return
         if p.data.time-self.last_audit_t>=.05:
             self.last_audit_t=float(p.data.time)
-            if not getattr(self.audit_file, 'compact', False) or self.audit_file.pose_due(p.data.time):
+            if self.audit_file is not None and (not getattr(self.audit_file, 'compact', False) or self.audit_file.pose_due(p.data.time)):
                 self.log('physics_audit',p.physical_snapshot())
             self.sensor_observation()
             self.checkpoint()
@@ -1428,6 +1509,8 @@ class Laboratory:
     def update_landing_evidence(self, *, support, level, speed, loaded):
         """Record supported settling independently of waypoint precision; keep physics running."""
         p=self.aircraft
+        if self.position_run is not None and support>=3 and loaded and level and speed<.15 and not p.crashed:
+            self.position_run.remember(p)
         if support==0 and p.data.time>1:
             self.left_ground=True;self.landing_recorded=False
         if self.left_ground and support>=3 and loaded and level and speed<.15 and not p.crashed:
@@ -1455,9 +1538,14 @@ class Laboratory:
         # Keep the checkpoint and leave the flight paused if recording the
         # outcome fails; an I/O error must not silently discard recoverable state.
         self.paused=True;p=self.aircraft
-        if self.fallback_controller:
+        if self.fallback_controller and self.position_run is None:
             self.fallback_controller=None;self.fallback_status=dict(state='inactive',reason='Flight ended')
         outcome=('landed_at_departure' if self.last_landing and self.last_landing['closest_reference']=='departure' else 'landed') if self.settled_s>=2 and self.last_landing and not p.crashed else ('collision' if p.crashed else ('airborne attempt ended' if self.left_ground else 'no takeoff'))
+        if self.position_run is not None:
+            point=self.finish_position()
+            self.end_summary=dict(run_id=self.run_id,outcome=outcome,reason=reason,simulated_seconds=float(p.data.time),
+                                  decisions=self.action_sequence,recording_profile='position',position=point)
+            return self.end_summary
         summary=dict(run_id=self.run_id,outcome=outcome,reason=reason,simulated_seconds=float(p.data.time),
                      wall_seconds=time.monotonic()-self.wall_started,decisions=self.action_sequence,
                      left_ground=self.left_ground,max_airframe_origin_altitude_m=p.max_alt,
@@ -1496,6 +1584,8 @@ class Laboratory:
         pilot = self.pilot_owner
         config = dict(getattr(self.aircraft, 'provenance', {}))
         result = self.stop(reason)
+        if result.get('recording_profile')=='position':
+            return dict(previous_run_id=run_id,position=result['position'])
         pilot_summary = dict(run_id=run_id, reason=reason, outcome=result['outcome'],
                              objective=objective, pilot_id=pilot,
                              decision_count=result['decisions'],
@@ -1519,10 +1609,22 @@ class Laboratory:
         """Explicit new sortie. Preserve the failed run and the learned state."""
         if self.recovery_blocked:raise HTTPException(409,'Saved checkpoint requires recovery before retrying a mission')
         if self.active:raise HTTPException(409,'End and retain the current sortie before retrying')
+        if 'position_sha256' in request:
+            # Fresh native sessions have no old run ID. Bind the explicit
+            # aircraft and new mission options to the displayed bookmark.
+            if not request.get('position_sha256') or 'airframe_variant' not in request:
+                raise HTTPException(422,'Select an aircraft and saved position first')
+            return self.start(Mission(**request))
         hint=self.retry_hint
         if not hint:raise HTTPException(409,'No retained mission to retry')
         if 'expected_previous_run_id' in request and request['expected_previous_run_id']!=hint['run_id']:
             raise HTTPException(409,'Retained mission changed; refresh before retrying')
+        if 'position_sha256' in hint:
+            point=self.positions.get(self,refresh=True)
+            if (not point or hint['position_sha256']!=player_position.digest(point)
+                    or request.get('airframe_variant',point['variant'])!=point['variant']
+                    or request.get('environment',point['world'])!=point['world']):
+                raise HTTPException(409,'Saved position changed. Select the aircraft and position again.')
         old=hint['request']
         def retained(name):
             if name in request:return request[name]
@@ -1542,6 +1644,7 @@ class Laboratory:
         retry_env=request.get('environment',old.get('environment') or hint.get('mission',{}).get('environment_key') or hint.get('mission',{}).get('environment'))
         if not retry_env:raise HTTPException(409,'Retained mission has no environment; choose one explicitly')
         m=Mission(departure=hint['mission']['departure'],destination=hint['mission']['destination'],
+                  position_sha256=hint.get('position_sha256'),
                   engineering_recording=request.get('engineering_recording',False),
                   departure_heading_deg=old.get('departure_heading_deg'),
                   authority=request.get('authority','manual'),time_scale=retained('time_scale'),
@@ -1585,9 +1688,14 @@ class Laboratory:
         return dict(iris=plant.scenery.doors(plant.data),course_timing=self.world.timing.runs,scenery_time_s=t)
 
     def view(self):
+        point=self.positions.get(self) if self.positions and self.inspection_selection_known and not self.active else None
         return dict(mode='live' if self.active else 'inspection',run_id=self.run_id,authority=self.authority,
                     recording_space=getattr(self,'recording_space',{}),
-                    recording_mode=('compact' if getattr(self.audit_file,'compact',False) else
+                    last_position=dict(point,position_sha256=player_position.digest(point)) if point else None,
+                    position_enabled=self.positions is not None,
+                    position_warning=self.positions.warning if self.positions else None,
+                    recording_mode=('position' if self.position_run is not None else
+                                    'compact' if getattr(self.audit_file,'compact',False) else
                                     'lossless' if isinstance(self.audit_file,player_journal.Journal) else 'engineering') if self.active else None,
                     start_configuration=getattr(self.aircraft,'start_configuration',None),
                     departure_heading_deg=(self.mission or {}).get('departure_heading_deg',getattr(self.aircraft,'departure_heading_deg',None)),
@@ -1682,12 +1790,18 @@ async def physical_clock():
                 accum-=DT
             lab.clock_lag_s=accum
         except Exception as e:
+            if lab.position_run is not None and isinstance(e,HTTPException) and e.status_code==507:
+                # A crash can trigger End inside the clock. Keep the paused
+                # aircraft available for a retry instead of killing the clock.
+                continue
             if isinstance(lab.audit_file, player_journal.Journal) and isinstance(e, OSError):
                 lab.paused=True
                 lab.error='Player recording I/O failed. Last committed checkpoint retained: '+str(e)
                 continue
             lab.error=str(e);lab.log('solver_error',dict(error=str(e)))
-            lab.stop('solver error; evidence retained')
+            try:lab.stop('solver error; evidence retained')
+            except HTTPException as exc:
+                if lab.position_run is None or exc.status_code!=507:raise
 
 @asynccontextmanager
 async def lifespan(app):
@@ -1696,7 +1810,11 @@ async def lifespan(app):
         assert_expected_release(lab.aircraft.provenance)
     task=asyncio.create_task(physical_clock())
     yield
-    if lab.active:
+    if lab.active and lab.position_run is not None:
+        try:lab.finish_position()
+        except HTTPException as exc:
+            print(exc.detail,file=sys.stderr)
+    elif lab.active:
         lab.checkpoint(force=True)
         if lab.audit_file:
             lab.audit_file.close();lab.audit_file=None
@@ -1816,7 +1934,7 @@ async def harbour_action(request:dict,airport:bool=False):
 @app.get('/api/observe')
 async def observe():
     observation=lab.sensor_observation()
-    if lab.active and lab.run_id:
+    if lab.active and lab.run_id and lab.position_run is None:
         get_recorder(lab.data_root).emit(dict(schema_version=1,run_id=lab.run_id,
             decision_id=None,wall_utc=datetime.now(timezone.utc).isoformat(),
             kind='pilot_observation_served',payload=observation))
@@ -1833,16 +1951,27 @@ class PilotPrompt(BaseModel):
 
 @app.post('/api/pilot/openai-decision')
 async def pilot_openai_decision(prompt:PilotPrompt):
-    """Opt-in model request; records response but NEVER commands the aircraft."""
+    """Explicit model request. Never commands the aircraft or changes recording mode."""
     if not lab.active or lab.authority!='colin':
         raise HTTPException(409,'Active Colin-authority sortie required')
     observation=lab.sensor_observation()
+    def seat():
+        return (lab.run_id,lab.active,lab.paused,lab.authority,lab.pilot_epoch,
+                lab.pilot_owner,lab.pending_pilot,lab.action_sequence)
+    before=seat()
+    sample=observation['observation_id']
+    # Freeze the run, sample and recording choice before leaving the event loop.
+    # No recorder may be created by a reply that arrives in a different sortie.
+    root=lab.data_root if lab.position_run is None else None
     try:
-        return await asyncio.to_thread(record_decision,run_id=lab.run_id,
-            instruction=prompt.instruction,observation=observation,
-            model=prompt.model,transport=openai_transport,data_root=lab.data_root)
+        result=await asyncio.to_thread(record_decision,run_id=lab.run_id,
+            instruction=prompt.instruction,observation=copy.deepcopy(observation),
+            model=prompt.model,transport=openai_transport,data_root=root)
     except Exception:
         raise HTTPException(502,'OpenAI pilot request failed; aircraft control unchanged')
+    if seat()!=before or sample not in lab.observations:
+        raise HTTPException(409,'Pilot or flight changed during the request. Observe again.')
+    return dict(result,run_id=before[0],pilot_epoch=before[4],observation_id=sample)
 
 @app.get('/api/release')
 async def release_identity():
@@ -1886,7 +2015,7 @@ async def recorded_frontend_identity(run_id:str):
 
 def _record_accepted_action(body, result):
     """The compact journal already commits the manual decision and application."""
-    if not lab.run_id or (lab.authority == 'manual' and getattr(lab.audit_file, 'compact', False)):
+    if not lab.run_id or getattr(lab,'position_run',None) is not None or (lab.authority == 'manual' and getattr(lab.audit_file, 'compact', False)):
         return
     get_recorder(lab.data_root).emit(dict(schema_version=1, run_id=lab.run_id, decision_id=None,
         wall_utc=datetime.now(timezone.utc).isoformat(), kind='pilot_action_accepted',
@@ -1978,6 +2107,9 @@ async def model_preview(request:dict):
     require_unified_world(target_world.environment_key)
     dep_default=list(getattr(target_world,'default_departure',[0,0])) if request.get('environment') is not None else [0,0]
     variant=request.get('airframe_variant')
+    if 'position_sha256' in request:
+        point=lab.selected_position(request['position_sha256'],variant,target_world.environment_key)
+        request=dict(request,departure=point['xy_m'],departure_heading_deg=point['heading_deg'])
     options={}
     if lab.inspection_selection_known and lab.inspection_path.is_file():
         previous=json.loads(lab.inspection_path.read_text(encoding='utf-8'))['request']
@@ -2017,10 +2149,13 @@ async def model_preview(request:dict):
         if check['pinned'] and check['mismatches']:
             raise HTTPException(409,'Aircraft identity mismatch: '+check['status'])
         aircraft._identity=check
+    if 'position_sha256' in request:
+        lab.selected_position(request['position_sha256'],variant,target_world.environment_key)
     if save_run:
         lab.save_flight_for_switching(save_run)
     try:identity=lab._remember_inspection_selection(selection,aircraft,target_world)
     except ValueError as e:raise HTTPException(409,str(e))
+    except OSError as exc:raise HTTPException(507,'Could not save the inspection selection.') from exc
     lab._select_world(target_world,identity['displayed_world_sha256'])
     lab.flight_world=flight_world;lab.aircraft=aircraft;lab.last_obs=None;lab.last_sensor_t=-1.;lab.obs_id=0;lab.observations={}
     lab.action_log=[];lab.run_id=None;lab.mission=None;lab.error=None;lab.paused=False
@@ -2112,6 +2247,9 @@ async def pilot_handover(request:dict):
         raise HTTPException(422,'Pilot ID and current epoch required')
     if request.get('run_id')!=lab.run_id:raise HTTPException(409,'Flight changed; refresh current state')
     if epoch!=lab.pilot_epoch:raise HTTPException(409,'Pilot ownership changed; refresh current state')
+    if lab.position_run is not None and pilot.strip()=='r6-deterministic-hold':
+        raise HTTPException(422,'Reserved pilot ID')
+    lab._invalidate_position_samples()
     if lab.fallback_controller:
         lab.pending_pilot=pilot.strip();lab.pilot_epoch+=1
         lab.log('pilot_takeover_pending',dict(pilot_id=lab.pending_pilot,pilot_epoch=lab.pilot_epoch,objective=lab.objective))
@@ -2138,7 +2276,7 @@ async def pilot_failure(request:dict):
     if (lab.fallback_controller and lab.pending_pilot is not None and request.get('run_id')==lab.run_id and request.get('pilot_id')==lab.pending_pilot
             and request.get('pilot_epoch')==lab.pilot_epoch):
         lab.log('pending_pilot_failed',dict(pilot_id=lab.pending_pilot,reason=reason.strip()))
-        lab.pending_pilot=None;lab.pilot_epoch+=1;lab.checkpoint(force=True)
+        lab.pending_pilot=None;lab.pilot_epoch+=1;lab._invalidate_position_samples();lab.checkpoint(force=True)
         return dict(run_id=lab.run_id,pilot_owner=lab.pilot_owner,pilot_epoch=lab.pilot_epoch,
                     objective=lab.objective,fallback=lab.fallback_status)
     if (request.get('run_id')!=lab.run_id or request.get('pilot_id')!=lab.pilot_owner
@@ -2152,6 +2290,7 @@ async def pilot_failure(request:dict):
     lab.pilot_epoch += 1
     lab.pilot_owner = None
     lab.pending_pilot = None
+    lab._invalidate_position_samples()
     try:
         lab.fallback_controller = R6HoldController(lab.sensor_observation())
         lab.pilot_owner = 'r6-deterministic-hold'
@@ -2179,6 +2318,7 @@ async def mission(request:Mission):
         raise HTTPException(409,'Select an aircraft explicitly before starting a mission')
     try:return lab.start(request)
     except ValueError as e:raise HTTPException(422,str(e))
+    except OSError as exc:raise HTTPException(507,'Could not save the flight setup.') from exc
 @app.post('/api/destination')
 async def destination(request:dict):
     if request.get('run_id') is not None and request['run_id'] != lab.run_id:
@@ -2206,6 +2346,8 @@ async def action(request:Request):
     except ValueError:raise RequestValidationError([{'type':'json_invalid','loc':('body',),'msg':'JSON decode error','input':None}])
     a=parse_action(body)
     try:
+        if lab.position_run is not None and a.pilot_id=='r6-deterministic-hold':
+            raise HTTPException(409,'The connection hold is server controlled')
         result=lab.accept_action(a)
         _record_accepted_action(body, result)
         return result
@@ -2213,7 +2355,10 @@ async def action(request:Request):
         lab.log('rejected_pilot_action',dict(request=a.model_dump(by_alias=True),reason=e.detail))
         raise
 @app.post('/api/stop')
-async def stop(request:dict):return lab.stop(str(request.get('reason','Operator ended sortie')))
+async def stop(request:dict):
+    if 'run_id' in request and (not lab.active or request['run_id']!=lab.run_id):
+        raise HTTPException(409,'Flight changed; refresh before ending')
+    return lab.stop(str(request.get('reason','Operator ended sortie')))
 @app.post('/api/save-flight')
 async def save_flight(request:dict):return lab.save_flight_for_switching(request.get('run_id'))
 
@@ -2221,13 +2366,26 @@ async def save_flight(request:dict):return lab.save_flight_for_switching(request
 async def restart_flight(request:dict):
     if not lab.active or not lab.run_id or request.get('run_id') != lab.run_id:
         raise HTTPException(409,'Flight changed; refresh before restarting')
-    saved = json.loads((lab.log_path/'metadata.json').read_text(encoding='utf-8'))['request']
+    position=lab.position_run is not None
+    if position:
+        if request.get('authority',lab.authority)!=lab.authority or request.get('pilot_epoch',lab.pilot_epoch)!=lab.pilot_epoch:
+            raise HTTPException(409,'Pilot changed; refresh before restarting')
+        point=lab.finish_position()
+        saved=dict(lab.retry_hint['request'])
+        saved['position_sha256']=player_position.digest(point)
+    else:
+        saved = json.loads((lab.log_path/'metadata.json').read_text(encoding='utf-8'))['request']
     if not saved.pop('fuel_kg_explicit', True):
         saved.pop('fuel_kg', None)
     selection = Mission(**{**saved, 'destination':lab.mission['destination'],
                            'time_scale':lab.time_scale, 'authority':lab.authority})
-    lab.save_flight_for_switching(lab.run_id)
-    return lab.start(selection)
+    if not position:lab.save_flight_for_switching(lab.run_id)
+    try:
+        result=lab.start(selection)
+        if position:result['position']=point
+        return result
+    except ValueError as exc:raise HTTPException(422,str(exc)) from exc
+    except OSError as exc:raise HTTPException(507,'Restart failed. Saved point or checkpoint retained.') from exc
 @app.get('/api/saved-flights')
 async def saved_flights():return lab.saved_flights()
 @app.post('/api/restore-flight')
@@ -2293,10 +2451,13 @@ async def fork_checkpoint(request:dict):return lab.fork_checkpoint_continuation(
 async def retry(request:dict):
     try:return lab.retry(request)
     except ValueError as e:raise HTTPException(422,str(e))
+    except OSError as exc:raise HTTPException(507,'Retry failed. Previous location retained.') from exc
 @app.post('/api/operator')
 async def operator(request:dict):
     space=getattr(lab,'recording_space',{})
-    if 'paused' in request and not request['paused'] and space.get('blocked'):
+    if 'run_id' in request and (not lab.active or request['run_id']!=lab.run_id):
+        raise HTTPException(409,'Flight changed; refresh before updating controls')
+    if 'paused' in request and not request['paused'] and space.get('blocked') and lab.position_run is None:
         raise HTTPException(507,space['warning'])
     if 'experimental_assist_wire' in request:
         enabled=request['experimental_assist_wire']
@@ -2316,7 +2477,8 @@ async def operator(request:dict):
                 if not row.get('cancelled'):
                     row['cancelled']=True
                     lab.log('control_cancelled',dict(sequence=row['sequence'],reason='Control authority changed before application'))
-            if lab.pilot_owner is not None:
+            lab._invalidate_position_samples()
+            if lab.pilot_owner is not None or lab.position_run is not None:
                 lab.pilot_owner=None;lab.pilot_epoch+=1
             lab.fallback_controller=None;lab.fallback_status=None;lab.pending_pilot=None
         lab.log('authority_change',dict(before=lab.authority,after=request['authority']));lab.authority=request['authority']
@@ -2324,6 +2486,7 @@ async def operator(request:dict):
         value=float(request['time_scale'])
         if not .01<=value<=1 or not math.isfinite(value):raise HTTPException(422,'Time scale must be 0.01 to 1')
     if 'paused' in request:
+        if lab.paused!=bool(request['paused']):lab._invalidate_position_samples()
         lab.paused=bool(request['paused']);lab.clock_epoch+=1;lab.log('explicit_operator_pause',dict(paused=lab.paused))
     if 'time_scale' in request:
         lab.time_scale=value;lab.clock_epoch+=1;lab.log('clock_scale',dict(time_scale=value))
@@ -2386,7 +2549,7 @@ async def runs():
             result.append(row)
         except (OSError,ValueError,TypeError):
             continue
-    if lab.active and lab.run_id:
+    if lab.active and lab.run_id and lab.position_run is None:
         m=lab.mission or {}
         row=dict(run_id=lab.run_id,outcome='in progress',simulated_seconds=float(lab.aircraft.data.time),
                              decisions=lab.action_sequence,active=True,mission=lab.mission,
