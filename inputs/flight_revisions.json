@@ -1,7 +1,14 @@
 {
   "schema": 1,
-  "integrated_runtime_sha256": "ce366e73f6d41a6099e09fc56db8b98cf377cec30234dd1a60879f5b50961d5d",
+  "integrated_runtime_sha256": "afb83009bab70da14ed278664d24a6bb1dac1b5ba6cb4c50f5dc1d9e03b6d8d2",
   "previous_integrated_runtimes": [
+    {
+      "sha256": "ce366e73f6d41a6099e09fc56db8b98cf377cec30234dd1a60879f5b50961d5d",
+      "commit": "61da7262bdd1ecca161b052cfb13134fc44ff039",
+      "superseded": "2026-12-16",
+      "reason": "Prepare position saves, recording-independent pilot transfer and measured boat camera velocity. Release verification pending.",
+      "previous_model": "Retain the exact R07 bundle for journal replay and recovery. No conversion of earlier flights."
+    },
     {
       "sha256": "d22e842d499345aa0d1d822db8c40b99e1a61c103853076957e69527d07019a1",
       "commit": "3a933906dfa1597851a7674fdeed2659f4d4a098",

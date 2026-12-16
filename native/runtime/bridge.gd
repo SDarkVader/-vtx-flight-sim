@@ -18,7 +18,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "ce366e73f6d41a6099e09fc56db8b98cf377cec30234dd1a60879f5b50961d5d"
+const ROAD_RUNTIME_SHA256 := "afb83009bab70da14ed278664d24a6bb1dac1b5ba6cb4c50f5dc1d9e03b6d8d2"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
