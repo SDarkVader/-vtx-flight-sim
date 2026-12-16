@@ -7,6 +7,7 @@ const LOGICAL := Vector2(1920, 1080)
 const SIZES := [Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160), Vector2i(1920, 1080)]
 
 var workspace := Workspace.new()
+var circuit := preload("res://ui/meridian_circuit.gd").new()
 var probe := RenderSize.new()
 var hud_rects := {}
 var failures: Array[String] = []
@@ -34,6 +35,13 @@ func _run() -> void:
 	workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	workspace.show_flight_instrument(true, true)
 	workspace.show_view_bearing(Vector3.FORWARD)
+	workspace.mount_circuit(circuit)
+	circuit.text = "F01   03:54.22     ·     LAST   04:11.52     ·     BRAKE   /   F01 right bend"
+	circuit.show()
+	for slot in 6:
+		var tool := Button.new()
+		tool.custom_minimum_size.x = 110.0
+		workspace.viewport_tools.add_child(tool)
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	workspace.mount_camera(camera)
@@ -75,6 +83,10 @@ func _sample(requested: Vector2i, docked: bool) -> void:
 	_check(logical.is_equal_approx(LOGICAL) and workspace.size.is_equal_approx(LOGICAL), label + " logical canvas")
 	_check((surface.size.x < LOGICAL.x) if docked else surface.size.is_equal_approx(LOGICAL), label + " dock allocation")
 	_check(hud_rects.get(docked, hud) == hud, label + " unchanged HUD and compass")
+	var lap := circuit.get_global_rect()
+	_check(lap.position.y >= workspace.viewport_tools.get_global_rect().end.y, label + " radio and tools above F01")
+	_check(lap.position.y >= workspace._view_compass.get_global_rect().end.y, label + " compass above F01")
+	_check(surface.get_global_rect().encloses(lap) and lap.size.y > 0, label + " F01 contained inside vehicle view")
 	hud_rects[docked] = hud
 	_check(workspace.scene_viewport.size == expected, label + " viewport size")
 	_check(Vector2i(workspace.scene_viewport.get_texture().get_size()) == expected, label + " texture")

@@ -12,9 +12,10 @@ var _last := -1.
 func _ready() -> void:
 	hide()
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	grow_horizontal = Control.GROW_DIRECTION_BOTH
-	offset_top = 79.
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	offset_left = 8.0
+	offset_right = -8.0
+	autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_theme_color_override("font_color",Color("#b6edfc"))
 	add_theme_color_override("font_outline_color",Color("#031422"))

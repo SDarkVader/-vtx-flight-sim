@@ -643,7 +643,7 @@ func create_hud() -> void:
 			build_road_pages()
 			setup_road_vehicles()
 			_circuit = preload("res://ui/meridian_circuit.gd").new()
-			hud.add_child(_circuit)
+			cockpit_workspace.mount_circuit(_circuit)
 		if not bridge.inspection_only():
 			create_flight_records(hud, road_toolbar if road_layout else header_row)
 		var design := InterfaceDesign.new()

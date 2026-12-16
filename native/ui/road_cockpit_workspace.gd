@@ -73,6 +73,7 @@ var _instrument := FlightInstrument.new()
 var _flight_strip := FlightStrip.new()
 var _power_strip := preload("phantom_power_strip.gd").new()
 var _view_compass := ViewCompass.new()
+var _circuit_label: Label
 var _left_width := 238.0
 var _right_width := 238.0
 var _left_open := true
@@ -229,6 +230,14 @@ func show_flight_instrument(show_readings: bool, cockpit: bool) -> void:
 
 func show_view_bearing(direction: Vector3) -> void:
 	_view_compass.present(direction)
+
+
+func mount_circuit(label: Label) -> void:
+	_circuit_label = label
+	_center.add_child(label)
+	label.visibility_changed.connect(_reserve_cockpit_tools)
+	label.minimum_size_changed.connect(_reserve_cockpit_tools, CONNECT_DEFERRED)
+	_reserve_cockpit_tools()
 
 
 func bind_cockpit_profile(profile: StudioProfile) -> void:
@@ -547,7 +556,13 @@ func _reserve_cockpit_tools() -> void:
 	var compass_top := maxf(tool_end, control_end) + 5.0
 	_view_compass.offset_top = compass_top
 	_view_compass.offset_bottom = compass_top + 29.0
-	_floating_panels.set_top_clearance(compass_top + (29.0 if look_controls.visible else 0.0) + 5.0)
+	var clearance := compass_top + (29.0 if look_controls.visible else 0.0) + 5.0
+	if is_instance_valid(_circuit_label) and _circuit_label.visible:
+		_circuit_label.offset_top = clearance
+		clearance += _circuit_label.get_combined_minimum_size().y
+		_circuit_label.offset_bottom = clearance
+		clearance += 5.0
+	_floating_panels.set_top_clearance(clearance)
 
 
 func _add_scene_surface() -> void:
