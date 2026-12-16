@@ -28,6 +28,8 @@ uniform int surface_kind; // 0 street, 1 footway, 2 runway, 3 Night Velocity.
 uniform float night_amount = 0.65;
 uniform vec3 sun_direction = vec3(-.873,.186,-.451);
 
+#include "res://world/meridian_windows.gdshaderinc"
+uniform sampler2D shop_strip : hint_default_black,filter_nearest,repeat_disable;
 varying vec3 site;
 varying vec3 normal_site;
 
@@ -93,6 +95,39 @@ vec3 meridian_wet_finish(vec3 tint, vec3 aggregate, float film, float sky_angle,
 	binder *= mix(vec3(1.03, 1.00, 0.94), vec3(0.93, 1.00, 1.10), night_amount);
 	float fresnel = .027 + .76 * pow(1.0 - clamp(sky_angle, 0.0, 1.0), 4.5);
 	return binder * (1.0 - 0.30 * film) + reflected * fresnel * damp * (1.0 - 0.37 * roughness);
+}
+
+// Intersect the mirror ray with the two measured shop fronts on Meridian Avenue.
+// Reject misses across junctions, door recesses and the open plaza.
+vec3 avenue_glass(vec3 ray, float film) {
+	if (abs(ray.x)<.055 || abs(site.x)>94. || -site.z<1160. || -site.z>3320.) return vec3(0.);
+	int row = ray.x<0. ? 0 : 2;
+	float t = ((ray.x<0. ? -48. : 48.)-site.x)/ray.x;
+	vec4 door = vec4(0.);
+	vec4 shape = vec4(0.);
+	for(int i=0;i<2;i++) {
+		int station = int(floor(-site.z-ray.z*t))-1200;
+		if (station<0 || station>=2048) return vec3(0.);
+		door=texelFetch(shop_strip,ivec2(station,row),0);
+		shape=texelFetch(shop_strip,ivec2(station,row+1),0);
+		float denom = dot(ray.xz,shape.xy);
+		if (denom>=-.045) return vec3(0.);
+		t = (dot(door.xz-site.xz,shape.xy)-.52)/denom;
+		if (t<.1 || t>250.) return vec3(0.);
+	}
+	vec3 at = site+ray*t-door.xyz;
+	float x = dot(at.xz,vec2(shape.y,-shape.x));
+	if (x<shape.z || x>shape.w || abs(x)<1.67 || at.y<.28 || at.y>7.85) return vec3(0.);
+	float width = (x<0.? -shape.z:shape.w)-1.67;
+	float n = max(1.,floor(width/3.78+.5));
+	float u = (x-(x<0.?shape.z:1.67))*n/max(.01,width);
+	float bay = floor(u)+(x<0.?0.:max(1.,floor((-shape.z-1.67)/3.78+.5))+1.);
+	float pane = smoothstep(.02,.096,min(fract(u),1.-fract(u)));
+	float seed = floor(door.w*4095.+.5)/4095.;
+	vec3 tint = display_light(seed,floor(bay/5.),0.);
+	float strip = exp(-abs(at.y-5.98)*3.4);
+	float edge = smoothstep(.28,.73,at.y)*(1.-smoothstep(6.4,7.85,at.y));
+	return tint*pane*edge*(.3+strip)*(.24+.92*film)*(1.-smoothstep(105.,250.,t));
 }
 
 vec3 storefront_bounce(vec3 ray, float wetness) {
@@ -235,6 +270,10 @@ void fragment() {
 		bool mountain = street && COLOR.a>.702 && COLOR.a<.76;
 		bool gravel = secondary && COLOR.a<.6;
 		bool wet_road = urban || race;
+		// Separate course, mineral wearing layer, and bound stone access.
+		bool service = meridian_detail && urban && (secondary || COLOR.a < .94);
+		bool cross_street = meridian_detail && urban && COLOR.a >= .94 && COLOR.a < .97;
+		bool boulevard = meridian_detail && urban && COLOR.a >= .97 && COLOR.a < .99;
 		vec3 tint = race ? vec3(0.047, 0.055, 0.069) : road_linear(COLOR.rgb);
 		if (surface_kind == 2) {
 			// The fallback runway slab is already tinted numerically.
@@ -244,7 +283,7 @@ void fragment() {
 		// The two surveyed texture frames from velocity.js. Return the second
 		// normal to east/north before blending; source images are top-first.
 		vec2 rotated = vec2(dot(survey, vec2(0.79, 0.61)), dot(survey, vec2(-0.61, 0.79)));
-		vec2 road_uv = site.xz / 4.04;
+		vec2 road_uv = site.xz / (service ? 5.61 : (cross_street ? 3.39 : (boulevard ? 2.87 : 4.04)));
 		vec2 seams = (rotated / 6.91 + vec2(0.31, 0.47)) * vec2(1.0, -1.0);
 		vec2 wear_uv = rotated / 19.6;
 		vec3 grain = photo_color(texture(asphalt, road_uv).rgb);
@@ -262,6 +301,23 @@ void fragment() {
 		float damp = wet_road ? mix(.83, 1.10, busy) : .50;
 		vec4 scan = vtx_aggregate(site.xz,normal_site.y,rough, wear, path, damp, resolved);
 		float film = scan.y;
+		if (service) {
+			// Reuse the local quarried stone scan, with worn joints that drain
+			// sooner than the fine asphalt on the through routes.
+			vec3 setts = photo_color(texture(paving,rotated / vec2(3.9,3.84)).rgb);
+			float mineral = dot(setts,vec3(.30,.58,.12));
+			grain = mix(grain,setts,.59);
+			tint = mix(tint,vec3(.103,.091,.080),.57) * clamp(.6+5.*mineral,.62,1.47);
+			film *= .43 + .21*smoothstep(.04,.22,mineral);
+			scan.x = max(.47,scan.x);
+		} else if (cross_street) {
+			tint *= vec3(1.09,1.02,.92);
+			film *= .77;
+			scan.x = min(1.,scan.x+.085);
+		} else if (boulevard) {
+			tint *= vec3(.79,.91,1.07);
+			scan.x *= .87;
+		}
 		float polish = 1. - scan.z;
 		// Sharp aggregate in the foreground, longer wavelengths in the distance.
 		// Keep a coherent normal as the fine scan recedes down the carriageway.
@@ -338,6 +394,10 @@ void fragment() {
 			surface += reflected * vec3(0.76, 1.32, 1.20) * gloss * (0.058 + 0.44 * oblique * oblique);
 			ROUGHNESS = mix(scan.x, max(0.035, scan.x * 0.62), mirror);
 			reflectivity = mix(reflectivity, 0.82, gloss);
+			if (meridian_detail && street && district>.01 && night_amount>.35) {
+				vec3 windows = avenue_glass(normalize(mix(cloud_ray,ray,.42)),film);
+				surface += windows*breakup*(.16+.76*oblique)*night_amount*night_amount;
+			}
 			if (street_lens_grid.w > 0.0) {
 				surface += street_lens_glint(normalize(normal_site), cloud_ray, ray, film, polish) * evening * breakup;
 			}
@@ -384,6 +444,11 @@ void fragment() {
 	}
 	if (surface_kind != 2) {
 		float gain = .56 + .44 * clamp(surface.g * 12., 0., 1.);
+		// Preserve the travelling specular detail on the near carriageway.
+		// The far atlas remains visible from flight altitude.
+		if (surface_kind == 0 && meridian_detail) {
+			gain *= mix(.36,1.,smoothstep(60.,460.,distance(site,CAMERA_POSITION_WORLD)));
+		}
 		surface += pavement_spill(site, CAMERA_POSITION_WORLD, night_amount, cloud_drift_m) * gain;
 	}
 	surface *= 1. - .24 * shade;

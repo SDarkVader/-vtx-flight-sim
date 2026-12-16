@@ -195,7 +195,9 @@ func _connect(arms: Array) -> void:
 		other = narrow
 		road_id = int(target.id)
 		shoulder = true
-		run = minf(run,float(target.length)*0.46)
+		# The wider road now owns the taper. Recompute its available
+		# length instead of inheriting the short feeder's cap.
+		run = minf(maxf(30.,change*6.),float(target.length)*.46)
 	if not bridge and not shoulder:
 		var na := Vector2(-narrow.dir.y,narrow.dir.x)
 		var nb := Vector2(-broad.dir.y,broad.dir.x)

@@ -116,6 +116,16 @@ func _clip(index: int, face: PackedVector2Array, paving: bool, footway: bool) ->
 	return pieces
 
 
+# A separate exclusion index for street furniture only. These footways
+# do not own any drivable road faces or influence paint priority.
+func add_walks(triangles: Array) -> void:
+	for face: Array in triangles:
+		var polygon := PackedVector2Array()
+		for point: Array in face:
+			polygon.append(Vector2(point[0],point[1]))
+		_add_face(-1,polygon)
+
+
 func contains_pole(point: Vector2, radius: float) -> bool:
 	if not point.is_finite() or not is_finite(radius) or radius < 0.0:
 		return false

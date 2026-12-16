@@ -358,7 +358,10 @@ const EXTENSIONS := [
 static func for_survey(world_id: String, world_pin: String) -> Array:
 	if not supports(world_id, world_pin):
 		return []
-	return ROUTES + EXTENSIONS if world_id == "vaderland-33-meridian" else ROUTES
+	if world_id == "vaderland-33-meridian":
+		return (ROUTES + EXTENSIONS + preload("res://world/meridian_district_routes.gd").ROUTES
+			+ preload("res://world/meridian_outer_routes.gd").ROUTES)
+	return ROUTES
 
 
 static func supports(world_id: String, world_pin: String) -> bool:

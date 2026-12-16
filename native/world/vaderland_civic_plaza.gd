@@ -81,6 +81,8 @@ func build(world: Dictionary, night: float) -> bool:
 
 func set_simulation_time(seconds: float) -> void:
 	_turntable.rotation.y = TAU * fposmod(seconds, _period) / _period
+	if paving != null:
+		paving.set_shader_parameter("crest_axis",Vector2(cos(_turntable.rotation.y),sin(_turntable.rotation.y)))
 
 
 static func _scene(point: Array) -> Vector3:
@@ -234,20 +236,26 @@ static func _paving(vista: Dictionary, centre: Vector2, night: float) -> ShaderM
 	material.set_shader_parameter("night_amount", night)
 	var lamps := PackedVector4Array()
 	lamps.resize(16)
+	var classic := PackedVector4Array()
+	classic.resize(16)
 	var count := 0
 	for lens: Dictionary in vista.get("frontage", {}).get("lights", []):
 		if lens.get("site") == "plaza" and count < lamps.size():
 			var xyz: Array = lens["xyz"]
 			lamps[count] = Vector4(xyz[0], xyz[2], -float(xyz[1]), 0.80 if count % 2 == 0 else -0.65)
+			classic[count] = lamps[count]
 			count += 1
 	for stall: Dictionary in vista.get("quarter", {}).get("stalls", []):
 		if count >= lamps.size():
 			break
 		var xy: Array = stall["xy"]
 		var front: Array = stall["front"]
-		lamps[count] = Vector4(float(xy[0]) + float(front[0]) * 0.9, 34.32,
-			-float(xy[1]) - float(front[1]) * 0.9, 0.98)
+		lamps[count] = Vector4(float(xy[0]) + float(front[0]) * 1.39, float(stall.z) + 3.035,
+			-float(xy[1]) - float(front[1]) * 1.39, 1.5)
+		classic[count] = Vector4(float(xy[0]) + float(front[0]) * .9, 34.32,
+			-float(xy[1]) - float(front[1]) * .9, .98)
 		count += 1
+	material.set_shader_parameter("classic_lamps",classic)
 	material.set_shader_parameter("lamps", lamps)
 	material.set_shader_parameter("lamp_count", count)
 	return material

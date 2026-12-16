@@ -4,6 +4,7 @@ uniform vec3 lights[4];
 uniform int count = 0;
 uniform int finish = 0;
 uniform float night_amount = .65;
+uniform bool meridian_detail = false;
 varying vec3 site;
 varying vec3 local;
 
@@ -75,6 +76,17 @@ void fragment() {
 		light = warm*(lip+.19*edge)*glow*taper;
 		light += ice*(.025*joint+.084*grain);
 		light += mix(warm,ice,smoothstep(.1,.7,height)) * (.008+.037*roll+.014*night_amount);
+	}
+	if (meridian_detail) {
+		float level = night_amount*night_amount;
+		if (finish == 5) {
+			// Recessed amber riser and a cool, grazing return on the treads.
+			light += level * (warm*rail(height,.65,.055)*3.4 + ice*.065*max(0.,n.y));
+		} else if (finish == 4) {
+			light += level * (vec3(.03,.72,1.)*rail(height,.94,.009)*2.3 + warm*.65*pow(1.-height,6.));
+		} else if (finish == 1 || finish == 2 || finish == 0) {
+			light += level * (wash * 3.8 + warm * rail(height,.91,.009)*3.1);
+		}
 	}
 	ALBEDO = alloy*(.73+.64*grain);
 	METALLIC = metal;

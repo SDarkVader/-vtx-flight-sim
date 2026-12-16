@@ -63,6 +63,8 @@ const FACADE_TEXTURES := {
 	"city_light_density": preload("res://world/environment_textures/meridian-city-density.png"),
 }
 const Cathedral = preload("res://world/cathedral.gd")
+const HillWalks = preload("res://world/meridian_hill_walks.gd")
+const Spar = preload("res://world/meridian_spar.gd")
 const STREET_LAMP_SHADER = preload("res://world/meridian_street_lamp.gdshader")
 const LAMP_POOL_SHADER = preload("res://world/lamp_pool.gdshader")
 const Entrances = preload("res://world/vaderland_entrances.gd")
@@ -297,8 +299,13 @@ var _step := 0.0
 var _terrain_cutout := Rect2()
 var _lamps := PackedVector3Array()
 var _street_lamps: Dictionary = {}
+var _signals: Node3D
 var _street_irradiance: StreetIrradiance
+var _ward_lights: Array[Vector2] = []
 var _light_field: Texture2D
+var _shop_strip: Texture2D
+var _city_clocks: Array[ShaderMaterial] = []
+var _city_seconds := 0.
 var _merges := RoadMerges.new()
 var _city_layers: Dictionary[bool, Node3D] = {}
 var _city_stats: Dictionary[bool, Dictionary] = {}
@@ -430,6 +437,7 @@ func _finish_world(world: Dictionary, streets: Dictionary, started: int) -> void
 		_cover = GroundCover.new()
 		add_child(_cover)
 		_cover.build(world, _coast_ground, _visual_environment.get_night_amount(), _merges.feathers)
+		_cover.set_ward_paving(detailed_city)
 		_disturbance = GroundDisturbance.new()
 		add_child(_disturbance)
 	if stats.get("world_id") == "vaderland-33-meridian":
@@ -457,6 +465,8 @@ func set_city_appearance(detail: bool) -> bool:
 	_city_layers[detail].show()
 	detailed_city = detail
 	stats = _city_stats[detail]
+	if _cover != null:
+		_cover.set_ward_paving(detail)
 	_visual_environment.set_meridian_detail(stats.has("frontage_displays"))
 	_refresh_atmosphere()
 	return true
@@ -501,9 +511,11 @@ func _build_city_layer(world: Dictionary, streets: Dictionary, layer: Node3D, bu
 		replaced = _build_surveyed_facades(world, layer)
 		if stats.world_id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
 			var field := preload("res://world/meridian_light_field.gd").new()
-			_light_field = field.bake(_street_lamps, streets.get("quarter", {}).get("lots", []), world.obstacles)
+			_light_field = field.bake(_street_lamps, streets.get("quarter", {}).get("lots", []), world.obstacles, _ward_lights)
 			stats["spill"] = field.counts
 			preload("res://world/vtx_city_air.gd").add_haze(layer, _heights, _half)
+			stats["hill_entrances"] = preload("res://world/meridian_surrounds.gd").new().build(layer,world.obstacles,_height_at)
+			stats["high_lanterns"] = Spar.new().build(layer,_street_lamps)
 			stats["light_galleries"] = preload("res://world/meridian_arcades.gd").new().build(layer, _street_lamps)
 			stats["frontage_displays"] = Displays.new().build(layer, world.obstacles, streets.get("quarter", {}).get("lots", []), replaced)
 			stats["flyover_bays"] = Cathedral.flyover(layer, streets.get("cathedral_speedway", {}), _visual_environment.get_night_amount())
@@ -527,7 +539,13 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 		relay = preload("res://world/meridian_relay.gd").build(layer, world.obstacles)
 		excluded.merge(relay)
 		stats["relay_sections"] = relay.size()
-	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at, excluded)
+	var works: RefCounted
+	if world.id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
+		works = preload("res://world/meridian_works.gd").new(_height_at)
+	var facades := FacadeGeometry.build(world, BUILDING_TILE_METRES, _height_at, excluded, works)
+	if works != null:
+		stats["ward_kits"] = works.build(layer)
+		_ward_lights = works.fixtures
 	facades["ids"].merge(relay)
 	var meshes: Array[ArrayMesh] = facades["meshes"]
 	if meshes.is_empty():
@@ -546,6 +564,8 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 	var signs: ArrayMesh = facades["signs"]
 	if signs != null:
 		_attach_facade_mesh(signs, layer)
+	if stats.world_id == "vaderland-33-meridian" and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]:
+		_shop_strip = _frontage_strip(facades["entrances"])
 	var entrances := Entrances.build(world.get("vaderland", {}).get("quarter", {}), facades["entrances"])
 	var entry_mesh: ArrayMesh = entrances["mesh"]
 	if entry_mesh != null:
@@ -557,6 +577,27 @@ func _build_surveyed_facades(world: Dictionary, layer: Node3D) -> Dictionary:
 	stats["architecture_batches"] += meshes.size()
 	stats["surveyed_facades"] = facades["stats"]
 	return facades["ids"]
+
+
+# One column per metre northing, two rows per side. Blank columns are actual gaps.
+# Use the built entrances, which include the grade and parcel seed used by the glass.
+func _frontage_strip(entries: Dictionary) -> Texture2D:
+	var atlas := Image.create(2048,4,false,Image.FORMAT_RGBAF)
+	var count := 0
+	for e: Dictionary in entries.values():
+		if e.district != 0 or absf(e.front.x)<.8:
+			continue
+		var row := 0 if e.front.x>0. else 2
+		var span: Vector2 = e.span
+		var centre: Vector3 = e.origin
+		var n0: float = -centre.z-e.axis.z*span.x
+		var n1: float = -centre.z-e.axis.z*span.y
+		for j in range(maxi(0,floori(minf(n0,n1))-1200),mini(2048,ceili(maxf(n0,n1))-1200)):
+			atlas.set_pixel(j,row,Color(centre.x,centre.y,centre.z,e.seed))
+			atlas.set_pixel(j,row+1,Color(e.front.x,e.front.z,span.x,span.y))
+		count += 1
+	stats["avenue_glass"] = count
+	return ImageTexture.create_from_image(atlas)
 
 
 func _attach_facade_mesh(mesh: ArrayMesh, layer: Node3D, solid := false) -> void:
@@ -585,6 +626,11 @@ func set_simulation_time(sim_seconds: float, iris: Variant = null) -> void:
 	if scenery_tick != _scenery_tick:
 		if _visual_environment:
 			_visual_environment.set_simulation_time(sim_seconds)
+		if _signals != null:
+			_signals.set_simulation_time(sim_seconds)
+		_city_seconds = sim_seconds
+		for material in _city_clocks:
+			material.set_shader_parameter("city_seconds",_city_seconds)
 		for surface in _cloud_surfaces:
 			surface.set_shader_parameter("cloud_drift_m", Vector2(11.0, -4.4) * sim_seconds)
 		if _water_material != null:
@@ -665,6 +711,7 @@ func _refresh_atmosphere() -> void:
 				if shader != null:
 					materials[shader] = true
 	_cloud_surfaces.clear()
+	_city_clocks.clear()
 	# Shader defaults are not reliably returned until a value has been set.
 	# Resolve optional channels from the declaration once per shader, even
 	# when a newly instanced material has no explicit weather overrides.
@@ -678,6 +725,13 @@ func _refresh_atmosphere() -> void:
 				names[String(uniform_info.name)] = true
 			declarations[material.shader] = names
 		var uniforms: Dictionary = declarations[material.shader]
+		if uniforms.has("shop_strip"):
+			material.set_shader_parameter("shop_strip",_shop_strip)
+		if uniforms.has("city_seconds"):
+			_city_clocks.append(material)
+			material.set_shader_parameter("city_seconds",_city_seconds)
+		if uniforms.has("meridian_detail"):
+			material.set_shader_parameter("meridian_detail", detailed_city and _light_field != null)
 		if uniforms.has("meridian_spill"):
 			material.set_shader_parameter("meridian_spill", _light_field)
 			material.set_shader_parameter("meridian_spill_active", detailed_city and _light_field != null)
@@ -692,6 +746,8 @@ func _refresh_atmosphere() -> void:
 			material.set_shader_parameter("blue_hour", _visual_environment.is_blue_hour())
 		if uniforms.has("sun_direction"):
 			material.set_shader_parameter("sun_direction", sunlight)
+	if _market_life != null:
+		_market_life.set_night(night, detailed_city and _light_field != null)
 
 
 func get_lighting_state() -> Dictionary:
@@ -1468,6 +1524,13 @@ func _street_points(route: Dictionary) -> PackedVector2Array:
 
 
 func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void:
+	var district: bool = detailed_city and stats.world_sha256 == MeridianLinks.PINS["vaderland-33-meridian"]
+	var portals: Array[Rect2] = []
+	if district:
+		for obstacle: Dictionary in obstacles:
+			if obstacle.get("role") == "avenue-arch":
+				var half := Vector2(obstacle.half[0],obstacle.half[1])
+				portals.append(Rect2(Vector2(obstacle.center[0],obstacle.center[1])-half,half*2.).grow(.6))
 	var surveyed: Array[Dictionary] = []
 	for route in routes:
 		var name := str(route.get("name", ""))
@@ -1487,6 +1550,9 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 		stats["city_links"] = connected_roads.size()
 	var ownership := RoadOwnership.new()
 	var airport_ownership := RoadOwnership.new(AIRPORT_LANDING_JUNCTION)
+	var furniture_mask := RoadOwnership.new()
+	if district:
+		furniture_mask.add_walks(preload("res://world/meridian_walks.gd").FACES + HillWalks.FACES)
 	var merges := _merges
 	stats["road_merges"] = merges.plan(surveyed, routes, obstacles, _street_points, _miter_vectors)
 	for road_index in surveyed.size():
@@ -1497,6 +1563,9 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 			airport_ownership.add(road_index, road, points, joins, ROAD_STEP)
 		else:
 			ownership.add(road_index, road, points, joins, ROAD_STEP)
+			if district and road.kind == "track" and not road.has("deck_z_m"):
+				# Keep ward loops out of the junction paint priority list.
+				furniture_mask.add(road_index, {"kind":"street","width_m":road.width_m}, points, joins, ROAD_STEP)
 	var roads := Triangles.new()
 	var city := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_ROAD_OFFSET)
 	var city_paint := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_PAINT_OFFSET)
@@ -1540,6 +1609,13 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 		var lift := CITY_ROAD_OFFSET if viaduct else 0.24
 		var level := float(road.get("deck_z_m", 0.0)) + lift if elevated else INF
 		var urban := kind in STREET_KINDS
+		# Alpha is the existing opaque pavement material ID. Paint stays at zero.
+		var minor := district and not elevated and kind in ["lane","local","street"] and width < 12.
+		if district and not elevated and road.name != "Meridian Avenue":
+			match kind:
+				"local": tint.a = .925
+				"street": tint.a = .953
+				"boulevard": tint.a = .98
 		var speedway := kind == "speedway" and detailed_city
 		var at_avenue: bool = detailed_city and not elevated and road.get("name") == "Meridian Avenue"
 		var draped_landing_access: bool = not elevated and road.get("name") in AIRPORT_LANDING_ROADS
@@ -1611,7 +1687,7 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 				else:
 					stats["road_paint_strips"] += _paint_road_piece(paint, corners, marks, width, station, piece_length,
 						junction if owned_surface else null, road_index, 0.003)
-			if urban and width >= 12.0:
+			if urban and (width >= 12.0 or minor):
 				while not detailed_city and next_mark <= phase + length:
 					var mark_start := a.lerp(b, (next_mark - phase) / length)
 					var mark_end := a.lerp(b, minf(1.0, (next_mark - phase + 4.0) / length))
@@ -1622,15 +1698,17 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 					next_mark += 11.0
 				while next_lamp <= phase + length:
 					var station := a.lerp(b, (next_lamp - phase) / length)
-					if absf(station.x) < 3600.0 and station.y > 570.0 and station.y < 4830.0:
+					if absf(station.x) < 3600.0 and station.y > 570.0 and station.y < (5700.0 if district else 4830.0):
 						# Pair lights on wide avenues. Both kerbs obey the junction exclusion.
 						for side in (2 if detailed_city and width >= 40.0 else 1):
 							if not detailed_city and _lamps.size() >= LAMP_LIMIT:
 								break
 							var normal := ortho if side == 0 else -ortho
 							var actual_width := merges.width(road_index, segment, (next_lamp-phase)/length)
-							var pole := station + normal * (actual_width * 0.52)
-							if not elevated and ownership.contains_pole(pole, STREET_POLE_CLEARANCE):
+							var setback := maxf(.65,actual_width*.02) if minor else actual_width*.02
+							var pole := station + normal * (actual_width*.5 + setback)
+							if not elevated and (ownership.contains_pole(pole, STREET_POLE_CLEARANCE)
+									or (district and furniture_mask.contains_pole(pole, STREET_POLE_CLEARANCE))):
 								omitted_poles += 1
 								continue
 							var floor_height := float(road["deck_z_m"]) if elevated else _height_at(station)
@@ -1645,8 +1723,20 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 									"cool": width >= 40.0 or kind == "boulevard",
 									"width": width,
 								}
-							_lamps.append(Vector3(pole.x, floor_height + 5.4, -pole.y))
-					next_lamp += 42.0
+							var optic := Vector3(pole.x, floor_height + 5.4, -pole.y)
+							if district and not elevated and road.get("name") in ["Meridian Avenue", "Exchange Boulevard"]:
+								var post: Dictionary = _street_lamps[_lamps.size()]
+								var end := pole - normal*8.5
+								var clear := true
+								for section in portals:
+									if section.intersects(Rect2(pole, end-pole).abs().grow(.01)):
+										clear = false
+										break
+								if clear:
+									optic = Spar.head(post.base, post.inward)
+									post["upper"] = optic
+							_lamps.append(optic)
+					next_lamp += 54.0 if minor else 42.0
 			phase += length
 		stats["road_count"] += 1
 	var finish: Material = _surveyed_paving(SurveyedSurfaces.Paving.STREET) if detailed_city else _paint()
@@ -1663,6 +1753,29 @@ func _build_streets(routes: Array, layer: Node3D, obstacles: Array = []) -> void
 		SurveyedSurfaces.bind_lamp_reflections(finish as ShaderMaterial, race_finish, _street_lamps)
 	_attach(race, "Night Velocity surveyed running surface", race_finish, layer)
 	stats["speedway_triangles"] = floori(race.points.size() / 3.0)
+	if district:
+		_build_approaches(layer,ownership)
+		var apron := CourseRibbon.new(_half,_step,_grid - 1,_height_at,.019)
+		stats["ward_aprons"] = preload("res://world/meridian_aprons.gd").pave(apron,ownership,obstacles)
+		var paving_shader := ShaderMaterial.new()
+		paving_shader.shader = preload("res://world/meridian_aprons.gdshader")
+		paving_shader.set_shader_parameter("slab",preload("res://world/surface_textures/meridian-paving.webp"))
+		_attach(apron,"Ward service courts",paving_shader,layer)
+		_signals = preload("res://world/meridian_signals.gd").new()
+		layer.add_child(_signals)
+		stats["traffic_signals"] = _signals.build(surveyed, merges.points, _height_at, obstacles, _street_lamps, ownership)
+		var bars := CourseRibbon.new(_half, _step, _grid - 1, _height_at, CITY_ROAD_OFFSET+.005)
+		for head: Dictionary in _signals.heads:
+			# One transverse stop bar on each incoming half of a signalled arm.
+			# Keep the crossing open, and allow for flare and longitudinal markings.
+			var arm: Vector2 = head.arm
+			var side := arm.orthogonal()
+			var near: Vector2 = head.centre + arm * (head.setback + 1.5)
+			var far := near + arm * .55
+			var inner := side * .53
+			var outer: Vector2 = side * (head.half - (2.85 if head.half > 30. else 1.35))
+			bars.drape_polygon(PackedVector2Array([near-inner,far-inner,far-outer,near-outer]),Color(.83,.84,.77,0.))
+		_attach(bars,"Meridian stop lines",finish,layer)
 
 
 func _miter_vectors(points: PackedVector2Array) -> PackedVector2Array:
@@ -1971,6 +2084,33 @@ func _drape_footway(sheet: CourseRibbon, links: RoadOwnership, triangle: Array) 
 		sheet.drape_polygon(piece, Color(0.28, 0.29, 0.30))
 
 
+func _build_approaches(layer: Node3D, alignments: RoadOwnership) -> void:
+	# Triangulated around surveyed buildings, kerbs and the original paving.
+	# Follow the same terrain triangles and datum as the existing footways.
+	const Walks = preload("res://world/meridian_walks.gd")
+	var paving := CourseRibbon.new(_half, _step, _grid - 1, _height_at, .033)
+	for face: Array in Walks.FACES + HillWalks.FACES:
+		_drape_footway(paving,alignments,face)
+	_attach(paving,"Meridian pedestrian approaches",_surveyed_paving(SurveyedSurfaces.Paving.FOOTWAY),layer)
+	var lens := CylinderMesh.new()
+	lens.radial_segments = 8
+	lens.rings = 0
+	lens.height = .045
+	lens.top_radius = .095
+	lens.bottom_radius = .12
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://world/meridian_path_light.gdshader")
+	lens.material = material
+	var studs := Walks.LIGHTS + HillWalks.LIGHTS
+	var lights := _new_instances(lens,studs.size(),"Meridian footway studs",false,layer)
+	for i in studs.size():
+		var entry: Array = studs[i]
+		var point := Vector2(entry[0],entry[1])
+		var position_m := Vector3(point.x,_height_at(point)+.024,-point.y)
+		lights.set_instance_transform(i,Transform3D(Basis.IDENTITY,position_m))
+	stats["path_lights"] = studs.size()
+
+
 func _build_market(market: Dictionary, world_id: String, world_pin: String) -> void:
 	var source: Array = market.get("paving", [])
 	if not source.is_empty() and MeridianFootways.WORLD_PINS.get(world_id) == world_pin:
@@ -2074,6 +2214,7 @@ func _build_city_lighting(layer: Node3D) -> void:
 			var p := _lamps[index]
 			bulbs.set_instance_transform(index, Transform3D(Basis.IDENTITY, p))
 			var centre := p
+			var high := false
 			var basis := Basis.IDENTITY
 			var level := INF
 			var cool := false
@@ -2081,6 +2222,7 @@ func _build_city_lighting(layer: Node3D) -> void:
 			if _street_lamps.has(index):
 				var fixture: Dictionary = _street_lamps[index]
 				var base: Vector3 = fixture["base"]
+				high = fixture.has("upper")
 				width = float(fixture["width"])
 				cool = fixture["cool"]
 				centre += Vector3(fixture["inward"]) * clampf(width * 0.18, 2.1, 5.2)
@@ -2090,6 +2232,8 @@ func _build_city_lighting(layer: Node3D) -> void:
 				poles.set_instance_color(pole_slot, Forecourts.COOL if cool else Forecourts.WARM)
 				pole_slot += 1
 			var pool_size := Vector3(clampf(width * 0.94, 9.0, 17.0), 1.0, 36.0)
+			if high:
+				pool_size = Vector3(26.,1.,40.)
 			if is_inf(level):
 				var site := Vector2(centre.x, -centre.z)
 				centre.y = _height_at(site) + 0.07
@@ -2102,10 +2246,10 @@ func _build_city_lighting(layer: Node3D) -> void:
 				centre.y = level + 0.07
 			# The alpha tag separates surveyed kerb fixtures from the runway lights in this batch.
 			var lens_color := Color(0.76, 0.85, 1.0) if cool else Color(1.0, 0.56, 0.21)
-			lens_color.a = 0.5 if _street_lamps.has(index) else 1.0
+			lens_color.a = .2 if high else 0.5 if _street_lamps.has(index) else 1.0
 			bulbs.set_instance_color(index, lens_color)
 			pools.set_instance_transform(index, Transform3D(basis * Basis.from_scale(pool_size), centre))
-			pools.set_instance_color(index, Color(0.36, 0.48, 0.62) if cool else Color(0.67, 0.35, 0.16))
+			pools.set_instance_color(index, Color(.47,.73,.98,.25) if high else Color(0.36, 0.48, 0.62) if cool else Color(0.67, 0.35, 0.16))
 		stats["lamp_count"] = _lamps.size()
 		stats["street_pole_count"] = pole_slot
 

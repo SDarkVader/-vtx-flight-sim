@@ -9,7 +9,10 @@ uniform sampler2D slate_roughness : filter_linear_mipmap_anisotropic, repeat_ena
 uniform sampler2D sky_day : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D sky_night : source_color, filter_linear_mipmap, repeat_enable;
 uniform vec2 centre;
+uniform bool meridian_detail = false;
+uniform vec2 crest_axis = vec2(1.,0.);
 uniform vec4 lamps[16];
+uniform vec4 classic_lamps[16];
 uniform int lamp_count = 0;
 uniform float night_amount = 0.65;
 varying vec3 site;
@@ -66,17 +69,40 @@ void fragment() {
 	vec3 stone = slab * 0.72 * mix(vec3(0.88, 0.97, 1.05), vec3(0.41, 0.50, 0.59), night_amount)
 		* (0.76 + 0.39 * dressing) + vec3(0.040, 0.052, 0.064) * (0.7 + 0.4 * dressing);
 	stone += sky * (0.06 + 0.46 * fresnel) * (0.4 + polish);
+	float level = meridian_detail ? night_amount * night_amount : 0.;
+	float radius = length(xy);
+	// Slate darkens outside the pools. The bronze reveal around the four steps
+	// picks up the revolving crest above it, using its actual turntable axis.
+	stone *= mix(vec3(1.),vec3(.17,.24,.36),level);
+	float shoulder = exp(-abs(radius - 18.65) * .44);
+	float bearing = pow(abs(dot(xy/max(radius,.1),crest_axis)),10.);
+	vec3 gold = vec3(1.,.365,.059);
+	stone += gold * shoulder * (.13+.47*bearing) * level * (.7+polish);
 	for (int i = 0; i < lamp_count; i++) {
-		vec3 delta = lamps[i].xyz - site;
+		vec4 lens = meridian_detail ? lamps[i] : classic_lamps[i];
+		vec3 delta = lens.xyz - site;
 		float reach = dot(delta.xz, delta.xz);
 		if (reach < 340.0) {
 			float wash = 9.0 / (9.0 + reach);
 			float shimmer = pow(max(0.0, dot(reflection, normalize(delta))), mix(19.0, 87.0, polish));
-			vec3 tint = lamps[i].w > 0.0 ? vec3(1.0, 0.53, 0.21) : vec3(0.53, 0.41, 1.0);
-			stone += tint * abs(lamps[i].w) * wash * (0.075 + shimmer * 0.83) * night_amount;
+			vec3 tint = lens.w > 0.0 ? vec3(1.0, 0.53, 0.21) : vec3(0.53, 0.41, 1.0);
+			stone += tint * abs(lens.w) * wash * (0.075 + shimmer * 0.83) * night_amount;
+			bool stall = lens.w > 1.;
+			vec2 radial = normalize(centre - lens.xz);
+			vec2 beam = vec2(dot(-delta.xz, radial),dot(-delta.xz,vec2(-radial.y,radial.x)));
+			float cone = exp(-.018 * pow(abs(beam.x-4.),2.) - .16 * beam.y*beam.y);
+			float pool = stall ? exp(-reach*.048) : .62*cone + .37*wash;
+			vec3 colour = stall ? vec3(1.,.46,.14) : (lens.w>0. ? gold : vec3(.06,.68,1.));
+			float sparkle = 1.8*shimmer*polish;
+			stone += level * colour * (pool * (.31+.45*dressing)+sparkle) * (1.-smoothstep(185.,335.,reach));
 		}
 	}
 	float inlay = max(engraving(length(xy) - 43.4), engraving(min(abs(xy.x), abs(xy.y))) * 0.75);
 	stone = mix(stone * (1.0 - 0.64 * joint), vec3(0.40, 0.19, 0.071) + sky * fresnel * 0.28, inlay * 0.72);
+	// Segmented brass joints and a thin cyan reveal are cut into the existing ring.
+	float az = atan(xy.y,xy.x);
+	float interrupted = smoothstep(.08,.13,abs(sin(az*12.)));
+	stone += level * interrupted * (.68*gold*inlay + vec3(.04,.67,1.) *
+		(engraving(radius-43.73)*1.6 + exp(-abs(radius-43.73)*1.8)*.12));
 	ALBEDO = vtx_aerial_haze(stone, site, CAMERA_POSITION_WORLD, night_amount);
 }

@@ -13,7 +13,7 @@ vec3 spill_colour(vec4 watts, vec2 en, vec2 wind) {
 	vec3 warm = mix(VTX_WORK_LIGHT, vec3(1.), .10);
 	vec3 cool = mix(VTX_SKY_FILL, VTX_LANE_CYAN, .51);
 	return warm * (.255 * watts.r + .32 * watts.b * modulation) +
-		cool * (.22 * watts.g) + vec3(.096,.057,.048) * watts.a;
+		cool * (.236 * watts.g) + vec3(.036,.054,.089) * watts.a;
 }
 
 vec3 pavement_spill(vec3 p, vec3 camera, float night, vec2 wind) {
@@ -25,5 +25,5 @@ vec3 pavement_spill(vec3 p, vec3 camera, float night, vec2 wind) {
 	float lod = clamp(log2(max(range_m / 2100., 1.)),0.,3.);
 	vec4 local = textureLod(meridian_spill, uv, lod);
 	vec4 bounce = textureLod(meridian_spill, uv, max(3.,lod));
-	return spill_colour(local + .51 * bounce, en, wind) * night * night;
+	return spill_colour(local + .21 * bounce, en, wind) * night * night;
 }

@@ -52,11 +52,7 @@ void vertex() {
 	survey_normal = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 
-float room_hash(vec2 cell) {
-	vec3 p = fract(vec3(cell.xyx) * 0.1031);
-	p += dot(p, p.yzx + 33.33);
-	return fract((p.x + p.y) * p.z);
-}
+#include "res://world/meridian_windows.gdshaderinc"
 
 // Road's continuous value field. Coordinates are in surveyed metres, never
 // pixels, so both wear and groups of distant windows stay fixed to a facade.
@@ -135,18 +131,7 @@ vec3 swept_collar(vec3 surface, vec3 probe, float vertical, float rise,
 // The bank key belongs to a surveyed suite, independent of the camera.
 // Keep staffed suites on, dim a few others between shifts. Both ends of
 // each interval reference the same state at the seam, even during scrubs.
-float suite_level(float key, float seed) {
-	float phase = fract(17.23 * key + seed * 5.71);
-	if (phase < 0.48 || night_amount <= 0.28) return 1.0;
-	float clock = scenery_clock / mix(26.0, 67.0, fract(phase * 9.73)) + phase * 17.0;
-	float shift = floor(clock);
-	float offset = phase * 71.0;
-	float a = room_hash(vec2(offset, shift));
-	float b = room_hash(vec2(offset, shift + 1.0));
-	float use = mix(smoothstep(0.18, 0.52, a), smoothstep(0.18, 0.52, b),
-		smoothstep(0.72, 0.96, fract(clock)));
-	return mix(1.0, mix(0.33, 1.17, use), smoothstep(0.28, 0.89, night_amount));
-}
+
 
 vec3 distant_glazing(vec2 metres, float seed, vec3 reflection, float illumination) {
 	// Use overlapping tenancy groups for the unresolved component.
@@ -158,7 +143,7 @@ vec3 distant_glazing(vec2 metres, float seed, vec3 reflection, float illuminatio
 	// individual floors as the pilot climbs.
 	float evening = smoothstep(0.28, 0.89, night_amount);
 	float shift = sin(scenery_clock * mix(0.041, 0.098, fract(seed * 15.7)) + seed * 61.0 + bank * 11.0);
-	float occupied = bank * (1.0 + 0.12 * evening * shift);
+	float occupied = bank * (1.0 + 0.29 * evening * shift);
 	vec3 colour = mix(tenancy_light(fract(seed * 9.41)), VTX_WORK_LIGHT,
 		evening * (0.13 + 0.28 * bank)) * (0.145 + 0.108 * evening);
 	vec3 glass = vec3(0.009, 0.023, 0.034) + reflection * vec3(0.21, 0.36, 0.40);
@@ -372,6 +357,12 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		vec3 folded_sheet = cover * (0.69 + stone * 0.92) * (1.0 - seams * 0.47) * light;
 		vec3 panel = folded_sheet + reflection * (0.07 + 0.30 * fresnel)
 			+ cover * vec3(0.10, 0.14, 0.24) * nightfall;
+		// The return on most market roofs is only 540 mm deep.
+		// The inset follows that folded edge, never the landing surface.
+		if (meridian_detail && fascia && treatment > .26) {
+			float trim = inlaid_light(top - height - .20, .102, max(.015,fwidth(height)*.65));
+			panel += venue_colour(seed,0.) * trim * (.52 + 1.83*district) * nightfall;
+		}
 		if (fascia && top > 65.0) {
 			// Only the vertical faces of plant caps receive louvres and
 			// lights. Leave the top and every surveyed landing clear.
@@ -660,6 +651,13 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 	}
 	// Compress the luminous photograph before mixing it with opaque reveals.
 	glazing = lit_glass(glazing * (1.0 - 0.54 * side_wall));
+	if (meridian_detail && shop && nightfall > 0.) {
+		vec3 neon = display_light(seed,tenant_group,facade.y);
+		float reveal_strip = 1.-smoothstep(.008,.027+min(.12,footprint*.22),abs(inside.y-.83));
+		float shelf = exp(-abs(inside.y-.15)*9.);
+		glazing = mix(glazing,glazing*(vec3(.51,.64,.8)+neon*.83)
+			+ neon*(reveal_strip*1.6+.27*shelf+.135*transmission),nightfall);
+	}
 	float joint = 0.0;
 	if (brick) {
 		float course = floor(height / 0.19);
@@ -771,6 +769,12 @@ vec3 avenue_surface(vec2 wall, vec3 normal, vec3 view, float fresnel, vec3 refle
 		float mechanical = vtx_cut(abs(deck), terraces ? 0.54 : 0.29, pixel.y);
 		vec3 recessed_band = graphite * light * 0.42 + reflection * 0.08 + vec3(0.005, 0.011, 0.018);
 		surface = mix(surface, recessed_band, mechanical * 0.79);
+		if (meridian_detail && tower && !filaments && treatment > .34) {
+			float bank_id = floor((level_y - deck) / span + .5);
+			float lens = inlaid_light(deck + .18,.112,pixel.y);
+			float bank_power = suite_level(room_hash(vec2(bank_id,seed)), seed);
+			surface += venue_colour(seed,0.) * lens * nightfall * (.42+1.5*district) * bank_power;
+		}
 		if (filaments) {
 			// Pair a tall spine with a shorter, finer illuminated jamb.
 			// The dark bay in between still catches the sky and skyline.
@@ -1009,6 +1013,9 @@ vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 refle
 			plate *= (0.62 + direct * (1.0 - night_amount)) * (0.70 + 1.61 * grain);
 			plate += sky * (0.14 + 0.36 * fresnel) + glint * (0.095 + 0.20 * roll);
 			plate += (glint + MERIDIAN_ICE * 0.11) * lip * (0.43 + 0.42 * fresnel);
+			if (meridian_detail && member == 5.0 && treatment > .38) {
+				plate += venue_colour(facade.z,0.) * night_amount * lip * (.51 + .49 * fresnel);
+			}
 			if (member == 7.0) plate *= 0.19;
 			return plate * (1.0 - 0.69 * seam) * (1.0 - 0.77 * groove);
 		}
@@ -1039,6 +1046,10 @@ vec3 landmark_surface(vec2 uv, vec3 normal, vec3 view, float fresnel, vec3 refle
 			float aa = clamp(fwidth(uv.x),0.01,0.25);
 			float bolt = length((edge - vec2(0.22,0.042)) * vec2(1.0,5.0));
 			float pin = 1.0 - smoothstep(0.034,0.059 + aa,bolt);
+			if (meridian_detail && treatment > .55) {
+				float slot = inlaid_light(uv.x-.105,.022,aa);
+				skin += venue_colour(facade.z,0.) * slot * night_amount * (1.-plate);
+			}
 			skin = mix(skin,skin * 0.43,plate);
 			skin += vec3(0.14,0.125,0.1) * pin * (1.0-smoothstep(0.09,0.23,aa));
 			return mix(skin,skin * 0.29,seam) + sky * vec3(0.13,0.19,0.23) * (1.0 - seam);
@@ -1362,6 +1373,30 @@ void fragment() {
 	vec3 local_temperature = mix(vec3(1.0), vec3(0.91) + neighbouring_light.rgb * 0.18,
 		smoothstep(0.04, 0.65, neighbouring_light.a) * 0.66);
 	surface *= local_temperature;
+	if (meridian_detail && night_amount > .35) {
+		// Keep steel in shadow, expose lit rooms and separate groups of offices.
+		float weight = smoothstep(.35,.99,night_amount);
+		float luma = dot(surface,vec3(.2126,.7152,.0722));
+		float core = 1.-smoothstep(.18,1.16,length((vec2(site.x,-site.z)-vec2(0.,2280.))/vec2(1370.,1190.)));
+		float lit = smoothstep(.05,.46 - .16*core,luma);
+		float key = floor(facade.z*4095.+.5)/4095.;
+		vec3 tone = venue_colour(key,0.);
+		float vertical = 1. - abs(normal.y);
+		vec3 steel = surface*vec3(.39,.64,.90) + reflection*vec3(.014,.021,.028)*fresnel;
+		vec3 lamps = surface*mix(vec3(1.08,1.16,1.24),tone*1.74,.38*vertical);
+		float face_power = mix(.85,1.66,core);
+		vec3 night = mix(steel,lamps * mix(1.,face_power,vertical),lit);
+		// Let bright metallic trim and upper collars carry the accent across a block.
+		if (facade.x < 10.5 || facade.x == 31.) {
+			float trim = smoothstep(.54,1.48,luma);
+			// Only selected crown strips carry a moving highlight. Independent from traffic signals.
+			float chase = fract(key*19. + city_seconds*mix(.085,.18,key) - site.y*.009);
+			float accent = smoothstep(.0,.045,chase) * (1.-smoothstep(.045,.24,chase));
+			float gain = 1. + step(.56,fract(key*73.)) * accent * (.41+core*.82);
+			night = mix(night,tone*(luma + .92)*face_power*gain,.69*trim*vertical);
+		}
+		surface = mix(surface,night,weight);
+	}
 	ALBEDO = blue_hour ? vtx_twilight_haze(surface, site, CAMERA_POSITION_WORLD) :
 		vtx_aerial_haze(surface, site, CAMERA_POSITION_WORLD, night_amount);
 }

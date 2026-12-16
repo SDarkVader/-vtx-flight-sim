@@ -64,9 +64,9 @@ void fragment() {
 	float twilight = smoothstep(0.1,0.72,night_amount);
 	vec3 mist = mix(vec3(0.43,0.55,0.64),vec3(0.076,0.162,0.225),twilight);
 	mist *= 1.0-0.56*smoothstep(0.75,1.0,night_amount);
-	mist += vec3(0.20,0.068,0.035)*twilight*(warmth/max(density,0.001));
-	mist += twilight * scatter * 3.8 / max(density, .001);
+	mist += vec3(.009,.019,.052)*twilight*(warmth/max(density,0.001));
+	mist += twilight * scatter * vec3(.55,1.12,1.95) / max(density, .001);
 	ALBEDO = mist;
-	float tau = (run/5.)*density*mix(0.00050,0.00152,twilight)*(0.82+0.31*cloud_fraction);
+	float tau = (run/5.)*density*mix(0.00050,0.00113,twilight)*(0.82+0.31*cloud_fraction);
 	ALPHA = 0.32*(1.-exp(-tau/0.32));
 }

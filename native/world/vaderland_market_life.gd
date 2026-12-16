@@ -55,6 +55,9 @@ class Batch:
 
 var owned_ids: Dictionary = {}
 var stats: Dictionary = {}
+var _stall_lamps: Array[OmniLight3D] = []
+var _cloth := ShaderMaterial.new()
+var _strings: StandardMaterial3D
 var _people: Array = []
 var _palette: Array[Array] = []
 var _heads: Batch
@@ -73,6 +76,7 @@ func build(world: Dictionary, terrain_height := Callable()) -> bool:
 	if quarter.is_empty() or not stats.is_empty():
 		return false
 	name = "Meridian surveyed market life"
+	_cloth.shader = preload("res://world/meridian_market.gdshader")
 	_people = quarter.get("people", [])
 	if not _people.is_empty():
 		_prepare_walks()
@@ -82,6 +86,24 @@ func build(world: Dictionary, terrain_height := Callable()) -> bool:
 	stats = {"people": _people.size(), "stalls": stalls.size(), "cafe_tables": table_count,
 		"walking_cadence_hz": 24}
 	return true
+
+
+func set_night(night: float, detail := true) -> void:
+	var amount := night if detail else 0.
+	for label in ["Oiled ash frames and sockets","Market stall produce","Market stall string lights"]:
+		var batch := get_node_or_null(label) as MultiMeshInstance3D
+		if batch:
+			batch.visible = detail
+	for label in ["Original stall lights","Original stall produce"]:
+		var batch := get_node_or_null(label) as MultiMeshInstance3D
+		if batch:
+			batch.visible = not detail
+	_cloth.set_shader_parameter("night_amount", amount)
+	for lamp in _stall_lamps:
+		lamp.visible = amount > .01
+		lamp.light_energy = 6.2 * amount
+	if _strings:
+		_strings.emission_energy_multiplier = (0.08 + 15.0 * amount) if detail else 1.25
 
 
 func set_simulation_time(seconds: float) -> void:
@@ -112,7 +134,7 @@ func _process(_delta: float) -> void:
 
 
 func _prepare_walks() -> void:
-	var material := _paint(true)
+	var material := _cloth
 	_heads = _batch("Commuter heads, hands and shoes", _sphere(), _people.size() * 6, material)
 	_bodies = _batch("Commuter coats", _coat(), _people.size(), material)
 	_limbs = _batch("Commuter legs and arms", _cylinder(0.76, 0.60, 9), _people.size() * 8, material)
@@ -194,6 +216,7 @@ func _draw_walkers(eye: Vector2, seconds: float) -> void:
 func _dress_stalls(stalls: Array, tables: Array, obstacles: Array, terrain_height: Callable) -> int:
 	if not stalls.is_empty():
 		var bulbs_material := StandardMaterial3D.new()
+		_strings = bulbs_material
 		bulbs_material.albedo_color = Color("#ffbf70")
 		bulbs_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		bulbs_material.emission_enabled = true
@@ -201,9 +224,22 @@ func _dress_stalls(stalls: Array, tables: Array, obstacles: Array, terrain_heigh
 		bulbs_material.emission_energy_multiplier = 1.25
 		var bulbs := _batch("Market stall string lights", _sphere(), stalls.size() * 11, bulbs_material)
 		var wires := _batch("Market stall light wires", _cylinder(1.0, 1.0, 5), stalls.size() * 20, _paint(true))
-		var stock := _batch("Market stall produce", _sphere(), stalls.size() * 31, _paint(true))
+		var stock := _batch("Market stall produce", _sphere(), stalls.size() * 31, _cloth)
+		var classic_bulbs := _batch("Original stall lights",_sphere(),stalls.size()*11,bulbs_material)
+		var classic_stock := _batch("Original stall produce",_sphere(),stalls.size()*31,_paint(true))
+		var trim := _batch("Oiled ash frames and sockets", BoxMesh.new(), stalls.size() * 32, _cloth)
 		var wire_ink := _ink("4e403a")
 		for stall: Dictionary in stalls:
+			var axis: Array = stall["axis"]
+			var basis := Basis(Vector3(axis[0],0,-axis[1]), Vector3.UP, Vector3(axis[1],0,axis[0]))
+			var wood := _ink("aa6f3e")
+			var brass := _ink("dda859")
+			for h in [1.16, 1.26]:
+				trim.put(_stall_point(stall, 0., 1.15, h), basis.scaled_local(Vector3(4.48,.046,.062)), wood)
+			for i in 6:
+				trim.put(_stall_point(stall, (i-2.5)*.89, .52, 1.235), basis.scaled_local(Vector3(.035,.17,1.29)), wood)
+			for side in [-1., 1.]:
+				trim.put(_stall_point(stall, side*2.39, 1.39, 1.43), basis.scaled_local(Vector3(.225,.10,.225)), brass)
 			var previous := Vector3.ZERO
 			for index in range(21):
 				var f := float(index) / 20.0
@@ -212,14 +248,30 @@ func _dress_stalls(stalls: Array, tables: Array, obstacles: Array, terrain_heigh
 					_bone(wires, previous, point, 0.009, wire_ink)
 				previous = point
 				if (index & 1) == 0:
-					bulbs.put(point, Basis.from_scale(Vector3.ONE * 0.053), Color.WHITE)
+					trim.put(point - Vector3.UP*.045, basis.scaled_local(Vector3(.075,.13,.075)), brass)
+					classic_bulbs.put(point,Basis.from_scale(Vector3.ONE*.053),Color.WHITE)
+					bulbs.put(point - Vector3.UP*.156, Basis.from_scale(Vector3(.069,.088,.069)), Color.WHITE)
+			# The string lights the canopy, produce and passers-by. No global fill.
+			var lamp := OmniLight3D.new()
+			lamp.position = _stall_point(stall, 0., 1.39, 3.035)
+			lamp.light_color = Color("ffbd80")
+			lamp.omni_range = 10.5
+			lamp.omni_attenuation = 1.18
+			lamp.distance_fade_enabled = true
+			lamp.distance_fade_begin = 68.
+			lamp.distance_fade_length = 32.
+			lamp.visible = false
+			_stall_lamps.append(lamp)
+			add_child(lamp)
 			var kind: int = stall["kind"]
 			for index in range(31):
 				var point := _stall_point(stall, -2.1 + float(index % 11) * 0.388,
-					0.19 + floorf(float(index) / 11.0) * 0.33, 1.21)
-				var shape := Vector3(0.15, 0.21 if kind == 1 else 0.096, 0.112)
+					0.19 + floorf(float(index) / 11.0) * 0.33, 1.32)
+				var shape := Vector3(0.15, 0.27 if kind == 1 else 0.15, 0.112)
 				stock.put(point, Basis(Vector3.UP, index * 2.21).scaled_local(shape), _ink(STOCK[kind][index % 3]))
-		for batch in [bulbs, wires, stock]:
+				var size := Vector3(.15,.21 if kind == 1 else .096,.112)
+				classic_stock.put(point-Vector3.UP*.11,Basis(Vector3.UP,index*2.21).scaled_local(size),_ink(STOCK[kind][index%3]))
+		for batch in [bulbs, wires, stock, trim, classic_bulbs, classic_stock]:
 			batch.upload()
 	if tables.is_empty():
 		return 0

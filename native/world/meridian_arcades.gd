@@ -8,9 +8,10 @@ const BLOCKS := [
 	[2022., 2210., 1, 16.5], [2360., 2516., 0, 10.],
 	[2650., 2820., 2, 16.], [2960., 3165., 1, 11.5], [3320., 3460., 0, 14.]
 ]
-const COOL := Color(0.27, 0.61, 0.77)
-const ICE := Color(0.61, 0.81, 1.)
-const GOLD := Color(1., 0.52, 0.15)
+const COOL := Color(0.028, 0.71, 1.0)
+const INDIGO := Color(0.285, 0.077, 1.0)
+const GOLD := Color(1., 0.36, 0.043)
+const CHROME := Color(0.42, 0.52, 0.63, 0.)
 const FRAME := Color(0.032, 0.047, 0.073, 0.)
 const PLATE := Color(0.19, 0.223, 0.275, 0.)
 
@@ -43,17 +44,31 @@ func _bay(a: Vector3, b: Vector3, style: int, height: float, tone: Color) -> voi
 	var head := Vector3.UP * height
 	var span := b - a
 	var face := _toward * 0.38
+	var tangent := Vector3(-_toward.z, 0, _toward.x)
+	# Encode the side of the curved avenue and a separate phase per gallery.
+	_parts.set_uv(Vector2(_toward.x, fposmod(-a.z*.061, TAU)))
 	for p: Vector3 in [a, b]:
 		# Enclose the existing post, retaining its location and the entire road width.
 		var ankle := p + Vector3.UP * 5.27
 		var foot := p - Vector3.UP*0.075
 		_member(foot, ankle, 0.72, 0.61, FRAME)
-		_member(foot, p + Vector3.UP * 0.79, 1.01, 0.92, PLATE)
+		_member(foot, p + Vector3.UP*.61, 1.01, .92, PLATE)
+		_member(p + Vector3.UP*.61, p + Vector3.UP*.71, .96, .87, tone)
+		_member(p + Vector3.UP*.71, p + Vector3.UP*.79, 1.01, .92, CHROME)
 		_member(p + Vector3.UP * 0.85 + face, ankle + face, 0.11, 0.16, tone)
 		_member(ankle, p+head, 0.53, 0.66, FRAME)
-		_member(ankle + face, p+head+face, 0.17, 0.13, tone)
+		# Twin folded flanges and amber feet sit inboard of the existing plinth.
+		for signum in [-1., 1.]:
+			var edge: Vector3 = tangent * signum * 0.305
+			_member(p+edge+Vector3.UP*.79, p+edge+head, .092, .704, CHROME)
+			var connector := p + edge + _toward*.383
+			_member(connector+Vector3.UP*1.0, connector+Vector3.UP*2.18, .078, .046, GOLD)
+			var apex := p+head+_toward*.421
+			_member(apex-Vector3.UP*.37, apex+edge*1.92+Vector3.UP*.37, .13, .046, GOLD)
+		_member(ankle + face, p+head+face-Vector3.UP*.63, 0.17, 0.13, tone)
 		_member(p+head-Vector3.UP*0.6, p+head+Vector3.UP*0.6, 1.8, 0.79, PLATE)
 		_member(ankle - Vector3.UP*0.14, ankle + Vector3.UP*0.21, 0.8, 0.8, PLATE)
+		_member(ankle + Vector3.UP*.15, ankle + Vector3.UP*.19, .84, .84, CHROME)
 	# A rolled shoulder on each side carries the same two optical channels
 	# as the entrance. Span and rise adapt to each pair of surveyed posts.
 	var reach := [.21,.16,.32][style] as float
@@ -67,7 +82,18 @@ func _bay(a: Vector3, b: Vector3, style: int, height: float, tone: Color) -> voi
 			var end := p+arm*(1.-cos(angle))+head*(1.-drop+drop*sin(angle))
 			var up := (arm.normalized() * -cos(angle-.025*PI) + Vector3.UP*sin(angle-.025*PI)).normalized()
 			_channel(previous,end,up,tone)
+			# Triangular webs join the hollow outer chord to the rolled steel
+			# at three distinct tangencies. Keep the inner radius unobstructed.
+			if i in [2, 4, 6]:
+				var seat := p + head + arm * .015
+				var heel := end + up * .34
+				_member(seat, heel, .22, .37, PLATE)
+				_member(seat + _toward*.21, heel + _toward*.21, .066, .055, CHROME)
 			previous = end
+		if style != 2:
+			_member(p + head, previous, .34, .47, FRAME)
+			var strap := _toward * .255 + Vector3.UP * .10
+			_member(p + head + strap, previous + strap, .105, .066, CHROME)
 		if style == 2:
 			# The upper chord bears a free end, leaving a clear patch of sky.
 			_member(p+head,previous,.39,.59,PLATE)
@@ -77,6 +103,10 @@ func _bay(a: Vector3, b: Vector3, style: int, height: float, tone: Color) -> voi
 		var l := a+span*reach+head
 		var r := b-span*reach+head
 		_channel(l,r,Vector3.UP,tone)
+		# Joint housings terminate the rolled channels against the straight run.
+		for joint: Vector3 in [l, r]:
+			_member(joint-Vector3.UP*.45, joint+Vector3.UP*.45, .64, .751, PLATE)
+			_member(joint-Vector3.UP*.33+_toward*.390, joint+Vector3.UP*.33+_toward*.390, .12, .036, GOLD)
 		var sill := head-Vector3.UP*1.85
 		if style == 1:
 			_member(a+sill,b+sill,.41,.57,FRAME)
@@ -85,17 +115,22 @@ func _bay(a: Vector3, b: Vector3, style: int, height: float, tone: Color) -> voi
 				var u := sill if i%2 == 0 else head
 				_member(a+v+span*i/12.,a+u+span*(i+1)/12.,.20,.3,PLATE)
 			_member(a+sill+face,b+sill+face,.12,.11,GOLD)
+			for i in range(2, 10, 2):
+				var node := a + sill + span*(i+1)/12. + _toward*.204
+				for direction in [-1., 1.]:
+					_member(node, node+Vector3.UP*1.85+span*direction/12., .084, .096, tone)
 	_count += 1
 
 
 func _channel(a: Vector3, b: Vector3, up: Vector3, tone: Color) -> void:
 	var seam := (b-a).normalized()*.047
-	var nose := _toward*.363
+	var nose := _toward*.362
 	_member(a-seam,b+seam,.90,.64,FRAME)
-	_member(a+up*.375,b+up*.375,.136,.711,PLATE)
+	_member(a+up*.375,b+up*.375,.136,.711,CHROME)
+	_member(a-up*.385, b-up*.385, .114, .718, CHROME)
 	for k in [0,1]:
 		var lip := nose + up*(.148 if k==0 else -.174)
-		_member(a+lip-seam,b+lip+seam,.117 if k==0 else .067,.094,tone if k==0 else ICE)
+		_member(a+lip-seam,b+lip+seam,.172 if k==0 else .081,.094,tone if k==0 else GOLD)
 
 
 func build(layer: Node3D, posts: Dictionary) -> int:
@@ -111,7 +146,7 @@ func build(layer: Node3D, posts: Dictionary) -> int:
 					continue
 				if last.is_finite() and p.distance_to(last) < 44.:
 					_toward = Vector3.UP.cross(p-last).normalized() * -float(side)
-					var tone := GOLD if zone[2] == 0 else (COOL if side < 0 else ICE)
+					var tone := INDIGO if side < 0 else COOL
 					_bay(last, p, zone[2], zone[3], tone)
 					last = Vector3.INF
 				else:

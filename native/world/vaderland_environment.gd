@@ -187,6 +187,7 @@ func _apply_lighting() -> void:
 	if _city_air:
 		(_city_air.material_override as ShaderMaterial).set_shader_parameter("night_amount", night)
 	_sky_glow_material.set_shader_parameter("night_amount", night)
+	_sky_glow_material.set_shader_parameter("meridian_detail", _meridian_detail)
 	_sun.basis = Basis.looking_at(-get_sun_direction())
 
 	# Road's time-of-day settings describe the sun and hemisphere separately.

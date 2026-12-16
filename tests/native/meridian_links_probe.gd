@@ -1,4 +1,6 @@
 extends SceneTree
+const DISTRICT := (preload("res://world/meridian_district_routes.gd").ROUTES
+	+ preload("res://world/meridian_outer_routes.gd").ROUTES)
 ## Offline street survey and ownership checks. Supplying a pinned approaches.json
 ## also checks the actual native street batches, lamp positions and obstacle boxes.
 
@@ -59,7 +61,7 @@ func check(ok: bool, message: String) -> void:
 func check_chart(data: Dictionary, enabled: bool) -> void:
 	var chart := Layers.new()
 	chart.configure(data)
-	for road: Dictionary in Links.ROUTES + Links.EXTENSIONS:
+	for road: Dictionary in Links.ROUTES + Links.EXTENSIONS + DISTRICT:
 		var line := city._street_points(road)
 		for i in line.size():
 			line[i].y *= -1.0
@@ -176,14 +178,16 @@ func check_extensions(data: Dictionary) -> void:
 	var worst_gap_m := 0.0
 	var joins_checked := 0
 	check(Links.EXTENSIONS.size() == 25, "Eleven city connections and fourteen ward accesses")
-	for i in Links.EXTENSIONS.size():
-		var road: Dictionary = Links.EXTENSIONS[i]
+	var extended := Links.EXTENSIONS + DISTRICT
+	for i in extended.size():
+		var road: Dictionary = extended[i]
 		var points := city._street_points(road)
 		var joins := city._miter_vectors(points)
 		var index := Links.ROUTES.size() + i
 		owner.add(index, road, points, joins, World.ROAD_STEP)
 		check(owner.has(index) and not streets.has(road.name), road.name + " is a unique owned road")
 		check_clearance(road, points, joins, data.obstacles)
+		streets[road.name] = points
 		for k in range(1, points.size()):
 			var distance := points[k - 1].distance_to(points[k])
 			length_m += distance
@@ -236,6 +240,98 @@ func check_crossings() -> void:
 		totals.crossings += found
 
 
+func check_wards() -> void:
+	var kit: Dictionary = city.stats.ward_kits
+	check(kit.parcels==218, "Exterior count for the peripheral R08 survey")
+	check(kit.parts.size()==12 and kit.parts.min()>0, "Every service mesh in use")
+	check(kit.parts[7]==37*32 and kit.parts[10]+kit.parts[11]==220, "Drum bearing and pipe spacing")
+	check(kit.banks<=675, "Tile batching budget")
+	check(city.stats.ward_aprons>0, "Apron paving")
+	print("GROUNDS ", city.stats.ward_aprons)
+	var families := [
+		[preload("res://world/meridian_service_kit.gd"),6,6.,4.],
+		[preload("res://world/meridian_turbine.gd"),2,5.,5.],
+		[preload("res://world/meridian_drum_kit.gd"),2,1.55,4.]]
+	for group: Array in families:
+		for variant in group[1]:
+			var mesh: ArrayMesh = group[0].new().mesh(variant)
+			var box := mesh.get_aabb()
+			var lo := box.position
+			var hi := box.end
+			var label := "%s %d" % [group[0].resource_path,variant]
+			check(lo.is_finite() and hi.is_finite() and box.has_volume(), label)
+			check(maxf(absf(hi.x),absf(lo.x))<=group[2]+.001 and maxf(absf(hi.y),absf(lo.y))<=group[3]+.001,label+" lateral "+str(box))
+			check(hi.z<.16 and lo.z>=-1.6,label+" bearing "+str(box))
+			var arrays := mesh.surface_get_arrays(0)
+			var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			var radius := 0.
+			for j in points.size():
+				if uv[j].x>.5:
+					radius=maxf(radius,Vector2(points[j].x,points[j].y).length())
+			if group[1]==2 and group[2]==5.:
+				check(radius>3. and radius<3.76,label+" blade clearance "+str(radius))
+			else:
+				check(radius==0.,label+" stationary housing")
+	var timed := false
+	for material: ShaderMaterial in city._city_clocks:
+		if material.shader==preload("res://world/meridian_works.gdshader"):
+			timed = is_equal_approx(material.get_shader_parameter("city_seconds"),1.25)
+	check(timed,"Service shaft clock follows simulation rewind")
+
+
+func check_district() -> void:
+	var walk_mask := Ownership.new()
+	walk_mask.add_walks(preload("res://world/meridian_walks.gd").FACES + preload("res://world/meridian_hill_walks.gd").FACES)
+	var intrusions := 0
+	for fixture: Dictionary in city._street_lamps.values():
+		if walk_mask.contains_pole(Vector2(fixture.base.x,-fixture.base.z),World.STREET_POLE_CLEARANCE):
+			intrusions += 1
+	check(intrusions == 0,"Street poles in footways " + str(intrusions))
+	var heads: Array = city._signals.heads
+	check(heads.size() == 48, "All four arms at each of twelve intersections")
+	var groups := {}
+	for h: Dictionary in heads:
+		var p := Vector2(h.origin.x,-h.origin.z)
+		check(absf(h.origin.y-city.terrain_height_at(h.origin)) < .002, "Signal datum at " + str(p))
+		check(not owner.contains_pole(p,1.09), "Signal outside access road " + str(p))
+		if not groups.has(h.junction):
+			groups[h.junction] = {}
+		var phases: Dictionary = groups[h.junction]
+		phases[h.phase] = phases.get(h.phase,0)+1
+	check(groups.size() == 12, "Surveyed junction count")
+	for key in groups:
+		var phases: Dictionary = groups[key]
+		var pair := phases.keys()
+		check(pair.size() == 2 and phases[pair[0]] == 2 and phases[pair[1]] == 2 and absf(pair[0]-pair[1]) == 30., "Opposing phases " + str(key))
+	city.set_simulation_time(111.5)
+	city.set_simulation_time(111.5)
+	check(city._signals._material.get_shader_parameter("clock_seconds") == 51.5, "Signal pause")
+	city.set_simulation_time(1.25)
+	check(city._signals._material.get_shader_parameter("clock_seconds") == 1.25, "Signal rewind")
+	check(city.stats.spill.shops == 686 and city.stats.spill.residences == 638, "Surveyed shop and residential returns")
+	check(preload("res://world/meridian_walks.gd").LIGHTS.size() == 1249, "Market studs")
+	check(preload("res://world/meridian_hill_walks.gd").LIGHTS.size() == 323, "Hillside studs")
+	check(city.stats.path_lights == 1572, "Recessed studs on surveyed walks")
+	check_wards()
+	check(city.stats.hill_entrances == 5,"All hillside walls aligned")
+	check(city.stats.high_lanterns == 482, "Surveyed high optics and arch clearance")
+	check(city.stats.frontage_displays.posters == 32 and city.stats.frontage_displays.landscape == 37, "Frontage plates")
+	var heads_high := 0
+	for post: Dictionary in city._street_lamps.values():
+		if post.has("upper"):
+			heads_high += 1
+			var upper: Vector3 = post.upper
+			check(absf(upper.y - post.base.y - 10.65) < .001, "Upper lens base height")
+			check(upper.distance_to(post.base+post.inward*6.5+Vector3.UP*10.65)<.001,"High lantern on arm")
+			check(upper.y-city.terrain_height_at(upper)>9., "Road clearance at " + str(upper))
+	check(heads_high == city.stats.high_lanterns,"Every high optic has a bracket")
+	var signs = city.find_child("Meridian illuminated frontage",true,false)
+	var face: ShaderMaterial = signs.mesh.surface_get_material(0)
+	check(face.get_shader_parameter("city_seconds") == 1.25,"Billboard rewind")
+	check(city.stats.avenue_glass > 0 and city._city_clocks.size() > 0, "Clocked storefronts and wet reflections")
+
+
 func run() -> void:
 	root.add_child(city)
 	check_pins()
@@ -282,9 +378,11 @@ func run() -> void:
 	if not data.is_empty():
 		city.detailed_city = true
 		if city.build(data):
-			check(city.stats.get("city_links") == (35 if data.id == GRADE else 10), "The detailed world includes all links")
+			check(city.stats.get("city_links") == (65 if data.id == GRADE else 10), "The detailed world includes all links")
 			check(city.stats.get("meridian_road_triangles", 0) > 0, "Draped street geometry exists")
 			check(city.stats.get("meridian_poles_clearance_omissions", 0) > 0, "Junctions exclude lamps")
+			if data.id == GRADE:
+				check_district()
 			totals.poles = city._street_lamps.size()
 			check(totals.poles > 0, "Survey contains street lamp poles")
 			var blocked: Array[Vector2] = []

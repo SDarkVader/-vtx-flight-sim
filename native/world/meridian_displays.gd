@@ -6,6 +6,7 @@ const FINISH := preload("res://world/meridian_displays.gdshader")
 
 var _points := PackedVector3Array()
 var _coord := PackedVector2Array()
+var _phase := PackedColorArray()
 var _film := PackedVector2Array()
 
 
@@ -56,11 +57,13 @@ func _panel(shell: Dictionary, normal: Vector3, graphic: int, width: float, heig
 				_points.append(bias + p)
 				_coord.append(Vector2(0.5 + p.dot(across) / width, 1. - p.y / height))
 				_film.append(Vector2(graphic, width / height))
+				_phase.append(Color(float(int(shell.id.get_slice("-",2))*97%251)/251.,0.,0.))
 	# Skip panels that do not fit a tapered or raked wall in full.
 	if covered < width * height * 0.9999:
 		_points.resize(first)
 		_coord.resize(first)
 		_film.resize(first)
+		_phase.resize(first)
 		return false
 	return true
 
@@ -83,7 +86,10 @@ func build(layer: Node3D, obstacles: Array, lots: Array, replaced: Dictionary) -
 		var seed := key.hash()
 		# Reserve large signs for a few shops. Leave the tower frames and
 		# most of the façades exposed, especially on the approach.
-		if tower or (avenue and int(block) not in [3, 8, 17, 22, 27, 33, 40, 47, 54, 59, 66, 72]) or (not avenue and seed % 14 != 0):
+		# Surveyed from both driving directions. The former 17 is hidden by 16.
+		var arterial := int(block) in [3,8,10,13,16,18,22,27,33,40,47,51,53,54,59,66,71]
+		var district := int(block) in [86,95,124,128,130,149,276,357,410,420,433,476,500,563]
+		if tower or (avenue and not arterial) or (not avenue and not district and seed % 14 != 0):
 			continue
 		var rise := 2. * float(shell.half[2])
 		if rise < 10. or not shell.has_all(["front", "vertices", "faces"]):
@@ -99,7 +105,7 @@ func build(layer: Node3D, obstacles: Array, lots: Array, replaced: Dictionary) -
 			var offset := 0.54 * (rise - tall)
 			if _panel(shell, forward, art, tall * 0.5, tall, offset):
 				prints += 1
-		elif avenue or seed % 2 == 0:
+		elif avenue or district or seed % 2 == 0:
 			var span := minf(1.24 * radius, minf(16.5, rise * 1.55))
 			if _panel(shell, forward, 8 + (int(block) + int(front.x > 0.)) % 3, span, span * 0.375, (rise - span * 0.375) * 0.5):
 				wraps += 1
@@ -109,6 +115,7 @@ func build(layer: Node3D, obstacles: Array, lots: Array, replaced: Dictionary) -
 		arrays[Mesh.ARRAY_VERTEX] = _points
 		arrays[Mesh.ARRAY_TEX_UV] = _coord
 		arrays[Mesh.ARRAY_TEX_UV2] = _film
+		arrays[Mesh.ARRAY_COLOR] = _phase
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var finish := ShaderMaterial.new()

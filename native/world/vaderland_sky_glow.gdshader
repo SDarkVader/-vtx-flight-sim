@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
 
+uniform bool meridian_detail = false;
 uniform float haze = 1.0;
 uniform float night_amount : hint_range(0.0, 1.0) = 0.65;
 varying vec3 world_ray;
@@ -30,9 +31,9 @@ void fragment() {
 	vec4 local_light = vtx_city_light_at(vec2(near_site.x, -near_site.z));
 	float far_air = exp(-dot(closest, closest)) * smoothstep(0.0, 360.0, distance_to_glow);
 	float low_air = exp(-abs(near_site.y - 70.0) * 0.0046) * local_light.a;
-	vec3 sodium = vec3(0.093, 0.047, 0.025);
+	vec3 sodium = mix(vec3(0.093, 0.047, 0.025),vec3(.009,.024,.066),meridian_detail ? smoothstep(.62,.97,night_amount) : 0.);
 	vec3 veil = sodium + vec3(0.035, 0.050, 0.076) * district.rgb;
 	ALBEDO = veil * far_air * mix(0.48, 1.0, district.a)
-		+ (vec3(0.033, 0.024, 0.039) + local_light.rgb * vec3(0.068, 0.054, 0.058)) * low_air;
+		+ (mix(vec3(.033,.024,.039),vec3(.004,.012,.037),meridian_detail ? night_amount : 0.) + local_light.rgb * (meridian_detail ? vec3(.028,.055,.083) : vec3(.068,.054,.058))) * low_air;
 	ALPHA = horizon * night_amount * (0.55 + 0.45 * haze);
 }

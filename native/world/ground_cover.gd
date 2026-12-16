@@ -14,6 +14,9 @@ const GRASS := preload("res://world/ground_cover.gdshader")
 var _mat := ShaderMaterial.new()
 var _mask := Image.create_empty(SIZE, SIZE, false, Image.FORMAT_R8)
 var _soil: Image
+var _apron_regions := []
+var _paved := false
+var _sealed: ImageTexture
 var _half := 0.0
 var _pixels := 0.0
 var _water := PackedVector2Array()
@@ -82,8 +85,22 @@ func _exclude_courts() -> void:
 
 func _exclude_paving(world: Dictionary) -> void:
 	var survey: Dictionary = world.vaderland
+	var plaza: Array = survey.get("civic_district", {}).get("plaza", [])
+	if plaza.size() >= 2:
+		var centre := Vector2(plaza[0], plaza[1])
+		var extent := preload("res://world/vaderland_civic_plaza.gd").PAVING_SIZE * .5
+		_exclude(centre - extent, centre + extent)
 	_block_routes(survey.get("routes", []))
 	_block_routes(survey.get("streams", []))
+	if world.id == "vaderland-33-meridian" and world.get("displayed_world_sha256") == Links.PINS[world.id]:
+		_block_routes(Streets.ROUTES)
+		_block_routes(Links.for_survey(world.id,world.displayed_world_sha256))
+		var paths := preload("res://world/meridian_walks.gd").FACES + preload("res://world/meridian_hill_walks.gd").FACES
+		for face: Array in paths:
+			var a := Vector2(face[0][0],face[0][1])
+			var b := Vector2(face[1][0],face[1][1])
+			var c := Vector2(face[2][0],face[2][1])
+			_exclude(a.min(b).min(c),a.max(b).max(c),.16)
 	const Quay := preload("res://world/vaderland_waterfront.gd")
 	if survey.has("landing"):
 		for area: Rect2 in Quay.LANDING_WALKS:
@@ -197,7 +214,7 @@ func _verge_field(world: Dictionary, feathers: Array = []) -> Image:
 	var routes: Array = world.vaderland.get("routes", []).duplicate()
 	routes.append_array(Streets.ROUTES)
 	if Links.supports(world.get("id", ""), world.get("displayed_world_sha256", "")):
-		routes.append_array(Links.ROUTES)
+		routes.append_array(Links.for_survey(world.id, world.displayed_world_sha256))
 	for road: Dictionary in routes:
 		if road.has("deck_z_m") or road.get("kind", "") not in VERGE_KINDS:
 			continue
@@ -254,6 +271,21 @@ static func _flake_ring(i: int, upper: bool) -> Color:
 	return Color(0.5+radius*cos(angle),0.5+radius*sin(angle),0.54 if upper else 0.0)
 
 
+# Preserve only small patches of the Original grass mask. The two modes
+# share one texture. Switching appearance is the only time we upload it again.
+func set_ward_paving(active: bool) -> void:
+	if active == _paved or _apron_regions.is_empty():
+		return
+	for entry: Array in _apron_regions:
+		var rect: Rect2i = entry[0]
+		if active:
+			_mask.fill_rect(rect,Color.WHITE)
+		else:
+			_mask.blit_rect(entry[1],Rect2i(Vector2i.ZERO,rect.size),rect.position)
+	_paved = active
+	_sealed.update(_mask)
+
+
 func build(world: Dictionary, materials: Array[ShaderMaterial], night: float, feathers: Array = []) -> void:
 	name = "Survey grass and exposed soil"
 	_half = world.half_m
@@ -268,7 +300,19 @@ func build(world: Dictionary, materials: Array[ShaderMaterial], night: float, fe
 	_soil = noise.get_seamless_image(512, 512)
 	_soil.generate_mipmaps()
 	var field := ImageTexture.create_from_image(_soil)
+	if world.id == "vaderland-33-meridian" and world.get("displayed_world_sha256") == Links.PINS[world.id]:
+		for entry: Array in preload("res://world/meridian_aprons.gd").footprints(world.obstacles):
+			var face: PackedVector2Array = entry[0]
+			var bounds := Rect2(face[0],Vector2.ZERO)
+			for corner in face:
+				bounds=bounds.expand(corner)
+			var lo := Vector2i(((bounds.position+Vector2.ONE*(_half-.14))*_pixels).floor())
+			var hi := Vector2i(((bounds.end+Vector2.ONE*(_half+.14))*_pixels).ceil())
+			var rect := Rect2i(lo,hi-lo).intersection(Rect2i(0,0,SIZE,SIZE))
+			if rect.has_area():
+				_apron_regions.append([rect,_mask.get_region(rect)])
 	var hard := ImageTexture.create_from_image(_mask)
+	_sealed = hard
 	var verge := ImageTexture.create_from_image(_verge_field(world, feathers))
 	_mat.shader = GRASS
 	_mat.set_shader_parameter("verge_field", verge)

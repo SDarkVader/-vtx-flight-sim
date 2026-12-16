@@ -22,6 +22,12 @@ func build(fixtures: Dictionary, night: float) -> void:
 		lamp.spot_angle = 53.0
 		lamp.spot_range = 16.0
 		lamp.spot_attenuation = 2.0
+		if fixture.has("upper"):
+			lamp.position = fixture.upper + Vector3.DOWN*.12
+			lamp.basis = Basis.looking_at((fixture.inward*1.12 + Vector3.DOWN).normalized())
+			lamp.spot_angle = 51.
+			lamp.spot_range = 43.
+			lamp.light_color = Color(.62,.84,1.).linear_to_srgb()
 		lamp.spot_angle_attenuation = 0.69
 		lamp.light_volumetric_fog_energy = 1.5
 		lamp.distance_fade_shadow = 38.0
@@ -44,6 +50,6 @@ func set_graphics_quality(quality: String) -> void:
 	_quality = quality
 	visible = quality in ["high", "ultra"] and _night > 0.0
 	for lamp in _lamps:
-		lamp.light_energy = _night * 24.0
+		lamp.light_energy = _night * (71. if lamp.spot_range > 40. else 24.)
 		lamp.shadow_enabled = quality == "ultra"
 		lamp.distance_fade_begin = 165.0 if quality == "ultra" else 92.0

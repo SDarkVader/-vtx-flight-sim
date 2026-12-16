@@ -14,6 +14,7 @@ void vertex() {
 	vec3 site = MODEL_MATRIX[3].xyz;
 	float density = vtx_city_light_at(vec2(site.x, -site.z)).a;
 	pool_level = vtx_street_light_level(density) * smoothstep(0.16, 0.78, density);
+	if (COLOR.a < .5) { pool_level = max(1.32, pool_level * 1.3); }
 }
 
 void fragment() {

@@ -15,6 +15,7 @@ uniform float cloud_cover : hint_range(0.0, 1.0) = 0.5;
 uniform int sample_count = 8;
 varying vec3 world_ray;
 const float CIRRUS_LEVEL = 4860.0;
+const float CIRRUS_REACH = 53000.0;
 
 void vertex() {
 	vec3 ray = (INV_PROJECTION_MATRIX * vec4(VERTEX.xy, 0.5, 1.0)).xyz;
@@ -97,13 +98,13 @@ vec3 cumulus(vec3 eye, vec3 ray, float toward, float limit, vec3 layer) {
 // Fine ice streaks travel higher and faster than the rounded lower bank.
 float cirrus(vec3 eye, vec3 ray) {
 	float travel = (CIRRUS_LEVEL - eye.y) / ray.y;
-	if (travel <= 0.0 || travel >= 53000.0) { return 0.0; }
+	if (travel <= 0.0 || travel >= CIRRUS_REACH) { return 0.0; }
 	vec2 p = eye.xz + ray.xz * travel - vec2(21.5, -6.2) * scenery_time;
 	vec2 wind = vec2(dot(p, vec2(0.96, -0.28)), dot(p, vec2(0.28, 0.96)));
 	float tuft = field_at(vec3(wind * 0.000043, 0.82));
 	float streak = field_at(vec3(wind * vec2(0.000081, 0.00038) + vec2(0.0, 0.32 * tuft), 0.53));
 	float wisps = smoothstep(0.44, 0.74, 0.48 * tuft + 0.52 * streak);
-	return wisps * smoothstep(150.0, 1800.0, travel) * (1.0 - smoothstep(25000.0, 53000.0, travel));
+	return wisps * smoothstep(150.0, 1800.0, travel) * (1.0 - smoothstep(25000.0, CIRRUS_REACH, travel));
 }
 
 void fragment() {
@@ -115,7 +116,10 @@ void fragment() {
 	float raw_depth = textureLod(opaque_depth, SCREEN_UV, 0.0).x;
 	float depth = mix(CLIP_SPACE_FAR, 1.0, raw_depth);
 	vec4 eye_point = INV_PROJECTION_MATRIX * vec4(SCREEN_UV * 2.0 - 1.0, depth, 1.0);
-	float limit = min(38000.0, length(eye_point.xyz) / max(eye_point.w, 0.000001));
+	// Reverse-Z clears sky pixels to zero. Let those rays reach the end of
+	// the cirrus fade, independent of the geometry clipping distance.
+	float limit = raw_depth == 0.0 ? CIRRUS_REACH
+		: min(38000.0, length(eye_point.xyz) / max(eye_point.w, 0.000001));
 	float y = CAMERA_POSITION_WORLD.y;
 	float end_y = y + ray.y * limit;
 	vec3 layer = vtx_cloud_layer(cloud_cover);

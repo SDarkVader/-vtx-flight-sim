@@ -227,7 +227,7 @@ class Frontage:
 	# occupied bays, weather shoulders and an occasional open plant storey.
 	func ward(batch: Batch, corners: PackedVector3Array, centre: Vector3, datum: float,
 			tint: Color, style: Vector4, limits: Vector4, wall: PackedFloat32Array,
-			id: String, landmark: bool) -> void:
+			id: String, landmark: bool, kit: RefCounted) -> void:
 		mesh = batch
 		origin = centre
 		seed = style.z
@@ -273,6 +273,20 @@ class Frontage:
 			var run := (shoe[j]-shoe[i]).normalized()
 			var normal := run.cross(Vector3.UP)
 			var pane := [foot[i],foot[j],spring[j],spring[i]]
+			var bay := 0.
+			if kit != null and not landmark and not crown:
+				bay = kit.bay(id,side,centre,shoe[i],normal,pane)
+			if bay > 0.:
+				for vertex in 4:
+					pane[vertex] += normal*((shoe[i]-pane[vertex]).dot(normal)-bay)
+					# Keep the neighbour's reveal clear at both ends of the return.
+					var end := shoe[i] if vertex==0 or vertex==3 else shoe[j]
+					var inward := run if vertex==0 or vertex==3 else -run
+					pane[vertex] += inward*maxf(0.,bay+.04-inward.dot(pane[vertex]-end))
+				_edge(foot[i],foot[j],pane[1],pane[0],5)
+				_edge(pane[3],pane[2],spring[j],spring[i],7)
+				_edge(foot[i],pane[0],pane[3],spring[i],7)
+				_edge(foot[j],spring[j],pane[2],pane[1],7)
 			if landmark:
 				var depth := minf(.125,2.45/absf((foot[i]-centre).dot(normal)))
 				_ward_frame(foot[i],foot[j],spring[j],spring[i],centre,depth,side,family)
@@ -306,7 +320,7 @@ class Frontage:
 			# Two substantial steel haunches carry the canopy back to the
 			# shoe. Side returns close each rib into the recessed curtain.
 			var span := foot[i].distance_to(foot[j])
-			if landmark or crown or span<13. or (side+family)%2==1:
+			if bay>0. or landmark or crown or span<13. or (side+family)%2==1:
 				continue
 			# Give the secondary streets one curved front on the side
 			# facing the Exchange. Keep the opposite weather braces, the
@@ -1437,7 +1451,7 @@ class Frontage:
 		return removed
 
 
-static func build(world: Dictionary, tile_metres: float, terrain_height := Callable(), excluded := {}) -> Dictionary:
+static func build(world: Dictionary, tile_metres: float, terrain_height := Callable(), excluded := {}, kit: RefCounted = null) -> Dictionary:
 	var survey: Dictionary = world.get("vaderland", {})
 	var quarter: Dictionary = survey.get("quarter", {})
 	var meridian: bool = world.get("id") == "vaderland-33-meridian" and world.get("displayed_world_sha256") == preload("res://world/meridian_links.gd").PINS["vaderland-33-meridian"]
@@ -1579,7 +1593,7 @@ static func build(world: Dictionary, tile_metres: float, terrain_height := Calla
 				or id.ends_with("-podium") or id.ends_with("-twin-1") or id.ends_with("-twin1"):
 			frontage_id = parcel_id + "-shops"
 		_append_shell(batch, obstacle, centre, datum, tint, style, envelope, avenue, authored,
-			lots.get(frontage_id, {}), terrain_height, result.entrances, meridian)
+			lots.get(frontage_id, {}), terrain_height, result.entrances, meridian, kit)
 		if batch.positions.size() > before:
 			ids[id] = true
 			kinds[kind] = int(kinds.get(kind, 0)) + 1
@@ -1627,7 +1641,7 @@ static func _to_scene(point: Array) -> Vector3:
 static func _append_shell(
 	batch: Batch, obstacle: Dictionary, centre: Vector3, datum: float,
 	tint: Color, style: Vector4, envelope: Vector4, avenue: bool, authored: bool,
-	lot: Dictionary, terrain_height: Callable, entries: Dictionary, meridian := false
+	lot: Dictionary, terrain_height: Callable, entries: Dictionary, meridian := false, kit: RefCounted = null
 ) -> void:
 	var shell_kind: String = obstacle.get("kind", "")
 	var vertices: Array = obstacle.get("vertices", [])
@@ -1638,7 +1652,8 @@ static func _append_shell(
 		and (id.begins_with("ward-") or id.begins_with("courtyard-")) \
 		and minf(half[0],half[1])>4. and half[2]>2.
 	if shell_kind == "box" or shell_kind == "cylinder":
-		var shell := _prism(half, shell_kind == "box", id if avenue and not folded else "", style.z)
+		var serviced: bool = kit!=null and avenue and shell_kind=="cylinder" and kit.peripheral(centre) and id.begins_with("ward-") and id.right(1).is_valid_int()
+		var shell := _prism(half, shell_kind == "box", id if avenue and not folded else "", style.z, serviced)
 		vertices = shell[0]
 		faces = shell[1]
 	if vertices.is_empty() or faces.is_empty():
@@ -1649,6 +1664,8 @@ static func _append_shell(
 		corners.append(_to_scene(point))
 	var wall: PackedFloat32Array
 	var perimeter := TAU
+	if kit != null and shell_kind == "cylinder" and avenue:
+		kit.collar(id,centre,half)
 	var use_round_uv := not authored and (shell_kind == "mesh" or shell_kind == "cylinder")
 	if avenue:
 		var projected := _wall_perimeter(vertices)
@@ -1677,7 +1694,7 @@ static func _append_shell(
 	var second_row := meridian and absf(centre.x) >= 335. and absf(centre.x) < 700. and -centre.z > 620. and -centre.z < 3050.
 	var high_rise := (promenade or second_row) and id.begins_with("ward-") and id.ends_with("-body") and float(half[2]) > 15.
 	if folded:
-		Frontage.new().ward(batch,corners,centre,datum,tint,style,envelope,wall,id,high_rise)
+		Frontage.new().ward(batch,corners,centre,datum,tint,style,envelope,wall,id,high_rise,kit)
 		for n in faces.size():
 			var tri: Array = faces[n]
 			if corners[int(tri[0])].y != corners[int(tri[2])].y:
@@ -1746,7 +1763,7 @@ static func _face_normal(corners: PackedVector3Array, face: Array) -> Vector3:
 	return (corners[int(face[1])] - a).cross(corners[int(face[2])] - a).normalized()
 
 
-static func _prism(half: Array, box: bool, id := "", seed := 0.0) -> Array:
+static func _prism(half: Array, box: bool, id := "", seed := 0.0, serviced := false) -> Array:
 	var a: float = half[0]
 	var b: float = half[1]
 	var c: float = half[2]
@@ -1770,6 +1787,9 @@ static func _prism(half: Array, box: bool, id := "", seed := 0.0) -> Array:
 			# keep the original lower corners, landing cap and roof edge.
 			profile = [Vector2(-c,0),Vector2(-c+0.45,0),Vector2(-c+0.59,0.19),
 				Vector2(-c+0.78,0.19),Vector2(-c+0.84,0)]+profile.slice(1)
+	if serviced and c>2.75:
+		profile=[Vector2(-c,0),Vector2(-c+.25,0),Vector2(-c+.45,.98),
+			Vector2(c-1.66,.98),Vector2(c-1.49,.26),Vector2(c-.39,.26),Vector2(c-.22,0),Vector2(c,0)]
 	for ring: Vector2 in profile:
 		var h := ring.x
 		for i in range(count):

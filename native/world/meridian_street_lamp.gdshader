@@ -21,6 +21,11 @@ void vertex() {
 	float lit = blue_hour ? 0.85 : night_amount;
 	float spread = 1.0 + 0.38 * smoothstep(0.35, 1.0, lamp_level);
 	float size = max(0.49, -centre.z * 0.00155) * spread * lit * step(0.01, lamp_level);
+	if (COLOR.a < .34) {
+		float near_bank = 1. - smoothstep(120.,720.,length(centre.xyz));
+		size *= mix(.90,2.1,near_bank);
+		lamp_level *= mix(.62,1.35,near_bank);
+	}
 	POSITION = PROJECTION_MATRIX * (centre + vec4(VERTEX.xy * size, 0.0, 0.0));
 	air_transmission = exp(-length(centre.xyz) * 0.00052);
 }
