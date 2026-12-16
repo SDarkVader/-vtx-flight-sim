@@ -66,7 +66,7 @@ func _ready() -> void:
 func _open_ricochet() -> void:
 	_select(_berth, "ricochet-airport" if _boat_id.is_empty() else _boat_id)
 	_profile.select(0)
-	_message.text = "Changing aircraft saves the current flight in Flight records." if _active else ""
+	_message.text = "Loading Ricochet ends the current run. Its recording setting still applies." if _active else ""
 	_update_dialog()
 	_dialog.show()
 

@@ -1,6 +1,6 @@
 # VTX Meridian for Windows x64
 
-Open **Play Meridian.cmd** here. Keep the folder together on a writable drive. This unsigned local build starts its own Godot renderer and private Python simulator. Use one session at a time. Existing installations and their flight data stay separate.
+Use the **Meridian** shortcut or **Play Meridian.cmd**. Opening the executable directly bypasses the Meridian settings. Keep a portable copy together on a writable drive. Use one session at a time.
 
 ## Start a run
 
@@ -33,14 +33,28 @@ The 15.115 km loop has five equal legs on the map. The round tunnels have cool l
 
 The battery supplements the generator in powered hover. A full fuel tank alone cannot sustain hover indefinitely. Check BAT charge, battery temperature and generator boost time. The estimated time to reserve assumes the current demand and accounts for boost ending. It changes as the aircraft manoeuvres. A dash means there is no current discharge estimate.
 
-Watch for battery and coolant cautions. Plan to land while the aircraft still has power in reserve. The display identifies active limits and shows the shortfall in kW when available. The compact summary retains final power readings even with engineering telemetry off.
+Watch for battery and coolant cautions. Plan to land while the aircraft still has power in reserve. The display identifies active limits and shows the shortfall in kW when available.
+
+## Adjust controls and the camera
+
+In **Controls**, select the intended controller. For a joystick, assign the axes and buttons for your device. Set neutral, release the buttons and centre the controls before arming. Recheck the response and direction before takeoff. Pausing or disconnecting disarms the controller.
+
+In graphics settings, **Motion blur** softens outer scenery at speed and **Depth of field** softens the distant background in Chase, Cockpit and close orbit views. Both start at zero. Adjust each independently from 0 to 100. **Light motion blur** has its own setting.
+
+## Use the radio and vehicle sounds
+
+Use the radio controls in the vehicle view to change tracks, pause, mute or adjust volume while flying. The full **Radio** panel also lets you choose a music folder.
+
+In **Options → Developer tools**, open **Producer Studio** or **Sound & radio**. Send a render to **Cockpit transfer** or use **Import file**. Choose a WAV, MP3 or Ogg Vorbis file. **Add to cockpit radio** keeps a copy in the current profile alongside the folder playlist. Keep your originals for use on other profiles.
+
+For a vehicle sound, select the exact vehicle or Ricochet profile. Choose **Apply** for **Idle** or **Moving**. The moving loop starts at 1 m/s and returns to idle below 0.5 m/s. Use **Save level** after changing volume. **Replace** and **Remove** affect the selected assignment.
 
 ## Choose what to record
 
-For ordinary manual Phantom or R6 flights, leave **Record engineering telemetry** unchecked. The game saves a recovery checkpoint about every five simulated seconds, plus a short history of measured replay poses at roughly two per second. A crash can lose progress since the last committed save. **Flight records** opens history and shows saved flights eligible for resuming. Recovered flights open paused. Ending a run closes its checkpoint. Replay points are for viewing and cannot each restart the physics.
+For ordinary Phantom A10-D or Argon R6 flights, leave **Record engineering telemetry** unchecked. The player profile keeps one **Last safe position** per aircraft for this world. This applies to manual and Colin flights. Handing over control keeps the recording choice.
 
-For one detailed run, check **Record engineering telemetry** before pressing **Go**. Look for **REC** in flight. The choice clears on start. Colin runs use full recording. A resumed save keeps the mode it started with. Full recordings can grow quickly.
+Come to rest on supported ground before using **End**, restarting, changing vehicles or closing normally. The game checks the position and heading. If airborne or on unsuitable ground, it looks for a previous safe point or the departure. Choose **Last safe position** in Mission to start there again. A sudden exit can lose the current run. This mode has no flight replay or in-flight recovery checkpoints.
 
-This launcher keeps sessions in **Player Data** beside the **VTX Native Flight** folder. A recording space warning appears near the 4 GiB player budget or the free-space reserve. The simulator can pause recording flights to protect the last save. Close the game before archiving complete session directories elsewhere. No history is automatically removed. Starting the executable directly uses a different profile.
+For a detailed run with replay, check **Record engineering telemetry** before pressing **Go**. Look for **REC** in flight. The choice clears on start. **Flight records** lists earlier recordings and eligible recoveries. A recovered flight keeps its recording mode. Full recordings can grow quickly.
 
-The same launcher accepts the optional argument **engineering** for a separate full-recording profile in **Engineering Data**. For a single recorded flight in player history, use the checkbox instead.
+Installed sessions live under `%LOCALAPPDATA%\VTX\Meridian\<build>\Player Data`. A portable copy uses **Player Data** beside the **VTX Native Flight** folder. Close the game before archiving complete sessions. The launcher also accepts **engineering** for a separate full-recording profile under **Engineering Data**.
