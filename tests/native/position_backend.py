@@ -49,10 +49,10 @@ def run(root, profile):
     def no_record(*args, **kwargs):
         raise AssertionError("Position-only flight tried to open a pilot recorder")
 
-    async def late_response(lab):
-        # Interleave operator override while the model call is outstanding.
+    async def late_response(lab, change):
+        # Interleave a change while the model call is outstanding.
         async def change_pilot(function, **kwargs):
-            await s.operator(dict(run_id=lab.run_id, authority="manual", paused=True))
+            await change()
             return function(**kwargs)
 
         with patch.object(s.asyncio, "to_thread", change_pilot):
@@ -126,7 +126,10 @@ def run(root, profile):
                 assert call("observe")["control_sequence"] == seq
                 decision = call("pilot/openai-decision", dict(instruction="Read instruments"))
                 assert decision["audit_path"] is None and decision["pilot_epoch"] == action["pilot_epoch"]
-                asyncio.run(late_response(lab))
+                asyncio.run(late_response(lab, lambda: s.set_objective(dict(run_id=run_id, text="Return to the pad"))))
+                asyncio.run(late_response(lab, lambda: s.complete_objective(dict(id=lab.objective["id"]))))
+                asyncio.run(late_response(lab, lambda: s.operator(dict(run_id=run_id, time_scale=0.5))))
+                asyncio.run(late_response(lab, lambda: s.operator(dict(run_id=run_id, authority="manual", paused=True))))
                 call("action", action, 409)
                 assert lab.authority == "manual" and lab.paused and lab.pilot_owner is None
                 call("pilot/failure", dict(run_id=run_id, pilot_id="b", pilot_epoch=action["pilot_epoch"]), 409)

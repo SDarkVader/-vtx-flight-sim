@@ -1956,8 +1956,10 @@ async def pilot_openai_decision(prompt:PilotPrompt):
         raise HTTPException(409,'Active Colin-authority sortie required')
     observation=lab.sensor_observation()
     def seat():
+        objective=lab.objective or {}
         return (lab.run_id,lab.active,lab.paused,lab.authority,lab.pilot_epoch,
-                lab.pilot_owner,lab.pending_pilot,lab.action_sequence)
+                lab.pilot_owner,lab.pending_pilot,lab.action_sequence,lab.clock_epoch,
+                objective.get('id'),objective.get('status'))
     before=seat()
     sample=observation['observation_id']
     # Freeze the run, sample and recording choice before leaving the event loop.
@@ -1970,7 +1972,7 @@ async def pilot_openai_decision(prompt:PilotPrompt):
     except Exception:
         raise HTTPException(502,'OpenAI pilot request failed; aircraft control unchanged')
     if seat()!=before or sample not in lab.observations:
-        raise HTTPException(409,'Pilot or flight changed during the request. Observe again.')
+        raise HTTPException(409,'Pilot, flight clock or objective changed during the request. Observe again.')
     return dict(result,run_id=before[0],pilot_epoch=before[4],observation_id=sample)
 
 @app.get('/api/release')
@@ -2227,6 +2229,7 @@ async def set_objective(request:dict):
         raise HTTPException(422,'Objective must contain 1 to 1000 characters')
     previous=lab.objective
     lab.objective=dict(id=uuid.uuid4().hex,text=text.strip(),status='pending',run_id=lab.run_id)
+    lab._invalidate_position_samples()
     lab.log('objective_changed',dict(previous=previous,objective=lab.objective))
     lab.checkpoint(force=True)
     return lab.objective
@@ -2236,6 +2239,7 @@ async def complete_objective(request:dict):
     if not lab.objective or request.get('id')!=lab.objective['id']:
         raise HTTPException(409,'Objective no longer current')
     lab.objective={**lab.objective,'status':'completed'}
+    lab._invalidate_position_samples()
     lab.log('objective_completed',dict(objective=lab.objective))
     lab.checkpoint(force=True)
     return lab.objective
@@ -2489,6 +2493,7 @@ async def operator(request:dict):
         if lab.paused!=bool(request['paused']):lab._invalidate_position_samples()
         lab.paused=bool(request['paused']);lab.clock_epoch+=1;lab.log('explicit_operator_pause',dict(paused=lab.paused))
     if 'time_scale' in request:
+        if lab.time_scale!=value:lab._invalidate_position_samples()
         lab.time_scale=value;lab.clock_epoch+=1;lab.log('clock_scale',dict(time_scale=value))
     if lab.active:lab.checkpoint(force=True)
     lab.last_obs=None  # Operator status must update even when the physical clock is paused.
