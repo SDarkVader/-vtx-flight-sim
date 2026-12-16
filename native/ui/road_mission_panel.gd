@@ -21,6 +21,7 @@ var _stages: Array[Dictionary] = []
 var _deck_selected := false
 var _ignore_before_deck := false
 var _preset_label: Label
+var _free_site := false
 var _sites := OptionButton.new()
 var _placement_error := Label.new()
 var _family := ""
@@ -189,6 +190,10 @@ func _show_alignment() -> void:
 
 
 func configure(world: Dictionary, scenario: Dictionary) -> void:
+	_free_site = world.get("id") == "vaderland-33-meridian"
+	if _family == "harpie":
+		_refresh_launch_controls()
+		set_editable(not _presets.disabled)
 	_road_point = Vector2.INF
 	_road_slabs.clear()
 	for o: Dictionary in world.get("obstacles", []):
@@ -339,7 +344,7 @@ func route() -> Dictionary:
 func set_editable(enabled: bool) -> void:
 	_presets.disabled = not enabled
 	_sites.disabled = not enabled or _sites.item_count == 0
-	_heading.editable = enabled and _family != "harpie"
+	_heading.editable = enabled and (_free_site or _family != "harpie")
 	_heading_slider.editable = _heading.editable
 	for button in _cardinals:
 		button.disabled = not _heading.editable
@@ -352,7 +357,7 @@ func set_editable(enabled: bool) -> void:
 	for field in [_r6_fuel, _r6_power, _r6_assist] + _r6_wind:
 		field.editable = enabled
 	for i in _fields.size():
-		_fields[i].editable = enabled and (i >= 2 or _family != "harpie")
+		_fields[i].editable = enabled and (i >= 2 or _free_site or _family != "harpie")
 	_show_alignment()
 
 
@@ -375,22 +380,28 @@ func set_family(family: String) -> void:
 	record_engineering.button_pressed = false
 	record_engineering.visible = family in ["r6", "phantom"]
 	var aircraft := family in ["unselected", "phantom", "r6"]
-	_preset_label.text = "Start location" if aircraft else (
-		"Harpie · map A selects the nearest ledge" if family == "harpie" else "Ricochet · place A on clear water")
+	_preset_label.text = "Start location" if aircraft else "Ricochet · place A on clear water"
 	if family in ["habilis", "nevaldi-nv001"]:
 		_authority.select(0)
 		_preset_label.text = "Habilis · choose deep water" if family == "habilis" else "NV-001 · land departure"
 	_preset_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_presets.visible = aircraft or family == "nevaldi-nv001"
 	_sites.visible = family == "harpie"
-	_heading_label.text = "Ledge heading" if family == "harpie" else "Heading"
-	_heading_slider.visible = family != "harpie"
-	_cardinals.front().get_parent().visible = family != "harpie"
+	_refresh_launch_controls()
 	for control in _flight_options:
 		control.visible = aircraft
 	heading_controls.visible = family in ["phantom", "r6", "harpie", "ricochet", "habilis", "nevaldi-nv001"]
 	_r6_fields.visible = family == "r6"
 	set_editable(not _presets.disabled)
+
+
+func _refresh_launch_controls() -> void:
+	if _family == "harpie":
+		_preset_label.text = "Harpie · roof or ledge" if _free_site else "Harpie · map A selects the nearest ledge"
+	var adjustable := _free_site or _family != "harpie"
+	_heading_label.text = "Heading" if adjustable else "Ledge heading"
+	_heading_slider.visible = adjustable
+	_cardinals.front().get_parent().visible = adjustable
 
 
 func show_pilot(view: Dictionary, can_start: bool) -> void:
@@ -459,6 +470,8 @@ func set_release_sites(sites: Array) -> void:
 		_sites.add_item(title)
 		_sites.set_item_metadata(_sites.item_count - 1, site)
 	_sites.disabled = _presets.disabled or _sites.item_count == 0
+	if _free_site and _family == "harpie":
+		_sync_site(Vector2(_fields[0].value, _fields[1].value))
 
 
 func mount_placement_error(panel: Control, index: int) -> void:
@@ -486,6 +499,17 @@ func _nearest_site(point: Vector2) -> int:
 			closest = i
 			distance = d
 	return closest
+
+
+func _sync_site(point: Vector2) -> void:
+	var index := _nearest_site(point)
+	if _free_site and index >= 0:
+		var xy: Array = _sites.get_item_metadata(index).departure
+		if absf(xy[0] - point.x) > .0051 or absf(xy[1] - point.y) > .0051:
+			index = -1
+	_sites.select(index)
+	if index < 0 and _free_site:
+		_sites.text = "Custom launch point"
 
 
 func _choose_site(index: int) -> void:
@@ -525,7 +549,7 @@ func restore_departure(position: Array, heading: Variant) -> void:
 	if _presets.item_count == 0 or position.size() < 2:
 		return
 	if _family == "harpie":
-		_sites.select(_nearest_site(Vector2(position[0], position[1])))
+		_sync_site(Vector2(position[0], position[1]))
 	var direction := float(heading) if heading is int or heading is float else _heading.value
 	if _special_selected() or (_last_stop > 0 and _presets.selected == _last_stop):
 		var saved: Dictionary = _presets.get_selected_metadata()
@@ -563,10 +587,17 @@ func mission_options() -> Dictionary:
 	return result
 
 
+func place_on_scene(point: Vector2) -> void:
+	# A scene pick explicitly requests visible geometry, including rooftops.
+	set_map_point(true,point)
+	if _family in ["phantom","r6"]:
+		_ignore.set_pressed_no_signal(false)
+
+
 func set_map_point(departure: bool, point: Vector2) -> void:
 	if _presets.disabled or not point.is_finite():
 		return
-	if departure and _family == "harpie":
+	if departure and _family == "harpie" and not _free_site:
 		_choose_site(_nearest_site(point))
 		return
 	var index := 0 if departure else 2
@@ -704,6 +735,8 @@ func _set_coordinates(start: Array, destination: Array, direction: float) -> voi
 
 func _mark_custom(_value: float, departure := true) -> void:
 	if not _assigned and not _presets.disabled:
+		if departure and _family == "harpie" and _free_site:
+			_sync_site(Vector2(_fields[0].value, _fields[1].value))
 		if departure or not (_special_selected() or _presets.selected == _last_stop):
 			_presets.select(0)
 		_dirty = true

@@ -1,8 +1,8 @@
 """Offline checks for real Harpie, Ricochet, and the native control handoff.
 
 Pass --game, --runtime and --output as in placement_backend.py. The default
-checks the five launches and a complete Lantern circuit. --quick retains both
-control transitions and the full tower dive and omits the long circuits.
+checks the manual starts and guided tours separately. --only mission exercises
+all five presets, a mesh roof and pilot transfers without any guided tour.
 """
 import argparse
 import asyncio
@@ -110,54 +110,110 @@ async def mission(world, root):
     assert module.observe(native) is None
     selected = await routes["select"]()
     assert selected["stage"] == "ready" and selected["harpie"]["contact"]["grounded"]
-    tower = next(row for row in selected["release_sites"] if row["id"] == "tower")
-    for xy, heading in (([0., 0.], 90.), (tower["departure"], 180.)):
+    assert {p["id"] for p in selected["release_sites"]} == {"tower", "cirque", "north", "east", "rim"}
+    for xy in ([640., -1290.], [1.e6, 0.], [236.94, 2769.27]):
         try:
-            await routes["place"](module.Placement(departure=xy, departure_heading_deg=heading))
+            await routes["place"](module.Placement(departure=xy, departure_heading_deg=90.))
         except HTTPException as error:
             assert error.status_code == 409 and native.harpie_session.stage == "ready"
         else:
             raise AssertionError("Invalid launch site accepted")
-    ready = await routes["place"](module.Placement(departure=tower["departure"], departure_heading_deg=90.))
-    assert ready["departure"] == tower["departure"] and ready["harpie"]["contact"]["grounded"]
-    state = await routes["start"](module.Start(authority="manual"))
-    rid = state["run_id"]
-    assert state["authority"] == "manual" and state["harpie"]["launch_assist"]
+    starts = selected["release_sites"] + [
+        dict(id="custom", departure=[-110., 2442.], departure_heading_deg=57.25)
+    ]
+    receipts = []
+    for site in starts:
+        if receipts:
+            await routes["select"]()
+        ready = await routes["place"](module.Placement(
+            departure=site["departure"], departure_heading_deg=site["departure_heading_deg"]))
+        assert ready["departure"] == site["departure"] and ready["harpie"]["contact"]["grounded"]
+        assert ready["departure_heading_deg"] == site["departure_heading_deg"]
+        state = await routes["start"](module.Start(authority="manual"))
+        session = native.harpie_session
+        label = site["id"]
+        receipt = await manual_start(native, routes, state, label)
+        await transfer_control(native, routes, state)
+        rid = state["run_id"]
+        metadata = json.loads((root/"evidence"/"harpie-flights"/rid/"metadata.json").read_bytes())
+        assert metadata["initial_speed_mps"] == 0. and metadata["proof"]["launch_site"]["id"] == label
+        assert metadata["authority"] == "manual" and "assist" not in metadata["flight_control"]
+        assert not session.engaged
+        receipts.append(receipt)
+        print("PASS manual start, input and transfers", json.dumps(receipt), flush=True)
+    (root / "harpie_manual.json").write_text(json.dumps(receipts, indent=2, allow_nan=False), encoding="utf-8")
+
+
+async def manual_start(native, routes, state, label):
+    from vtx import harpie_live as h
+    import harpie_mission as module
+
     session = native.harpie_session
-    # Record the real three-pose transition. A heartbeat must never count
-    # as a pilot override. Keep commanded and physical angles separate.
-    samples = []
-    previous = h.POSTURE_LIBRARY_RAD["standing"]
-    for sequence in range(960):
-        if sequence < 500 and sequence % 2 == 0:
-            samples.append(dict(session.view(), vehicle_family="harpie"))
-        if sequence % 5 == 0:
-            await routes["command"](module.Controls(run_id=rid, sequence=sequence, authority_revision=0))
-        session.advance_wall(.02)
-        assert session.active, session.outcome
-        target = session.launch.last.posture_rad
-        assert max(abs(previous[k] - target[k]) for k in target) <= h.POSTURE_RATE_RAD_S * .02 + 1e-8
-        previous = target
-        if not session.assist:
-            break
-    assert session.active and not session.assist
-    release_s = session.launch.release["t_s"]
-    assert len(samples) == 250
-    for posture, at_s in (("standing", 0.), ("swan_dive", release_s + 2.),
-                          ("horizontal_prone", release_s + 7.)):
-        frame = min(samples, key=lambda v: abs(v["rendering_truth"]["t_s"] - at_s))
-        actual = frame["rendering_truth"]["joint_rad"]
-        assert frame["harpie"]["controls"]["posture"] == posture
-        assert len(actual) == 19 and all(map(math.isfinite, actual.values()))
-        print("MEASURED", posture, round(frame["rendering_truth"]["t_s"], 4),
-              {k: round(math.degrees(v), 3) for k, v in actual.items()}, flush=True)
-        if posture != "standing":
-            for side in ("l", "r"):
-                assert math.degrees(actual["knee_pitch_" + side]) > 5.
-                assert math.degrees(actual["ankle_pitch_" + side]) > 14.
-                assert math.degrees(actual["elbow_flex_" + side]) < -10.
-            assert math.degrees(actual["neck_pitch"]) > 10.
-    (root / "harpie_assisted.json").write_text(json.dumps(samples, allow_nan=False), encoding="utf-8")
+    sim = session.simulator
+    rid = state["run_id"]
+    assert state["authority"] == "manual" and state["harpie"]["contact"]["grounded"]
+    assert state["rendering_truth"]["velocity_enu_m_s"] == [0., 0., 0.]
+    assert not state["harpie"]["launch_assist"] and state["harpie"]["launch_phase"] == "pilot"
+    assert state["harpie"]["controls"]["throttle"] == 0.
+    initial = state["rendering_truth"]["position_enu_m"]
+    assert math.dist(initial[:2], state["departure"]) < 1.e-7
+    expected = dict(throttle=0., pitch=0., roll=0., yaw=0., posture="standing")
+    receipt = dict(site=label, run_id=rid, initial=initial, heading=state["departure_heading_deg"],
+                   max_drift_m=0., frames=0, idle_throttle=0.)
+    # Observe every command actually entering the unmodified MuJoCo step.
+    # A heartbeat only renews the pilot lease. It contains no control values.
+    original = sim.step
+
+    def measured(command):
+        assert command.phase == "manual"
+        assert command.throttles and set(command.throttles.values()) == {0.}
+        assert all(v == 0. for table in (command.tvc_pitch_rad, command.tvc_yaw_rad, command.elevon_rad)
+                   for v in table.values())
+        assert command.posture_rad == h.POSTURE_LIBRARY_RAD["standing"]
+        original(command)
+        receipt["frames"] += 1
+        receipt["max_drift_m"] = max(receipt["max_drift_m"], math.dist(initial[:2], sim.data.qpos[:2]))
+
+    # Hold past the previous automatic handoff on both the tower and a custom
+    # mesh roof. Exercise every other preset beyond the old launch timeout.
+    seconds = 21 if label in ("tower", "custom") else 6
+    sim.step = measured
+    try:
+        for tick in range(seconds*50):
+            if tick % 5 == 0:
+                sample = await routes["command"](module.Controls(
+                    run_id=rid, sequence=tick//5+1, authority_revision=0))
+                info = sample["harpie"]
+                assert not info["launch_assist"] and info["launch_phase"] == "pilot"
+                assert info["release"] is None and info["contact"]["grounded"]
+                assert all(info["controls"][k] == v for k, v in expected.items())
+                joints = sample["rendering_truth"]["joint_rad"]
+                assert len(joints) == 19 and all(map(math.isfinite, joints.values()))
+            session.advance_wall(.02)
+            assert session.active and not session.paused, session.outcome
+    finally:
+        sim.step = original
+    assert receipt["frames"] == seconds*400 and receipt["max_drift_m"] < .01, receipt
+    assert session.view()["harpie"]["contact"]["grounded"]
+    receipt["idle_s"] = sim.data.time
+    # Roll is the first explicit input. It must leave throttle at zero.
+    before = session.view()
+    override = await routes["command"](module.Controls(run_id=rid, sequence=500, roll=-.1))
+    assert override["rendering_truth"] == before["rendering_truth"]
+    assert override["harpie"]["controls"] == before["harpie"]["controls"] | {"roll": -.1, "sequence": 500}
+    session.advance_wall(.02)
+    assert session.pitch_targets["dorsal_left"] < 0. < session.pitch_targets["dorsal_right"]
+    assert session.active and not session.view()["harpie"]["launch_assist"]
+    return receipt
+
+
+async def transfer_control(native, routes, state):
+    from fastapi import HTTPException
+    from vtx import harpie_live as h
+    import harpie_mission as module
+
+    session = native.harpie_session
+    rid = state["run_id"]
     held = session.controls.model_dump()
     switched = await routes["pause"](module.Pause(run_id=rid, paused=True, authority="colin", authority_revision=0))
     assert switched["authority_revision"] == 1 and switched["paused"]
@@ -193,7 +249,9 @@ async def mission(world, root):
         raise AssertionError("Colin regained authority after a paused transfer")
     await routes["command"](h.Controls(run_id=rid, sequence=2000, throttle=.45, pitch=.07, roll=.13))
     session.advance_wall(.02)
-    assert session.view()["harpie"]["controls"]["roll"] == .13
+    controls = session.view()["harpie"]["controls"]
+    assert controls["roll"] == .13 and controls["pitch"] == .07 and controls["throttle"] == .45
+    assert not session.view()["harpie"]["launch_assist"]
     session.last_command_time -= 2.
     session.advance_wall(.02)
     assert session.paused and session.pause_reason == "control_link_expired"
@@ -201,27 +259,6 @@ async def mission(world, root):
     assert done["stage"] == "ended" and module.observe(native) is None
     await routes["leave"](h.Leave(run_id=rid))
     assert not session.engaged
-    metadata = json.loads((root/"evidence"/"harpie-flights"/rid/"metadata.json").read_bytes())
-    assert metadata["initial_speed_mps"] == 0. and metadata["proof"]["launch_site"]["id"] == "tower"
-    print("PASS assisted tower and pilot authority", before["t_s"], flush=True)
-    await routes["select"]()
-    state = await routes["start"]()
-    rid = state["run_id"]
-    for i in range(161):
-        await routes["command"](h.Controls(run_id=rid, sequence=i))
-        session.advance_wall(.02)
-    assert session.phase() == "dive"
-    previous = session.view()
-    measured = previous["harpie"]["controls"]
-    override = await routes["command"](h.Controls(run_id=rid, sequence=170, roll=-.1))
-    assert override["rendering_truth"] == previous["rendering_truth"]
-    assert override["harpie"]["controls"] == measured | {"roll": -.1, "sequence": 170}
-    assert not session.assist and session.phase() == "pilot"
-    session.advance_wall(.02)
-    assert not session.assist and session.active
-    await routes["end"](h.RunRequest(run_id=rid))
-    await routes["leave"](h.Leave(run_id=rid))
-    print("PASS immediate override in the dive", flush=True)
 
 
 def main():

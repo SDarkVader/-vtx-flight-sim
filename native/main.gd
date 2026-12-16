@@ -55,6 +55,16 @@ const ORBIT_MAX_DISTANCE := 60.0
 const ORBIT_PITCH_LIMIT := PI * 89.8 / 180.0
 const GUIDE_KEYBOARD := 0
 const GUIDE_XBOX := 1
+const JOYSTICK_AXES := {
+	"pitch_up": JOY_AXIS_LEFT_Y, "pitch_down": JOY_AXIS_LEFT_Y,
+	"roll_left": JOY_AXIS_LEFT_X, "roll_right": JOY_AXIS_LEFT_X,
+	"yaw_left": JOY_AXIS_RIGHT_X, "yaw_right": JOY_AXIS_RIGHT_X,
+	"collective_up": JOY_AXIS_TRIGGER_RIGHT, "collective_down": JOY_AXIS_TRIGGER_LEFT,
+}
+const JOYSTICK_BUTTONS := {
+	"start": JOY_BUTTON_START, "pause": JOY_BUTTON_START,
+	"boost_up": JOY_BUTTON_RIGHT_SHOULDER, "boost_down": JOY_BUTTON_LEFT_SHOULDER,
+}
 const SHORTCUTS := [
 	["Pitch", ["pitch_up", "pitch_down"], "L stick"],
 	["Roll", ["roll_left", "roll_right"], "L stick"],
@@ -137,6 +147,7 @@ var road_recovery_was_blocked := false
 var pilot := FlightInput.new()
 var camera := Camera3D.new()
 var latest: Dictionary = {}
+var scene_placement := preload("res://ui/playground_pointer.gd").new()
 var world_data: Dictionary = {}
 var world_ready := false
 var flight_ready := false
@@ -945,7 +956,7 @@ func make_road_button(host: Control, caption: String, action: Callable) -> Butto
 
 func build_road_toolbar() -> void:
 	road_free_button = make_road_button(road_toolbar, "Free roam camera", toggle_free_view)
-	road_camera_button = make_road_button(road_toolbar, "Cockpit · C", toggle_cockpit_view)
+	road_camera_button = make_road_button(road_toolbar, "Cockpit", toggle_cockpit_view)
 	var view_tools := cockpit_workspace.viewport_tools
 	make_road_button(view_tools, "Top view", show_top_view)
 	make_road_button(view_tools, "−", zoom_road_view.bind(1.18)).tooltip_text = "Zoom out"
@@ -1005,7 +1016,7 @@ func build_road_pages() -> void:
 	for label: String in ["Raymond’s control tower", "Arthur’s compliance office", "Engineering and model design", "West iris approach", "Civic plaza", "Arthur in the spinning Iris"]:
 		views.add_item(label)
 	_district_views = views
-	if bridge.scenario.get("world_hash", "") == "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193":
+	if bridge.scenario.get("world_hash", "") == "cf2d1224884f4222fb01713d0e73e8cb81709f92f4e4e11555be089bccb2b8bd":
 		views.add_item("Outer West · OVB base")
 		views.add_item("Outer East · OVB base")
 		views.add_item("F01 · Freight depot")
@@ -1318,12 +1329,18 @@ func teleport_road_camera(eye: Vector3, aim: Vector3) -> void:
 	road_view.enter(camera)
 
 
+func _update_camera_hint() -> void:
+	if is_instance_valid(road_camera_button):
+		var title := "Exit cockpit" if camera_mode == COCKPIT_CAMERA else "Cockpit"
+		road_camera_button.text = "%s · %s" % [title, pilot.key_name("camera")]
+
+
 func update_road_camera_ui() -> void:
+	_update_camera_hint()
 	if not is_instance_valid(cockpit_workspace) or not is_instance_valid(road_camera_button):
 		return
 	var in_cockpit := camera_mode == COCKPIT_CAMERA
 	var flight_view := camera_mode in [0, COCKPIT_CAMERA, ORBIT_CAMERA] # Chase, cockpit and 360°
-	road_camera_button.text = "Exit cockpit · C" if in_cockpit else "Cockpit · C"
 	road_free_button.text = "Exit free roam" if camera_mode == FREE_CAMERA else "Free roam camera"
 	var readings: bool = latest.get("active", false) or replay_active() or developer_studio_open()
 	cockpit_workspace.show_flight_instrument(flight_view and readings, in_cockpit)
@@ -1677,6 +1694,7 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	pad_setup = PadSetup.new()
 	help_body.add_child(pad_setup)
 	pad_setup.setup(pilot)
+	pad_setup.bindings_changed.connect(update_control_hints)
 	_vehicle_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_vehicle_legend.add_theme_font_size_override("font_size", 15)
 	_vehicle_legend.add_theme_color_override("font_color", DeveloperStudio.INSPECTION_TEXT)
@@ -1813,16 +1831,34 @@ func refresh_key_labels() -> void:
 	fit_controls_panel.call_deferred()
 
 
+func _shortcut_hint(action: String, xbox: String) -> String:
+	if help_device == GUIDE_XBOX:
+		var stick := pilot.joystick
+		if stick == null:
+			return xbox
+		var axis: Variant = JOYSTICK_AXES.get(action)
+		if axis != null and stick.axes.has(axis):
+			return "Axis %d" % stick.axes[axis]
+		var button: Variant = JOYSTICK_BUTTONS.get(action, FlightInput.BUTTON_ACTIONS.find_key(action))
+		if button != null and stick.buttons.has(button):
+			return "Button %d" % stick.buttons[button]
+	return pilot.key_name(action)
+
+
 func update_control_hints() -> void:
+	_update_camera_hint()
 	var show_pad := help_device == GUIDE_XBOX
-	shortcut_identity.text = "Xbox One" if show_pad else "Keyboard · " + str(PRESETS[preset_picker.selected][0])
-	help_button.text = "Controls   " + ("Y" if show_pad else pilot.key_name("help"))
+	var device := "Joystick" if pilot.joystick != null else "Xbox / XInput"
+	shortcut_identity.text = device if show_pad else "Keyboard · " + str(PRESETS[preset_picker.selected][0])
+	help_button.text = "Controls   " + _shortcut_hint("help", "Y")
 	for i in range(SHORTCUTS.size()):
 		var shortcut: Array = SHORTCUTS[i]
 		var keys := PackedStringArray()
 		for action: String in shortcut[1]:
-			keys.append(pilot.key_name(action))
-		shortcut_keys[i].text = shortcut[2] if show_pad else " / ".join(keys)
+			var hint := _shortcut_hint(action, shortcut[2])
+			if not keys.has(hint):
+				keys.append(hint)
+		shortcut_keys[i].text = " / ".join(keys)
 		var entry := shortcut_keys[i].get_parent() as Control
 		entry.visible = not show_pad or not shortcut[2].is_empty()
 
@@ -2142,6 +2178,8 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 	vehicle_sounds = VehicleSounds.new()
 	hud.add_child(vehicle_sounds)
 	actions.vehicle_sounds = vehicle_sounds
+	if bridge.scenario_key == "meridian":
+		actions.pointer_option = scene_placement.option()
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.bind_cockpit_profile(profile)
 		actions.merge({
@@ -2239,7 +2277,7 @@ func _startup_build_cancelled() -> bool:
 
 
 func _build_stations() -> bool:
-	if world_data.get("displayed_world_sha256") != "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193":
+	if world_data.get("displayed_world_sha256") != "cf2d1224884f4222fb01713d0e73e8cb81709f92f4e4e11555be089bccb2b8bd":
 		return true
 	if world.stats.get("ovb_dispatch", {}).get("count", 0) != 45:
 		push_error("Missing surveyed cargo placements")
@@ -3132,7 +3170,7 @@ func update_hud() -> void:
 			status.text = state + " · " + assignment
 			status.tooltip_text = status.text + ". Take control to fly manually."
 		elif not paused and obs.get("weight_on_wheels", false) and lift < 0.01 and pods.size() == 4 and float(pods.min()) >= 80.0:
-			status.text += "  ·  Hold %s for VTOL lift" % ("RT" if help_device == GUIDE_XBOX else pilot.key_name("collective_up"))
+			status.text += "  ·  Hold %s for VTOL lift" % _shortcut_hint("collective_up", "RT")
 		if latest.get("recording_mode") == "engineering":
 			status.text += " · REC"
 		elif latest.get("recording_mode") == "position":
@@ -3145,7 +3183,7 @@ func update_hud() -> void:
 		status.modulate = WARNING if paused else Color("#8df0af")
 	else:
 		var look := "Detailed" if world.detailed_city else "Original"
-		var start_key := "Menu" if help_device == GUIDE_XBOX else pilot.key_name("start")
+		var start_key := _shortcut_hint("start", "Menu")
 		status.text = "Ready  ·  %s graphics  ·  %s to start" % [look, start_key]
 		status.modulate = ACCENT
 
@@ -3274,6 +3312,14 @@ func on_session_command_finished(path: String, error: String) -> void:
 	if path != flight_command:
 		return
 	flight_command = ""
+	var placing_pick: bool = is_instance_valid(road_vehicle_selector) and road_vehicle_selector.pending.get("place_after_select", false) == true
+	if placing_pick and path == "vehicle/select" and error.is_empty():
+		error = road_vehicle_selector.page.place_selected(road_vehicle_selector.pending, bridge)
+		if error.is_empty():
+			begin_flight_command("vehicle/place")
+			return
+	if placing_pick and path == "vehicle/place" and not error.is_empty():
+		error = "Vehicle selected. Placement unconfirmed. " + error
 	flight_command_error = error
 	if is_instance_valid(cockpit_workspace) and _placement_family.is_empty():
 		cockpit_workspace.mission_panel.show_placement_error(error if path == "vehicle/place" else "")
@@ -3305,8 +3351,8 @@ func on_session_command_finished(path: String, error: String) -> void:
 			road_recovery_offer.clear()
 			if path == "/api/native/checkpoint-start-fresh":
 				road_recovery_notice_until = Time.get_ticks_msec() + 6500
-	if path == "vehicle/select" and is_instance_valid(road_vehicle_selector):
-		if error.is_empty() and not road_vehicle_selector.pending.is_empty() and bridge.can_place_vehicle(live_vehicle_family):
+	if (path == "vehicle/select" or (placing_pick and path == "vehicle/place")) and is_instance_valid(road_vehicle_selector):
+		if not placing_pick and error.is_empty() and not road_vehicle_selector.pending.is_empty() and bridge.can_place_vehicle(live_vehicle_family):
 			road_vehicle_selector.page.confirm_preset(road_vehicle_selector.pending, cockpit_workspace.mission_panel, live_vehicle_family)
 			if live_vehicle_family == "phantom" and latest.get("start_configuration") in ["road", "vtol"]:
 				departure_picker.select(1 if latest.start_configuration == "road" else 0)
@@ -3539,13 +3585,38 @@ func _input(event: InputEvent) -> void:
 		handle_action(action)
 
 
+func _scene_departure_pointer(event: InputEventMouse, hovered: Control) -> void:
+	var bounds := live_view_pointer_bounds()
+	var allowed: bool = hovered == null and bounds.has_point(event.position) and world_ready \
+		and is_instance_valid(cockpit_workspace) and world_data.get("id") == "vaderland-33-meridian" \
+		and camera_mode != COCKPIT_CAMERA and not orbit_dragging and not _changing_vehicle() \
+		and not cockpit_workspace.map_pick_pending() and _can_edit_placement()
+	if not scene_placement.click(event, allowed, live_vehicle_family):
+		return
+	var pixel := event.position
+	if camera.get_viewport() == cockpit_workspace.scene_viewport:
+		pixel = (pixel-bounds.position)/bounds.size * Vector2(cockpit_workspace.scene_viewport.size)
+	var xy := scene_placement.hit(world,world_data,camera.project_ray_origin(pixel),
+		camera.project_ray_normal(pixel),camera.far)
+	var panel := cockpit_workspace.mission_panel
+	if not xy.is_finite():
+		panel.show_placement_error("Choose a visible road, landing surface or open water.")
+		return
+	panel.show_placement_error("")
+	panel.place_on_scene(xy)
+
+
 func unwanted_pointer_input(event: InputEvent) -> bool:
-	# Keep right-click away from flight controls and cameras. Only a map
-	# editing the departure can receive a secondary press and its release.
+	# Map gestures stay in the map. Only uncovered world pixels can place a parked vehicle.
 	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT) \
 			or (event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
-		return not (is_instance_valid(cockpit_workspace) and not developer_studio_open() \
-			and not replay_active() and cockpit_workspace.accepts_departure_pointer(interface_viewport().gui_get_hovered_control()))
+		var target := interface_viewport().gui_get_hovered_control()
+		if is_instance_valid(cockpit_workspace) and not developer_studio_open() \
+				and not replay_active() and cockpit_workspace.accepts_departure_pointer(target):
+			scene_placement.cancel()
+			return false
+		_scene_departure_pointer(event, target)
+		return true
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			var hovered := interface_viewport().gui_get_hovered_control()
@@ -3653,6 +3724,7 @@ func on_pad_connection(device: int, connected: bool) -> void:
 
 
 func on_focus_lost() -> void:
+	scene_placement.cancel()
 	finish_orbit_drag()
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.cancel_departure_pointer()

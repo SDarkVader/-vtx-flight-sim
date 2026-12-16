@@ -25,6 +25,8 @@ seat = dict(run_id=None, epoch=None)          # this process's ownership of the 
 last_instruments = None
 reviewed_status = None  # Only a coherent vtx_status or its confirmed handover can set this.
 native_session = None
+native_ready = None
+native_package = None
 native_build = False
 
 KEYS = ('t_s', 'gnss_xy_m', 'baro_m', 'radar_altimeter_m', 'airspeed_m_s', 'velocity_world_m_s', 'velocity_body_m_s', 'attitude_deg',
@@ -41,24 +43,82 @@ KEYS = ('t_s', 'gnss_xy_m', 'baro_m', 'radar_altimeter_m', 'airspeed_m_s', 'velo
         'command_lease_remaining_s', 'command_mode')
 
 
+def backend_matches(pid, package):
+    """Windows native backend must be running from this package, not another build."""
+    if os.name != 'nt' or type(pid) is not int or not 0 < pid <= 0xffffffff:
+        return False
+    import ctypes as c
+    kernel = c.WinDLL('kernel32')
+    kernel.OpenProcess.restype = c.c_void_p
+    handle = c.c_void_p(kernel.OpenProcess(0x1000, False, pid))  # QUERY_LIMITED_INFORMATION
+    if not handle:
+        return False
+    try:
+        size = c.c_ulong(32768)
+        path = c.create_unicode_buffer(size.value)
+        if not kernel.QueryFullProcessImageNameW(handle, 0, path, c.byref(size)):
+            return False
+        exe = Path(path.value).resolve()
+        return exe.parent == (package / 'runtime').resolve() and exe.name.lower() in ('pythonw.exe', 'python.exe')
+    finally:
+        kernel.CloseHandle(handle)
+
+
+def meridian_build(config):
+    match = re.search(r'^config/custom_user_dir_name="VTX Meridian ([a-f0-9]{12})(?: RTX Test)?"$', config, re.MULTILINE)
+    return match[1] if match else None
+
+
+def meridian_roots(package, build):
+    # Match Play Meridian.cmd exactly. Never fall through to another copy's profile.
+    local = os.environ.get('LOCALAPPDATA')
+    if local and package == Path(local) / 'VTX' / 'Applications' / ('Meridian-' + build):
+        home = Path(local) / 'VTX' / 'Meridian' / build
+    elif (package / 'Uninstall.exe').exists():
+        raise RuntimeError('Cannot verify the installed Meridian location.')
+    else:
+        home = package.parent
+    return [home / (name + ' Data') / 'sessions' for name in ('Player', 'Engineering')]
+
+
 def session_for_build(package):
-    """Only this package's explicit Windows profile. Never select by age."""
+    """Require one unambiguous, unstopped readiness record. Never select by age."""
     if os.environ.get('VTX_NATIVE_DATA_ROOT'):
         raise RuntimeError('Custom session root. Specify --native-session explicitly.')
     config = (package / 'override.cfg').read_text(encoding='utf-8-sig')
-    profile = re.search(r'^config/custom_user_dir_name="(VTX Road Native [a-f0-9]{12}(?: RTX Test)?)"$', config, re.MULTILINE)
-    if not profile or not os.environ.get('APPDATA'):
-        raise RuntimeError('No dedicated Windows profile. Specify --native-session explicitly.')
-    root = Path(os.environ['APPDATA']) / profile[1] / 'sessions'
-    found = [f.parent for f in root.glob('*/ready.json')
+    build = meridian_build(config)
+    if build:
+        roots = meridian_roots(package, build)
+    else:
+        profile = re.search(r'^config/custom_user_dir_name="(VTX Road Native [a-f0-9]{12}(?: RTX Test)?)"$', config, re.MULTILINE)
+        if not profile or not os.environ.get('APPDATA'):
+            raise RuntimeError('No dedicated Windows profile. Specify --native-session explicitly.')
+        roots = [Path(os.environ['APPDATA']) / profile[1] / 'sessions']
+    found = [f.parent for root in roots for f in root.glob('*/ready.json')
              if re.fullmatch('[a-f0-9]{32}', f.parent.name) and not (f.parent / 'stop-server.flag').exists()]
     if len(found) != 1:
         raise RuntimeError('No unique ready session for this build. Check VTX or specify --native-session explicitly.')
     return found[0]
 
 
+def verify_meridian(package, folder, ready, build):
+    manifest = json.loads((package / 'BUILD_MANIFEST.json').read_bytes())
+    revision = (package / 'game' / 'BUILD_COMMIT').read_text(encoding='ascii').strip()
+    scenario = manifest['scenarios']['meridian']
+    session = json.loads((folder / 'native-scenario.json').read_bytes())
+    if (not re.fullmatch('[0-9a-f]{40}', revision) or revision[:12] != build
+            or manifest['source_git_commit'] != revision or manifest['meridian_only_launcher'] is not True
+            or scenario['environment'] != 'vaderland-33-meridian'
+            or ready['scenario'] != 'meridian' or ready['world_hash'] != scenario['world_hash']
+            or session['scenario'] != 'meridian' or session['established'] is not True
+            or session['diagnostic'] is not False
+            or any(session[k] != scenario[k] for k in ('world_hash', 'environment', 'version'))
+            or not backend_matches(ready['pid'], package)):
+        raise RuntimeError('Meridian requires an established live session from this build and survey.')
+
+
 def connect_native(folder):
-    global URL, TOKEN, native_session
+    global URL, TOKEN, native_session, native_ready, native_package
     try:
         if (folder / 'stop-server.flag').exists():
             raise ValueError('Closed session')
@@ -67,16 +127,39 @@ def connect_native(folder):
         if (type(port) is not int or not 1 <= port <= 65535 or
                 not isinstance(token, str) or not re.fullmatch(r'[A-Za-z0-9_-]{32,128}', token)):
             raise ValueError('Invalid native session')
+        package = Path(__file__).resolve().parents[2]
+        config = package / 'override.cfg'
+        build = meridian_build(config.read_text(encoding='utf-8-sig')) if config.is_file() else None
+        if not build and (package / 'BUILD_MANIFEST.json').is_file():
+            manifest = json.loads((package / 'BUILD_MANIFEST.json').read_bytes())
+            if isinstance(manifest, dict) and manifest.get('meridian_only_launcher') is True:
+                raise RuntimeError('The Meridian profile is missing or invalid.')
+        if build:
+            verify_meridian(package, folder, ready, build)
     except (OSError, KeyError, TypeError, ValueError):
         raise RuntimeError('The selected native session is closed or has no valid readiness record.') from None
     URL, TOKEN, native_session = f'http://127.0.0.1:{port}', token, folder
+    native_ready = ready
+    native_package = package if build else None
+
+
+def require_same_session():
+    try:
+        if (not (native_session / 'stop-server.flag').exists()
+                and json.loads((native_session / 'ready.json').read_bytes()) == native_ready
+                and (native_package is None or backend_matches(native_ready['pid'], native_package))):
+            return
+    except (OSError, ValueError):
+        pass
+    raise RuntimeError('VTX session ended or changed. Reconnect explicitly to the next session.')
+
 
 
 def call(path, payload=None):
     if native_build and native_session is None:
         connect_native(session_for_build(Path(__file__).resolve().parents[2]))
-    if native_session and ((native_session / 'stop-server.flag').exists() or not (native_session / 'ready.json').is_file()):
-        raise RuntimeError('VTX session ended. Reconnect explicitly to the next session.')
+    if native_session:
+        require_same_session()
     headers = {'Content-Type': 'application/json'}
     if TOKEN:
         headers['Authorization'] = 'Bearer ' + TOKEN
@@ -132,6 +215,10 @@ def status(_):
     global reviewed_status, last_instruments
     reviewed_status = last_instruments = None
     before = call('/api/pilot/status')
+    if native_package and not before.get('active'):
+        # The inspection model and the ended run can retain old sensor data.
+        return dict(active=False, run_id=before.get('run_id'), this_pilot=PILOT_ID,
+                    this_pilot_holds_seat=False, this_pilot_pending=False, telemetry=None)
     o = call('/api/observe')
     # The legacy observation omits the epoch, so also check the seat after the sample.
     v = call('/api/pilot/status')
@@ -166,7 +253,17 @@ def remember(observation):
 
 
 def observe(_):
-    return remember(call('/api/observe'))
+    global last_instruments
+    last_instruments = None
+    sample = call('/api/observe')
+    if native_package:
+        current = identity(call('/api/pilot/status'))
+        if (not current['active'] or sample.get('active') is not True
+                or sample.get('run_id') != current['run_id']
+                or not epoch_matches(sample, current['pilot_epoch'])
+                or sample.get('authority') != current['authority']):
+            raise RuntimeError('No matching active Meridian flight. Review vtx_status.')
+    return remember(sample)
 
 
 def reviewed(a):
@@ -359,7 +456,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--native-session', type=Path, metavar='DIRECTORY', help='Bind to this native game session')
-    group.add_argument('--native-build', action='store_true', help='Bind only to this release’s single ready session')
+    group.add_argument('--native-build', action='store_true', help='Bind only to this release and its single ready session')
     args = parser.parse_args()
     native_build = args.native_build
     if args.native_session is not None:

@@ -122,6 +122,19 @@ func run() -> void:
 		and Controls.action_patch("harpie", "cycle_posture", harpie) == {"posture": "swan_dive"},
 		"Harpie Centre axes preserves throttle and posture, which retains the exact three server values")
 
+	harpie.merge(controls.step("harpie", {"pitch": -0.8, "roll": 0.7}, harpie, 0.05), true)
+	harpie.pitch = 0.2
+	var steady := controls.step("harpie", {"pitch": -0.8, "roll": 0.7, "lift": 1.0}, harpie, 0.05)
+	check(steady.keys() == ["throttle"], "A steady Harpie stick preserves the newer exact pitch while throttle continues")
+	check(controls.step("harpie", {}, harpie, 0.0) == {"roll": 0.0},
+		"Harpie centres only the axis still controlled by the stick")
+	harpie.merge(controls.step("harpie", {"pitch": 0.5}, harpie, 0.05), true)
+	harpie.merge(Controls.action_patch("harpie", "center_axes", harpie), true)
+	check(controls.step("harpie", {"pitch": 0.5}, harpie, 0.05).is_empty(),
+		"Centre axes survives the same held stick position")
+	check(controls.step("harpie", {"pitch": 0.51}, harpie, 0.05) == {"pitch": 0.51},
+		"A new Harpie stick position takes over")
+
 	var helm := {"throttle": 0.22, "rudder_deg": 0.0, "elevator_deg": 1.0, "aileron_deg": 2.0,
 		"reverse_bucket": 0.0, "differential_thrust": 0.0}
 	var limits := {"throttle": {"min": 0.0, "max": 1.0}, "rudder_deg": {"min": -12.0, "max": 20.0},
@@ -134,6 +147,17 @@ func run() -> void:
 	check(Controls.action_patch("ricochet", "cut_throttle", helm) == {"throttle": 0.0}
 		and Controls.action_patch("ricochet", "toggle_reverse", helm) == {"reverse_bucket": 1.0},
 		"Cut throttle and reverse remain independent helm commands")
+	helm.merge(rudder, true)
+	helm.rudder_deg = 2.125
+	check(controls.step("ricochet", {"yaw": -0.5}, helm, 0.05, null, limits).is_empty()
+		and controls.step("ricochet", {}, helm, 0.0, null, limits).is_empty(),
+		"Steady then released rudder does not erase a newer Ricochet helm edit")
+	var reverse := controls.step("ricochet", {"yaw": 0.5}, helm, 0.05, null, limits)
+	check(reverse == {"rudder_deg": 10.0}, "Moving the stick again uses the asymmetric positive limit")
+	helm.merge(reverse, true)
+	check(controls.step("ricochet", {}, helm, 0.0, null, limits) == {"rudder_deg": 0.0}
+		and controls.step("ricochet", {}, helm, 0.0, null, limits).is_empty(),
+		"An owned helm command still centres once")
 	if failures == 0:
 		print("PASS Road vehicle controls: R6 keyboard and Xbox mix, Harpie pilot axes, Ricochet profile and held-target edits")
 	quit(0 if failures == 0 else 1)

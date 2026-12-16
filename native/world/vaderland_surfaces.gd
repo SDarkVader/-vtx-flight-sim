@@ -78,13 +78,17 @@ static func paving(kind: Paving, lamps: Array, night: float,
 # Share one sparse nearest-lens lookup between the street and its race overlay.
 # Only the projected ray hit uses the grid. The glint itself uses the measured
 # position, stored relative to each cell for centimetre precision in RGBA16F.
+static func _lens(fixture: Dictionary) -> Vector3:
+	return fixture.get("belt_head",fixture.get("upper",fixture.base+Vector3.UP*LAMP_HEIGHT_M))
+
+
 static func bind_lamp_reflections(street: ShaderMaterial, race: ShaderMaterial, fixtures: Dictionary) -> void:
 	if fixtures.is_empty():
 		return
 	var limits := Rect2()
 	var first := true
 	for fixture: Dictionary in fixtures.values():
-		var base: Vector3 = fixture.base
+		var base := _lens(fixture)
 		var cell := (Vector2(base.x, base.z) / LAMP_CELL_M).floor()
 		limits = Rect2(cell, Vector2.ZERO) if first else limits.expand(cell)
 		first = false
@@ -93,7 +97,7 @@ static func bind_lamp_reflections(street: ShaderMaterial, race: ShaderMaterial, 
 	var field := Image.create(size.x, size.y, false, Image.FORMAT_RGBAH)
 	field.fill(Color.TRANSPARENT)
 	for fixture: Dictionary in fixtures.values():
-		var base: Vector3 = fixture.base
+		var base := _lens(fixture)
 		var point := Vector2(base.x, base.z) - origin
 		var cell := Vector2i((Vector2(base.x, base.z) / LAMP_CELL_M).floor() - limits.position) + Vector2i.ONE
 		# Store neighbouring cells too so crossing a grid line under a lamp
@@ -104,7 +108,7 @@ static func bind_lamp_reflections(street: ShaderMaterial, race: ShaderMaterial, 
 				var old := field.get_pixel(x, y)
 				if old.a > 0.0 and old.r * old.r + old.g * old.g <= delta.length_squared():
 					continue
-				field.set_pixel(x, y, Color(delta.x, delta.y, base.y + LAMP_HEIGHT_M,
+				field.set_pixel(x, y, Color(delta.x, delta.y, base.y,
 					1.0 if fixture.cool else 0.5))
 	var lenses := ImageTexture.create_from_image(field)
 	for surface: ShaderMaterial in [street, race]:

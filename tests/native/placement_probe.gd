@@ -12,10 +12,11 @@ class Transport extends "res://runtime/vehicle_transport.gd":
 
 class Fixture extends "res://main.gd":
 	var transport := Transport.new()
+	var fixture_scenario := "loop-approaches"
 
 	func _ready() -> void:
 		set_process(false)
-		bridge.select_scenario("loop-approaches")
+		bridge.select_scenario(fixture_scenario)
 		bridge._ready = true
 		bridge.runtime_identity = {"runtime_source_sha256": "fixture"}
 		add_child(bridge)
@@ -97,7 +98,92 @@ func click(map: Control, at: Vector2) -> void:
 	mouse(map, at, false)
 
 
+func secondary(app: Fixture, at: Vector2, hovered: Control = null, drag := false) -> void:
+	var event := InputEventMouseButton.new()
+	event.button_index = MOUSE_BUTTON_RIGHT
+	event.position = at
+	event.pressed = true
+	app._scene_departure_pointer(event,hovered)
+	if drag:
+		var motion := InputEventMouseMotion.new()
+		motion.position = at+Vector2(10,0)
+		motion.button_mask = MOUSE_BUTTON_MASK_RIGHT
+		app._scene_departure_pointer(motion,hovered)
+	event.pressed = false
+	app._scene_departure_pointer(event,hovered)
+
+
+func playground() -> void:
+	var app := Fixture.new()
+	app.fixture_scenario = "meridian"
+	var surface := SubViewport.new()
+	surface.size = Vector2i(1600,960)
+	root.add_child(surface)
+	surface.add_child(app)
+	var panel := app.cockpit_workspace.mission_panel
+	app.bridge._on_stock_selected("phantom",app.view([7.,11.],35.))
+	app.update_road_hud()
+	await process_frame
+	await process_frame
+	app.camera.position = Vector3(28,100,-44)
+	app.camera.rotation = Vector3(-PI/2.,0.,0.)
+	app.camera.current = true
+	var pos := app.live_view_pointer_bounds().get_center() if app.camera.get_viewport() == app.cockpit_workspace.scene_viewport else Vector2(surface.size)*.5
+	var roof := {"center":[28.,44.,10.],"half":[5.,5.,10.],"kind":"box","landable":true}
+	app.world_data.obstacles = [roof]
+	var pointer := app.scene_placement
+	var button := pointer.option()
+	var initial := button.button_pressed
+	button.button_pressed = false
+	secondary(app,pos)
+	check(not pointer.get_script().new().enabled and app._placement_family.is_empty(),"Developer option persists and blocks placement")
+	button.button_pressed = true
+	check(pointer.get_script().new().enabled,"Developer option can restore placement")
+	secondary(app,pos,panel)
+	secondary(app,pos,null,true)
+	secondary(app,Vector2(-10,-10))
+	app.latest.active = true
+	secondary(app,pos)
+	app.latest.active = false
+	check(app._placement_family.is_empty(),"No placement through UI, after drag, off-screen or during a run")
+	var eye := Vector3(18,30,-44)
+	var ray := Vector3(1,-1,0)
+	for shape in ["box","mesh","cylinder"]:
+		roof.kind = shape
+		roof.planes = [[1,0,0,-5],[-1,0,0,-5],[0,1,0,-5],[0,-1,0,-5],[0,0,1,-10],[0,0,-1,-10]]
+		check(pointer.hit(app.world,app.world_data,eye,ray,200.).distance_to(Vector2(28,44))<.001,shape+" top intercepts an oblique ray before terrain")
+		check(not pointer.hit(app.world,app.world_data,Vector3(10,15,-44),Vector3(1,-.1,0),200.).is_finite(),shape+" wall blocks selection through it")
+	roof.landable = false
+	secondary(app,pos)
+	check(app._placement_family.is_empty() and panel._placement_error.visible,"Blocked roof cannot pick ground behind it")
+	roof.landable = true
+	var b: Array = panel.route().destination.duplicate()
+	panel._ignore.set_pressed_no_signal(true)
+	secondary(app,pos)
+	check(app._placement_family == "phantom" and panel.route().start == [28.,44.] and panel.route().destination == b,"Visible roof sets A only")
+	app.dispatch()
+	check(app.transport.sent.size()==1 and app.transport.sent[0].path == "/api/model-preview" and not app.transport.sent[0].body.ignore_scenery_collisions,"Parked aircraft uses physical preview")
+	if app.transport.sent.size():
+		app.confirm([28.,44.],35.,21.)
+	check(panel.departure_draft()=={"start":[28.,44.],"heading_deg":35.},"Confirmed point keeps bearing")
+	panel.set_family("harpie")
+	panel.set_release_sites([{"departure":[10.,28.],"departure_heading_deg":45.,"name":"Test"}])
+	panel.set_editable(true)
+	panel.set_map_point(true,Vector2(28.61,44.31))
+	panel._heading.value = 137.3
+	check(panel._sites.selected == -1 and panel._heading_slider.visible \
+		and is_equal_approx(panel.departure_draft().start[0],28.61) and is_equal_approx(panel.departure_draft().start[1],44.31) \
+		and is_equal_approx(panel.departure_draft().heading_deg,137.3),"Harpie point and bearing are not snapped to a ledge")
+	panel._choose_site(0)
+	check(panel.departure_draft()=={"start":[10.,28.],"heading_deg":45.},"Named ledge remains available")
+	button.button_pressed = initial
+	button.free()
+	surface.queue_free()
+	await process_frame
+
+
 func run() -> void:
+	await playground()
 	var app := Fixture.new()
 	var surface := SubViewport.new()
 	surface.size = Vector2i(1600, 960)

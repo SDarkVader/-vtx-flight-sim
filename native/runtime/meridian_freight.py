@@ -136,6 +136,8 @@ def install_departures(simulator, root):
     """Use the same survey for preflight, launch and position validation."""
     from meridian_grade import ENVIRONMENT, PIN
 
+    import meridian_roofs
+
     validate = simulator.landing_support
     if getattr(validate, "_freight_departures", False):
         return
@@ -166,7 +168,20 @@ def install_departures(simulator, root):
                 x, y, _ = gate["center"]
                 if hypot(point.x_m - x, point.y_m - y) < 35.:
                     return _deck_departure(world, point, variant, gate["index"], cargo, check_surface)
+            result = check_surface(world, point, purpose, variant)
+            return meridian_roofs.survey(world, point, variant, validate, result)
         return check_surface(world, point, purpose, variant)
 
+    place = simulator.place_at_departure
+
+    @wraps(place)
+    def place_at_departure(aircraft, request, terrain_z):
+        result = place(aircraft, request, terrain_z)
+        if (request.airframe_variant in ("r6", "phantom-a10d")
+                and aircraft.world.environment_key == ENVIRONMENT):
+            meridian_roofs.check_support(aircraft, request, terrain_z)
+        return result
+
+    simulator.place_at_departure = place_at_departure
     landing_support._freight_departures = True
     simulator.landing_support = landing_support

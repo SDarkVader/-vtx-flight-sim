@@ -3,7 +3,7 @@ import re
 import numpy as np
 
 ENVIRONMENT = "vaderland-33-meridian"
-VERSION = "33.1-meridian-r8"
+VERSION = "33.1-meridian-r9"
 PARENT_PIN = "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 
 
@@ -17,7 +17,8 @@ R04_PIN = "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
 R07_PIN = "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
 
 
-PIN = "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193"
+R08_PIN = "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193"
+PIN = "cf2d1224884f4222fb01713d0e73e8cb81709f92f4e4e11555be089bccb2b8bd"
 
 
 def register_pin():
@@ -207,7 +208,7 @@ def _ease_streets(world):
         cells=int(np.count_nonzero(delta)),max_change_m=float(np.max(np.abs(delta))))
 
 
-def make_meridian_world(seed=41031):
+def make_meridian_r8(seed=41031):
     from proving_access import make_approaches_world, survey
     world = make_approaches_world(seed)
     if survey.world_fingerprint(world)!=PARENT_PIN:
@@ -254,6 +255,43 @@ def make_meridian_world(seed=41031):
     _eastern_shelf(world)
     _grade_approaches(world)
     world.label = "VTX Playground · Meridian"
+    world.version = "33.1-meridian-r8"
+    return world
+
+
+# The new carriageways occupy previously built land. Translate each parcel
+# as a rigid group so renderer, approach tests and solver share the same roof.
+STREET_SETBACKS = {
+    "courtyard-1570": (54., -48.),
+    "courtyard-1597": (42., 6.),
+    "courtyard-273": (-12., 36.),
+    "courtyard-362": (-6., -30.),
+    "ward-07-07-2": (12., 66.),
+}
+
+
+def make_meridian_world(seed=41031):
+    from proving_access import survey
+    world = make_meridian_r8(seed)
+    if survey.world_fingerprint(world) != R08_PIN:
+        raise ValueError("Street extensions require the intact Meridian R08 survey")
+    by_id = {o["id"]: o for o in world.obstacles}
+    for parcel, (dx, dy) in STREET_SETBACKS.items():
+        base = by_id[parcel]
+        x, y, z = base["center"]
+        a, b = base["half"][:2]
+        # Seat on the lowest sampled footing, including sloping verges.
+        def datum(east, north):
+            return min(world.terrain_z(east + i*a, north + j*b)
+                       for i in (-1, 0, 1) for j in (-1, 0, 1))
+        dz = datum(x + dx, y + dy) - (z - base["half"][2]) - .12
+        for key in (parcel, parcel + "-body", parcel + "-crown"):
+            if key in by_id:
+                item = by_id[key]
+                if item["kind"] != "box" or "motion" in item:
+                    raise ValueError("Unexpected parcel component " + key)
+                u, v, w = item["center"]
+                item["center"] = [u + dx, v + dy, w + dz]
     world.version = VERSION
     return world
 

@@ -65,9 +65,13 @@ static func head(foot: Vector3, inward: Vector3) -> Vector3:
 
 
 func build(layer: Node3D, posts: Dictionary) -> int:
+	return _batch(layer, posts, "upper", "Avenue and Exchange split lanterns")
+
+
+func _batch(layer: Node3D, posts: Dictionary, key: String, label: String) -> int:
 	var frames: Array[Transform3D] = []
 	for post: Dictionary in posts.values():
-		if not post.has("upper"):
+		if not post.has(key):
 			continue
 		var axis: Vector3 = post.inward
 		frames.append(Transform3D(Basis(axis,Vector3.UP,axis.cross(Vector3.UP)),post.base))
@@ -75,13 +79,99 @@ func build(layer: Node3D, posts: Dictionary) -> int:
 		return 0
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = mesh()
+	batch.mesh = mesh() if key == "upper" else _belt_mesh()
 	batch.instance_count = frames.size()
 	for i in frames.size():
 		batch.set_instance_transform(i,frames[i])
 	var node := MultiMeshInstance3D.new()
-	node.name = "Avenue and Exchange split lanterns"
+	node.name = label
 	node.multimesh = batch
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	layer.add_child(node)
 	return frames.size()
+
+# A shorter arm for the two-lane district belt. The upright, bracket and
+# driving lens share a single surveyed base with the pedestrian fixture.
+const BELT_LENS := Vector2(3.64, 8.76)
+var _occupied := {}
+
+
+static func is_belt(road_name: String) -> bool:
+	for route: Dictionary in preload("res://world/meridian_district_belt.gd").ROUTES:
+		if road_name == route.name:
+			return true
+	# Continue the same optics through the seven adjoining district streets.
+	return road_name in ["Exchange Market Approach", "Inner Exchange Rise", "Ridge Park Loop",
+		"Park Terrace Link", "Upper Yard Crescent", "Inside Circuit Approach", "Station Cross"]
+
+
+static func belt_head(foot: Vector3, inward: Vector3) -> Vector3:
+	return foot + inward * BELT_LENS.x + Vector3.UP * BELT_LENS.y
+
+
+func mark_obstacle(obstacle: Dictionary) -> void:
+	var center: Array = obstacle.get("center", [])
+	var half: Array = obstacle.get("half", [])
+	if center.size() != 3 or half.size() != 3:
+		return
+	var size := Vector2(half[0], half[1])
+	var bounds := Rect2(Vector2(center[0], center[1]) - size, size * 2.).grow(.65)
+	var a := Vector2i((bounds.position / 48.).floor())
+	var b := Vector2i((bounds.end / 48.).floor())
+	for x in range(a.x,b.x+1):
+		for y in range(a.y,b.y+1):
+			var key := Vector2i(x,y)
+			if not _occupied.has(key):
+				_occupied[key] = []
+			_occupied[key].append(bounds)
+
+
+func clear_site(pole: Vector2, normal: Vector2, ownership, walks) -> bool:
+	# Keep the bracket off junction mouths and avoid door approaches.
+	var tangent := normal.orthogonal()
+	for d in [-4., 0., 4.]:
+		var p := pole + tangent * float(d)
+		if ownership.contains_pole(p,.39) or walks.contains_pole(p,.39):
+			return false
+	for i in 6:
+		var p := pole - normal * i
+		for bounds: Rect2 in _occupied.get(Vector2i((p/48.).floor()), []):
+			if bounds.has_point(p):
+				return false
+	return true
+
+
+func _belt_mesh() -> ArrayMesh:
+	_tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Wrap the existing narrow pole, including the socket under the bend.
+	_rail([Vector2(0,.84),Vector2(0,5.36)],.21,.28,0.,STEEL)
+	_rail([Vector2(0,4.38),Vector2(0,4.6)],.33,.35,0.,EDGE)
+	_rail([Vector2(0,4.6),Vector2(0,4.68)],.34,.36,0.,BRASS)
+	var stem := [Vector2(0,5.26),Vector2(0,6.52)]
+	for i in range(1,8):
+		var angle := PI*i/14.
+		stem.append(Vector2(2.58*(1.-cos(angle)),6.52+2.58*sin(angle)))
+	stem.append(Vector2(4.42,9.1))
+	_rail(stem,.24,.30,0.,STEEL)
+	_rail([Vector2(0,5.21),Vector2(0,5.63)],.35,.35,0.,EDGE)
+	_rail([Vector2(0,5.9),Vector2(.58,7.34),Vector2(1.94,8.58),Vector2(3.3,9.1)],.13,.19,0.,EDGE)
+	_rail([Vector2(2.42,9.1),Vector2(2.86,8.98),Vector2(4.45,8.98),Vector2(4.76,9.12)],.29,.82,0.,STEEL)
+	for side in [-1.,1.]:
+		_rail(stem,.095,.03,side*.16,STRIP)
+		_rail([Vector2(2.91,BELT_LENS.y),Vector2(4.37,BELT_LENS.y)],.16,.32,side*.21,GLASS)
+		_rail([Vector2(2.86,8.99),Vector2(4.42,8.99)],.11,.03,side*.42,GLASS)
+		_rail([Vector2(0,.91),Vector2(0,4.39)],.075,.034,side*.148,STRIP)
+	_rail([Vector2(4.46,8.96),Vector2(4.76,9.1)],.17,.84,0.,BRASS)
+	_rail([Vector2(0,-.12),Vector2(0,.66)],.45,.45,0.,STEEL)
+	_rail([Vector2(0,.64),Vector2(0,.72)],.46,.46,0.,BRASS)
+	_rail([Vector2(0,.72),Vector2(0,.92)],.36,.36,0.,EDGE)
+	_tool.index()
+	var result := _tool.commit()
+	var material := ShaderMaterial.new()
+	material.shader = FINISH
+	result.surface_set_material(0,material)
+	return result
+
+
+func build_belt(layer: Node3D, posts: Dictionary) -> int:
+	return _batch(layer, posts, "belt_head", "District belt cantilevers")

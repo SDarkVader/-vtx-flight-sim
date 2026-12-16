@@ -236,19 +236,20 @@ func _direct_step(family: String, axes: Dictionary, held: Dictionary, seconds: f
 		var requested := _raw_axis(axes, axis)
 		if axis == "yaw":
 			requested = Steering.shape(requested, _steering_gain(axes))
-		var owned := _owned_axes.has(field)
-		if requested != 0.0:
-			_owned_axes[field] = true
-		else:
-			_owned_axes.erase(field)
-		if requested == 0.0 and not owned:
-			continue
 		if family == "ricochet":
 			var limit := _helm_limit(field, limits)
 			if limit.is_empty():
 				continue
 			requested *= float(limit.max) if requested >= 0.0 else -float(limit.min)
-		patch.merge(edit_patch(family, field, requested, held, limits))
+		# Compare in command units, including asymmetric helm limits. A newer
+		# exact edit survives stationary input and release until the stick moves.
+		var current: Variant = held.get(field)
+		if not _direct_change(field, requested, float(current) if _number(current) else NAN):
+			continue
+		var edit := edit_patch(family, field, requested, held, limits)
+		if requested != 0.0 and edit.has(field):
+			_direct_targets[field] = edit[field]
+		patch.merge(edit)
 	var throttle := _axis(axes, "lift") * POWER_RATE * seconds
 	if throttle != 0.0 and _number(held.get("throttle")):
 		patch.merge(edit_patch(family, "throttle", float(held.throttle) + throttle, held, limits))

@@ -228,6 +228,44 @@ func run() -> void:
 	app.update_controls(0.1)
 	check(app.bridge.patches.size() == count + 1 and app.bridge.patches.back() == {"pitch":0.0, "roll":0.0, "yaw":0.0},
 		"The cockpit dispatches the Harpie hold once through the manual bridge")
+	# This HUD fixture has no Road toolbar. Attach its camera button for the hint check.
+	if not is_instance_valid(app.road_camera_button):
+		app.road_camera_button = Button.new()
+		app.add_child(app.road_camera_button)
+	var bindings := app.pilot.DEFAULT_KEY_BINDINGS.duplicate()
+	bindings.camera = KEY_U
+	app.pilot._activate_key_settings("custom", bindings)
+	app.refresh_key_labels()
+	var camera_key := app.pilot.key_name("camera")
+	check(app.road_camera_button.text == "Exit cockpit · " + camera_key, "Camera hint reflects a custom binding in cockpit")
+	app.camera_mode = app.ORBIT_CAMERA
+	app.update_road_camera_ui()
+	check(app.road_camera_button.text == "Cockpit · " + camera_key, "Orbit retains the remapped cockpit hint")
+	app.select_help_device(app.GUIDE_XBOX)
+	# Simulate selecting a joystick without assigning any connected device.
+	app.pad_setup._device_ids = [999999] as Array[int]
+	app.pad_setup._select_device(1)
+	check(app.shortcut_identity.text.begins_with("Joystick"), "A joystick is not labelled Xbox")
+	app.pad_setup._map_channel(5, JOY_BUTTON_Y, false)
+	check(app.help_button.text.ends_with("Button 4"), "The custom help shortcut shows its physical button")
+	app.pad_setup._map_channel(3, JOY_AXIS_TRIGGER_RIGHT, true)
+	app.pad_setup._map_channel(8, JOY_BUTTON_START, false)
+	check(app._shortcut_hint("collective_up", "RT") == "Axis 2"
+		and app._shortcut_hint("collective_down", "LT") == app.pilot.key_name("collective_down"),
+		"Independent joystick lift channels use their own binding or keyboard fallback")
+	check(app._shortcut_hint("start", "Menu") == "Button 7" and app._shortcut_hint("pause", "Menu") == "Button 7",
+		"The assigned start and pause button is reflected in both hints")
+	app.pad_setup._clear_joystick()
+	check(app.help_button.text.ends_with(app.pilot.key_name("help")), "Unassigned joystick help uses the keyboard binding")
+	app.pad_setup._select_device(0)
+	check(app.shortcut_identity.text.begins_with("Xbox") and app.help_button.text.ends_with("Y"),
+		"Automatic Xbox hints return when selected")
+	for section: Control in [app.pad_setup._xbox, app.pad_setup._custom]:
+		var brake := false
+		for label: Label in section.find_children("*", "Label", true, false):
+			if "R6" in label.text and "NV" in label.text and "brake" in label.text:
+				brake = true
+		check(brake, "Calibration explains both right-stick vertical functions")
 	print(JSON.stringify({"passed": failures.is_empty(), "window_focused": root.has_focus(), "checks": checks,
 		"failures": failures, "help_panel": str(panel), "viewport": str(bounds)}))
 	quit(0 if failures.is_empty() else 1)

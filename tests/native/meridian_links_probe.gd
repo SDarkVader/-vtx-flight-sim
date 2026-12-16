@@ -1,6 +1,7 @@
 extends SceneTree
 const DISTRICT := (preload("res://world/meridian_district_routes.gd").ROUTES
-	+ preload("res://world/meridian_outer_routes.gd").ROUTES)
+	+ preload("res://world/meridian_outer_routes.gd").ROUTES
+	+ preload("res://world/meridian_district_belt.gd").ROUTES)
 ## Offline street survey and ownership checks. Supplying a pinned approaches.json
 ## also checks the actual native street batches, lamp positions and obstacle boxes.
 
@@ -13,7 +14,7 @@ const PLAY := "vaderland-33-playgrounds"
 const LOOP := "vaderland-33-loop-approaches"
 const GRADE := "vaderland-33-meridian"
 const PINS := {
-	GRADE: "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193",
+	GRADE: "cf2d1224884f4222fb01713d0e73e8cb81709f92f4e4e11555be089bccb2b8bd",
 	PLAY: "3f3f9026212a3ec98d5b174e5c902339f1fdcb93d7212601bc5252e7e731e16c",
 	LOOP: "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607",
 }
@@ -315,8 +316,24 @@ func check_district() -> void:
 	check(city.stats.path_lights == 1572, "Recessed studs on surveyed walks")
 	check_wards()
 	check(city.stats.hill_entrances == 5,"All hillside walls aligned")
-	check(city.stats.high_lanterns == 482, "Surveyed high optics and arch clearance")
+	check(city.stats.high_lanterns == 480, "Surveyed high optics and arch clearance")
 	check(city.stats.frontage_displays.posters == 32 and city.stats.frontage_displays.landscape == 37, "Frontage plates")
+	check(city.stats.sidewalk_faces>0 and city.find_child("Meridian district sidewalks",true,false)!=null,"District paving")
+	var lamps := city._street_irradiance
+	check(lamps._lamps.size()==city._street_lamps.size(),"One real spotlight per fixture")
+	var corridors := {}
+	var belt := 0
+	for post: Dictionary in city._street_lamps.values():
+		if post.has("belt_head"):
+			belt += 1
+			corridors[post.corridor] = true
+			check(post.belt_head.y-city.terrain_height_at(post.belt_head)>8., "Belt lens road clearance")
+	check(corridors.size()==11 and belt==city.stats.belt_lanterns and belt==753, "Entire belt has lit arms")
+	lamps.set_night(0.)
+	check(not lamps.visible,"Daylight switches off real spotlights")
+	lamps.set_night(1.)
+	lamps.set_graphics_quality("high")
+	check(lamps.visible and lamps._lamps[0].light_energy>0.,"Active night streetlights")
 	var heads_high := 0
 	for post: Dictionary in city._street_lamps.values():
 		if post.has("upper"):
@@ -378,7 +395,7 @@ func run() -> void:
 	if not data.is_empty():
 		city.detailed_city = true
 		if city.build(data):
-			check(city.stats.get("city_links") == (65 if data.id == GRADE else 10), "The detailed world includes all links")
+			check(city.stats.get("city_links") == (69 if data.id == GRADE else 10), "The detailed world includes all links")
 			check(city.stats.get("meridian_road_triangles", 0) > 0, "Draped street geometry exists")
 			check(city.stats.get("meridian_poles_clearance_omissions", 0) > 0, "Junctions exclude lamps")
 			if data.id == GRADE:

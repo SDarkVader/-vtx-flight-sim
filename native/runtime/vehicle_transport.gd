@@ -22,7 +22,7 @@ const HARBOUR := "/api/native/harbour"
 const HARBOUR_ACTION := HARBOUR + "/action"
 const HARBOUR_MODEL := "/api/harbour/model"
 const HARPIE := "/api/harpie"
-const HARPIE_NEUTRAL := {"pitch": 0.0, "roll": 0.0, "yaw": 0.0, "throttle": 0.18, "posture": "standing"}
+const HARPIE_NEUTRAL := {"pitch": 0.0, "roll": 0.0, "yaw": 0.0, "throttle": 0.0, "posture": "standing"}
 
 var family := ""
 var busy := false
@@ -235,7 +235,18 @@ func start(weather: String, authority := "manual") -> void:
 		error = await _meridian_action("start", {"authority":authority})
 	elif family == "harpie":
 		var prepare_only: bool = _state.get("stage") == "ended"
-		if _state.get("stage") != "ready" or _state.get("harpie", {}).get("weather") != weather:
+		if _state.get("stage") == "ready" and _state.get("harpie", {}).get("weather") != weather:
+			# Changing wind must not silently return a rooftop start to Cirque.
+			var site := {"departure":_state.departure, "departure_heading_deg":_state.departure_heading_deg, "weather":weather}
+			var placement := await _exchange(HARPIE + "/place", site, 120.0)
+			error = placement.error
+			if error.is_empty():
+				if placement.data.get("stage") != "ready" or placement.data.get("harpie",{}).get("weather") != weather \
+						or not _confirmed_departure(placement.data,site):
+					error = "Harpie could not confirm the selected start in this weather."
+				else:
+					error = _adopt_harpie(placement.data)
+		elif _state.get("stage") != "ready":
 			error = await _leave_harpie()
 			if error.is_empty():
 				error = await _prepare_harpie(weather)
@@ -524,7 +535,7 @@ func _adopt_harpie(view: Dictionary) -> String:
 			or view.get("paused") != _state.get("paused"):
 		_pending.clear()
 		_next_command = 0
-	if view.get("authority") == "colin" or _state.get("authority") == "colin" \
+	if view.get("run_id") != _state.get("run_id") or view.get("authority") == "colin" or _state.get("authority") == "colin" \
 			or view.harpie.get("launch_assist", false) or _state.get("harpie", {}).get("launch_assist", false):
 		var measured: Variant = view.get("harpie", {}).get("controls")
 		held = HARPIE_NEUTRAL.duplicate()

@@ -382,7 +382,7 @@ static func _has_vaderland_33_layout(world: Dictionary, land: Dictionary) -> boo
 	if world.get("id") == "vaderland-33":
 		return true
 	if world.get("id") == "vaderland-33-meridian":
-		return world.get("displayed_world_sha256") == "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193"
+		return world.get("displayed_world_sha256") == "cf2d1224884f4222fb01713d0e73e8cb81709f92f4e4e11555be089bccb2b8bd"
 	if world.get("id") == "vaderland-33-loop-approaches":
 		return world.get("displayed_world_sha256") == "3246de7571f50e2af2fb7edaf41094db32ff590ca3ff6275e69efde70e85d607"
 	if world.get("id") == "vaderland-33-proving-east-access":

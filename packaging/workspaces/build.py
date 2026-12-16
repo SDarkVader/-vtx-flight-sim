@@ -77,6 +77,20 @@ def integrate(apps):
                 raise ValueError(f"Missing desktop styles in {page.name}")
             page.write_text(source, encoding="utf8", newline="\n")
 
+    # The vehicle-specific tab pre-fills its baseline ID. Never silently attach
+    # another model's manifest to that baseline in local inspection storage.
+    inspector = apps / "inspection/inspector.js"
+    source = inspector.read_text("utf8")
+    marker = "const vehicleId=field('vehicleId')||manifest.vehicleId||run?.identity.id;"
+    if source.count(marker) != 1:
+        raise ValueError("Unexpected Engineering Inspection revision form")
+    guarded = """const formId = field('vehicleId');
+      if (formId && manifest.vehicleId && formId !== manifest.vehicleId) {
+        throw new Error('Vehicle ID differs from the manifest. For a new vehicle, use Import revision at the top of Engineering Inspection.');
+      }
+      const vehicleId = formId || manifest.vehicleId || run?.identity.id;"""
+    inspector.write_text(source.replace(marker, guarded), encoding="utf8", newline="\n")
+
 
 def build(dest, sdk, qa=False, runner=()):
     dest.mkdir(parents=True,exist_ok=True)

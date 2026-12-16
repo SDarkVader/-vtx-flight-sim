@@ -103,35 +103,48 @@ func run() -> void:
 	check(not outcomes.back().is_empty() and fence.is_empty(), "Late Harpie response fenced")
 
 	side.sent.clear()
-	side.replies = [ok({"engaged": false}), ok(harpie(world, "crosswind-gust")), ok(harpie(world, "crosswind-gust", "flying"))]
+	var neutral := {"pitch": 0.0, "roll": 0.0, "yaw": 0.0, "throttle": 0.0, "posture": "standing"}
+	check(side.held == neutral, "A ready Harpie has zero throttle before the initial pilot command")
+	var started := harpie(world, "crosswind-gust", "flying")
+	started.harpie.controls = neutral.duplicate()
+	started.harpie.launch_assist = false
+	var windy := site.merged({"weather":"crosswind-gust"},true)
+	var prepared := harpie(world,"crosswind-gust").merged(windy)
+	side.replies = [ok(prepared),ok(started)]
 	await side.start("crosswind-gust")
-	check(side.sent.size() == 3 and side.sent[1].body.weather == "crosswind-gust"
-		and side.sent[2].path == "/api/harpie/start", "Changed weather gets a prepared release before Start")
+	check(side.sent.size() == 2 and side.sent[0].path == "/api/harpie/place" and side.sent[0].body == windy
+		and side.sent[1].path == "/api/harpie/start", "Changing weather retains the exact roof and bearing")
+	check(side.held == neutral and side._state.held == neutral, "Manual start preserves zero throttle")
+	var first := started.duplicate(true)
+	first.harpie.control_sequence = 1
+	side.replies = [ok(first)]
+	await side.poll(1000, true)
+	check(side.sent.back().path == "/api/harpie/command"
+		and side.sent.back().body == neutral.merged({"run_id": "harpie-live", "sequence": 1}),
+		"First idle heartbeat leaves all manual targets neutral")
 	side.send_controls({"roll": 0.3})
 	side.send_controls({"pitch": -0.1})
-	side.replies = [ok(harpie(world, "crosswind-gust", "flying", 1))]
-	await side.poll(1000, true)
-	var command: Dictionary = side.sent.back().body
-	check(command.run_id == "harpie-live" and command.sequence == 1 and is_equal_approx(command.pitch, -0.1)
-		and is_equal_approx(command.roll, 0.3) and is_equal_approx(command.throttle, 0.18),
-		"Harpie sends a named, monotonically sequenced, full target")
-	var assist := harpie(world, "crosswind-gust", "flying", 1)
-	assist.harpie.launch_assist = true
-	side._adopt_harpie(assist)
-	var climbing := assist.duplicate(true)
-	climbing.harpie.control_sequence = 2
-	climbing.harpie.controls = {"pitch": 0.12, "throttle": 0.54}
-	side.replies = [ok(climbing)]
+	var steering := first.duplicate(true)
+	steering.harpie.control_sequence = 2
+	steering.harpie.controls.roll = 0.3
+	steering.harpie.controls.pitch = -0.1
+	side.replies = [ok(steering)]
 	await side.poll(1500, true)
-	check(side.sent.back().body == {"run_id": "harpie-live", "sequence": 2} and side.held.throttle == 0.54,
-		"Launch guidance receives a heartbeat with no pilot targets")
-	side.send_controls({"roll": -0.15})
-	var pilot := harpie(world, "crosswind-gust", "flying", 3)
-	pilot.harpie.controls = {"roll": -0.15, "throttle": 0.57}
-	side.replies = [ok(pilot)]
+	check(side.sent.back().body == steering.harpie.controls.merged({"run_id": "harpie-live", "sequence": 2}),
+		"Explicit roll and pitch leave the initial throttle at zero")
+	side.send_controls({"throttle": 0.42})
+	var powered := steering.duplicate(true)
+	powered.harpie.control_sequence = 3
+	powered.harpie.controls.throttle = 0.42
+	side.replies = [ok(powered)]
 	await side.poll(2000, true)
-	check(side.sent.back().body == {"run_id": "harpie-live", "sequence": 3, "roll": -0.15} and side.held.throttle == 0.57,
-		"Only an explicit control overrides assist, preserving measured trim")
+	check(side.sent.back().body == powered.harpie.controls.merged({"run_id": "harpie-live", "sequence": 3}),
+		"Only an explicit throttle change powers up Harpie")
+	side.send_controls({"throttle": 0.9})
+	var fresh := started.duplicate(true)
+	fresh.run_id = "fresh-harpie"
+	side._adopt_harpie(fresh)
+	check(side.held == neutral and side._pending.is_empty(), "Fresh pilot telemetry clears old throttle and inputs")
 	var delegated := harpie(world, "headwind", "flying")
 	delegated.authority = "colin"
 	side._adopt_harpie(released)

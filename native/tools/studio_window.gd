@@ -223,6 +223,8 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_transfer_button = _button(_tool_selector, "Design profiles", _toggle_transfer)
 	_transfer_button.toggle_mode = true
 	_arrange_button = _button(_tool_selector, "Move HUD panels", _arrange)
+	if _workspace_controls.has("pointer_option"):
+		_tool_selector.add_child(_workspace_controls.pointer_option)
 	_embedded.hide()
 	_tool_body.add_child(_embedded)
 	_embedded.received.connect(_from_workspace)

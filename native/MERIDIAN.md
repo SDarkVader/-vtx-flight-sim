@@ -6,6 +6,10 @@ Use the **Meridian** shortcut or **Play Meridian.cmd**. Opening the executable d
 
 Open **Mission → Change vehicle** to compare the six vehicles and their specifications. The map shows VTX Playground, including Meridian, the airport, the freight stations and the coast. Drag to pan and scroll to zoom. Choose a named start or right-click to set A where the vehicle allows it. Adjust the heading manually or choose **Align to road** near a road. Load your selection to confirm. Back cancels the change.
 
+With a parked vehicle, right-click an unobstructed surface in the 3D Playground to set A. Dragging and clicks over panels do not move the vehicle. A scene pick uses scenery collisions. Turn off **Right-click to place** in Developer tools to disable the 3D shortcut. The map stays available.
+
+Harpie can start on exposed roofs or named ledges. Check boot and skid clearance and set the heading. You have control from zero throttle. Use posture and thrust to launch. There is no automatic dive or pullout in pilot mode. Passenger tours remain separate.
+
 For another run in the same vehicle, edit the start in **Mission**. B is an optional target. Wait for the placement to be confirmed before pressing **Go**. If clearance or support fails, choose a clear, surveyed point. **C** switches between cockpit and orbit. Use **End** to finish a run.
 
 - **Phantom A10-D** uses the collective for powered descent and hover recovery. Release the airbrake before returning to direct lever control.
@@ -19,7 +23,7 @@ Habilis and NV-001 are manual sessions only. Ending either returns to setup. Bot
 
 Choose NV-001 and drive north from the Meridian Avenue start. Three illuminated arches mark the approach at northings 1,106 m, 1,258 m and 1,500 m. The arch piers and overhead sections are solid. Aircraft need clear sky above a departure point. The centre openings are 41 m, 35 m and 39 m high. Clearance decreases towards the sides.
 
-In graphics settings, choose Detailed city for lit shopfronts, tower ribs, kerb lighting, reflections and drifting haze. Try dusk or night. Original keeps all three physical gateways and removes the added street detail.
+In graphics settings, choose Detailed city for lit shopfronts, tower ribs, kerb lighting, reflections and drifting haze. Try dusk or night with High or Ultra for real-time street lighting. The 11.57 km perimeter uses eleven linked streets and has no mandatory race route. Original keeps all three physical gateways and removes the added street detail.
 
 The elevated Exchange lanes cross Meridian Avenue from east to west. Both ramps return to city streets. Brake for the narrower streets off the avenue.
 
@@ -60,6 +64,12 @@ Use the radio controls in the vehicle view to change tracks, pause, mute or adju
 In **Options → Developer tools**, open **Producer Studio** or **Sound & radio**. Send a render to **Cockpit transfer** or use **Import file**. Choose a WAV, MP3 or Ogg Vorbis file. **Add to cockpit radio** keeps a copy in the current profile alongside the folder playlist. Keep your originals for use on other profiles.
 
 For a vehicle sound, select the exact vehicle or Ricochet profile. Choose **Apply** for **Idle** or **Moving**. The moving loop starts at 1 m/s and returns to idle below 0.5 m/s. Use **Save level** after changing volume. **Replace** and **Remove** affect the selected assignment.
+
+## Inspect a new model
+
+In **Options → Developer tools → Engineering Inspection**, choose **Import revision** at the top of the page. Select the static GLB under **Model geometry** and the matching schema 1 JSON under **Revision / controls manifest**. Leave the identity fields blank to use the manifest. If you see another vehicle's details, reopen the form from the top of the page.
+
+Check the vehicle ID, revision and file hash in **Model & identity**. Inspection stores the model in this build’s local profile. It leaves the flight roster and active vehicle unchanged.
 
 ## Choose what to record
 

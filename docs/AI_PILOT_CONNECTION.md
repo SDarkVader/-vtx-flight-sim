@@ -18,14 +18,22 @@ The equivalent PowerShell command is shown below. Normally the assistant launche
 & 'C:\VTX\runtime\python.exe' 'C:\VTX\game\tools\vtx_pilot_mcp.py' --native-build
 ```
 
-`--native-build` reads the package's dedicated Windows profile from `override.cfg`. On the first tool call it requires exactly one ready session in that profile without a stop flag. It never picks a session by age. If the profile is shared, the session root is customised, or more than one candidate exists, specify the exact session instead.
+The first tool call requires a single ready session for this build. Stopped sessions are ignored. An ambiguous choice or a custom `VTX_NATIVE_DATA_ROOT` prevents automatic selection. The connector never chooses by age. Start Meridian with **Play Meridian.cmd** or its installed shortcut. The connector checks both **Player Data** and **Engineering Data** in the launcher's data home.
+
+| Package | Data home |
+|---|---|
+| Installed Meridian | `%LOCALAPPDATA%\VTX\Meridian\<12-character build ID>` |
+| Portable Meridian | Parent of the folder containing **Play Meridian.cmd** |
+| Legacy Road | `%APPDATA%\VTX Road Native <12-character build ID>`, with ` RTX Test` appended for that edition |
+
+To select one specific installed player session use the full directory below. For an engineering launch replace **Player Data** with **Engineering Data**. For a custom root use its session directory directly.
 
 ```powershell
-$session = Join-Path $env:APPDATA 'VTX Road Native <12-character build ID>\sessions\<32-character session ID>'
+$session = Join-Path $env:LOCALAPPDATA 'VTX\Meridian\<12-character build ID>\Player Data\sessions\<32-character session ID>'
 & 'C:\VTX\runtime\python.exe' 'C:\VTX\game\tools\vtx_pilot_mcp.py' --native-session $session
 ```
 
-For an MCP configuration, replace `--native-build` with two arguments, `--native-session` and the absolute session directory. Use only one switch. For the local RTX package append ` RTX Test` to the profile name after the 12-character build ID. The selected directory contains `ready.json`. The default shared profile uses `%APPDATA%\VTX Vaderland Road Native\sessions`. A custom `VTX_NATIVE_DATA_ROOT` replaces the sessions root. The connector reads the loopback port and token locally. Keep the readiness file and token private. After closing VTX, restart the connector for the next session.
+In the MCP configuration replace `--native-build` with two arguments, `--native-session` and the absolute folder containing `ready.json`. Meridian checks the package revision, survey and local backend executable even when you choose the folder yourself. Resolve any pending recovery in VTX first. The loopback token stays local. Keep the readiness file private. When no run is active, Meridian status returns no instrument sample. Restart the connector after closing VTX or changing sessions. Legacy Road stores the session ID directly under the data home's `sessions` folder.
 
 ## Start, transfer and interrupt
 

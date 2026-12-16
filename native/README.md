@@ -5,7 +5,7 @@ Open **VTX Native Flight.exe** from this build’s directory. Keep its companion
 ## Meridian mission controls
 
 - **Mission → Vehicle → Start location → Go**. Choose a preset or click the map to set A. B is an optional target. After a flight, use **Set up next departure** to change A.
-- Harpie uses the nearest surveyed ledge. Let launch assist complete the dive and pullout or use manual input to take over. For Ricochet choose the berth and ski profile, then **Load Ricochet** and **Go**.
+- In Meridian, choose a Harpie ledge or right-click an exposed roof with room for both boots and skids. You command throttle, posture and surfaces from rest. For Ricochet choose the berth and ski profile, then **Load Ricochet** and **Go**.
 - **Ride** joins the selected vehicle’s live tour as a passenger. **Take control** joins directly or takes over from the passenger seat. The R6 stays guided until your first command. **Leave** returns to your parked vehicle. A fresh tour may take several seconds to load.
 - **C** toggles cockpit and 360° orbit. Drag to turn, scroll to zoom. **Top view** is a preset on the same orbit.
 - **Meridian R02** loads F01 (−3340, 5760), Outer West (−6700, −1460) and Outer East (4600, −2940) in east/north metres. Use **Mission → Choose a viewpoint** before departure or fly there. All three stay in the world with static contact hulls. Each has C01–C06 in addition to the 27 existing loads. Magnetic pickup, carry and release require a manual Phantom flight. The crane and fortress structures are static.
@@ -43,7 +43,7 @@ The connector requires exactly one ready session for that build’s dedicated Wi
 
 During a flight, **Hand to Colin** and **Take control** transfer the same run and pause the aircraft. Select **Resume** when ready. **Pause** and **Resume** alone keep the current pilot. Ricochet changes hands immediately while underway. **End run** cuts its throttle and saves the fleet.
 
-R6 feathers collective after five simulated seconds without a fresh command. Harpie starts from a surveyed ledge or roof. Explicit inputs and pilot changes end launch assistance. Phantom, Harpie under Colin and Ricochet retain accepted settings between decisions. Check the [AI pilot connection guide](../docs/AI_PILOT_CONNECTION.md) for session selection, readback, timing and logs, including `pilot-decisions.jsonl` for Harpie and Ricochet.
+R6 feathers collective after five simulated seconds without a fresh command. Harpie starts from a surveyed ledge or roof. Both pilots start at zero throttle without automatic launch, dive or pullout. Phantom, Harpie under Colin and Ricochet retain accepted settings between decisions. Check the [AI pilot connection guide](../docs/AI_PILOT_CONNECTION.md) for session selection, readback, timing and logs, including `pilot-decisions.jsonl` for Harpie and Ricochet.
 
 ### Other course launchers
 

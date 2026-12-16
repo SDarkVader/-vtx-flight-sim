@@ -42,6 +42,7 @@ var _scenario: Dictionary
 var _context: Dictionary
 var _family := ""
 var _point := {}
+var _place_after_select := false
 var _preset_chosen := false
 var _busy := false
 var _enabled := false
@@ -115,7 +116,16 @@ func setup(berths: Dictionary, profiles: Dictionary) -> void:
 	_options(_berth, berths)
 	_options(_profile, profiles, "Choose a ski profile")
 	_options(_water, {"berth": "Meridian · Deep water", "custom": "Custom point"})
-	_berth.item_selected.connect(func(_i: int) -> void: _show_point(true))
+	_berth.allow_reselect = true
+	_berth.item_selected.connect(func(_i: int) -> void:
+		chart.cancel_pick()
+		_place_after_select = false
+		_heading.hide()
+		var home := _fixed_point()
+		if not home.is_empty():
+			_draft.restore_departure(home.start, home.heading_deg)
+		_layout()
+		_show_point(true))
 	_water.item_selected.connect(func(index: int) -> void:
 		if index == 0:
 			_draft.restore_departure(WATER_START.start, WATER_START.heading_deg)
@@ -175,6 +185,7 @@ func _choose(family: String) -> void:
 		return
 	chart.cancel_pick()
 	_family = family
+	_place_after_select = false
 	_preset_chosen = false
 	_art = Catalog.portrait(family, _profile.get_selected_metadata() if _profile.selected > 0 else "")
 	_berth.visible = family == "ricochet"
@@ -184,7 +195,9 @@ func _choose(family: String) -> void:
 	_mode.visible = family == "phantom"
 	_heading.visible = family not in ["harpie", "ricochet"]
 	var start: Dictionary = _context.departures.get(family, {})
-	if family == "habilis":
+	if family in ["harpie", "ricochet"]:
+		start = _fixed_point()
+	elif family == "habilis":
 		start = WATER_START
 		_water.select(0)
 	elif family == "nevaldi-nv001" and start.is_empty():
@@ -229,6 +242,10 @@ func _outside() -> void:
 func _place(point: Vector2) -> void:
 	if _busy or not chart.pick_enabled:
 		return
+	if _family in ["harpie", "ricochet"]:
+		_place_after_select = true
+		_heading.show()
+		_layout()
 	_draft.set_map_point(true, point)
 
 
@@ -286,8 +303,10 @@ func _state() -> void:
 		_blocked = "Waiting for the simulator…"
 	elif _family == _confirmed_family and _active and _family != "ricochet":
 		_blocked = "This vehicle is in use. End the run before reloading it."
-	elif _family == "harpie" and _confirmed_family == "harpie" and _context.weather == _weather.get_selected_metadata():
-		_blocked = "Choose a launch site in Mission for the current Harpie."
+	elif _family == "ricochet" and _place_after_select and not chart.on_harbour_water(Vector2(_point.start[0], _point.start[1])):
+		_blocked = "Choose open harbour water for Ricochet."
+	elif _family == "harpie" and _confirmed_family == "harpie" and not _place_after_select and _context.weather == _weather.get_selected_metadata():
+		_blocked = "Right-click to place Harpie or choose a launch site in Mission."
 	elif _profile.visible and _profile.selected <= 0:
 		_blocked = "Planing skis shown. Choose a ski profile before loading."
 	_load.disabled = _busy or not _blocked.is_empty()
@@ -304,7 +323,7 @@ func _state() -> void:
 		_mode.select(0)
 		_mode.disabled = true
 	_heading.editable = not _busy and _heading.visible
-	chart.pick_enabled = not _busy and _heading.visible
+	chart.pick_enabled = not _busy
 	chart.departure_shortcut = chart.pick_enabled
 	_align.visible = _choices.visible and _draft.has_method("road_heading") and _draft.has_method("align_to_road")
 	if _align.visible:
@@ -318,9 +337,10 @@ func _state() -> void:
 		elif _active:
 			_notice("Loading ends the current run. Its recording setting still applies.", GOLD)
 		elif _family == "ricochet":
-			_notice("Home berth shown. The fleet keeps each hull’s current position.", FOG)
+			_notice("Load checks hull clearance. Reselect the berth to cancel the pick." if _place_after_select else
+				"Right-click open water to place. Without a pick, the hull keeps its current position.", FOG)
 		elif _family == "harpie":
-			_notice("Choose another surveyed ledge in Mission after loading.", FOG)
+			_notice("Right-click to set a start. Load checks clearance.", FOG)
 		else:
 			_notice("Right-click to place     ·     Drag to pan     ·     Scroll to zoom", FOG)
 	queue_redraw()
@@ -344,6 +364,11 @@ func _submit() -> void:
 		departure.start_configuration = _mode.get_selected_metadata() if _mode.visible else ("road" if _family == "nevaldi-nv001" else "vtol")
 	var request := {"family": _family, "departure": departure, "weather": _weather.get_selected_metadata(),
 		"preset": _choices.get_item_text(_choices.selected) if _preset_chosen and _choices.visible and _choices.selected > 0 else ""}
+	if _place_after_select:
+		request.place_after_select = true
+		if _family == "ricochet":
+			request.boat_id = _berth.get_selected_metadata()
+			request.profile = _profile.get_selected_metadata()
 	_busy = true
 	_loading_start = Time.get_ticks_msec()
 	_state()
@@ -351,6 +376,27 @@ func _submit() -> void:
 	_process(0.0)
 	requested.emit(_family, _berth.get_selected_metadata() if _berth.visible else "",
 		_profile.get_selected_metadata() if _profile.visible else "", request)
+
+
+# Selection confirms the rig. Placement uses the bridge's normal parked-only
+# checks and its own receipt. Neither operation starts a run.
+func place_selected(request: Dictionary, link: Variant) -> String:
+	var family: String = request.family
+	if not link.can_place_vehicle(family):
+		return "The selected vehicle is not ready for placement."
+	var view: Dictionary = link.last_view
+	if family == "ricochet":
+		var boat: Dictionary = view.get("boat", {})
+		if boat.get("id") != request.boat_id or boat.get("profile_id") != request.profile:
+			return "The selected Ricochet or ski profile changed."
+	elif family == "harpie":
+		if view.get("harpie", {}).get("weather") != request.weather:
+			return "The selected Harpie weather changed."
+	else:
+		return "Unexpected placement request."
+	if not link.select_vehicle(family, "", "", request.weather, request.departure, true):
+		return "The simulator could not accept the new departure."
+	return ""
 
 
 func _process(_delta: float) -> void:
@@ -445,10 +491,13 @@ func _layout() -> void:
 	for i in _rows.size():
 		_rect(_rows.values()[i], 0, 146 + 46 * i, left, 46)
 	_rect(chart, left, 86, size.x - left, y - 86)
-	_rect(_message, x, y + 2, w, 48)
+	_rect(_message, x, y + 2, w - 245.0 if _place_after_select else w, 48)
 	_rect(_load, size.x - 275, y + 105, 243, 64)
 	_rect(_progress, size.x - 275, y + 170, 243, 4)
-	_rect(_heading, x + w - 410, y + 99, 133, 46)
+	if _place_after_select:
+		_rect(_heading, x + w - 133, y + 3, 133, 46)
+	else:
+		_rect(_heading, x + w - 410, y + 99, 133, 46)
 	_rect(_align, x + w - 410, y + 152, 133, 38)
 	_rect(_mode, x + w - 556, y + 99, 132, 46)
 	var width := w - 430.0 - (144.0 if _mode.visible else 0.0)
@@ -506,15 +555,17 @@ func _draw() -> void:
 	var tag := "SELECTED START"
 	if _family == "harpie":
 		tag = "LAUNCH SITE"
-		_tx(Vector2(x, y + 128), "Northwest Cirque", 21)
+		_tx(Vector2(x, y + 128), "Custom point" if _place_after_select else "Northwest Cirque", 20)
 	elif _family == "ricochet":
-		tag = "HOME BERTH"
+		tag = "WATER START" if _place_after_select else "HOME BERTH"
 	elif _family == "habilis":
 		tag = "START   /   DEEP WATER"
 	elif _family == "nevaldi-nv001":
 		tag = "START   /   LAND"
 	_tx(Vector2(x, y + 87), tag, 15, GOLD, _mono)
-	if _heading.visible:
+	if _place_after_select:
+		_tx(Vector2(_heading.position.x - 91, y + 32), "HEADING", 15, FOG, _mono)
+	elif _heading.visible:
 		_tx(Vector2(_heading.position.x, y + 87), "HEADING", 15, FOG, _mono)
 	if _mode.visible:
 		_tx(Vector2(_mode.position.x, y + 87), "START MODE", 15, FOG, _mono)

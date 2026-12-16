@@ -15,7 +15,7 @@ from pydantic import Field, ValidationError
 
 from vtx import harpie_live as h
 from harpie_visual import instruments_and_flow
-from harpie_launch import GroundLaunch, pilot_trim, prepare_grounded, sites
+from harpie_launch import GroundLaunch, prepare_grounded, sites
 
 
 Coordinate = Annotated[float, Field(allow_inf_nan=False, strict=True)]
@@ -51,7 +51,6 @@ class SurveySession(h.HarpieSession):
         self.authority_revision = 0
         self.release_sites = []
         self.launch = None
-        self.assist = False
 
     def select(self, world, weather, simulator, proof):
         super().select(world, weather, simulator, proof)
@@ -68,17 +67,15 @@ class SurveySession(h.HarpieSession):
             metadata = dict(variant=h.VARIANT, config_sha256=self.provenance["config_sha256"],
                             study_revision=h.STUDY_REVISION, weather=self.weather, proof=self.proof,
                             start_position_enu_m=self.simulator.data.qpos[:3].tolist(), initial_speed_mps=0.,
-                            flight_control=("ground launch assist then pilot surfaces and throttle"
-                                            if authority == "manual" else "direct pilot surfaces and throttle"),
+                            flight_control="direct pilot surfaces and throttle",
                             authority=authority)
             (path / "metadata.json").write_text(json.dumps(metadata, indent=2), encoding="utf-8")
             self.log_path = path
         self.run_id, self.authority = run_id, authority
-        self.controls = h.Controls(run_id=run_id, sequence=0)
+        self.controls = h.Controls(run_id=run_id, sequence=0, throttle=0.)
         self.last_command_time = time.monotonic()
-        # Colin starts on the surveyed skids and must command the departure.
-        self.stage, self.active, self.assist = "flying", True, authority == "manual"
-        self._log("ground_launch", authority=authority, launch_assist=self.assist,
+        self.stage, self.active = "flying", True
+        self._log("ground_launch", authority=authority, launch_assist=False,
                   support=self.simulator.contact_summary())
         return self.view()
 
@@ -89,33 +86,12 @@ class SurveySession(h.HarpieSession):
         if self.launch is not None:
             location = self.proof["launch_site"]
             result.update(departure=location["departure"], departure_heading_deg=location["departure_heading_deg"])
-            result["harpie"].update(initial_release_speed_mps=0., launch_assist=self.assist and self.active,
+            result["harpie"].update(initial_release_speed_mps=0., launch_assist=False,
                                     launch_phase=self.phase(), release=self.launch.release)
-            if self.assist and self.launch.last:
-                result["harpie"]["controls"].update(pilot_trim(self.simulator, self.launch.last))
         return result
 
     def phase(self):
-        if not self.active:
-            return self.stage
-        if not self.assist:
-            return "pilot"
-        if self.launch.release is None:
-            return "ground_run"
-        if self.simulator.data.time - self.launch.release["t_s"] < 5.:
-            return "dive"
-        return "pullout"
-
-    def _handover(self, cmd):
-        self.assist = False
-        if cmd is not None:
-            self.pitch_targets = dict(cmd.tvc_pitch_rad)
-            self.yaw_targets = dict(cmd.tvc_yaw_rad)
-            self.elevon_targets = dict(cmd.elevon_rad)
-            self.posture_targets = dict(cmd.posture_rad)
-            self.controls = h.Controls(run_id=self.run_id, sequence=max(0, self.sequence),
-                                       **pilot_trim(self.simulator, cmd))
-        self._log("pilot_control", authority=self.authority, release=self.launch.release)
+        return "pilot" if self.active else self.stage
 
     def check_revision(self, fields):
         revision = fields.get("authority_revision", self.authority_revision)
@@ -129,12 +105,8 @@ class SurveySession(h.HarpieSession):
             raise HTTPException(422, "Expected a Harpie control sample.")
         self.check_revision(controls)
         controls = {k: v for k, v in controls.items() if k != "authority_revision"}
-        # A heartbeat contains only identity and sequence. Explicit control
-        # fields take the stick immediately, including in the initial dive.
-        patch = controls.keys() - {"run_id", "sequence"}
+        # Heartbeats renew the input lease without changing any pilot channel.
         held = self.controls.model_dump(exclude={"run_id", "sequence"})
-        if self.assist and self.launch.last is not None:
-            held = pilot_trim(self.simulator, self.launch.last)
         try:
             command = h.Controls.model_validate(held | controls)
         except ValidationError as exc:
@@ -142,8 +114,6 @@ class SurveySession(h.HarpieSession):
         self._require_run(command.run_id)
         if command.sequence <= self.sequence:
             raise HTTPException(409, "The Harpie control sample is stale.")
-        if self.assist and patch:
-            self._handover(self.launch.last)
         return self.command(command)
 
     def pause(self, request):
@@ -153,21 +123,10 @@ class SurveySession(h.HarpieSession):
             if not request.paused:
                 raise HTTPException(409, "Take control with the flight paused.")
             if self.authority != request.authority:
-                if self.assist:
-                    self._handover(self.launch.last)
                 self.authority = request.authority
                 self.authority_revision += 1
                 self._log("pilot_takeover", authority=self.authority, authority_revision=self.authority_revision)
         return self.set_paused(request)
-
-    def _actuators(self):
-        if not self.assist:
-            return self._manual_actuators()
-        # Complete the pullout before handing a level aircraft to the stick.
-        cmd = self.launch.guided()
-        if self.launch.release is not None and self.simulator.data.time >= self.launch.release["t_s"] + 15.:
-            self._handover(cmd)
-        return cmd
 
     def advance_wall(self, elapsed_s):
         if not self.active or self.paused:
@@ -184,10 +143,10 @@ class SurveySession(h.HarpieSession):
         self.accumulator = min(backlog, .25)
         self.discarded_wall_s += backlog - self.accumulator
         for _ in range(min(int((self.accumulator + 1e-12) / h.SIM_TIMESTEP_S), 8)):
-            self.simulator.step(self._actuators())
+            self.simulator.step(self._manual_actuators())
             self.accumulator = max(0., self.accumulator - h.SIM_TIMESTEP_S)
             self.frames += 1
-            reason = self.launch.outcome(assisted=self.assist)
+            reason = self.launch.outcome()
             if reason:
                 self.end(reason)
                 break
@@ -210,7 +169,7 @@ def observe(simulator):
                 authority=session.authority, control_sequence=session.sequence,
                 authority_revision=session.authority_revision,
                 command={k: controls[k] for k in ("roll", "pitch", "yaw", "throttle", "posture")},
-                launch_assist=session.assist, launch_phase=session.phase(), vehicle_family="harpie",
+                launch_assist=False, launch_phase=session.phase(), vehicle_family="harpie",
                 **{key: instruments[key] for key in (
                     "observation_id", "t_s", "baro_m", "fuel_kg", "gnss_velocity_mps",
                     "airspeed_mps", "roll_pitch_heading_deg",
@@ -242,13 +201,13 @@ def install(simulator):
         lab = simulator.get_lab()
         return lab.active or lab.recovery_blocked
 
-    async def prepare(world, weather, site, heading=None):
+    async def prepare(world, weather, site, heading=None, departure=None):
         if unavailable() or session.active or session.stage == "loading":
             raise HTTPException(409, "Save or end the active flight before placing Harpie.")
         previous = session.stage
         session.stage = "loading"
         try:
-            sim, proof = await asyncio.to_thread(prepare_grounded, world, weather, site, heading)
+            sim, proof = await asyncio.to_thread(prepare_grounded, world, weather, site, heading, departure)
             if unavailable() or simulator.get_lab().world is not world:
                 raise HTTPException(409, "The world changed during preparation.")
             session.select(world, weather, sim, proof)
@@ -274,9 +233,11 @@ def install(simulator):
         if session.stage != "ready" or session.world is not simulator.get_lab().world:
             raise HTTPException(409, "Select Harpie in this world before placing it.")
         nearest = min(session.release_sites, key=lambda row: math.dist(request.departure, row["departure"]))
-        if math.dist(request.departure, nearest["departure"]) > .01:
-            raise HTTPException(409, "Select a surveyed launch surface.")
-        return await prepare(session.world, request.weather, nearest["id"], request.departure_heading_deg)
+        bearing = request.departure_heading_deg
+        if (math.dist(request.departure, nearest["departure"]) < .0005
+                and abs(math.remainder(bearing-nearest["departure_heading_deg"], 360.)) <= .001):
+            return await prepare(session.world, request.weather, nearest["id"], bearing)
+        return await prepare(session.world, request.weather, "custom", bearing, request.departure)
 
     @router.post("/start")
     async def start(request: Start = Start()):

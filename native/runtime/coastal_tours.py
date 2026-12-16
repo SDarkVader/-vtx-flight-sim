@@ -14,7 +14,7 @@ from vtx.harbour_session import _public_fleet
 from vtx.world import world_fingerprint
 
 from harpie_visual import instruments_and_flow
-from harpie_launch import GroundLaunch, pilot_trim, prepare_grounded
+from harpie_launch import GuidedTourLaunch, pilot_trim, prepare_grounded
 
 
 class CoastalTour:
@@ -72,7 +72,7 @@ class _Cirque:
         self.session = harpie.HarpieSession()
         self.session.select(world, "calm", self.sim, proof)
         self.session.start()
-        self.launch = GroundLaunch(self.sim)
+        self.launch = GuidedTourLaunch(self.sim)
         self.fcs = self.launch.fcs
         self.guided = True
         self.last = None

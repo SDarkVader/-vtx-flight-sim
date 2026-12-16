@@ -1,9 +1,11 @@
 extends VBoxContainer
 ## SDL logical axes; this panel edits only input normalization, never the plant.
+signal bindings_changed
+
 const Cal = preload("res://ui/pad_calibration.gd")
 const FlightInput = preload("res://flight/flight_input.gd")
 const Joystick = preload("res://flight/joystick_profile.gd")
-const AXIS_LABELS := ["Roll / lateral", "Pitch / longitudinal", "Yaw / R6 sideways", "R6 forward / back", "Lift down", "Lift up"]
+const AXIS_LABELS := ["Roll / lateral", "Pitch / longitudinal", "Yaw / R6 sideways", "R6 forward / back · NV brake", "Lift down", "Lift up"]
 const BUTTON_LABELS := ["A · Legs / mode", "X · Wings / R6 engine", "Y · Help", "View · Camera", "Menu · Start / pause",
 	"Left click · Arm", "Right click · Manual", "Left · Stow", "Up · Vertical", "Down · Forward", "Right · Brake",
 	"B · Hold action", "LB · Boost down / turn", "RB · Boost up / turn"]
@@ -50,7 +52,7 @@ func setup(input: FlightInput) -> void:
 	grid.columns = 3
 	_xbox.add_child(grid)
 	for i in Cal.LOGICAL.size():
-		grid.add_child(_label(["Roll / lateral", "Pitch / longitudinal", "Yaw / R6 sideways", "R6 forward / back"][i]))
+		grid.add_child(_label(AXIS_LABELS[i]))
 		var p := OptionButton.new()
 		p.focus_mode = Control.FOCUS_NONE
 		for axis: String in Cal.NAMES:
@@ -254,7 +256,7 @@ func _select_device(index: int) -> void:
 
 
 func _build_custom() -> void:
-	var guide := _label("Move one control at a time. Match its raw number below. Leave unused controls unassigned. Release all controls, then set neutral. After returning to flight, arm with the keyboard or side panel.")
+	var guide := _label("Move one control at a time. Match its raw number below. The guide uses Xbox names for the functions you assign. Leave unused controls unassigned. Release all controls, then set neutral. After returning to flight, arm with the keyboard or side panel.")
 	for line: Label in [guide, _raw, _message]:
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_custom.add_child(line)
@@ -328,6 +330,7 @@ func _tune(value: float, field: String) -> void:
 
 
 func _sync_custom() -> void:
+	bindings_changed.emit()
 	var stick := pilot.joystick
 	if stick == null:
 		return

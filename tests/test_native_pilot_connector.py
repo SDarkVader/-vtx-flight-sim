@@ -396,3 +396,128 @@ def test_harpie_requires_explicit_pilot_input(monkeypatch):
     assert pilot.CONTROLS['minProperties'] == 1
     with pytest.raises(ValueError, match='controls'):
         pilot.command(dict(run_id='harpie', observation_id=5, controls={}, reason='No input'))
+
+@pytest.fixture
+def meridian(tmp_path, package, monkeypatch):
+    build = 'abcdef123456'
+    revision = build + '1' * 28
+    local = tmp_path / 'Local'
+    monkeypatch.setenv('LOCALAPPDATA', str(local))
+    monkeypatch.setattr(pilot, 'backend_matches', lambda pid, path: pid == 123 and path == package)
+    monkeypatch.setattr(pilot, 'native_package', None)
+    monkeypatch.setattr(pilot, 'native_ready', None)
+    (package / 'override.cfg').write_text(f'config/custom_user_dir_name="VTX Meridian {build}"\n')
+    (package / 'game').mkdir()
+    (package / 'game/BUILD_COMMIT').write_text(revision + '\n')
+    scenario = dict(world_hash='7'*64, environment='vaderland-33-meridian', version='33.1-meridian-r9')
+    manifest = dict(meridian_only_launcher=True, source_git_commit=revision, scenarios=dict(meridian=scenario))
+    (package / 'BUILD_MANIFEST.json').write_text(json.dumps(manifest))
+
+    def make(home=tmp_path, mode='Player', **overrides):
+        folder = home / (mode + ' Data') / 'sessions' / ('c'*32)
+        folder.mkdir(parents=True)
+        record = dict(pid=123, port=32001, token=TOKEN, scenario='meridian', world_hash=scenario['world_hash'])
+        record.update(overrides)
+        (folder / 'ready.json').write_text(json.dumps(record))
+        (folder / 'native-scenario.json').write_text(json.dumps(
+            dict(scenario='meridian', established=True, diagnostic=False, **scenario)))
+        return folder
+    return make
+
+
+@pytest.mark.parametrize('installed', [True, False])
+@pytest.mark.parametrize('mode', ['Player', 'Engineering'])
+def test_meridian_launcher_root(tmp_path, package, meridian, monkeypatch, installed, mode):
+    home = tmp_path
+    if installed:
+        local = tmp_path / 'Local' / 'VTX'
+        dest = local / 'Applications' / 'Meridian-abcdef123456'
+        dest.parent.mkdir(parents=True)
+        package.rename(dest)
+        package = dest
+        (dest / 'Uninstall.exe').touch()
+        monkeypatch.setattr(pilot, '__file__', str(package / 'game/tools/vtx_pilot_mcp.py'))
+        monkeypatch.setattr(pilot, 'backend_matches', lambda pid, path: pid == 123 and path == dest)
+        home = local / 'Meridian' / 'abcdef123456'
+        meridian()  # A portable copy must never win.
+    folder = meridian(home, mode)
+    assert pilot.session_for_build(package) == folder
+    monkeypatch.setattr(pilot, 'urlopen', lambda *a, **k: BytesIO(b'{"active": true}'))
+    assert pilot.call('/api/pilot/status') == {'active': True}
+    assert pilot.native_session == folder
+    monkeypatch.setattr(pilot, 'urlopen', lambda *a, **k: pytest.fail('Changed session reached transport'))
+    (folder / 'ready.json').write_text('{}')
+    with pytest.raises(RuntimeError):
+        pilot.call('/api/observe')
+
+
+def test_meridian_ambiguity_and_explicit_session(package, meridian):
+    meridian()
+    chosen = meridian(mode='Engineering')
+    with pytest.raises(RuntimeError):
+        pilot.session_for_build(package)
+    pilot.connect_native(chosen)
+    assert pilot.native_session == chosen
+
+
+@pytest.mark.parametrize('issue', ['wrong_process', 'wrong_commit', 'survey', 'diagnostic', 'pending',
+                                   'changed_backend', 'moved_install', 'scenario', 'closed', 'missing_marker'])
+def test_meridian_refuses_unverified_session(package, meridian, issue, monkeypatch):
+    folder = meridian()
+    marker = folder / 'native-scenario.json'
+    if issue == 'wrong_process':
+        monkeypatch.setattr(pilot, 'backend_matches', lambda *a: False)
+    elif issue == 'wrong_commit':
+        (package / 'game/BUILD_COMMIT').write_text('0'*40)
+    elif issue == 'changed_backend':
+        pilot.connect_native(folder)
+        monkeypatch.setattr(pilot, 'backend_matches', lambda *a: False)
+    elif issue == 'moved_install':
+        (package / 'Uninstall.exe').touch()
+    elif issue == 'closed':
+        (folder / 'stop-server.flag').touch()
+    elif issue == 'missing_marker':
+        marker.unlink()
+    else:
+        field, value = {'survey': ('world_hash', '8'*64), 'diagnostic': ('diagnostic', True),
+                        'pending': ('established', False), 'scenario': ('scenario', 'standard')}[issue]
+        record = json.loads(marker.read_bytes())
+        record[field] = value
+        marker.write_text(json.dumps(record))
+    with pytest.raises(RuntimeError) as failure:
+        pilot.call('/api/pilot/status')
+    assert TOKEN not in str(failure.value)
+
+
+
+def test_meridian_explicit_selection_requires_profile(package, meridian):
+    folder = meridian()
+    (package / 'override.cfg').unlink()
+    with pytest.raises(RuntimeError):
+        pilot.connect_native(folder)
+
+
+@pytest.mark.parametrize('family', ['r6', 'phantom-a10d', 'harpie', 'ricochet'])
+def test_meridian_active_instruments_only(meridian, monkeypatch, family):
+    pilot.connect_native(meridian())
+    state = dict(active=True, run_id='current', authority='manual', pilot_epoch=1, airframe_variant=family)
+    sample = dict(state, observation_id=7, t_s=15., renderer_pose='not an instrument')
+
+    def read(path):
+        if path == '/api/pilot/status':
+            return state.copy()
+        assert path == '/api/observe'
+        return sample.copy()
+
+    monkeypatch.setattr(pilot, 'call', read)
+    assert pilot.observe({})['observation_id'] == 7
+    assert 'renderer_pose' not in pilot.last_instruments
+    state.update(pilot_epoch=2)
+    with pytest.raises(RuntimeError):
+        pilot.observe({})
+    assert pilot.last_instruments is None
+    state.update(active=False, pilot_epoch=1)
+    assert pilot.status({})['telemetry'] is None
+    with pytest.raises(RuntimeError):
+        pilot.observe({})
+    assert pilot.last_instruments is None

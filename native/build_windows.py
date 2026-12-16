@@ -113,6 +113,47 @@ MERIDIAN_ARGON_SCRIPTS = {
 }
 
 
+# Meridian reads the station geometry from the Godot pack and the cargo
+# catalogue from the adjacent game directory. Both must ship on first run.
+MERIDIAN_WORLD_DATA = {
+    "world/freight01/surfaces.bin": "5524840c929180caaa810deb3a16c0112e239635238cc5abc0dd5745a3327443",
+    "world/freight01/surfaces.json": "895961a85260281dbcb49d4fd350b965af1281d52352dc4642c35508a4159acb",
+    "world/meridian-courts.bin": "b9803457f86f837ea39e211993f684b59fdb55d62d1acd55b85a38a5ae179bc1",
+    "runtime/ovb_sites.json": "32c681ceed21b8b80f3d8240621813b8ffe3cc51601423c768c326ba8545a1f0",
+}
+
+
+def require_meridian_world(game, native):
+    def check(path, expected):
+        if path.is_symlink() or not path.is_file() or file_sha(path) != expected:
+            raise ValueError(f"Meridian world asset missing or changed: {path}")
+
+    preset = (native / "export_presets.cfg").read_text(encoding="utf-8")
+    included = re.search(r'^include_filter="([^"]*)"', preset, re.MULTILINE)
+    if not included or not MERIDIAN_WORLD_DATA.keys() <= set(included[1].split(",")):
+        raise ValueError("Meridian export omits required world data.")
+    for name, digest in MERIDIAN_WORLD_DATA.items():
+        check(native / name, digest)
+
+    assets = game / "assets"
+    catalogue = assets / "vtx_ovb"
+    manifest = catalogue / "manifest.json"
+    check(manifest, "47b8b223036ed2de6f8fd912e337fd955f79e82fc49929b6054c76c1907c7615")
+    data = json.loads(manifest.read_bytes())
+    check(catalogue / data["spec"], data["spec_sha256"])
+    for entry in data["assets"]:
+        for field, key in (("glb", "glb_sha256"), ("mjcf", "mjcf_sha256"), ("fragment_mjcf", "fragment_sha256")):
+            check(catalogue / entry[field], entry[key])
+
+    # Reuse the same render-skin pins as the runtime loader.
+    source = (native / "world/ovb_finish.gd").read_text(encoding="utf-8")
+    finishes = dict(re.findall(r'"(C0[1-6])":\s*"([0-9a-f]{64})"', source))
+    if len(finishes) != 6:
+        raise ValueError("Missing Meridian cargo finish identities.")
+    for code, digest in finishes.items():
+        check(assets / "vtx_cargo_finish" / (code + ".glb"), digest)
+
+
 def require_meridian_argon(game, native, *, staged=False):
     for relative, expected in MERIDIAN_ARGON_FILES.items():
         path = game / relative
@@ -141,7 +182,7 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
         raise ValueError("Harpie does not match the selected Blendstra version.")
     for module in ("harpie_visual", "harpie_launch", "harpie_mission", "boat_mission",
                    "r6_placement", "meridian_vehicles", "nevaldi_manual", "meridian_summit", "meridian_headwaters", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "meridian_crossing",
-                   "meridian_alpine", "meridian_freight", "meridian_ribs", "mission_tours", "air_tours", "coastal_tours"):
+                   "meridian_alpine", "meridian_freight", "meridian_roofs", "meridian_ribs", "mission_tours", "air_tours", "coastal_tours"):
         shutil.copy2(native_source / "runtime" / (module + ".py"), game / (module + ".py"))
     packages = native_source / "runtime" / "vehicle_packages"
     # Only files from the tracked export are included. These GLBs are loaded
@@ -544,6 +585,7 @@ def main():
         if not args.source_ref:
             parser.error("Meridian requires the integrated --source-ref. No historical fallback.")
         require_meridian_argon(ROOT, SOURCE)
+        require_meridian_world(ROOT, SOURCE)
     workspace = args.output.resolve()
     workspace.mkdir()
     output = workspace / ("VTX Meridian Flight Update" if args.benchmark_data else "VTX Native Flight")
@@ -576,6 +618,7 @@ def main():
     stage_game(output, revision, runtime_sha256, game_paths, native_source)
     if args.meridian_only:
         require_meridian_argon(output / "game", native_source, staged=True)
+        require_meridian_world(output / "game", native_source)
     runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision, runner)
     verify_staged_scenarios(output, runner)
     documents = ["README.md", "GODOT-LICENSE.txt"]

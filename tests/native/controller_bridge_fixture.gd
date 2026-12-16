@@ -17,7 +17,7 @@ class BenchBridge extends "res://runtime/bridge.gd":
 		_port = port
 		_token = token
 		_ready = true
-		_world = {"id": "vaderland-33"}
+		_world = {"id": OS.get_environment("VTX_DEFAULT_ENVIRONMENT")}
 		last_view = {"active": true, "paused": false, "authority": "manual", "mode": "live", "run_id": run_id}
 		_last_snapshot_msec = Time.get_ticks_msec()
 		_command_request = _new_request()
@@ -113,17 +113,29 @@ func run() -> void:
 		event.pressed = false
 		pilot.action_for_event(event)
 	await send_samples(2, {JOY_AXIS_TRIGGER_LEFT: 1.0}, {JOY_BUTTON_RIGHT_SHOULDER: true}, {}, 12)
-	for button in [JOY_BUTTON_BACK, JOY_BUTTON_Y]:
+	await check_dropped_release(true)
+	await check_dropped_release(false)
+	# This stepped receiver has no pose stream or session-command handler.
+	# Test both sides of the pose interlock, then open Controls while paused.
+	bridge.last_view = bridge.last_view.merged({"paused": true}, true)
+	main.on_view(bridge.last_view)
+	pilot.sample_state(true, 2, {}, {}, {})
+	for button in [JOY_BUTTON_BACK, JOY_BUTTON_BACK, JOY_BUTTON_Y]:
 		var event := InputEventJoypadButton.new()
 		event.device = 2
 		event.button_index = button
 		event.pressed = true
 		main.handle_action(pilot.action_for_event(event))
-	if main.camera_mode != 1 or not main.help_panel.visible:
-		fail("View/Y failed to change the camera or show controls")
+		event.pressed = false
+		pilot.action_for_event(event)
+		if not main.aircraft.pose_ready:
+			if main.camera_mode == main.COCKPIT_CAMERA:
+				fail("View entered cockpit without a pose")
+				return
+			main.aircraft.pose_ready = true
+	if main.camera_mode != main.COCKPIT_CAMERA or not main.help_panel.is_visible_in_tree():
+		fail("View/Y failed to change the camera or show controls while paused")
 		return
-	await check_dropped_release(true)
-	await check_dropped_release(false)
 	print(JSON.stringify({"sample_to_post_ms": bridge.sample_to_post_ms}))
 	main.free()
 	quit()

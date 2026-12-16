@@ -61,32 +61,136 @@ class _LaunchSurvey(CliffEnvironmentConfig):
         return tuple(o for o in self.local_scene() if o["kind"] != "mesh")
 
 
-def _add_scenery(sim, scene):
-    # The Cirque study natively imports boxes and cylinders. Append the
-    # survey's static convex mesh colliders before any time has elapsed.
-    if any("motion" in o for o in scene):
+@dataclass(frozen=True)
+class _RoofSurvey(_LaunchSurvey):
+    roof_id: str = ""
+
+    @property
+    def survey_obstacle_bounds_m(self):
+        # Custom starts have no prescribed route. Keep a local survey in
+        # every direction and enforce the same collision boundary in flight.
+        half = self.terrain_world.half
+        x, y = self.ledge_center_xy_m
+        return (max(-half, x-1800.), min(half, x+1800.),
+                max(-half, y-1800.), min(half, y+1800.))
+
+    def local_scene(self):
+        x0, x1, y0, y1 = self.survey_obstacle_bounds_m
+        result = []
+        for o in self.terrain_world.obstacles:
+            x, y, _ = o["center"]
+            a, b, _ = o["half"]
+            # Include entire motion groups even if their initial poses are
+            # outside the local area. Keep the Cirque shelf as a solid too.
+            if o["id"] != self.roof_id and ("motion" in o or
+                    (x+a >= x0 and x-a <= x1 and y+b >= y0 and y-b <= y1)):
+                result.append(o)
+        return tuple(result)
+
+
+def _roof_at(world, departure):
+    x, y = departure
+    if max(abs(x), abs(y)) > world.half - h.OUTER_CLEARANCE_M:
+        raise ValueError("Outside the surveyed collision area")
+    z = world.surface_z(x, y)
+    for o in world.obstacles:
+        if "motion" in o or (not o.get("landable") and o.get("role") != "architecture"):
+            continue
+        cx, cy, cz = o["center"]
+        a, b, c = o["half"]
+        if abs(x-cx) > a or abs(y-cy) > b or abs(cz+c-z) > 1e-5:
+            continue
+        if o["kind"] == "cylinder" and math.hypot(x-cx, y-cy) > a:
+            continue
+        if o["kind"] == "mesh":
+            # A bounding rectangle is not the top of a convex shell.
+            planes = np.asarray(o["planes"])
+            if (not np.any(planes[:, 2] > 1.-1e-9)
+                    or np.any(planes[:, :3] @ [x-cx, y-cy, c] + planes[:, 3] > 1e-5)):
+                continue
+        return o
+    raise ValueError("Choose a level, exposed roof or surveyed launch ledge")
+
+
+def _check_support(sim):
+    # Ray-test the actual boot and skid corners against the compiled survey.
+    # A normal force at just one corner cannot prove a valid starting pose.
+    m, d = sim.model, sim.data
+    group = np.array([1, 0, 0, 0, 0, 0], dtype=np.uint8)
+    down = np.array([0., 0., -1.])
+    hit = np.zeros(1, dtype=np.int32)
+    count = 0
+    for g in range(m.ngeom):
+        name = m.geom(g).name
+        if not name.endswith("_col") or not name.startswith(("harpie_exo_skid_rail", "harpie_boot")):
+            continue
+        count += 1
+        for u, v in ((-1,-1), (1,-1), (-1,1), (1,1)):
+            offset = m.geom_size[g] * [u, v, -1]
+            corner = d.geom_xpos[g] + d.geom_xmat[g].reshape(3, 3) @ offset
+            origin = np.array([*corner[:2], sim.env.ledge_top_z_m + .1])
+            distance = mujoco.mj_ray(m, d, origin, down, group, True, -1, hit)
+            if hit[0] != sim.ledge_geom_id or abs(distance - .1) > .001:
+                raise ValueError("The roof must support both Harpie skids and boots")
+    if count != 4:
+        raise ValueError("Harpie skid or boot geometry unavailable")
+
+
+class _RoofSimulator(h.HarpieMuJoCoSimulator):
+    def step(self, cmd=None):
+        if self.scenery is not None:
+            self.scenery.apply(self.data)
+        super().step(cmd)
+
+
+def _add_scenery(sim, scene, roof=None):
+    # The study starts with a box. Replace that exact collider for round or
+    # mesh roofs before compiling the survey. Never leave a proxy underneath.
+    spec = sim.scene_spec
+    if roof is not None:
+        ledge = spec.geom("launch_ledge")
+        if roof["kind"] == "cylinder":
+            ledge.type = mujoco.mjtGeom.mjGEOM_CYLINDER
+            ledge.size = [roof["half"][0], roof["half"][2], 0.]
+        elif roof["kind"] == "mesh":
+            spec.add_mesh(name=roof["id"], uservert=np.ravel(roof["vertices"]), userface=np.ravel(roof["faces"]))
+            ledge.type = mujoco.mjtGeom.mjGEOM_MESH
+            ledge.meshname = roof["id"]
+        sim.scenery = None
+    elif any("motion" in o for o in scene):
         raise ValueError("Moving scenery is outside this launch survey")
     meshes = [o for o in scene if o["kind"] == "mesh"]
-    if not meshes:
+    if not meshes and roof is None:
         return
-    spec = sim.scene_spec
+    bodies = {}
     for o in meshes:
         spec.add_mesh(name=o["id"], uservert=np.ravel(o["vertices"]), userface=np.ravel(o["faces"]))
-        spec.worldbody.add_geom(name=o["id"], type=mujoco.mjtGeom.mjGEOM_MESH, meshname=o["id"],
-                                pos=o["center"], group=0, contype=1, conaffinity=2, condim=4,
-                                friction=[0.85, 0.015, 0.003], solref=[0.012, 1.0],
-                                solimp=[0.95, 0.999, 0.003, 0.5, 2.0], margin=0.001)
+        parent, pos = spec.worldbody, o["center"]
+        if motion := o.get("motion"):
+            key = "environment-" + motion["name"]
+            if key not in bodies:
+                bodies[key] = parent.add_body(name=key, mocap=True, pos=motion["origin"])
+            parent, pos = bodies[key], np.subtract(pos, motion["origin"])
+        parent.add_geom(name=o["id"], type=mujoco.mjtGeom.mjGEOM_MESH, meshname=o["id"],
+                        pos=pos, group=0, contype=1, conaffinity=2, condim=4,
+                        friction=[0.85, 0.015, 0.003], solref=[0.012, 1.0],
+                        solimp=[0.95, 0.999, 0.003, 0.5, 2.0], margin=0.001)
+    if bodies:
+        spec.nuserdata = 6
     sim.model = model = spec.compile()
     sim.data = mujoco.MjData(model)
     sim._const_data = mujoco.MjData(model)
     sim.ledge_geom_id = model.geom("launch_ledge").id
-    sim._terrain_geom_ids = {i for i in range(model.ngeom)
-                             if model.geom_bodyid[i] == 0 and model.geom_contype[i] != 0}
+    sim._terrain_geom_ids = {i for i in range(model.ngeom) if model.geom_contype[i] != 0
+                             and (model.geom_bodyid[i] == 0 or model.body_mocapid[model.geom_bodyid[i]] >= 0)}
+    if bodies:
+        from vtx.scenery_mesh import MovingScenery
+        sim.scenery = MovingScenery(model, sim.data, sim.env.terrain_world)
     sim._sync_fuel_body_mass(force=True)
     mujoco.mj_forward(model, sim.data)
 
 
-def prepare_grounded(world, weather, site="cirque", heading=None):
+def prepare_grounded(world, weather, site="cirque", heading=None, departure=None):
     if world.id not in h.WORLD_PINS or h.world_fingerprint(world) != h.WORLD_PINS[world.id]:
         raise ValueError("Ground launch requires a verified Vaderland survey")
     if mujoco.__version__ != h.EXPECTED_MUJOCO_VERSION or h._study_source_sha256() != h.STUDY_SOURCE_SHA256:
@@ -94,13 +198,25 @@ def prepare_grounded(world, weather, site="cirque", heading=None):
     config = h.harpie_zipline_concept_config()
     if sha256(h.build_harpie_asset_spec(config).to_xml().encode()).hexdigest() != h.ASSET_XML_SHA256:
         raise ValueError("Harpie assembly does not match the 19-hinge model")
-    location = next((row for row in sites(world) if row["id"] == site), None)
-    if location is None:
-        raise ValueError("The selected Harpie launch site is unavailable")
-    _, key, bearing, *_ = _SITES[site]
-    if heading is not None and (not math.isfinite(heading) or abs(math.remainder(heading-bearing, 360)) > 0.001):
-        raise ValueError("Choose the surveyed outbound heading for this edge")
-    box = next(o for o in world.obstacles if o["id"] == key)
+    if departure is not None:
+        if world.id != "vaderland-33-meridian" or heading is None or not math.isfinite(heading):
+            raise ValueError("Choose a valid Meridian roof and heading")
+        box = _roof_at(world, departure)
+        site, bearing = "custom", heading % 360.
+        location = dict(id=site, name=box["id"], departure=list(departure),
+                        departure_heading_deg=bearing, altitude_m=box["center"][2]+box["half"][2])
+        survey, simulator = _RoofSurvey, _RoofSimulator
+        options = dict(roof_id=box["id"])
+    else:
+        location = next((row for row in sites(world) if row["id"] == site), None)
+        if location is None:
+            raise ValueError("The selected Harpie launch site is unavailable")
+        _, key, bearing, *_ = _SITES[site]
+        if heading is not None and (not math.isfinite(heading) or abs(math.remainder(heading-bearing, 360)) > 0.001):
+            raise ValueError("Choose the surveyed outbound heading for this edge")
+        box = next(o for o in world.obstacles if o["id"] == key)
+        survey, simulator = _LaunchSurvey, h.HarpieMuJoCoSimulator
+        options = {}
     angle = math.radians(90. - bearing)
     east, north = math.cos(angle), math.sin(angle)
     wind = gust = (0., 0., 0.)
@@ -111,7 +227,8 @@ def prepare_grounded(world, weather, site="cirque", heading=None):
     elif weather != "calm":
         raise ValueError("Unknown Harpie weather")
     bounds = (-float(world.half), float(world.half))
-    env = _LaunchSurvey(
+    env = survey(
+        **options,
         site=site, env_id=world.id, label=world.label, terrain_world=world,
         ledge_center_xy_m=tuple(box["center"][:2]), ledge_half_xy_m=tuple(box["half"][:2]),
         ledge_top_z_m=location["altitude_m"], ledge_thickness_m=2.*box["half"][2],
@@ -122,9 +239,11 @@ def prepare_grounded(world, weather, site="cirque", heading=None):
     )
     # Same 0.1 mm seating tolerance as the study's grounded spawn.
     spawn = (*location["departure"], env.ledge_top_z_m - 0.0001)
-    sim = h.HarpieMuJoCoSimulator(env, config, spawn_pos_enu=spawn)
+    sim = simulator(env, config, spawn_pos_enu=spawn)
     scene = env.local_scene()
-    _add_scenery(sim, scene)
+    _add_scenery(sim, scene, box if departure is not None else None)
+    if departure is not None:
+        _check_support(sim)
     contact = sim.contact_summary()
     if (not contact["grounded"] or contact["ledge_normal_n"] <= 1.0 or np.any(sim.data.qvel)
             or GroundLaunch(sim).outcome() is not None):
@@ -159,14 +278,51 @@ def _stick(value):
 
 
 class GroundLaunch:
-    """Power up under skid friction, tip over the lip, arrest the dive with TVC.
+    """Observe contact and release. No actuator commands or launch timer."""
 
-    Only the stock command channels are touched. MuJoCo computes the ground
-    reaction, angular momentum, propulsion spool and time of separation.
-    """
     def __init__(self, sim):
         self.sim = sim
         self.release = None
+
+    def _track_release(self):
+        if self.release is not None:
+            return
+        sim = self.sim
+        pos = sim.com_world_m()
+        distance = sim.env.launch_downrange_m(*pos[:2]) - sim.env.launch_edge_downrange_m
+        if sim.env.site == "custom":
+            # An arbitrary roof has no prescribed travel axis. Measure actual
+            # separation from the surface, including a departure to the side.
+            clearance = sim.terrain_clearance_m(pos)
+            distance = 0. if clearance is None else clearance
+        if distance > 1.35 and not sim.contact_summary()["terrain_contact"]:
+            self.release = dict(t_s=float(sim.data.time), position_enu_m=pos.tolist(),
+                                velocity_enu_m_s=sim.com_velocity_world_m_s().tolist())
+
+    def outcome(self):
+        sim = self.sim
+        self._track_release()
+        if sim.contact_summary()["terrain_contact"]:
+            if self.release is not None:
+                return "terrain_contact"
+            for contact in sim.data.contact:
+                for gid in contact.geom:
+                    name = sim.model.geom(int(gid)).name
+                    if name != "launch_ledge" and not name.startswith(("harpie_exo_skid_rail", "harpie_boot")):
+                        return "terrain_contact"
+        x, y = sim.com_world_m()[:2]
+        x0, x1, y0, y1 = sim.env.survey_obstacle_bounds_m
+        m = h.OUTER_CLEARANCE_M
+        if not (x0+m < x < x1-m and y0+m < y < y1-m):
+            return "left_verified_collision_area"
+        return None
+
+
+class GuidedTourLaunch(GroundLaunch):
+    """Opt-in coastal passenger tours only. Never used for a pilot start."""
+
+    def __init__(self, sim):
+        super().__init__(sim)
         self.pitch = 0.
         self.last = None
         self.assisting = True
@@ -182,16 +338,6 @@ class GroundLaunch:
         pitch = math.pi/2 - math.atan2(float(np.dot(r[:2, 2], forward)), r[2, 2])
         q = -float(np.dot(r[:, 1], sim.torso_omega_world_rad_s()))
         return kp * (pitch - math.radians(goal)) + kd * q
-
-    def _track_release(self):
-        if self.release is not None:
-            return
-        sim = self.sim
-        pos = sim.com_world_m()
-        distance = sim.env.launch_downrange_m(*pos[:2]) - sim.env.launch_edge_downrange_m
-        if distance > 1.35 and not sim.contact_summary()["terrain_contact"]:
-            self.release = dict(t_s=float(sim.data.time), position_enu_m=pos.tolist(),
-                                velocity_enu_m_s=sim.com_velocity_world_m_s().tolist())
 
     def command(self):
         if not self.assisting:
@@ -244,21 +390,7 @@ class GroundLaunch:
         return self.last
 
     def outcome(self, assisted=True):
-        sim = self.sim
-        self._track_release()
-        if sim.contact_summary()["terrain_contact"]:
-            if self.release is not None:
-                return "terrain_contact"
-            for contact in sim.data.contact:
-                for gid in contact.geom:
-                    name = sim.model.geom(int(gid)).name
-                    if name != "launch_ledge" and not name.startswith(("harpie_exo_skid_rail", "harpie_boot")):
-                        return "terrain_contact"
-        if assisted and self.release is None and sim.data.time > 5.:
+        reason = super().outcome()
+        if not reason and assisted and self.release is None and self.sim.data.time > 5.:
             return "launch_not_clear"
-        x, y = sim.com_world_m()[:2]
-        x0, x1, y0, y1 = sim.env.survey_obstacle_bounds_m
-        m = h.OUTER_CLEARANCE_M
-        if not (x0+m < x < x1-m and y0+m < y < y1-m):
-            return "left_verified_collision_area"
-        return None
+        return reason

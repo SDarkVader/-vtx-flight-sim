@@ -111,7 +111,12 @@ def check(records):
     assert held["stow_wings"]["wing"] == "stow" and held["stow_wings"]["canard_fold"] == "folded"
     assert held["pods_forward"]["pod_tilt_deg"] == [0] * 4 and held["pods_vertical"]["pod_tilt_deg"] == [90] * 4
     assert held["brakes"]["brake"] == [0] * 4
-    assert isclose(held["power_after_airbrake"]["collective"], 0.416)
+    # The handback target comes from the measured ECU demand. The fixture
+    # then applies full left trigger for twelve frames at 60 Hz.
+    returned = held["manual_collective"]["collective"]
+    assert 0.5 <= returned <= 1.0 and isclose(held["brakes"]["collective"], returned)
+    expected = round(returned - 0.42 * 12 / 60, 3)
+    assert isclose(held["power_after_airbrake"]["collective"], expected)
     assert held["power_after_airbrake"]["booster_throttle"] == [0.08, 0.08]
     for before, recovered in (("before_pause", "recovered_pause"), ("before_stale", "recovered_stale")):
         assert all(abs(held[before][axis]) > 0.1 and held[recovered][axis] == 0 for axis in ("pitch", "roll", "yaw"))
@@ -123,6 +128,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--meridian", action="store_true", help="Check the native Meridian survey and runtime pins")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
@@ -132,11 +138,30 @@ def main():
     os.environ["VTX_DATA_ROOT"] = str(output / "data")
     os.environ["VTX_DEFAULT_ENVIRONMENT"] = "vaderland-33"
 
+    if args.meridian:
+        runtime = ROOT / "native/runtime"
+        sys.path.insert(0, str(runtime))
+        import proving_access
+        proving_access.register()
+        import meridian_grade, meridian_freight, r6_placement
+        scenario = json.loads((runtime / "scenarios.json").read_bytes())["meridian"]
+        os.environ.update(VTX_DEFAULT_ENVIRONMENT=meridian_grade.ENVIRONMENT, VTX_UNIFIED_VADERLAND="1")
+    from vtx import live_server as simulator
     from vtx.live_server import Laboratory, Mission
+    if args.meridian:
+        meridian_grade.register_pin()
+        simulator._UNIFIED_WORLD = meridian_grade.ENVIRONMENT
+        r6_placement.install(simulator)
+        meridian_freight.install_departures(simulator, ROOT)
 
     lab = Laboratory(data_root=output / "data")
+    if args.meridian:
+        assert lab._displayed_world_sha256 == scenario["world_hash"] == meridian_grade.PIN
+        revisions = json.loads((ROOT / "inputs/flight_revisions.json").read_bytes())
+        assert simulator.RUNTIME_SOURCE_SHA256 == revisions["integrated_runtime_sha256"]
+        print("Meridian", lab._displayed_world_sha256, simulator.RUNTIME_SOURCE_SHA256, flush=True)
     lab.start(Mission(
-        airframe_variant="phantom-a10d", environment="vaderland-33", authority="manual",
+        airframe_variant="phantom-a10d", environment=os.environ["VTX_DEFAULT_ENVIRONMENT"], authority="manual",
         departure=list(lab.world.default_departure), destination=list(lab.world.default_destination),
         departure_heading_deg=90.0, phantom={"start_configuration": "vtol"},
     ))

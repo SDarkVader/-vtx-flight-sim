@@ -32,10 +32,12 @@ func _exclude(lo: Vector2, hi: Vector2, pad := 0.0) -> void:
 		_mask.fill_rect(rect, Color.WHITE)
 
 
-func _block_routes(routes: Array) -> void:
+func _block_routes(routes: Array, sidewalk := false) -> void:
 	for road in routes:
 		var pts: Array = road.get("points", [])
 		var radius := float(road.get("width_m", 0.0)) * 0.5 + 1.35
+		if sidewalk:
+			radius += preload("res://world/meridian_sidewalk.gd").width(road)
 		for j in range(1, pts.size()):
 			var a := Vector2(pts[j-1][0], pts[j-1][1])
 			var b := Vector2(pts[j][0], pts[j][1])
@@ -94,7 +96,7 @@ func _exclude_paving(world: Dictionary) -> void:
 	_block_routes(survey.get("streams", []))
 	if world.id == "vaderland-33-meridian" and world.get("displayed_world_sha256") == Links.PINS[world.id]:
 		_block_routes(Streets.ROUTES)
-		_block_routes(Links.for_survey(world.id,world.displayed_world_sha256))
+		_block_routes(Links.for_survey(world.id,world.displayed_world_sha256),true)
 		var paths := preload("res://world/meridian_walks.gd").FACES + preload("res://world/meridian_hill_walks.gd").FACES
 		for face: Array in paths:
 			var a := Vector2(face[0][0],face[0][1])
