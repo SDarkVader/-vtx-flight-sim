@@ -12,6 +12,8 @@ SetCompressor /SOLID lzma
 !include "x64.nsh"
 !define APP "VTX Native Flight.exe"
 !ifdef MERIDIAN
+  !include "Win\COM.nsh"
+  !include "Win\WinError.nsh"
   !define PRODUCT "VTX Meridian"
   !define PRODUCT_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\VTXMeridian-${BUILD_ID}"
   !define TARGET_DIR "$LOCALAPPDATA\VTX\Applications\Meridian-${BUILD_ID}"
@@ -67,6 +69,74 @@ Function .onInit
   Quit
   init_done:
 FunctionEnd
+
+!ifdef MERIDIAN
+  ; Setup rollback uses the same payload list without a registered uninstaller.
+  !macro RemoveMeridianFile file
+    !ifdef CHECK_REMOVAL
+      Push "${file}"
+      Call un.RemoveFile
+      IfErrors incomplete
+    !else
+      Delete "${file}"
+    !endif
+  !macroend
+
+  ; Missing payload members are normal on retries. Stop at any other error.
+  Function un.RemoveFile
+    Pop $9
+    System::Call 'kernel32::DeleteFileW(w r9) i.r0 ?e'
+    Pop $1
+    ClearErrors
+    StrCmp $0 1 done
+    StrCmp $1 ${ERROR_FILE_NOT_FOUND} done
+    StrCmp $1 ${ERROR_PATH_NOT_FOUND} done
+    DetailPrint "Cannot remove $9 (Windows error $1)"
+    SetErrors
+    done:
+  FunctionEnd
+
+  ; Inspect the saved target without asking Windows to resolve or repair it.
+  ; Unreadable links, different targets and custom arguments belong to the user.
+  Function un.RemoveMeridianLink
+    Pop $9
+    ClearErrors
+    IfFileExists "$9" 0 done
+    StrCpy $0 0
+    StrCpy $1 0
+    StrCpy $5 0
+    !insertmacro ComHlpr_CreateInProcInstance ${CLSID_ShellLink} ${IID_IShellLink} r0 ".r2"
+    StrCmp $2 0 0 keep
+    StrCmp $0 0 keep
+    ${IUnknown::QueryInterface} $0 '("${IID_IPersistFile}",.r1).r2'
+    StrCmp $2 0 0 release_link
+    StrCmp $1 0 release_link
+    ${IPersistFile::Load} $1 '(r9,${STGM_READ}).r2'
+    StrCmp $2 0 0 release_file
+    ${IShellLink::GetPath} $0 '(.r3,${NSIS_MAX_STRLEN},0,0).r2'
+    StrCmp $2 0 0 release_file
+    StrCmp $3 "$INSTDIR\${LAUNCHER}" 0 release_file
+    ${IShellLink::GetWorkingDirectory} $0 '(.r3,${NSIS_MAX_STRLEN}).r2'
+    StrCmp $2 0 0 release_file
+    StrCmp $3 "$INSTDIR" 0 release_file
+    ${IShellLink::GetArguments} $0 '(.r3,${NSIS_MAX_STRLEN}).r2'
+    StrCmp $2 0 0 release_file
+    StrCmp $3 "" 0 release_file
+    StrCpy $5 1
+    release_file:
+      ${IUnknown::Release} $1 ""
+    release_link:
+      ${IUnknown::Release} $0 ""
+      StrCmp $5 1 0 keep
+      Push "$9"
+      Call un.RemoveFile
+      Return
+    keep:
+      DetailPrint "Keeping changed or unreadable shortcut $9"
+    done:
+      ClearErrors
+  FunctionEnd
+!endif
 
 Section "${PRODUCT}"
   SetShellVarContext current
@@ -139,6 +209,9 @@ Section "${PRODUCT}"
   install_failed:
     ; The destination was empty. Remove only the recorded payload.
     SetOutPath "$TEMP"
+!ifdef MERIDIAN
+    Delete "$INSTDIR\game\BUILD_COMMIT"
+!endif
     !include "${UNINSTALL_FILES}"
     Delete "$INSTDIR\Uninstall.exe"
 !ifdef MERIDIAN
@@ -165,15 +238,26 @@ Section "Uninstall"
   FileOpen $0 "$INSTDIR\game\BUILD_COMMIT" r
   IfErrors refuse
   FileRead $0 $1
+  FileSeek $0 0 CUR $2
+  FileSeek $0 0 END $3
   FileClose $0
   IfErrors refuse
-  StrCpy $1 $1 40
-  StrCmp $1 "${SOURCE_REVISION}" 0 refuse
+  StrCmp $2 $3 0 refuse
+  StrCmpS $1 "${SOURCE_REVISION}$\r$\n" +2
+  StrCmpS $1 "${SOURCE_REVISION}$\n" 0 refuse
   ; Fail before removing anything when the game or private simulator is in use.
+  ; A previous interrupted pass may already have removed one executable.
+  ReadRegStr $8 HKCU "${PRODUCT_KEY}" "RemovalStarted"
   !macro CheckIdle binary
-    System::Call 'kernel32::CreateFileW(w "$INSTDIR\${binary}", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p.r0'
-    StrCmp $0 -1 refuse
-    System::Call 'kernel32::CloseHandle(p r0)'
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\${binary}", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p.r0 ?e'
+    Pop $1
+    ${If} $0 P= -1
+      StrCmp $8 "${SOURCE_REVISION}" 0 refuse
+      StrCmp $1 ${ERROR_FILE_NOT_FOUND} +2
+      StrCmp $1 ${ERROR_PATH_NOT_FOUND} 0 refuse
+    ${Else}
+      System::Call 'kernel32::CloseHandle(p r0)'
+    ${EndIf}
   !macroend
   !insertmacro CheckIdle "${APP}"
   !insertmacro CheckIdle "runtime\pythonw.exe"
@@ -184,19 +268,53 @@ Section "Uninstall"
     SetErrorLevel 2
     Quit
   verified:
-    Delete "$DESKTOP\${SHORTCUT}"
+    ClearErrors
+    WriteRegStr HKCU "${PRODUCT_KEY}" "RemovalStarted" "${SOURCE_REVISION}"
+    IfErrors incomplete
+    Push "$DESKTOP\${SHORTCUT}"
+    Call un.RemoveMeridianLink
+    IfErrors incomplete
+    Push "$SMPROGRAMS\VTX\${SHORTCUT}"
+    Call un.RemoveMeridianLink
+    IfErrors incomplete
+    RMDir "$SMPROGRAMS\VTX"
+    !define CHECK_REMOVAL
+    !include "${UNINSTALL_FILES}"
+    !insertmacro RemoveMeridianFile "$INSTDIR\game\BUILD_COMMIT"
+    !undef CHECK_REMOVAL
+    ClearErrors
+    Delete "$INSTDIR\Uninstall.exe"
+    IfErrors retain_identity
+    DeleteRegKey HKCU "${PRODUCT_KEY}"
+    IfErrors registration_stuck
+    RMDir "$INSTDIR\game"
+    RMDir "$INSTDIR"
+    Goto removed
+  registration_stuck:
+    MessageBox MB_ICONSTOP "Windows could not clear the Installed apps entry for ${PRODUCT} ${BUILD_ID}. Its files have been removed." /SD IDOK
+    SetErrorLevel 2
+    Quit
+  retain_identity:
+    ; Restore the verified marker if the uninstaller itself is locked.
+    FileOpen $0 "$INSTDIR\game\BUILD_COMMIT" w
+    IfErrors incomplete
+    FileWrite $0 "${SOURCE_REVISION}$\r$\n"
+    FileClose $0
+  incomplete:
+    MessageBox MB_ICONSTOP "Removal stopped. Close any programs using this installation and retry from Installed apps. Your player data is separate." /SD IDOK
+    SetErrorLevel 2
+    Quit
+  removed:
 !else
   StrCmp $0 $INSTDIR remove_registration
   Goto delete_files
   remove_registration:
-!endif
     Delete "$SMPROGRAMS\VTX\${SHORTCUT}"
     RMDir "$SMPROGRAMS\VTX"
     DeleteRegKey HKCU "${PRODUCT_KEY}"
-!ifndef MERIDIAN
   delete_files:
-!endif
     !include "${UNINSTALL_FILES}"
     Delete "$INSTDIR\Uninstall.exe"
     RMDir "$INSTDIR"
+!endif
 SectionEnd

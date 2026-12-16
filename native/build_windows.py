@@ -467,7 +467,13 @@ def compile_installer(workspace, stage, compiler, revision, *, meridian_only=Fal
     if any(re.search(r'[\x00-\x1f"$]', value) for value in (str(stage), str(workspace), str(script),
                                                             *(name for _, name in installed))):
         raise ValueError("An installer path contains a character that NSIS cannot represent.")
-    delete = [f'  Delete "$INSTDIR\\{name}"' for path, name in installed if path.is_file()]
+    # Keep the Meridian commit marker until all checked deletions succeed so
+    # a second attempt can verify the same installation after a sharing error.
+    if meridian_only:
+        delete = [f'  !insertmacro RemoveMeridianFile "$INSTDIR\\{name}"'
+                  for path, name in installed if path.is_file() and name != r"game\BUILD_COMMIT"]
+    else:
+        delete = [f'  Delete "$INSTDIR\\{name}"' for path, name in installed if path.is_file()]
     directories = sorted(((path, name) for path, name in installed if path.is_dir()),
                          key=lambda entry: (-len(entry[0].parts), entry[1]))
     delete.extend(f'  RMDir "$INSTDIR\\{name}"' for _, name in directories)
