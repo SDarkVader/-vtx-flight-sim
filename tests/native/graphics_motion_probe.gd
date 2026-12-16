@@ -68,6 +68,10 @@ func _run() -> void:
 	_check(legacy.save(path) == OK, "write isolated old profile")
 	_open()
 	var slider := panel.light_motion_slider
+	var scene_motion := panel.motion_blur_slider
+	var focus := panel.depth_of_field_slider
+	_check(scene_motion.value == 0 and focus.value == 0, "new effects default off")
+	_check(scene_motion.step == 1 and focus.step == 1, "independent fine levels")
 	_check(slider.min_value == 0 and slider.max_value == 100 and slider.step == 1, "slider range")
 	_check(_motion() == 0.25 and slider.value == 25 and panel._light_motion_readout.text == "25%", "load old profile")
 	slider.value = 0
@@ -82,7 +86,10 @@ func _run() -> void:
 	panel._poll_trial(panel._deadline_msec + 1)
 	_check(_motion() == 0.25 and slider.value == 25, "expired trial")
 	slider.value = 61
+	scene_motion.value = 29
+	focus.value = 42
 	panel._apply_or_keep()
+	_check(is_equal_approx(camera.get_meta("vtx_motion_blur"), .29) and is_equal_approx(camera.get_meta("vtx_depth_of_field"), .42), "separate trial amounts")
 	panel._apply_or_keep()
 	_check(Settings.load_settings(path).light_motion_percent == 61, "keep")
 	panel.free()
@@ -91,6 +98,7 @@ func _run() -> void:
 	root.add_child(simulated)
 	_open(simulated)
 	_check(is_equal_approx(_motion(), 0.61) and panel.light_motion_slider.value == 61, "reopen")
+	_check(panel.motion_blur_slider.value == 29 and panel.depth_of_field_slider.value == 42, "recall lens levels")
 	panel._dlss.select(1)
 	panel._dlss.item_selected.emit(1)
 	panel.light_motion_slider.value = 0
@@ -98,11 +106,13 @@ func _run() -> void:
 	_check(simulated.dlss_enabled and panel.light_motion_slider.editable and _motion() == 0.0, "independent of DLSS")
 	panel._apply_or_keep()
 	_check(Settings.load_settings(path).light_motion_percent == 0, "persist Off")
+	_check(Settings.load_settings(path).motion_blur_percent == 29 and Settings.load_settings(path).depth_of_field_percent == 42, "light trails independent")
 	panel._defaults_or_revert()
 	_check(not panel._gpu_index_supported and panel._trial.get("gpu_index") == 1, "retain unavailable adapter preference")
 	_check(_motion() == 0.25 and Engine.max_fps == 0, "defaults still reset motion and cap")
 	panel._apply_or_keep()
 	var saved := Settings.load_settings(path)
+	_check(saved.motion_blur_percent == 0 and saved.depth_of_field_percent == 0, "restore defaults")
 	_check(saved.light_motion_percent == 25 and saved.gpu_index == 1 and saved.frame_cap == 0, "keep other defaults")
 	panel.free()
 	simulated.free()

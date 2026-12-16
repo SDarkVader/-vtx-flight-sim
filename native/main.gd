@@ -2625,6 +2625,8 @@ func _process(delta: float) -> void:
 	if _tour_return.is_empty() and live_vehicle_family != "unselected" and latest.get("vehicle_family", live_vehicle_family) == live_vehicle_family:
 		_present_live_vehicle(latest, delta)
 	if world_ready:
+		# Static views and remote orbits do not share the vehicle's motion.
+		camera.set_meta(&"vtx_travelling_view", camera_mode == 0 or camera_mode == COCKPIT_CAMERA)
 		world.apply_ground_forces(latest, aircraft, delta)
 	if is_instance_valid(speedway_map) and aircraft.pose_ready:
 		speedway_map.track_player(aircraft.global_position, aircraft.global_basis.x)

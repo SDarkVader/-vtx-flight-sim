@@ -14,6 +14,7 @@ const DEFAULTS := {
 	"output": "window",
 	"quality": "high", "scale_percent": QUALITY_PRESETS.high.scale_percent, "scale_method": "bilinear",
 	"dlss": 0, "frame_generation": false, "light_motion_percent": 25,
+	"motion_blur_percent": 0, "depth_of_field_percent": 0,
 	"msaa": QUALITY_PRESETS.high.msaa, "anisotropy": QUALITY_PRESETS.high.anisotropy,
 	"vsync": true, "frame_cap": 0, "gpu_index": -1, "detailed_city": true, "expanded_cockpit": false,
 }
@@ -75,9 +76,10 @@ static func validated(values: Dictionary) -> Dictionary:
 	var generation: Variant = values.get("frame_generation")
 	if generation is bool and config.dlss > 0:
 		config.frame_generation = generation
-	var motion: Variant = values.get("light_motion_percent")
-	if motion is int:
-		config.light_motion_percent = clampi(motion, 0, 100)
+	for key: String in ["light_motion_percent", "motion_blur_percent", "depth_of_field_percent"]:
+		var strength: Variant = values.get(key)
+		if strength is int:
+			config[key] = clampi(strength, 0, 100)
 	var msaa: Variant = values.get("msaa")
 	if msaa is int and msaa >= 0 and msaa < MSAA_NAMES.size():
 		config.msaa = msaa

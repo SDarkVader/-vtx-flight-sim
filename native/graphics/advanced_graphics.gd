@@ -21,6 +21,8 @@ var output_picker: OptionButton
 var _previous_window: Dictionary = {}
 var scale_slider: HSlider
 var light_motion_slider: HSlider
+var motion_blur_slider: HSlider
+var depth_of_field_slider: HSlider
 var scale_method_picker: OptionButton
 var msaa_picker: OptionButton
 var anisotropy_picker: OptionButton
@@ -140,6 +142,8 @@ func mount_in_options(heading_color: Color) -> void:
 	InstrumentStyle.style_axis(scale_slider)
 	_scale_readout.add_theme_font_override("font", InstrumentStyle.READOUT)
 	InstrumentStyle.style_axis(light_motion_slider)
+	InstrumentStyle.style_axis(motion_blur_slider)
+	InstrumentStyle.style_axis(depth_of_field_slider)
 	_light_motion_readout.add_theme_font_override("font", InstrumentStyle.READOUT)
 	_settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_settings_scroll.custom_minimum_size.y = 0.0
@@ -390,6 +394,10 @@ func _build_panel() -> void:
 	_light_motion_readout.custom_minimum_size.x = 48
 	motion_row.add_child(_light_motion_readout)
 	light_motion_slider.value_changed.connect(_light_motion_changed)
+	motion_blur_slider = _lens_slider(options, "Motion blur",
+		"Short exposure on the outer scenery at speed in Chase and Cockpit. Zero turns this off.")
+	depth_of_field_slider = _lens_slider(options, "Depth of field",
+		"Softens the distant background in Chase and Cockpit. Zero keeps the full view sharp.")
 
 	options.add_child(_label("MSAA preference" if Settings.directx_msaa_fallback() else "3D antialiasing", 14, SUBDUED))
 	msaa_picker = _picker(Settings.MSAA_NAMES)
@@ -491,6 +499,37 @@ func _picker(options: Array) -> OptionButton:
 	return picker
 
 
+func _lens_slider(options: GridContainer, title: String, hint: String) -> HSlider:
+	options.add_child(_label(title, 14, SUBDUED))
+	var row := HBoxContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", 8)
+	options.add_child(row)
+	var slider := HSlider.new()
+	slider.custom_minimum_size = Vector2(190, 20)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.focus_mode = Control.FOCUS_ALL
+	slider.max_value = 100
+	slider.step = 1
+	slider.scrollable = false
+	slider.tooltip_text = hint
+	row.add_child(slider)
+	var readout := _label("Off", 14, INK)
+	readout.name = "Level"
+	readout.add_theme_font_override("font", InstrumentStyle.READOUT)
+	readout.custom_minimum_size.x = 48
+	row.add_child(readout)
+	slider.value_changed.connect(func(level: float) -> void:
+		readout.text = _light_motion_label(int(level))
+		_setting_changed(level))
+	return slider
+
+
+func _set_lens_level(slider: HSlider, level: int) -> void:
+	slider.set_value_no_signal(level)
+	(slider.get_node("../Level") as Label).text = _light_motion_label(level)
+
+
 func _read_controls(values: Dictionary) -> void:
 	output_picker.select(Settings.DisplayOutput.MODES.keys().find(values.output))
 	quality_picker.select(Settings.QUALITY_PRESETS.keys().find(values.quality))
@@ -500,6 +539,8 @@ func _read_controls(values: Dictionary) -> void:
 	_scale_readout.text = "%d%%" % int(scale_slider.value)
 	light_motion_slider.set_value_no_signal(values.light_motion_percent)
 	_light_motion_readout.text = _light_motion_label(values.light_motion_percent)
+	_set_lens_level(motion_blur_slider, values.motion_blur_percent)
+	_set_lens_level(depth_of_field_slider, values.depth_of_field_percent)
 	msaa_picker.select(values.msaa)
 	anisotropy_picker.select(values.anisotropy)
 	vsync_toggle.set_pressed_no_signal(values.vsync)
@@ -624,6 +665,8 @@ func _apply_controls() -> void:
 		"quality": Settings.QUALITY_PRESETS.keys()[quality_picker.selected],
 		"scale_percent": int(scale_slider.value),
 		"light_motion_percent": int(light_motion_slider.value),
+		"motion_blur_percent": int(motion_blur_slider.value),
+		"depth_of_field_percent": int(depth_of_field_slider.value),
 		"scale_method": Settings.SCALE_METHODS.keys()[scale_method_picker.selected],
 		"dlss": _dlss.selected if _dlss else _confirmed.dlss,
 		"frame_generation": _generation.button_pressed if _generation else _confirmed.frame_generation,
@@ -670,6 +713,8 @@ func _apply_controls() -> void:
 func _apply_display(settings: Dictionary) -> void:
 	if is_instance_valid(_target_camera):
 		_target_camera.set_meta(&"vtx_light_motion", float(settings.light_motion_percent) / 100.0)
+		_target_camera.set_meta(&"vtx_motion_blur", float(settings.motion_blur_percent) / 100.0)
+		_target_camera.set_meta(&"vtx_depth_of_field", float(settings.depth_of_field_percent) / 100.0)
 	if not nvidia:
 		Settings.apply(_target_viewport, settings)
 		return
