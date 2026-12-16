@@ -96,6 +96,37 @@ def copy_tracked_files(destination, revision, paths, prefix=None):
         shutil.copy2(source, target)
 
 
+# R07 live Argon and replay deliberately have different rigs. Verify the
+# canonical Windows bytes separately from the enclosing runtime digest.
+# The flight XML is generated with the current world, gear and mission. An
+# archived valley XML cannot identify the active Meridian aircraft.
+MERIDIAN_ARGON_FILES = {
+    "public/assets/airframe-r6-connected-r2.glb": "0e91bb0667bcc5d756ad0478a0d7bf86525263ecd2e8289d7e64fe3773186a04",
+    "public/assets/airframe-r6.glb": "d001ae20ba7665cbdbb8e910e4006df07bc855cbcf85c58211ff81e04ac82034",
+    "evidence/source/airframe_ledger_r6.json": "787b032b82c724984a88df596e81708687a5ae5f4d23396113e88fc1a162ab3e",
+    "src/vtx/aircraft.py": "b9072611d3032e3bab380c2f9047c380d34ad91a34a7d2314313d224de92c86a",
+}
+MERIDIAN_ARGON_SCRIPTS = {
+    "flight/road_air_vehicle.gd": "9d93145209a3d81873c0c8a7b26e60ebd70737ede4f24f0407d1a5f6c7521a21",
+    "flight/r6_manual_yaw.gd": "ad51bee4441b9841f0e44585f436b2d0657ee111e4862099145798b3a90f8958",
+    "runtime/r6_placement.py": "81cdf5999d1a08491f176ca5743e7a6ba3f589a00bd9b6e2eede54dd53e1615d",
+}
+
+
+def require_meridian_argon(game, native, *, staged=False):
+    for relative, expected in MERIDIAN_ARGON_FILES.items():
+        path = game / relative
+        if path.is_symlink() or not path.is_file() or file_sha(path) != expected:
+            raise ValueError(f"Meridian Argon R6 payload mismatch: {relative}")
+    for relative, expected in MERIDIAN_ARGON_SCRIPTS.items():
+        path = native / relative
+        if staged and relative == "runtime/r6_placement.py":
+            path = game / "r6_placement.py"
+        if (path.is_symlink() or not path.is_file()
+                or sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest() != expected):
+            raise ValueError(f"Meridian Argon R6 selector, placement or yaw mismatch: {relative}")
+
+
 def stage_game(output, revision, runtime_sha256, game_paths, native_source):
     # Use the reviewed Windows checkout bytes. Git archive can normalize the
     # line endings that the simulator includes in its runtime identity.
@@ -503,6 +534,10 @@ def main():
             raise ValueError("Checkout source bytes do not match the integrated runtime pin.")
     if args.source_ref and not args.webview2_sdk:
         parser.error("Provide --webview2-sdk to include the offline developer workspaces.")
+    if args.meridian_only:
+        if not args.source_ref:
+            parser.error("Meridian requires the integrated --source-ref. No historical fallback.")
+        require_meridian_argon(ROOT, SOURCE)
     workspace = args.output.resolve()
     workspace.mkdir()
     output = workspace / ("VTX Meridian Flight Update" if args.benchmark_data else "VTX Native Flight")
@@ -533,6 +568,8 @@ def main():
         )
     native_source = workspace / "export-project" if native_ref else SOURCE
     stage_game(output, revision, runtime_sha256, game_paths, native_source)
+    if args.meridian_only:
+        require_meridian_argon(output / "game", native_source, staged=True)
     runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision, runner)
     verify_staged_scenarios(output, runner)
     documents = ["README.md", "GODOT-LICENSE.txt"]
@@ -563,6 +600,12 @@ def main():
     }
     if native_ref:
         require_pinned_native_checkout(revision)
+        if args.meridian_only:
+            identity["argon_r6"] = {
+                "variant": "r6", "display": "airframe-r6-connected-r2.glb",
+                "recorded_reference": "airframe-r6.glb", "files_sha256": MERIDIAN_ARGON_FILES,
+                "native_lf_sha256": MERIDIAN_ARGON_SCRIPTS,
+            }
         identity.update(source_git_commit=revision, source_git_tree=git_text("rev-parse", f"{revision}^{{tree}}"),
                         native_source_tree=git_text("rev-parse", f"{revision}:native"))
     if args.benchmark_data:
