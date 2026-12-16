@@ -44,6 +44,8 @@ def install(simulator, directory):
     archive = directory / "pilot-decisions.jsonl"
 
     def record(kind, body):
+        if not seat["recording"]:
+            return
         with archive.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(dict(wall_time=time.time(), event=kind, run_id=seat["run_id"],
                                          epoch=seat["pilot_epoch"], payload=body), allow_nan=False)+"\n")
@@ -60,7 +62,9 @@ def install(simulator, directory):
         run = packet["run_id"]
         if run != seat.get("run_id"):
             seat.clear()
-            seat.update(run_id=run, pilot_epoch=0, pilot_owner=None, objective=None,
+            recording = (simulator.harpie_session.log_path is not None if family == "harpie"
+                         else simulator.native_helm.run.recording)
+            seat.update(run_id=run, pilot_epoch=0, pilot_owner=None, objective=None, recording=recording,
                         last_id=None, authority=packet["authority"], revision=packet["authority_revision"])
             samples.clear()
         # A manual takeover and return can happen between consecutive external polls.

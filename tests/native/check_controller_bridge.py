@@ -129,7 +129,11 @@ def main():
     parser.add_argument("--godot", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--meridian", action="store_true", help="Check the native Meridian survey and runtime pins")
+    parser.add_argument("--position", action="store_true", help="Run Meridian with player positions and recording off")
     args = parser.parse_args()
+    if args.position and not args.meridian:
+        parser.error("--position requires --meridian")
+    os.environ["VTX_RECORDING_PROFILE"] = "compact" if args.position else "engineering"
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     godot = args.godot.resolve(strict=True)
@@ -160,13 +164,32 @@ def main():
         revisions = json.loads((ROOT / "inputs/flight_revisions.json").read_bytes())
         assert simulator.RUNTIME_SOURCE_SHA256 == revisions["integrated_runtime_sha256"]
         print("Meridian", lab._displayed_world_sha256, simulator.RUNTIME_SOURCE_SHA256, flush=True)
+    if args.position:
+        from vtx.player_position import Positions
+        os.environ["VTX_PLAYER_SAVE"] = "position"
+        lab.positions = Positions(output / "positions")
+        # Observe the solver timestamp without turning on a journal.
+        original = lab.log
+        applied = {}
+
+        def observe(kind, payload):
+            if kind == "control_applied":
+                assert payload["sequence"] not in applied
+                applied[payload["sequence"]] = payload["applied_sim_t_s"]
+            return original(kind, payload)
+
+        lab.log = observe
     lab.start(Mission(
         airframe_variant="phantom-a10d", environment=os.environ["VTX_DEFAULT_ENVIRONMENT"], authority="manual",
         departure=list(lab.world.default_departure), destination=list(lab.world.default_destination),
         departure_heading_deg=90.0, phantom={"start_configuration": "vtol"},
     ))
     try:
-        identity = json.loads((lab.log_path / "aircraft_identity.json").read_text())
+        if args.position:
+            assert lab.position_run is not None and lab.audit_file is None and lab.log_path is None
+            identity = lab.aircraft._identity
+        else:
+            identity = json.loads((lab.log_path / "aircraft_identity.json").read_text())
         assert identity["verified"] and identity["config_sha256"] == CONFIG
         project = output / "project"
         shutil.copytree(ROOT / "native", project, ignore=shutil.ignore_patterns(".godot", "__pycache__"))
@@ -193,10 +216,15 @@ def main():
         dispatch = next(json.loads(line)["sample_to_post_ms"] for line in result.stdout.splitlines()
                         if line.startswith('{"sample_to_post_ms":'))
         assert len(dispatch) == len(records)
-        lab.audit_file.flush()
-        events = [json.loads(line) for line in (lab.log_path / "events.jsonl").read_text().splitlines()]
-        applied = {e["payload"]["sequence"]: e["payload"]["applied_sim_t_s"] for e in events
-                   if e["kind"] == "control_applied"}
+        if args.position:
+            assert lab.position_run is not None and lab.log_path is None and lab.audit_file is None
+            assert not (lab.data_root / "evidence" / "flights" / lab.run_id).exists()
+        else:
+            lab.audit_file.flush()
+            events = [json.loads(line) for line in (lab.log_path / "events.jsonl").read_text().splitlines()]
+            applied = {e["payload"]["sequence"]: e["payload"]["applied_sim_t_s"] for e in events
+                       if e["kind"] == "control_applied"}
+        assert len(applied) == len(records)
         for record, delay in zip(records, dispatch):
             record["sample_to_post_wall_ms"] = delay
             record["solver_queue_sim_ms"] = 1000 * (applied[record["accepted"]["sequence"]] - record["issued_t_s"])

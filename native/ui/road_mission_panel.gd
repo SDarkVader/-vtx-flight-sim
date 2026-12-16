@@ -411,13 +411,18 @@ func show_pilot(view: Dictionary, can_start: bool) -> void:
 	if not active:
 		_offer_last_stop(view.get("last_position"))
 	var position_enabled: bool = view.get("position_enabled", false)
-	if position_enabled:
+	var coastal: bool = _family in ["harpie", "ricochet"] and view.get("recording_optional") == true
+	if coastal:
+		record_engineering.tooltip_text = "Next run only. Save telemetry and pilot decisions. Off keeps live instruments and handovers." + (" End still saves the fleet." if _family == "ricochet" else "")
+	elif position_enabled:
 		record_engineering.tooltip_text = "Off saves only the last safe position at End, Restart, vehicle change or clean exit. Turn on for one flight with full telemetry and replay. Changing pilot keeps your recording choice."
 	else:
 		record_engineering.tooltip_text = "Next run only. Save full inputs, observations and solver telemetry. Leave off for lightweight saves and replay points."
-	record_engineering.visible = not active and _family in ["r6", "phantom"] and OS.get_environment("VTX_RECORDING_PROFILE") == "compact"
-	record_engineering.disabled = not can_start or (not position_enabled and _authority.selected == 1)
-	if not position_enabled and _authority.selected == 1:
+	# An ended Harpie first prepares a new departure without launching.
+	var preparing: bool = _family == "harpie" and view.get("stage") == "ended"
+	record_engineering.visible = not active and not preparing and (coastal or _family in ["r6", "phantom"]) and OS.get_environment("VTX_RECORDING_PROFILE") == "compact"
+	record_engineering.disabled = not can_start or (not coastal and not position_enabled and _authority.selected == 1)
+	if not coastal and not position_enabled and _authority.selected == 1:
 		record_engineering.text = "Colin · full recording"
 	elif record_engineering.text != "Record engineering telemetry":
 		record_engineering.text = "Record engineering telemetry"

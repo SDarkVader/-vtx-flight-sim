@@ -77,6 +77,8 @@ For ordinary Phantom A10-D or Argon R6 flights, leave **Record engineering telem
 
 Come to rest on supported ground before using **End**, restarting, changing vehicles or closing normally. The game checks the position and heading. If airborne or on unsuitable ground, it looks for a previous safe point or the departure. Choose **Last safe position** in Mission to start there again. A sudden exit can lose the current run. This mode has no flight replay or in-flight recovery checkpoints.
 
-For a detailed run with replay, check **Record engineering telemetry** before pressing **Go**. Look for **REC** in flight. The choice clears on start. **Flight records** lists earlier recordings and eligible recoveries. A recovered flight keeps its recording mode. Full recordings can grow quickly.
+For Harpie and Ricochet, the same checkbox controls recording for one run. Leave it off to use live instruments and switch pilots without writing a flight journal or pilot decisions. Ricochet still saves the fleet at End. For Harpie, press **Prepare another launch** after a run, then choose whether to record before launching. These vehicles do not use the aircraft position preset.
+
+For a detailed Phantom or Argon run with replay, check **Record engineering telemetry** before pressing **Go**. Look for **REC** in flight. The choice clears on start. **Flight records** lists earlier recordings and eligible recoveries. A recovered flight keeps its recording mode. Full recordings can grow quickly.
 
 Installed sessions live under `%LOCALAPPDATA%\VTX\Meridian\<build>\Player Data`. A portable copy uses **Player Data** beside the **VTX Native Flight** folder. Close the game before archiving complete sessions. The launcher also accepts **engineering** for a separate full-recording profile under **Engineering Data**.

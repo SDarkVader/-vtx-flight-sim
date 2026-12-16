@@ -18,7 +18,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "e493237da10f4f5d444ea3e8b62077f4c9f1edb2f8b39193805cabebffbb9eb1"
+const ROAD_RUNTIME_SHA256 := "bd7691c42b937b60fec68475f68d3f5c34278b005f25a0a4db7c3df07ddccca4"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -273,7 +273,7 @@ func _launch_flight(route: Dictionary, configuration: String, from_position: boo
 			return false
 		if weather not in VehicleTransport.WEATHER or authority not in ["manual", "colin"]:
 			return false
-		_queue_vehicle(_vehicles.start.bind(weather, authority), "/api/mission")
+		_queue_vehicle(_vehicles.start.bind(weather, authority, route.get("engineering_recording", false)), "/api/mission")
 		return true
 	var departure: Array = route.get("start", scenario.get("departure", _world.get("default_departure", [])))
 	var destination: Array = route.get("destination", scenario.get("destination", _world.get("default_destination", [])))

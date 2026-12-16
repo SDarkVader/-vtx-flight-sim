@@ -1,6 +1,12 @@
-# Native joystick acceptance · pending
+# Native joystick acceptance
 
-The joystick changes after c972490 have had source review and Git whitespace checks only. No modified game, input fixture, device calibration, controller profile write, Godot import or installer was run. The earlier 177 injected checks and Road control probe covered only the unchanged R07 baseline. Windows device enumeration is separate from Godot recognition. The PC Line Tournament Pro and Xbox remain physically unverified.
+## Offline verification
+
+The Meridian R09 probes passed with synthetic input in isolated Godot profiles. The input probe ran 208 checks, including the opt-in joystick cases. Vehicle steering, cockpit controller, road vehicle controls and Meridian manual controls also passed. The Phantom controller bridge sent 18 synthetic HTTP actions through the solver with engineering recording on and with recording off.
+
+## Physical devices pending
+
+On 16 December, the Godot 4.7.2 Windows driver reported an unmapped 06A3:0502 controller and a mapped vJoy device. Neither identified itself as Xbox. Verify the physical identity, travel and neutral positions before using either profile.
 
 ## Selection and profiles
 
@@ -10,7 +16,7 @@ Release controls, set neutral and confirm that each assigned input returns to ze
 
 The profile key uses the device GUID, reported names and vendor/product information. These may identify a model without distinguishing identical units. If connected devices share that identity, the game refuses profile save and load. Check channel assignments whenever swapping identical hardware.
 
-## Deferred verification
+## Repeatable checks
 
 1. In an approved isolated profile, run `tests/native_flight_input.gd` including `check_opt_in_joystick`. Confirm duplicate channel rejection, unassigned inputs, deflected capture refusal, reversal, simultaneous keyboard and analogue input, assigned button dispatch, focus loss and reconnect.
 2. Confirm a physical joystick appears in Godot. Record its identity, exposed axes, raw range and neutral, polarity, dead zones, exponent, smallest observable step and button edges. Do this separately for Xbox. Check the actual Options layout on narrow screens.

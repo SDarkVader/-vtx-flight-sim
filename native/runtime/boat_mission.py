@@ -108,6 +108,7 @@ class Run:
     run_id: str
     sequence: int = -1
     authority_revision: int = 0
+    recording: bool = True
 
 
 def _selected(state):
@@ -120,6 +121,7 @@ class Helm:
         self.simulator = simulator
         self.run = None
         self.busy = False
+        self.recording_optional = False
         self.lock = asyncio.Lock()
 
     def publish(self, state):
@@ -128,9 +130,13 @@ class Helm:
         if run and (state["generation"] != run.generation or state["selectedId"] != run.boat_id
                     or not boat or boat["profile_id"] != run.profile or state.get("error")
                     or boat["dockedAt"] or boat["crashed"] or boat["capsized"]):
+            if run.recording and self.recording_optional:
+                self.simulator.get_lab().harbour_session.set_recording(False)
             self.run = run = None
         if boat:
             boat.update(active=bool(run), authority=run.authority if run else "manual",
+                        recording_optional=self.recording_optional,
+                        recording_mode=("engineering" if run.recording else "off") if run else None,
                         authority_revision=run.authority_revision if run else 0,
                         run_id=run.run_id if run else None, control_sequence=run.sequence if run else -1)
         return state
@@ -139,6 +145,9 @@ class Helm:
         session, world = lab.harbour_session, lab.world
         action = request.get("action")
         with session.lock:
+            self.recording_optional = getattr(lab, "positions", None) is not None
+            if self.recording_optional and self.run is None:
+                session.set_recording(False)
             if not action:
                 return self.publish(session.status(world, resume=False))
             harpie = getattr(self.simulator, "harpie_session", None)
@@ -178,9 +187,21 @@ class Helm:
             if action == "start" and not self.run:
                 if boat["crashed"] or boat["capsized"] or authority not in ("manual", "colin"):
                     raise ValueError("Select a pilot and a serviceable Ricochet before starting.")
-                if boat["dockedAt"]:
-                    state = session.act(world, "undock", dict(boatId=boat_id))
-                self.run = Run(state["generation"], boat_id, profile, authority, "ricochet-" + uuid4().hex)
+                requested = request.get("engineering_recording", False)
+                if type(requested) is not bool:
+                    raise ValueError("Expected an engineering recording choice.")
+                recording = requested or not self.recording_optional
+                if self.recording_optional:
+                    session.set_recording(recording)
+                try:
+                    if boat["dockedAt"]:
+                        state = session.act(world, "undock", dict(boatId=boat_id))
+                except BaseException:
+                    if self.recording_optional:
+                        session.set_recording(False)
+                    raise
+                self.run = Run(state["generation"], boat_id, profile, authority, "ricochet-" + uuid4().hex,
+                               recording=recording)
                 return self.publish(state)
             run = self.run
             if not run or request.get("run_id") != run.run_id:
@@ -201,7 +222,7 @@ class Helm:
                     raise ValueError("Provide at least one helm control.")
                 body = dict(boatId=boat_id, command=command)
                 if pilot:
-                    # The worker journals the command and returns its fleet pose
+                    # The worker applies the command and returns its fleet pose
                     # before advancing the water clock. session.act() polls status
                     # again, which would stamp the receipt with a later step.
                     # The checked generation cannot change under session.lock.
@@ -213,6 +234,8 @@ class Helm:
             elif action == "end":
                 session.act(world, "command", dict(boatId=boat_id, command=dict(throttle=0.)))
                 state = session.act(world, "save", {})
+                if self.recording_optional:
+                    session.set_recording(False)
                 self.run = None
             else:
                 raise ValueError("This action is unavailable under the current helm authority.")

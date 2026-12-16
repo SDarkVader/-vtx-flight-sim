@@ -689,3 +689,52 @@ def test_optional_lantern_clock_restores_order_and_leaves_base_fleets_unchanged(
     restored.reset_trial(boat_id, 'Course marker contact')
     assert run['start'] is None and run['next'] == 0 and run['laps'] == 1
     assert restored.public()['lantern_trial']['runs'][boat_id]['foul'] == 'Course marker contact'
+
+
+def test_helm_off_on_off_retains_live_water_and_explicit_saves(tmp_path):
+    from vtx.harbour_session import HarbourSession
+    from vtx.world import make_world
+
+    world = make_world("airport")
+    session = HarbourSession(tmp_path)
+    logs = session.directory / "harbour-journal"
+    try:
+        session.set_recording(False)
+        initial = session.act(world, "activate", {})
+        identity = {"boatId": initial["selectedId"]}
+        session.act(world, "undock", identity)
+        assert not logs.exists()
+        for record in (False, True, False):
+            session.set_recording(record)
+            before = {p: (p.stat().st_size, p.stat().st_mtime_ns) for p in tmp_path.rglob("*") if p.is_file()}
+            previous = session.status(world)
+            session.set_rate(3.)
+            deadline = time.monotonic() + 25
+            while True:
+                status = session.act(world, "command", dict(identity, command={"rudder_deg": 5.5}))
+                if status["t_s"] - previous["t_s"] > 2.1:
+                    break
+                assert time.monotonic() < deadline, status.get("error")
+                time.sleep(.05)
+            session.set_rate(0.)
+            assert status["generation"] == initial["generation"]
+            if not record:
+                after = {p: (p.stat().st_size, p.stat().st_mtime_ns) for p in tmp_path.rglob("*") if p.is_file()}
+                assert after == before
+            else:
+                journal, = logs.glob("*.jsonl")
+                rows = [json.loads(line) for line in journal.read_bytes().splitlines()]
+                assert rows[0]["kind"] == "start"
+                assert any(row["kind"] == "helm" for row in rows)
+                assert sum(row["kind"] == "sample" for row in rows) >= 2
+        assert json.loads(journal.read_bytes().splitlines()[-1])["kind"] == "end"
+        # The worker may finish one more solver step after the last command response.
+        # The explicit save is the authoritative paused timestamp.
+        saved = session.act(world, "save", {})
+        assert session.saved.is_file()
+        restored = session.act(world, "restore", {})
+        assert restored["t_s"] == saved["t_s"]
+        assert restored["boats"] == saved["boats"]
+        assert list(logs.glob("*.jsonl")) == [journal]
+    finally:
+        session.close()

@@ -32,3 +32,5 @@ vtx_air_light={
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="mobile"
 rendering_device/driver.windows="vulkan"
+; F01 uses one local probe. Allow multiple simultaneous probes without reserving 64 cubemaps.
+reflections/reflection_atlas/reflection_count=8

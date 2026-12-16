@@ -251,6 +251,7 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                         from vtx import player_storage, player_position
                         if manifest.get("player_save") == "position":
                             lab.positions = player_position.Positions(session.parent / "positions")
+                            lab.harbour_session.set_recording(False)
                         ready = asyncio.Event()
                         monitor = asyncio.create_task(player_storage.watch(lab, session, ready))
                         await ready.wait()

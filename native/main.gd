@@ -3264,7 +3264,10 @@ func refresh_flight_controls() -> void:
 	status.custom_minimum_size.x = 166.0 if external and pilot_button.visible else 0.0
 	end_button.visible = active and not verify_only and not locked
 	end_button.disabled = not can_manage or verify_only
-	end_button.tooltip_text = "End and save your last safe position" if latest.get("recording_mode") == "position" else "End the current flight and retain its record"
+	if latest.get("recording_mode") == "off":
+		end_button.tooltip_text = "End and save the fleet without a telemetry log" if live_vehicle_family == "ricochet" else "End without a telemetry log"
+	else:
+		end_button.tooltip_text = "End and save your last safe position" if latest.get("recording_mode") == "position" else "End the current flight and retain its record"
 	position_button.visible = not locked and not verify_only and not replay_active() and is_instance_valid(cockpit_workspace) \
 		and live_vehicle_family in ["phantom", "r6"] and latest.get("position_enabled") == true \
 		and (latest.get("recording_mode") == "position" if active else latest.get("last_position") is Dictionary)

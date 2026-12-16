@@ -6,6 +6,7 @@ connect to a user's simulator and does not demonstrate a live model flight.
 
 import argparse
 import asyncio
+import hashlib
 import json
 import math
 import os
@@ -139,7 +140,7 @@ def check_idle(session):
         assert session.active and not session.paused and session.simulator.contact_summary()["grounded"]
         drift = max(drift, math.dist(session.simulator.com_world_m(), pos))
     assert abs(session.simulator.data.time - 20.) < .001 and session.sequence == -1 and drift < .002
-    assert not session.assist and session.launch.release is None
+    assert not session.view()["harpie"]["launch_assist"] and session.launch.release is None
     return drift
 
 
@@ -208,7 +209,7 @@ async def harpie_orbit(trial, session, tower, initial, frames):
         if obs["fuel_kg"] <= .40:
             assert .39 < obs["fuel_kg"] and arc > 360. and t > 130.
             assert abs(alt - 232.) < .5 and abs(speed - 54.) < .2
-            assert session.active and not session.assist
+            assert session.active and not session.view()["harpie"]["launch_assist"]
             assert obs["control_sequence"] == initial[-1]["control_sequence"] + idx
             print("PASS Harpie direct circuit", dict(t_s=t, heading_travel_deg=arc, baro_m=alt,
                   airspeed_mps=speed, fuel_kg=obs["fuel_kg"], east_m=east, north_m=north,
@@ -245,7 +246,7 @@ async def harpie_orbit(trial, session, tower, initial, frames):
     raise AssertionError("Fuel reserve was never reached")
 
 
-async def harpie(simulator, orbit=False):
+async def harpie(simulator, orbit=False, *, handoff_only=False, options=None):
     async def operator(path, *args):
         return await send(simulator.app, "/api/harpie/" + path, *args)
 
@@ -253,7 +254,9 @@ async def harpie(simulator, orbit=False):
     choice = await operator("select", {})
     tower = next(site for site in choice["release_sites"] if site["id"] == "tower")
     await operator("place", dict(departure=tower["departure"], departure_heading_deg=tower["departure_heading_deg"]))
-    v = await operator("start", dict(authority="colin"))
+    v = await operator("start", dict(authority="colin", **(options or {})))
+    if options is not None:
+        check_mode(v, options)
     uid = v["run_id"]
     trial = Trial(simulator, "harpie", uid)
     assert v["harpie"]["contact"]["grounded"] and not v["harpie"]["launch_assist"]
@@ -274,6 +277,13 @@ async def harpie(simulator, orbit=False):
 
     await trial.transfers(transfer)
     start = await trial.sample()
+    if handoff_only:
+        assert start["command"]["throttle"] == 0. and not start["launch_assist"]
+        if options is not None:
+            check_mode(session.view(), options)
+        await operator("end", dict(run_id=uid, authority_revision=start["authority_revision"]))
+        await operator("leave", dict(run_id=uid))
+        return uid
     frames = []
     initial = [start]
     previous = start["roll_pitch_heading_deg"][1]
@@ -318,7 +328,7 @@ async def harpie(simulator, orbit=False):
     await operator("leave", dict(run_id=uid))
 
 
-async def ricochet(simulator):
+async def ricochet(simulator, *, options=None):
     import boat_mission as helm
     lab = simulator.get_lab()
     path = "/api/native/harbour/action"
@@ -332,7 +342,9 @@ async def ricochet(simulator):
     if state["profile_id"] != hull["profile"]:
         await operator("set_profile")
     await operator("place", departure=lab.world.harbour["timeTrial"]["position"], departure_heading_deg=90.)
-    started = await operator("start", authority="colin")
+    started = await operator("start", authority="colin", **(options or {}))
+    if options is not None:
+        check_mode(started, options)
     hull["run_id"] = started["run_id"]
     trial = Trial(simulator, "ricochet", hull["run_id"])
     await trial.call("/api/harbour/action", dict(action="command", command=dict(throttle=1.), **hull), 409)
@@ -363,7 +375,56 @@ async def ricochet(simulator):
     assert final["command"]["throttle"] == .15 and final["actuator_feedback_deg"]["rudder"] < -1., final
     assert final["control_sequence"] == initial["control_sequence"] + 2
     print("PASS Ricochet measured rudder", moved["actuator_feedback_deg"], final["actuator_feedback_deg"], flush=True)
+    if options is not None:
+        check_mode(helm._selected(await simulator.native_helm.exchange()), options)
     await operator("end", authority_revision=final["authority_revision"])
+    lab.harbour_session.set_rate(0.)
+    return hull["run_id"]
+
+
+def check_mode(state, options):
+    expected = "engineering" if options.get("engineering_recording") else "off"
+    assert state["recording_optional"] and state["recording_mode"] == expected
+
+
+def recording_files(profile):
+    # The fleet's explicit current and save checkpoints are independent of recording.
+    return {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in profile.rglob("*")
+            if p.is_file() and (p.name == "pilot-decisions.jsonl" or
+                                {"evidence", "harbour-journal", "harbour-history"}.intersection(p.parts))}
+
+
+async def recording_cycle(simulator, profile):
+    from vtx.player_position import Positions
+    lab = simulator.get_lab()
+    lab.positions = Positions(profile / "positions")
+    lab.harbour_session.set_recording(False)
+    decisions = profile / "pilot-decisions.jsonl"
+    for family in ("harpie", "ricochet"):
+        for options in ({}, {"engineering_recording": True}, {"engineering_recording": False}):
+            before = recording_files(profile)
+            if family == "harpie":
+                uid = await harpie(simulator, handoff_only=True, options=options)
+            else:
+                uid = await ricochet(simulator, options=options)
+                assert not lab.harbour_session.recording and lab.harbour_session.saved.is_file()
+            after = recording_files(profile)
+            changed = [p for p in after if after[p] != before.get(p)]
+            if options.get("engineering_recording"):
+                assert decisions in changed
+                rows = [json.loads(row) for row in decisions.read_text().splitlines()]
+                kinds = {row["event"] for row in rows if row["run_id"] == uid}
+                assert {"handover", "observation", "requested"} <= kinds, kinds
+                if family == "harpie":
+                    flight = profile / "evidence" / "harpie-flights" / uid
+                    assert flight / "metadata.json" in changed and flight / "events.jsonl" in changed
+                else:
+                    journal, = [p for p in changed if p.parent.name == "harbour-journal"]
+                    events = [json.loads(line)["kind"] for line in journal.read_text().splitlines()]
+                    assert events[0] == "start" and events[-1] == "end" and "helm" in events, events
+            else:
+                assert before == after, (uid, changed)
+            print("PASS recording", family, options, uid, [p.name for p in changed], flush=True)
 
 
 async def run(args, profile):
@@ -383,6 +444,12 @@ async def run(args, profile):
     lab = simulator.get_lab()
     try:
         assert lab.data_root == profile and not lab.active and world_fingerprint(lab.world) == meridian_grade.PIN
+        if args.only == "recording":
+            await recording_cycle(simulator, profile)
+            return
+        if args.only == "harpie-handoff":
+            await harpie(simulator, handoff_only=True)
+            return
         if args.only == "idle":
             all_departures(lab.world)
             return
@@ -402,9 +469,11 @@ if __name__ in ("__main__", "__mp_main__"):
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("game", "runtime", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
-    parser.add_argument("--only", choices=("harpie", "harpie-orbit", "ricochet", "idle"))
+    parser.add_argument("--only", choices=("harpie", "harpie-orbit", "ricochet", "idle", "harpie-handoff", "recording"))
     args = parser.parse_args()
     if __name__ == "__main__":
+        if args.only == "recording":
+            os.environ.update(VTX_RECORDING_PROFILE="compact", VTX_PLAYER_SAVE="position")
         profile = args.output.resolve() / ("authority-" + uuid4().hex[:10])
         profile.mkdir(parents=True)
         print("Offline QA profile", profile, flush=True)

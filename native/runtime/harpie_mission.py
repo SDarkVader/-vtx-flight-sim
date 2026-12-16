@@ -28,6 +28,7 @@ class Placement(h.Selection):
 
 
 class Start(h.Intent):
+    engineering_recording: bool = Field(default=False, strict=True)
     authority: Literal["manual", "colin"] = "manual"
 
 
@@ -49,6 +50,7 @@ class SurveySession(h.HarpieSession):
         super().__init__(data_root)
         self.authority = "manual"
         self.authority_revision = 0
+        self.recording_optional = False
         self.release_sites = []
         self.launch = None
 
@@ -57,11 +59,12 @@ class SurveySession(h.HarpieSession):
         self.release_sites = sites(world)
         self.launch = GroundLaunch(simulator)
 
-    def start(self, authority="manual"):
+    def start(self, authority="manual", *, recording=True):
         if self.stage != "ready":
             raise HTTPException(409, "Prepare Harpie on a surveyed surface first.")
         run_id = "harpie-" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + "-" + uuid4().hex[:8]
-        if self.data_root is not None:
+        self.log_path = None
+        if recording and self.data_root is not None:
             path = self.data_root() / "evidence" / "harpie-flights" / run_id
             path.mkdir(parents=True, exist_ok=False)
             metadata = dict(variant=h.VARIANT, config_sha256=self.provenance["config_sha256"],
@@ -82,7 +85,9 @@ class SurveySession(h.HarpieSession):
     def view(self):
         result = instruments_and_flow(super().view(), self.simulator)
         result.update(authority=self.authority, authority_revision=self.authority_revision,
-                      release_sites=self.release_sites)
+                      release_sites=self.release_sites,
+                      recording_optional=self.recording_optional,
+                      recording_mode=("engineering" if self.log_path is not None else "off") if self.active else None)
         if self.launch is not None:
             location = self.proof["launch_site"]
             result.update(departure=location["departure"], departure_heading_deg=location["departure_heading_deg"])
@@ -210,6 +215,7 @@ def install(simulator):
             sim, proof = await asyncio.to_thread(prepare_grounded, world, weather, site, heading, departure)
             if unavailable() or simulator.get_lab().world is not world:
                 raise HTTPException(409, "The world changed during preparation.")
+            session.recording_optional = getattr(simulator.get_lab(), "positions", None) is not None
             session.select(world, weather, sim, proof)
         except ValueError as exc:
             raise HTTPException(409, str(exc)) from exc
@@ -243,7 +249,7 @@ def install(simulator):
     async def start(request: Start = Start()):
         if unavailable() or simulator.get_lab().world is not session.world:
             raise HTTPException(409, "The selected world and exclusive aircraft selection are required.")
-        return session.start(request.authority)
+        return session.start(request.authority, recording=not session.recording_optional or request.engineering_recording)
 
     @router.post("/command")
     async def command(request: Controls):

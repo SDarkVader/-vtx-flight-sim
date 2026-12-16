@@ -98,12 +98,15 @@ def run_tour(family, world, seconds, site="cirque"):
     return result
 
 
-async def mission(world, root):
+async def mission(world, root, position=False):
     from fastapi import FastAPI, HTTPException
     from vtx import harpie_live as h
     import harpie_mission as module
 
     lab = SimpleNamespace(active=False, recovery_blocked=False, world=world)
+    if position:
+        from vtx.player_position import Positions
+        lab.positions = Positions(root / "positions")
     native = SimpleNamespace(app=FastAPI(), get_lab=lambda: lab, harpie_session=h.HarpieSession(lambda: root))
     module.install(native)
     routes = {r.path.split("/")[-1]: r.endpoint for r in native.app.routes if r.path.startswith("/api/harpie")}
@@ -129,15 +132,26 @@ async def mission(world, root):
             departure=site["departure"], departure_heading_deg=site["departure_heading_deg"]))
         assert ready["departure"] == site["departure"] and ready["harpie"]["contact"]["grounded"]
         assert ready["departure_heading_deg"] == site["departure_heading_deg"]
-        state = await routes["start"](module.Start(authority="manual"))
+        # Check opt-in and the next default start on the same survey session.
+        recording = not position or site["id"] in ("cirque", "east")
+        options = {"engineering_recording": True} if position and recording else {}
+        state = await routes["start"](module.Start(authority="manual", **options))
+        assert state["recording_optional"] is position
+        assert state["recording_mode"] == ("engineering" if recording else "off")
         session = native.harpie_session
         label = site["id"]
         receipt = await manual_start(native, routes, state, label)
         await transfer_control(native, routes, state)
         rid = state["run_id"]
-        metadata = json.loads((root/"evidence"/"harpie-flights"/rid/"metadata.json").read_bytes())
-        assert metadata["initial_speed_mps"] == 0. and metadata["proof"]["launch_site"]["id"] == label
-        assert metadata["authority"] == "manual" and "assist" not in metadata["flight_control"]
+        flight = root / "evidence" / "harpie-flights" / rid
+        receipt["recording_mode"] = state["recording_mode"]
+        if recording:
+            metadata = json.loads((flight / "metadata.json").read_bytes())
+            assert metadata["initial_speed_mps"] == 0. and metadata["proof"]["launch_site"]["id"] == label
+            assert metadata["authority"] == "manual" and "assist" not in metadata["flight_control"]
+            assert (flight / "events.jsonl").stat().st_size > 0
+        else:
+            assert not flight.exists()
         assert not session.engaged
         receipts.append(receipt)
         print("PASS manual start, input and transfers", json.dumps(receipt), flush=True)
@@ -267,7 +281,10 @@ def main():
         parser.add_argument("--"+key, type=Path, required=True)
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--only", choices=("mission", "harpie", "ricochet"))
+    parser.add_argument("--position", action="store_true", help="Exercise optional recording in manual missions")
     args = parser.parse_args()
+    if args.position:
+        os.environ.update(VTX_RECORDING_PROFILE="compact", VTX_PLAYER_SAVE="position")
     args.output.mkdir(exist_ok=True, parents=True)
     profile = args.output.resolve() / ("coastal-" + uuid4().hex[:10])
     profile.mkdir()
@@ -287,7 +304,7 @@ def main():
     print("Offline profile", profile, flush=True)
     results = []
     if args.only in (None, "mission"):
-        asyncio.run(mission(world, profile))
+        asyncio.run(mission(world, profile, args.position))
     if args.only in (None, "harpie"):
         for site in ("tower", "cirque", "north", "east", "rim"):
             results.append(run_tour("harpie", world, 21 if args.quick else 197, site))

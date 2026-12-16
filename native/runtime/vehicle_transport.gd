@@ -227,7 +227,7 @@ static func _matches_placement(view: Dictionary, options: Dictionary) -> bool:
 	return true
 
 
-func start(weather: String, authority := "manual") -> void:
+func start(weather: String, authority := "manual", engineering_recording := false) -> void:
 	busy = true
 	operating = true
 	var error := ""
@@ -251,7 +251,10 @@ func start(weather: String, authority := "manual") -> void:
 			if error.is_empty():
 				error = await _prepare_harpie(weather)
 		if error.is_empty() and not prepare_only:
-			var reply := await _exchange(HARPIE + "/start", {"authority": authority}, 120.0)
+			var request := {"authority": authority}
+			if _state.get("recording_optional") == true:
+				request.engineering_recording = engineering_recording
+			var reply := await _exchange(HARPIE + "/start", request, 120.0)
 			error = reply.error
 			if error.is_empty() and (reply.data.get("authority") != authority or reply.data.get("active") != true):
 				error = "Harpie did not confirm the requested pilot."
@@ -261,6 +264,8 @@ func start(weather: String, authority := "manual") -> void:
 	else:
 		var body := _hull_identity()
 		body.authority = authority
+		if _state.get("recording_optional") == true:
+			body.engineering_recording = engineering_recording
 		var reply := await _boat_action("start", body)
 		error = reply.error
 		if error.is_empty():
@@ -270,6 +275,9 @@ func start(weather: String, authority := "manual") -> void:
 				error = "Ricochet did not confirm the requested pilot and active helm."
 		if error.is_empty():
 			error = _adopt_boat(reply.data, true)
+	if error.is_empty() and _state.get("active") and _state.get("recording_optional") == true:
+		if _state.get("recording_mode") != ("engineering" if engineering_recording else "off"):
+			error = "The simulator did not confirm the selected recording mode."
 	_finish("/api/mission", error)
 
 
@@ -611,6 +619,8 @@ func _adopt_boat(fleet: Dictionary, starting := false) -> String:
 	_state = {
 		"vehicle_family": family, "run_id": boat.get("run_id"), "authority": boat.get("authority", "manual"), "paused": false,
 		"authority_revision": boat.get("authority_revision", 0),
+		"recording_optional": boat.get("recording_optional", false),
+		"recording_mode": boat.get("recording_mode"),
 		"environment": _world, "boat": boat, "harbour": fleet, "boat_model": _model,
 		"observation": {"t_s": fleet.get("t_s"), "configuration": {"airframe_variant": boat.variant}},
 		"rendering_truth": {"variant": boat.variant, "t_s": fleet.get("t_s"), "body_poses": boat.body_poses},

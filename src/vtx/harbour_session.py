@@ -415,31 +415,50 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, p
                             journal.append("end", fleet, fault=fault)
                         connection.send((True, None))
                         return
-                    if action == "attach":
-                        if journal:
+                    if action in ("attach", "attach_quiet", "recording"):
+                        # A live helm can opt in without restarting the water solver.
+                        # Recorder lifetime and the durable ownership snapshot are independent.
+                        attaching = action != "recording"
+                        if attaching and current is not None:
                             raise ValueError("The harbour worker is already attached")
-                        path = Path(body)
-                        payload = _encode(fleet)
-                        incoming = _MarineJournal(path.parent / "harbour-journal")
-                        try:
-                            incoming.append(
-                                "start", fleet, environment=environment, seed=seed,
-                                dependencies_sha256=fleet.dependencies_sha256,
-                                world_sha256=fleet.world_sha256, model_xml_sha256=fleet.model_xml_sha256,
-                                mujoco_version=mj.__version__,
-                                dynamics_id=fleet.dynamics_id, vessels=fleet.definitions,
-                                sample_interval_steps=sample_steps,
-                                checkpoint_sha256=hashlib.sha256(payload).hexdigest(),
-                                restored_from_sha256=hashlib.sha256(snapshot).hexdigest() if snapshot else None,
-                            )
-                            incoming.sample(fleet)
-                            _publish(path, payload)
-                        except BaseException:
-                            incoming.close()
-                            raise
-                        journal = incoming
-                        current = path
-                        last = published = time.monotonic()
+                        if not attaching and (current is None or type(body) is not bool):
+                            raise ValueError("Expected an attached worker and a recording choice")
+                        path = Path(body) if attaching else current
+                        enabled = action == "attach" if attaching else body
+                        if enabled and journal is None:
+                            payload = _encode(fleet)
+                            incoming = _MarineJournal(path.parent / "harbour-journal")
+                            try:
+                                incoming.append(
+                                    "start", fleet, environment=environment, seed=seed,
+                                    dependencies_sha256=fleet.dependencies_sha256,
+                                    world_sha256=fleet.world_sha256, model_xml_sha256=fleet.model_xml_sha256,
+                                    mujoco_version=mj.__version__,
+                                    dynamics_id=fleet.dynamics_id, vessels=fleet.definitions,
+                                    sample_interval_steps=sample_steps,
+                                    checkpoint_sha256=hashlib.sha256(payload).hexdigest(),
+                                    restored_from_sha256=hashlib.sha256(snapshot).hexdigest() if attaching and snapshot else None,
+                                )
+                                incoming.sample(fleet)
+                                _publish(path, payload)
+                            except BaseException:
+                                incoming.close()
+                                raise
+                            journal = incoming
+                            last_sample_step = fleet.step_count
+                        elif not enabled and journal is not None:
+                            try:
+                                if not journal.failed:
+                                    journal.sample(fleet)
+                                    journal.append("end", fleet, fault=fault)
+                            finally:
+                                journal.close()
+                                journal = None
+                        elif attaching:
+                            _publish(path, _encode(fleet))
+                        if attaching:
+                            current = path
+                            last = published = time.monotonic()
                         result = None
                     elif action == "iris":
                         fleet.scenery.command(fleet.data,body['door'],body['open'],body['snap'])
@@ -466,13 +485,14 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, p
                         _partition_harbour_water(candidate, water_workers)
                         payload = _encode(candidate)
                         if current is not None:
-                            history = current.parent / "harbour-history" / (uuid.uuid4().hex + ".json.gz")
-                            prior = _encode(fleet)
-                            journal.sample(fleet)
-                            _publish(history, prior)
+                            if journal:
+                                history = current.parent / "harbour-history" / (uuid.uuid4().hex + ".json.gz")
+                                prior = _encode(fleet)
+                                journal.sample(fleet)
+                                _publish(history, prior)
                             _publish(current, payload)
                         fleet = candidate
-                        if current is not None:
+                        if journal:
                             journal.append("restart", fleet, request=body, vessels=fleet.definitions,
                                            prior_checkpoint_sha256=hashlib.sha256(prior).hexdigest(),
                                            checkpoint_sha256=hashlib.sha256(payload).hexdigest())
@@ -519,13 +539,13 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, p
                     fleet.step()
                     due -= DT
                     if fleet.step_count - last_sample_step >= sample_steps:
-                        if periodic.value:
+                        if journal and periodic.value:
                             journal.sample(fleet)
                         last_sample_step = fleet.step_count
                 else:
                     time.sleep(min((DT - due) / speed, 0.01))
                 if now - published >= 2.0:
-                    if periodic.value:
+                    if journal and periodic.value:
                         _publish(current, _encode(fleet))
                     published = now
             except Exception as exc:
@@ -600,6 +620,7 @@ class HarbourSession:
         self.lock = threading.RLock()
         self.rate = 0.0
         self.periodic = True
+        self.recording = True
         self.iris_targets={}
 
     @property
@@ -615,6 +636,16 @@ class HarbourSession:
         worker = self.worker
         if worker:
             worker.rate.value = rate
+
+    def set_recording(self, enabled):
+        """Change the writer at a solver boundary without changing helm authority."""
+        if type(enabled) is not bool:
+            raise ValueError("Expected a recording choice")
+        with self.lock:
+            if self.recording != enabled:
+                if self.worker:
+                    self.worker.request("recording", enabled)
+                self.recording = enabled
 
     def set_periodic(self, enabled):
         """Keep water moving during position flights without background recording.
@@ -645,7 +676,7 @@ class HarbourSession:
                 outgoing.rate.value = 0.0
                 outgoing.request("status")  # barrier before replacing the durable current snapshot
             try:
-                incoming.request("attach", str(self.current))
+                incoming.request("attach" if self.recording else "attach_quiet", str(self.current))
             except BaseException:
                 if outgoing:
                     outgoing.rate.value = self.rate

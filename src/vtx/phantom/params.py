@@ -175,7 +175,12 @@ class Params:
                     self.node(m['param'])
                 except KeyError:
                     missing.append(p)
-        walk(manifest)
+        # A recursive closure keeps its own cell alive and retains the full
+        # geometry through check -> self until the next cyclic collection.
+        try:
+            walk(manifest)
+        finally:
+            del walk
         if missing:
             raise PhantomConfigError('manifest fields without a selected value: ' + ', '.join(sorted(set(missing))))
         return True

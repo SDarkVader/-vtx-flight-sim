@@ -57,5 +57,20 @@ func _run() -> void:
 	check(panel._presets.item_count == initial, "malformed point ignored")
 	panel.show_pilot({"active":true, "authority":"colin"}, false)
 	check(not panel.record_engineering.visible, "no live toggle during Colin flight")
+	for family in ["harpie", "ricochet"]:
+		panel.set_family(family)
+		if family == "harpie":
+			panel.show_pilot({"active":false,"recording_optional":true,"stage":"ended"}, true)
+			check(not panel.record_engineering.visible, "prepare-only cannot consume a new recording request")
+		var prepared := {"active":false,"recording_optional":true}
+		panel.show_pilot(prepared,true)
+		check(panel.record_engineering.visible and not panel.mission_options().has("engineering_recording"), family+" starts off")
+		panel._authority.select(1)
+		panel.show_pilot(prepared,true)
+		check(not panel.record_engineering.disabled and not panel.mission_options().has("engineering_recording"), family+" pilot independent")
+		panel.record_engineering.button_pressed = true
+		check(panel.mission_options().get("engineering_recording") == true, family+" engineering opt-in")
+		panel.show_pilot({"active":true,"authority":"colin","recording_optional":true},false)
+		check(not panel.record_engineering.visible, family+" no live toggle")
 	print(checks, " checks, ", failures, " failures")
 	quit(1 if failures else 0)
