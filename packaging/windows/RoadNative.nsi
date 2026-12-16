@@ -8,6 +8,11 @@ Unicode True
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
+!ifdef MERIDIAN
+  ; Use the same six-size Windows icon as the EXE behind both launcher shortcuts.
+  !define MUI_ICON "${__FILEDIR__}\..\..\native\ui\vtx_meridian.ico"
+  !define MUI_UNICON "${MUI_ICON}"
+!endif
 !include "MUI2.nsh"
 !include "x64.nsh"
 !define APP "VTX Native Flight.exe"
