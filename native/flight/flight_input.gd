@@ -256,7 +256,6 @@ func _suppress_held_key(action: String) -> void:
 func select_device(device: int) -> void:
 	disarm_pad()
 	calibration.learning = false
-	_button_down.clear()
 	_buttons.clear()
 	_axes.clear()
 	pad_id = -1
@@ -336,7 +335,6 @@ func sample_state(focused: bool, device_id: int, axes: Dictionary, buttons: Dict
 				suppress_key(key)
 	if device_id != pad_id or focused != _focused:
 		disarm_pad()
-		_button_down.clear()
 		_key_down.clear()
 		calibration.learning = false
 	elif focused and device_id >= 0:
@@ -375,6 +373,8 @@ func arm_pad() -> bool:
 func disarm_pad() -> void:
 	pad_armed = false
 	pad_ready = false
+	# Pausing can suppress the release event. Readiness still requires a neutral sample.
+	_button_down.clear()
 	_reset_hold()
 
 
