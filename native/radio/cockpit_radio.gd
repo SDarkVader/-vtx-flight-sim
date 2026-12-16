@@ -2,7 +2,7 @@ extends PanelContainer
 ## Cockpit radio. Plays the player's own music from a folder on this PC; no audio ships with the game.
 ## It reads no flight data and sends no commands.
 
-const Exchange = preload("res://tools/exchange_file.gd")
+const StudioAudio = preload("res://radio/studio_audio.gd")
 const InstrumentStyle = preload("res://ui/road_instrument_style.gd")
 const FORWARD_CAMERA := 1
 const OUTSIDE_LEVEL := 0.5
@@ -39,6 +39,8 @@ var body: VBoxContainer
 var knob: Knob
 var dialog: FileDialog
 var _track_failed := false
+var _settings_error := OK
+var _revision := ""
 
 
 class Knob extends Control:
@@ -142,16 +144,25 @@ func _ready() -> void:
 	var saved := ConfigFile.new()
 	var chosen := ""
 	var last := ""
-	if saved.load(settings_path) == OK:
-		chosen = saved.get_value("radio", "folder", "")
-		last = saved.get_value("radio", "track", "")
-		var imports: Variant = saved.get_value("radio", "producer_tracks", PackedStringArray())
-		if imports is PackedStringArray:
-			for imported: String in imports:
-				if FileAccess.file_exists(imported):
-					producer_tracks.append(imported)
-		volume = clampf(saved.get_value("radio", "volume", 1.0), 0.0, 3.0)
-		muted = saved.get_value("radio", "muted", false)
+	var source := StudioAudio.settings_source(settings_path)
+	if FileAccess.file_exists(source):
+		_revision = FileAccess.get_sha256(source)
+		_settings_error = saved.load(source)
+		if _settings_error == OK:
+			var imports: Variant = saved.get_value("radio", "producer_tracks", PackedStringArray())
+			var level: Variant = saved.get_value("radio", "volume", 1.0)
+			if not saved.has_section("radio") or not imports is PackedStringArray \
+					or not saved.get_value("radio", "folder", "") is String \
+					or not saved.get_value("radio", "track", "") is String \
+					or not saved.get_value("radio", "muted", false) is bool \
+					or not (level is int or level is float) or not is_finite(level):
+				_settings_error = ERR_FILE_CORRUPT
+			else:
+				chosen = saved.get_value("radio", "folder", "")
+				last = saved.get_value("radio", "track", "")
+				producer_tracks = imports
+				volume = clampf(level, 0.0, 3.0)
+				muted = saved.get_value("radio", "muted", false)
 	volume_control.set_value_no_signal(volume)
 	use_folder(chosen, last)
 	_apply_level()
@@ -327,7 +338,7 @@ func use_folder(path: String, last: String) -> void:
 	folder = path
 	tracks = scan(path) if not path.is_empty() else PackedStringArray()
 	for imported: String in producer_tracks:
-		if not tracks.has(imported):
+		if FileAccess.file_exists(imported) and not tracks.has(imported):
 			tracks.append(imported)
 	index = tracks.find(last)
 	if index < 0 and not tracks.is_empty():
@@ -337,33 +348,40 @@ func use_folder(path: String, last: String) -> void:
 
 
 func add_producer_audio(entry: Dictionary) -> String:
-	var file_name: String = entry.name
-	var extension := file_name.get_extension().to_lower()
-	var hash: String = entry.sha256
-	if extension not in EXTENSIONS or hash.length() != 64 or not hash.is_valid_hex_number():
-		return "Choose a supported audio render."
-	var imports := settings_path.get_base_dir().path_join("producer-radio").path_join(hash)
-	for imported: String in producer_tracks:
-		if imported.get_base_dir() == imports:
-			return "This render is already in the cockpit radio."
-	var error := DirAccess.make_dir_recursive_absolute(imports)
-	if error != OK:
-		return "Could not create the radio import folder."
-	var title := file_name.get_basename().validate_filename().strip_edges().left(75)
-	var target := imports.path_join("Producer " + title + "." + extension)
-	error = Exchange.save_copy(target, entry.data)
-	if error != OK:
-		return "Could not save the rendered audio."
-	if load_stream(target) == null:
-		DirAccess.remove_absolute(target)
-		return "The cockpit radio could not decode this audio."
-	producer_tracks.append(target)
-	tracks.append(target)
+	if _settings_error != OK:
+		return "Radio settings could not be read. The existing playlist has been preserved."
+	var directory := settings_path.get_base_dir().path_join("producer-radio")
+	var previous := -1
+	var digest: String = str(entry.get("sha256", ""))
+	for i in producer_tracks.size():
+		var imported := producer_tracks[i]
+		if imported.get_base_dir() != directory.path_join(digest):
+			continue
+		previous = i
+		break
+	var existing := producer_tracks[previous] if previous >= 0 else ""
+	var copy := StudioAudio.store(directory, entry, true, existing)
+	if copy.has("error"):
+		return copy.error
+	var next := producer_tracks.duplicate()
+	if previous < 0:
+		next.append(copy.path)
+	else:
+		next[previous] = copy.path
+	var selected: String = tracks[index] if index >= 0 else copy.path
+	if selected == existing:
+		selected = copy.path
+	if _save_playlist(next, selected) != OK:
+		return "Could not save the radio playlist. The previous list is unchanged."
+	producer_tracks = next
+	if tracks.has(existing):
+		tracks[tracks.find(existing)] = copy.path
+	elif not tracks.has(copy.path):
+		tracks.append(copy.path)
 	if index < 0:
 		index = 0
 	_show()
-	save()
-	return "Added %s to the cockpit radio." % title
+	return "Added %s to the cockpit radio." % copy.title
 
 
 func set_power(on: bool) -> void:
@@ -398,7 +416,10 @@ func change(delta: int) -> void:
 
 
 func _start() -> void:
-	var stream := load_stream(tracks[index])
+	var path := tracks[index]
+	var stream: AudioStream
+	if not producer_tracks.has(path) or FileAccess.get_sha256(path) == path.get_base_dir().get_file():
+		stream = load_stream(path)
 	_track_failed = stream == null
 	if stream == null:
 		powered = false
@@ -412,6 +433,8 @@ func _show() -> void:
 	power_button.set_pressed_no_signal(powered)
 	mute_button.set_pressed_no_signal(muted)
 	status.text = ("Muted" if muted else "Playing") if powered else ("Unavailable" if _track_failed else "Off")
+	if _settings_error != OK:
+		status.text = "Settings unavailable"
 	status.add_theme_color_override("font_color", ACCENT if powered and not muted else SUBDUED)
 	if tracks.is_empty():
 		station.text = "Choose a music folder" if folder.is_empty() else "No supported tracks"
@@ -443,13 +466,24 @@ func _apply_level() -> void:
 
 
 func save() -> void:
+	if _save_playlist(producer_tracks, tracks[index] if index >= 0 else "") != OK:
+		status.text = "Not saved"
+
+
+func _save_playlist(imports: PackedStringArray, selected: String) -> Error:
+	if _settings_error != OK:
+		return _settings_error
 	var config := ConfigFile.new()
 	config.set_value("radio", "folder", folder)
-	config.set_value("radio", "producer_tracks", producer_tracks)
-	config.set_value("radio", "track", tracks[index] if index >= 0 else "")
+	config.set_value("radio", "producer_tracks", imports)
+	config.set_value("radio", "track", selected)
 	config.set_value("radio", "volume", volume)
 	config.set_value("radio", "muted", muted)
-	config.save(settings_path)
+	var contents := config.encode_to_text()
+	var error := StudioAudio.commit(settings_path, contents, _revision)
+	if error == OK:
+		_revision = contents.sha256_text()
+	return error
 
 
 ## Main dispatches only after checking the active flight bindings.

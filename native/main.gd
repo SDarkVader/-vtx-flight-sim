@@ -13,6 +13,7 @@ var nvidia: NvidiaPresentation
 const AdvancedGraphics = preload("res://graphics/advanced_graphics.gd")
 const GraphicsSettings = preload("res://graphics/graphics_settings.gd")
 const CockpitRadio = preload("res://radio/cockpit_radio.gd")
+const VehicleSounds = preload("res://radio/vehicle_sounds.gd")
 const InterfaceDesign = preload("res://tools/interface_design.gd")
 const DeveloperStudio = preload("res://tools/studio_window.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
@@ -242,6 +243,7 @@ var graphics_button: Button
 var graphics_panel: AdvancedGraphics
 var radio_button: Button
 var radio: CockpitRadio
+var vehicle_sounds: VehicleSounds
 var developer_studio: DeveloperStudio
 var developer_options_button: Button
 var options_pause_run_id := ""
@@ -2097,6 +2099,9 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 			end_key_capture())
 	graphics_panel.mount_in_options(DeveloperStudio.INSPECTION_TEXT)
 	var actions := {"controls_page": help_panel, "graphics_page": graphics_panel, "exit": request_close}
+	vehicle_sounds = VehicleSounds.new()
+	hud.add_child(vehicle_sounds)
+	actions.vehicle_sounds = vehicle_sounds
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.bind_cockpit_profile(profile)
 		actions.merge({
@@ -2633,6 +2638,13 @@ func _present_live_vehicle(view: Dictionary, delta: float) -> void:
 func _process(delta: float) -> void:
 	if benchmark_requested:
 		return
+	if is_instance_valid(vehicle_sounds):
+		if not verify_only and not closing and flight_ready and not startup_load_active() \
+				and not developer_studio_open() and not replay_active() and not _tour_locked() \
+				and flight_command.is_empty() and bridge.has_fresh_snapshot() and bridge.vehicle_family() == live_vehicle_family:
+			vehicle_sounds.present(latest, live_vehicle_family)
+		else:
+			vehicle_sounds.stop()
 	if not verify_only and not startup_load_active():
 		var focused := interface_viewport().gui_get_focus_owner()
 		var editing := focused is LineEdit or focused is TextEdit
@@ -3716,6 +3728,8 @@ func _warn_before_exit(message: String) -> void:
 
 func _finish_close(exit_code: int) -> void:
 	closing = true
+	if is_instance_valid(vehicle_sounds):
+		vehicle_sounds.stop()
 	if not benchmark_requested:
 		bridge.quit()
 	await get_tree().process_frame

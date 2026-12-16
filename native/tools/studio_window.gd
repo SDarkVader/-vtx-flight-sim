@@ -2,6 +2,7 @@ extends PanelContainer
 
 signal return_requested
 
+const VehicleSoundEditor = preload("res://tools/vehicle_sound_editor.gd")
 const Exchange = preload("res://tools/exchange_file.gd")
 const Engineering = preload("res://tools/engineering_client.gd")
 const StudioProfile = preload("res://tools/studio_profile.gd")
@@ -108,6 +109,7 @@ var _preview: RichTextLabel
 var _notice: Label
 var _copy: Button
 var _radio: Button
+var _vehicle_editor: VehicleSoundEditor
 var _bench: HBoxContainer
 var _run: Button
 var _port: SpinBox
@@ -230,6 +232,11 @@ func setup(snapshot: Callable, add_radio: Callable, frame_style: StyleBoxFlat,
 	_file_import = _button(_files, "Import file", _choose_import)
 	_copy = _button(_files, "Save copy", _choose_copy)
 	_radio = _button(_files, "Add to cockpit radio", _send_to_radio)
+	if _workspace_controls.has("vehicle_sounds"):
+		_vehicle_editor = VehicleSoundEditor.new()
+		_vehicle_editor.setup(_workspace_controls.vehicle_sounds)
+		_vehicle_editor.notice.connect(func(message: String) -> void: _notice.text = message)
+		_tool_body.add_child(_vehicle_editor)
 	_build_layout_controls(_tool_body)
 	_bench = HBoxContainer.new()
 	_tool_body.add_child(_bench)
@@ -621,7 +628,7 @@ func _from_workspace(kind: String, content: String) -> void:
 			audio.name = fields[2].get_file()
 			_entries["Producer"] = audio
 			_transfer = true
-			_notice.text = "Review the track and choose Add to cockpit radio."
+			_notice.text = "Review the render, then add it to the radio or apply it to a vehicle."
 			_show_entry()
 	elif kind == "snapshot" and _selected == 3:
 		_embedded.reply({"flight":_snapshot.call()})
@@ -889,6 +896,10 @@ func _show_entry() -> void:
 	_copy.disabled = entry.is_empty()
 	_copy.text = "Export model" if entry.get("kind") == "GLB asset" else "Save copy"
 	_radio.visible = entry.get("kind") == "audio"
+	if _vehicle_editor != null:
+		_vehicle_editor.visible = _files.visible and selection == "Producer"
+		if _vehicle_editor.visible:
+			_vehicle_editor.review(entry)
 	_bench.visible = tool_chosen and selection == ENGINEERING_TOOL and not working
 	_layout.visible = working or (tool_chosen and selection == "Console Studio")
 	_run.disabled = _assembly.is_empty() or _running
@@ -907,6 +918,8 @@ func _show_entry() -> void:
 			_preview.add_text("%s    %s\n" % [key.get_file(), JSON.stringify(doc.layers[key]).left(240)])
 		return
 	if entry.is_empty():
+		if selection == "Producer" and _vehicle_editor != null:
+			return
 		_preview.add_text("Import an exported file." if selection != ENGINEERING_TOOL else
 			"Inspect a Road flight snapshot, open an existing receipt, or send an assembly to the separate Engineering Inspection service.")
 		return
