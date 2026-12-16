@@ -205,9 +205,12 @@ void fragment() {
 	// air path a second time. Keep the authored contrast of strip paint.
 	NORMAL = normalize(mat3(VIEW_MATRIX) * normal);
 	ROUGHNESS = scan.x;
-	SPECULAR = mix(.45,.68,scan.y);
+	// The distant apron already contains the sky reflection and aerial haze.
+	// Fade the local specular pass alongside the local diffuse contribution.
+	float near_field = 1. - smoothstep(160.,1050.,distance(CAMERA_POSITION_WORLD,site));
+	SPECULAR = mix(.45,.68,scan.y) * near_field;
 	vec3 aerial = vtx_aerial_haze(color,site,CAMERA_POSITION_WORLD,night_amount);
-	float local = (1. - smoothstep(160.,1050.,distance(CAMERA_POSITION_WORLD,site))) * (.52 - .22 * night_amount);
+	float local = near_field * (.52 - .22 * night_amount);
 	ALBEDO = aerial * local;
 	EMISSION = aerial * (1. - local * .71);
 }

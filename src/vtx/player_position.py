@@ -112,6 +112,12 @@ class Positions:
         if point['configuration'] not in (('road','vtol') if key[0] != 'r6' else ('',)):
             raise ValueError('Invalid launch configuration')
 
+    def selection_lock(self):
+        """Serialize the final bookmark check and inspection commit with put()."""
+        if redirected(self.directory.lstat()):
+            raise OSError('Redirected positions directory')
+        return _writer(self.directory)
+
     def put(self, lab, xy, heading, configuration, *, expected):
         key = self.key(lab)
         if not key:

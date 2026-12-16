@@ -126,3 +126,101 @@ def test_unchanged_retry_skips_replacement_and_still_detects_a_concurrent_change
     with pytest.raises(ValueError, match="Another session"):
         save(lab, expected=expected)
     assert lab.positions.get(lab, refresh=True) == newer
+
+
+@pytest.mark.parametrize("variant", ["phantom-a10d", "r6"])
+@pytest.mark.parametrize("endpoint", ["mission", "retry", "restart_flight", "model_preview"])
+def test_changed_bookmark_rejected_at_inspection_commit(tmp_path, monkeypatch, variant, endpoint):
+    """Simulate a separate session saving during the final fingerprint, after placement."""
+    import asyncio
+    from vtx import live_server as server
+    from vtx.phantom import identity
+
+    lab = server.Laboratory.__new__(server.Laboratory)
+    initial = session(tmp_path, variant)
+    lab._world = initial.world
+    lab._world.id, lab._world.version = "test", 1
+    lab._world.surface_z = lambda *_: 0.
+    lab.aircraft, lab.positions = initial.aircraft, initial.positions
+    lab._displayed_world_sha256 = initial._displayed_world_sha256
+    lab.inspection_path = tmp_path / "inspection-selection.json"
+    previous = b'{"request":{}}'
+    lab.inspection_path.write_bytes(previous)
+    lab._select_world = lambda *_: pytest.fail("Stale selection reached the world commit")
+    lab.inspection_selection_known = True
+    lab.active = lab.recovery_blocked = False
+    lab.run_id, lab.preview_generation = "previous", 0
+    old = save(lab)
+    token = position.digest(old)
+    request = dict(airframe_variant=variant, position_sha256=token)
+    candidate = SimpleNamespace(world=lab.world, is_phantom=variant != "r6", experimental_overrides={},
+                                provenance=dict(render_asset="test", model_xml_sha256="test"))
+    monkeypatch.setattr(server, "lab", lab)
+    monkeypatch.setattr(server, "Aircraft", lambda *a, **kw: candidate)
+    monkeypatch.setattr(server.phantom_live, "make_aircraft", lambda *a: candidate)
+    monkeypatch.setattr(identity, "verify", lambda *a, **kw: {"pinned": False})
+    monkeypatch.setattr(server, "landing_support", lambda *_: SimpleNamespace(valid=True, terrain_z_m=0.))
+    monkeypatch.setattr(server, "place_at_departure", lambda *_: None)
+    monkeypatch.setattr(server, "asset_sha256", lambda _: "test")
+    monkeypatch.setattr(server, "server_frontend_manifest", lambda: {})
+    monkeypatch.setattr(server, "_UNIFIED_VADERLAND", False)
+    monkeypatch.delenv("VTX_ENFORCE_RELEASE", raising=False)
+
+    def replace_bookmark(*_):
+        save(session(tmp_path, variant), expected=token, x=77.)
+        return {"displayed_world_sha256": lab._displayed_world_sha256}
+
+    monkeypatch.setattr(server, "environment_identity", replace_bookmark)
+    if endpoint == "mission":
+        request = server.Mission(**request)
+    elif endpoint == "restart_flight":
+        lab.active, lab.position_run = True, object()
+        lab.time_scale, lab.authority, lab.pilot_epoch = 1., "manual", 0
+        lab.mission = dict(destination=[0., 1.])
+
+        def finish():
+            lab.active, lab.position_run = False, None
+            lab.retry_hint = dict(request=dict(airframe_variant=variant))
+            return old
+
+        lab.finish_position = finish
+        request = dict(run_id=lab.run_id)
+    with pytest.raises(server.HTTPException) as error:
+        asyncio.run(getattr(server, endpoint)(request))
+    assert error.value.status_code == 409 and "Saved position changed" in error.value.detail
+    assert lab.aircraft is initial.aircraft and not lab.active and lab.run_id == "previous"
+    assert lab.inspection_path.read_bytes() == previous
+    assert not lab.inspection_path.with_suffix(".tmp").exists()
+    assert lab.positions.get(lab, refresh=True)["xy_m"] == [77., 2.]
+
+
+def test_inspection_commit_excludes_writers_and_releases_lock(tmp_path, monkeypatch):
+    import json
+    from vtx import live_server as server
+
+    lab = session(tmp_path)
+    lab.inspection_selection_known = True
+    lab.active = lab.recovery_blocked = False
+    lab.selected_position = server.Laboratory.selected_position.__get__(lab)
+    lab.inspection_path = tmp_path / "inspection-selection.json"
+    lab.world.id, lab.world.version = "test", 1
+    lab.aircraft.world = lab.world
+    lab.aircraft.provenance = dict(render_asset="test", model_xml_sha256="test")
+    token = position.digest(save(lab))
+    request = server.Mission(airframe_variant="r6", position_sha256=token)
+    monkeypatch.setattr(server, "asset_sha256", lambda _: "test")
+    monkeypatch.setattr(server, "server_frontend_manifest", lambda: {})
+    monkeypatch.setattr(server, "environment_identity", lambda *_: {})
+    replace = position.os.replace
+
+    def check_lock(src, dest):
+        assert dest == lab.inspection_path
+        with pytest.raises(OSError):
+            save(session(tmp_path), expected=token)
+        replace(src, dest)
+
+    with monkeypatch.context() as m:
+        m.setattr(position.os, "replace", check_lock)
+        server.Laboratory._remember_inspection_selection(lab, request, lab.aircraft, lab.world)
+    assert "position_sha256" not in json.loads(lab.inspection_path.read_bytes())["request"]
+    assert save(session(tmp_path), expected=token, x=17.)["xy_m"] == [17., 2.]

@@ -17,7 +17,7 @@ R04_PIN = "508e1d9e94caa1802c8c1f411cd244b737b6927e16e67b92f4689ebd4de67485"
 R07_PIN = "db61408c64bae9490d03fdd3521f6044fd862348321ddc933e2c3cac3f1d5be3"
 
 
-PIN = "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"
+PIN = "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193"
 
 
 def register_pin():
@@ -252,9 +252,79 @@ def make_meridian_world(seed=41031):
     install_summit(world)
     install_headwaters(world)
     _eastern_shelf(world)
+    _grade_approaches(world)
     world.label = "VTX Playground · Meridian"
     world.version = VERSION
     return world
+
+
+def _grade_approaches(world):
+    """Bench the East perimeter fork and the dry climb to Sound crossing.
+
+    Survey control points in metres (east, north, original Z, finished Z).
+    The offline fit minimises total absolute cut and fill on the 20 m grid
+    with grade and crossfall constraints on triangles under both road edges.
+    Store the centimetre survey here so the physical and visible surfaces
+    agree without running an optimiser at startup. No road vectors move.
+    """
+    if world.half != 8000 or world.n != 801:
+        raise ValueError("Unexpected Meridian terrain grid")
+    for east, north, before, after in (
+        # Eastern descent / East perimeter. Keep their junction at 32.3 m.
+        (4360, 800, 27.8, 27.87),
+        (4360, 820, 28.8, 29.93),
+        (4380, 760, 24.3, 24.6),
+        (4380, 780, 25.2, 26.8),
+        (4380, 800, 26.5, 28.88),
+        (4380, 820, 33.7, 30.94),
+        (4380, 840, 33.7, 33),
+        (4400, 740, 21.7, 21.91),
+        (4400, 760, 23, 24.42),
+        (4400, 780, 24.3, 27.72),
+        (4400, 800, 25.2, 29.91),
+        (4400, 820, 35.4, 31.97),
+        (4400, 840, 35, 34.03),
+        (4420, 740, 20.7, 21.82),
+        (4420, 760, 22, 24.24),
+        (4420, 780, 23, 27.51),
+        (4420, 800, 37.4, 30.87),
+        (4420, 820, 37, 32.64),
+        (4420, 840, 36.7, 34.41),
+        (4440, 720, 18.4, 18.91),
+        (4440, 740, 19.7, 20.67),
+        (4440, 760, 21, 23.09),
+        (4440, 800, 39, 33.78),
+        (4440, 820, 38.7, 35.55),
+        (4440, 840, 38.4, 37.31),
+        (4460, 800, 40.7, 36.68),
+        (4460, 820, 40.4, 38.42),
+        (4480, 800, 42, 39.54),
+        (4480, 820, 42, 41.13),
+        (4500, 800, 43.7, 42.35),
+        (4520, 800, 45.3, 44.75),
+        # Terminal shore road. Leave the 21.7 m bridge landing intact.
+        (-1680, -680, 21.7, 21.48),
+        (-1680, -660, 21.7, 20.02),
+        (-1660, -700, 21.5, 20.7),
+        (-1660, -680, 21.7, 19.19),
+        (-1660, -660, 21.7, 17.75),
+        (-1660, -640, 20.9, 16.29),
+        (-1640, -680, 18.8, 16.99),
+        (-1640, -660, 18.7, 15.5),
+        (-1640, -640, 16.6, 14.06),
+        (-1640, -620, 12.1, 12.62),
+        (-1640, -600, 8.8, 10.64),
+        (-1620, -640, 11, 11.82),
+        (-1620, -620, 9.1, 10.42),
+        (-1620, -600, 7.8, 9.29),
+        (-1620, -580, 6.5, 7.31),
+        (-1600, -620, 8.1, 8.16),
+        (-1600, -580, 5.5, 5.95),
+    ):
+        row, col = (north + 8000) // 20, (east + 8000) // 20
+        if abs(world.heights[row, col] - before) > .00001:
+            raise ValueError(f"Unexpected approach datum at {east}, {north}")
+        world.heights[row, col] = after
 
 
 def _eastern_shelf(world):

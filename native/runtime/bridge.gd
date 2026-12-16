@@ -18,7 +18,7 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "6c29ada7dd3f0f8c1de38316d9e2ffb4ae9ca4f4293375c39429b57817749d88"
+const ROAD_RUNTIME_SHA256 := "e493237da10f4f5d444ea3e8b62077f4c9f1edb2f8b39193805cabebffbb9eb1"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -315,6 +315,8 @@ func _launch_flight(route: Dictionary, configuration: String, from_position: boo
 		_session_command.expected_recording = "engineering" if body.get("engineering_recording") else "position"
 	if body.has("position_sha256"):
 		_session_command.expected_position = {"xy_m": departure, "heading_deg": body.departure_heading_deg}
+		if family == "phantom":
+			_session_command.expected_position.configuration = configuration
 	return true
 
 
@@ -385,6 +387,8 @@ func end_flight() -> bool:
 		return true
 	var reason := "Operator ended Cathedral Speedway run" if scenario.get("speedway_routes", false) else "Operator ended the live attempt"
 	_queue_session_command("/api/stop", {"reason": reason, "run_id": last_view.run_id})
+	if last_view.get("recording_mode") == "position":
+		_session_command.position_stop = true
 	return true
 
 
@@ -556,6 +560,10 @@ func _check_snapshot_watchdog(now: int) -> bool:
 	# aircraft on the server's event loop. HTTP bounds the wait during those
 	# operations. The snapshot clock still ages, keeping pilot input fenced.
 	if _session_command.has("reconcile_started"):
+		if _session_command.has("position_stop"):
+			if now - int(_session_command.reconcile_started) >= int(VehicleTransport.SAVE_TIMEOUT_SEC * 1000):
+				_finish_session_command("The simulator did not confirm the saved position. Check the flight before closing.")
+			return true
 		if now - int(_session_command.reconcile_started) >= START_TIMEOUT_MSEC:
 			_fail("The recovery response was lost and the simulator could not confirm the outcome. Reopen the game to inspect the retained records.")
 			return false
@@ -600,7 +608,42 @@ func _confirm_started_flight() -> String:
 		if not mission is Dictionary or mission.get("departure") != point.get("xy_m") \
 				or last_view.get("departure_heading_deg") != point.get("heading_deg"):
 			return "The simulator did not confirm the saved departure and heading."
+		if _stock_variant != "r6" and point.has("configuration") and last_view.get("start_configuration") != point.configuration:
+			return "The simulator did not confirm the saved start configuration."
 	return ""
+
+
+func _confirm_position_stop(view: Dictionary) -> String:
+	var summary: Variant = view.get("end_summary")
+	var saved: Variant = view.get("last_position")
+	if view.get("active") != false or view.get("paused") != true or view.get("mode") != "inspection" \
+			or view.get("run_id") != _session_command.body.run_id or not summary is Dictionary \
+			or summary.get("run_id") != view.run_id or summary.get("recording_profile") != "position" \
+			or not summary.get("position") is Dictionary or not saved is Dictionary \
+			or not _hex_identity(saved.get("position_sha256"), 64):
+		return "The simulator did not confirm this flight’s saved position."
+	var point: Dictionary = saved.duplicate()
+	point.erase("position_sha256")
+	if point != summary.position or point.get("variant") != _stock_variant or point.get("schema") != "meridian-position-v1" \
+			or point.get("world") != scenario.environment or point.get("world_sha256") != scenario.world_hash \
+			or not view.get("environment") is Dictionary or not view.environment.has("seed") \
+			or point.get("seed") != view.environment.seed or point.get("configuration") not in ([""] if _stock_variant == "r6" else ["road", "vtol"]) \
+			or not point.get("xy_m") is Array or point.xy_m.size() != 2 or not point.has("heading_deg"):
+		return "The last saved position differs from the flight that just ended."
+	for v in [point.xy_m[0], point.xy_m[1], point.heading_deg]:
+		if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(v)):
+			return "Invalid saved coordinates or bearing."
+	if point.heading_deg < 0 or point.heading_deg >= 360:
+		return "The last saved position differs from the flight that just ended."
+	return ""
+
+
+func _command_timeout(path: String) -> float:
+	if (path == "/api/stop" and _session_command.has("position_stop")) or path == "/api/restart-flight":
+		return VehicleTransport.SAVE_TIMEOUT_SEC
+	if path in ["/api/mission", "/api/retry"] or _session_command.has("restore_variant"):
+		return float(START_TIMEOUT_MSEC) / 1000.0
+	return COMMAND_TIMEOUT_SEC
 
 
 func _process_session_command(now: int) -> void:
@@ -627,8 +670,8 @@ func _process_session_command(now: int) -> void:
 					_finish_session_command()
 					return
 			"/api/stop":
-				if not active and run_id == _session_command.fence[0]:
-					_finish_session_command()
+				if last_view.get("active") == false and run_id == _session_command.fence[0]:
+					_finish_session_command(_confirm_position_stop(last_view) if _session_command.has("position_stop") else "")
 					return
 		if now - _session_command.acknowledged_msec >= SNAPSHOT_TIMEOUT_MSEC:
 			_finish_session_command("The simulator did not confirm the command. Check the current flight state before retrying.")
@@ -901,7 +944,20 @@ func _accept_snapshot(packet: PackedByteArray, sampled_msec: int, from_stream: b
 		_fail("The VTX simulator sent an invalid cockpit snapshot.")
 		return
 	if _session_command.has("reconcile_started"):
-		_reconcile_restore_view(value, sampled_msec, from_stream)
+		if _session_command.has("position_stop"):
+			# A new observation epoch excludes replies queued before the lost POST.
+			# Never resend End or authorise exit on an unrelated inspection.
+			_accept_stock_snapshot(value, sampled_msec, from_stream)
+			if not _failed and _session_command.has("position_stop"):
+				if value.get("active") == false:
+					_finish_session_command(_confirm_position_stop(value))
+				elif value.get("active") == true and value.get("run_id") == _session_command.body.run_id \
+						and value.get("paused") == true and value.get("error") is String and not value.error.is_empty():
+					_finish_session_command(value.error)
+				elif value.get("active") == true and value.get("run_id") != _session_command.body.run_id:
+					_finish_session_command("Flight changed while checking the saved position.")
+		else:
+			_reconcile_restore_view(value, sampled_msec, from_stream)
 	else:
 		_accept_stock_snapshot(value, sampled_msec, from_stream)
 
@@ -1127,8 +1183,7 @@ func _send(path: String, value: Dictionary) -> bool:
 		_axis_fence = _session_fence(last_view)
 		_poll_axes(_axis_started)
 		return true
-	_command_request.timeout = float(START_TIMEOUT_MSEC) / 1000.0 \
-		if path in ["/api/mission", "/api/retry", "/api/restart-flight"] or _session_command.has("restore_variant") else COMMAND_TIMEOUT_SEC
+	_command_request.timeout = _command_timeout(path)
 	if _command_request.request(_url(path), _headers(), HTTPClient.METHOD_POST, JSON.stringify(value)) != OK:
 		_command_path = ""
 		return false
@@ -1146,7 +1201,7 @@ func _on_command(result: int, code: int, _headers_received: PackedStringArray, b
 		_snapshot_wait_started_msec = Time.get_ticks_msec()
 		_snapshot_reconnected = false
 		if not succeeded:
-			if _session_command.has("restore_variant") and result != HTTPRequest.RESULT_SUCCESS and code < 400:
+			if (_session_command.has("restore_variant") or _session_command.has("position_stop")) and result != HTTPRequest.RESULT_SUCCESS and code < 400:
 				# The server can commit after HTTP disconnects. Fence this mutation
 				# and start a new observation epoch; never send the POST again.
 				_session_command.reconcile_started = _snapshot_wait_started_msec

@@ -390,7 +390,17 @@ class Laboratory:
         temporary=self.inspection_path.with_suffix('.tmp')
         with temporary.open('w',encoding='utf-8') as f:
             json.dump(state,f,separators=(',',':'));f.flush();os.fsync(f.fileno())
-        os.replace(temporary,self.inspection_path)
+        if request.position_sha256:
+            # Another session can replace the shared bookmark during construction
+            # or hashing. Commit the inspection against the exact selection.
+            try:
+                with self.positions.selection_lock():
+                    self.selected_position(request.position_sha256,request.airframe_variant,world.environment_key)
+                    os.replace(temporary,self.inspection_path)
+            finally:
+                temporary.unlink(missing_ok=True)
+        else:
+            os.replace(temporary,self.inspection_path)
         self.server_frontend_identity=frontend
         self.inspection_selection_known=True
         return state['environment_identity']
@@ -2117,6 +2127,7 @@ async def model_preview(request:dict):
     phantom={**(options.get('phantom') or {}),'start_configuration':request.get('start_configuration','vtol')}
     options.update(environment=request.get('environment'),airframe_variant=variant,departure=request.get('departure',dep_default),phantom=phantom)
     if 'departure_heading_deg' in request:options['departure_heading_deg']=request['departure_heading_deg']
+    if 'position_sha256' in request:options['position_sha256']=request['position_sha256']
     # An inspection from an earlier sortie must not override the current
     # collision setting, especially on decks supported by scenery geometry.
     if 'ignore_scenery_collisions' in request:

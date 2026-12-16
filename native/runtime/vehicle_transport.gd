@@ -6,6 +6,9 @@ signal snapshot(view: Dictionary)
 signal operation_finished(path: String, error: String)
 signal parked(run_id: String)
 
+# A position save may wait up to 120 s for water state publication,
+# then verify support and construct a fresh vehicle on the same request.
+const SAVE_TIMEOUT_SEC := 180.0
 const MeridianView = preload("res://flight/meridian_vehicle_view.gd")
 const MERIDIAN_FAMILIES := ["habilis", "nevaldi-nv001"]
 const MERIDIAN_API := "/api/native/meridian-vehicle"
@@ -71,7 +74,7 @@ func select(family_name: String, options: Dictionary, boat_id: String, profile: 
 		_finish("vehicle/select", "End this manual run before selecting another vehicle.")
 		return
 	if old_run is String and (family_name in ["harpie", "ricochet"] or family_name in MERIDIAN_FAMILIES):
-		var saved := await _exchange("/api/save-flight", {"run_id": old_run}, 120.0)
+		var saved := await _exchange("/api/save-flight", {"run_id": old_run}, SAVE_TIMEOUT_SEC)
 		if not saved.error.is_empty() or saved.data.get("saved") != true or saved.data.get("run_id") != old_run:
 			_finish("vehicle/select", saved.error if not saved.error.is_empty() else "The simulator did not confirm the previous flight was saved.")
 			return
@@ -102,7 +105,7 @@ func select(family_name: String, options: Dictionary, boat_id: String, profile: 
 			"ricochet":
 				error = await _select_boat(boat_id, profile)
 			"phantom", "r6":
-				var reply := await _exchange("/api/model-preview", options, 120.0)
+				var reply := await _exchange("/api/model-preview", options, SAVE_TIMEOUT_SEC if old_run is String else 120.0)
 				error = reply.error
 				if error.is_empty() and not _stopping:
 					_clear()

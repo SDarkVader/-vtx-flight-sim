@@ -165,7 +165,16 @@ def run(root, profile):
                 assert lost["pilot_epoch"] > seat["pilot_epoch"]
                 call("pilot/handover", dict(pilot_id="b", expected_epoch=lost["pilot_epoch"], run_id=lab.run_id))
                 call("action", action, 409)
-                call("stop", dict(run_id=lab.run_id))
+                ended = call("stop", dict(run_id=lab.run_id))
+                parked = call("view")
+                assert parked["mode"] == "inspection" and parked["paused"] and not parked["active"]
+                assert parked["run_id"] == ended["run_id"] == lab.run_id
+                assert parked["end_summary"] == ended and ended["recording_profile"] == "position"
+                confirmed = parked["last_position"].copy()
+                assert confirmed.pop("position_sha256") == player_position.digest(ended["position"])
+                assert confirmed == ended["position"] and confirmed["variant"] == variant
+                assert confirmed["seed"] == parked["environment"]["seed"]
+                assert confirmed["world_sha256"] == meridian_grade.PIN
                 assert not (lab.data_root / "evidence/flights").exists()
             engineering = call("mission", dict(request, engineering_recording=True))
             assert call("view")["recording_mode"] == "engineering"

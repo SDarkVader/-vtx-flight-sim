@@ -2,7 +2,7 @@ extends SceneTree
 ## Offline test. Pass the actual pinned Meridian world JSON as user argument.
 const Cathedral := preload("res://world/cathedral.gd")
 const Facades := preload("res://world/meridian_facade_geometry.gd")
-const PIN := "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"
+const PIN := "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193"
 var worst := 0.
 var tested := 0
 

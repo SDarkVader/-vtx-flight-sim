@@ -66,7 +66,7 @@ class Playback extends "res://runtime/bridge.gd":
 	func has_fresh_snapshot() -> bool:
 		return true
 
-const GRADED := "676cf7791cd59a74c4f4e006ec352ae56335a2c9c18f02e04497ad827d400715"
+const GRADED := "87e5efad9a474439b34a5cbf09b2e939161e1e7b9663549b606f989e8d455193"
 const ORIGINAL_Z := {"CityWide": 23.70, "CityNight": 23.70, "LeftLane": 24.45, "Junction": 24.65}
 var _directory: String
 var _receipt: FileAccess
