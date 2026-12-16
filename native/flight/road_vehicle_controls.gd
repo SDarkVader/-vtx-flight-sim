@@ -54,10 +54,10 @@ func step(family: String, axes: Dictionary, held: Dictionary, delta: float,
 
 
 static func edit_patch(family: String, field: String, value: Variant, held: Dictionary,
-		limits: Dictionary = {}, index: Array = []) -> Dictionary:
+		limits: Dictionary = {}, index: Array = [], keep_other_axis := false) -> Dictionary:
 	match family:
 		"r6":
-			return _edit_r6(field, value, held, index)
+			return _edit_r6(field, value, held, index, keep_other_axis)
 		"harpie":
 			if field == "posture" and value in HARPIE_POSTURES:
 				return {field: value}
@@ -91,6 +91,8 @@ static func action_patch(family: String, action: String, held: Dictionary,
 				"face_travel":
 					return _cabin_face_travel(held, observation)
 		"harpie":
+			if action in ["pods_vertical", "pods_forward"] and held.get("posture") in HARPIE_POSTURES:
+				return {"posture": "standing" if action == "pods_vertical" else "horizontal_prone"}
 			if action == "center_axes":
 				return {"pitch": 0.0, "roll": 0.0, "yaw": 0.0}
 			if action == "cycle_posture":
@@ -179,13 +181,70 @@ func _direct_step(family: String, axes: Dictionary, held: Dictionary, seconds: f
 	return patch
 
 
-static func _edit_r6(field: String, value: Variant, held: Dictionary, index: Array) -> Dictionary:
+func direct_fan_step(axes: Dictionary, held: Dictionary, delta: float, fan: int) -> Dictionary:
+	# The earlier native layout commands absolute tilt, not a tilt rate.
+	# Only centre axes previously moved by this input, preserving other trims.
+	if fan < -1 or fan >= 4 or not is_finite(delta):
+		return {}
+	var seconds := clampf(delta, 0.0, MAX_STEP_S)
+	var patch := {}
+	var governor := _axis(axes, "governor")
+	if governor != 0.0 and _number(held.get("engine")):
+		patch.engine = clampf(held.engine + governor * 0.40 * seconds, 0.0, 1.0)
+	var yaw := _axis(axes, "yaw")
+	if _number_list(held.get("cabin_deg"), 3) and _direct_moved("cabin_yaw", yaw):
+		patch.merge(_edit_r6("cabin_deg", yaw * 180.0, held, [2]))
+	var lift := _axis(axes, "lift") * POWER_RATE * seconds * 30.0
+	if lift != 0.0 and _number_list(held.get("collective_deg"), 4):
+		var collective: Array = held.collective_deg.duplicate()
+		for i in 4:
+			if fan == -1 or fan == i:
+				collective[i] = clampf(collective[i] + lift, 0.0, 30.0)
+		if collective != held.collective_deg:
+			patch.collective_deg = collective
+	if not _tilt_targets(held.get("tilt_deg")):
+		return patch
+	var tilts: Array = held.tilt_deg.duplicate(true)
+	for i in 4:
+		var selected := fan == -1 or fan == i
+		var x := _axis(axes, "roll") if selected else 0.0
+		var y := _axis(axes, "pitch") if selected else 0.0
+		var move_x := _direct_moved("x%d" % i, x)
+		var move_y := _direct_moved("y%d" % i, y)
+		if not move_x and not move_y:
+			continue
+		if (move_x or x != 0.0) and (move_y or y != 0.0):
+			tilts[i] = _limit_tilt(20.0 * x, 20.0 * y)
+		elif move_x:
+			tilts[i][0] = _single_tilt(20.0 * x, tilts[i][1])
+		else:
+			tilts[i][1] = _single_tilt(20.0 * y, tilts[i][0])
+	if tilts != held.tilt_deg:
+		patch.tilt_deg = tilts
+	return patch
+
+
+func _direct_moved(field: String, value: float) -> bool:
+	var previous: float = _owned_axes.get(field, 0.0)
+	if value == 0.0:
+		_owned_axes.erase(field)
+	else:
+		_owned_axes[field] = value
+	return previous != value
+
+
+static func _single_tilt(value: float, other: float) -> float:
+	var room := sqrt(maxf(0.0, 400.0 - other * other))
+	return clampf(value, -room, room)
+
+
+static func _edit_r6(field: String, value: Variant, held: Dictionary, index: Array, keep_other_axis := false) -> Dictionary:
 	if field == "cabin_level":
 		return {field: value} if value is bool else {}
 	if field == "engine":
 		return {field: clampf(value, 0.0, 1.0)} if _number(value) else {}
 	if field == "tilt_deg":
-		return _edit_tilt(value, held.get(field), index)
+		return _edit_tilt(value, held.get(field), index, keep_other_axis)
 	var wide := field == "collective_deg" and index.is_empty()
 	if not _number(value) or (not wide and (index.size() != 1 or not index[0] is int)):
 		return {}
@@ -210,7 +269,7 @@ static func _edit_r6(field: String, value: Variant, held: Dictionary, index: Arr
 	return {}
 
 
-static func _edit_tilt(value: Variant, held: Variant, index: Array) -> Dictionary:
+static func _edit_tilt(value: Variant, held: Variant, index: Array, keep_other_axis := false) -> Dictionary:
 	if not _tilt_targets(held) or index.size() > 2 or (not index.is_empty() and not index[0] is int):
 		return {}
 	var fan: int = index[0] if not index.is_empty() else -1
@@ -220,8 +279,11 @@ static func _edit_tilt(value: Variant, held: Variant, index: Array) -> Dictionar
 	var fans: Array = [0, 1, 2, 3] if fan < 0 else [fan]
 	if index.size() == 2 and index[1] in [0, 1] and index[1] is int and _number(value):
 		for i: int in fans:
-			target[i][index[1]] = value
-			target[i] = _limit_tilt(target[i][0], target[i][1])
+			if keep_other_axis:
+				target[i][index[1]] = _single_tilt(value, target[i][1 - index[1]])
+			else:
+				target[i][index[1]] = value
+				target[i] = _limit_tilt(target[i][0], target[i][1])
 	elif index.size() <= 1 and value is Vector2 and value.is_finite():
 		for i: int in fans:
 			target[i] = _limit_tilt(value.x, value.y)

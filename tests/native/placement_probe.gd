@@ -116,6 +116,19 @@ func run() -> void:
 		"A is ready without arming a map mode")
 	check(panel.heading_controls.get_combined_minimum_size().x <= 190.0, "All four headings fit the narrow dock")
 	var center := map.size * 0.5
+	check(workspace.accepts_departure_pointer(map) and not workspace.accepts_departure_pointer(panel),
+		"Secondary clicks are scoped to an editable map")
+	mouse(map, center, true, false, MOUSE_BUTTON_RIGHT)
+	var secondary_drag := InputEventMouseMotion.new()
+	secondary_drag.button_mask = MOUSE_BUTTON_MASK_RIGHT
+	secondary_drag.position = center + Vector2(12.0, 0.0)
+	map._gui_input(secondary_drag)
+	mouse(map, center, false, false, MOUSE_BUTTON_RIGHT)
+	check(not map.pick_pending() and app._placement_family.is_empty(), "Right drag returning to its origin cannot place A")
+	mouse(map, center, true, false, MOUSE_BUTTON_RIGHT)
+	mouse(map, center, false, false, MOUSE_BUTTON_RIGHT)
+	check(map.pick_pending() and not app.can_start_flight(), "Secondary A pick uses the ordinary launch gate")
+	map.cancel_pick()
 	map._center = Vector2(12000.0, 8000.0)
 	click(map, center)
 	check(not map.pick_pending() and app._placement_family.is_empty() and panel._placement_error.visible
@@ -156,6 +169,9 @@ func run() -> void:
 	check(not map.pick_pending() and panel.route().start[0] < 0.0 and workspace._set_b.button_pressed,
 		"An immediate switch to B commits the preceding A click")
 	var first: Array = panel.route().start
+	mouse(map, center, true, false, MOUSE_BUTTON_RIGHT)
+	mouse(map, center, false, false, MOUSE_BUTTON_RIGHT)
+	check(not map.pick_pending() and workspace._set_b.button_pressed, "Secondary click leaves a pending destination alone")
 	click(map, center + Vector2(10.0, -4.0))
 	map.commit_pending_pick()
 	check(panel.route().start == first and panel.route().destination[0] > 0.0 and workspace._set_a.button_pressed,

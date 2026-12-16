@@ -4,19 +4,23 @@ extends VBoxContainer
 signal target_changed(field: String, value: Variant, index: Array)
 signal pilot_action(action: String)
 signal yaw_changed
+signal fan_input_changed
+signal individual_fan_changed(field: String, value: float, index: Array)
 var yaw_available := false
 var _yaw: CheckBox
 
 const InputTargets = preload("res://flight/road_vehicle_controls.gd")
+const FlightInput = preload("res://flight/flight_input.gd")
 const InstrumentStyle = preload("road_instrument_style.gd")
 const PrecisionAxis = preload("road_precision_axis.gd")
 const FAN_NAMES := ["All fans", "F1 / East", "F2 / North", "F3 / West", "F4 / South"]
 const HELM_ROWS := [
-	["Throttle", "throttle", 0.01], ["Rudder", "rudder_deg", 0.5], ["Reverse bucket", "reverse_bucket", 0.05],
-	["Differential thrust", "differential_thrust", 0.02], ["Elevator", "elevator_deg", 0.5],
-	["Ailerons", "aileron_deg", 0.5], ["Ski collective", "ski_incidence_deg", 0.25],
-	["Ski differential", "ski_differential_deg", 0.25], ["Aft trim ski", "aft_ski_incidence_deg", 0.25],
-	["Trim ECU assist", "ecu_assist", 0.05],
+	["Throttle", "throttle", 0.001], ["Rudder", "rudder_deg", 0.1], ["Reverse bucket", "reverse_bucket", 0.001],
+	["Differential thrust", "differential_thrust", 0.001], ["Elevator", "elevator_deg", 0.1],
+	# 0.05 preserves both the earlier 0.1 degree steps and Meridian's quarter degrees.
+	["Ailerons", "aileron_deg", 0.1], ["Ski collective", "ski_incidence_deg", 0.05],
+	["Ski differential", "ski_differential_deg", 0.05], ["Aft trim ski", "aft_ski_incidence_deg", 0.05],
+	["Trim ECU assist", "ecu_assist", 0.001],
 ]
 const DIM := Color("#a2aea9")
 
@@ -25,12 +29,66 @@ var _view: Dictionary = {}
 var _held: Dictionary = {}
 var _enabled := false
 var _fan := -1
+var _direct_fans: CheckBox
+var _fan_selector: OptionButton
+var _individual_rows := {}
 var _azimuth := {}
 var _sliders: Dictionary = {}
 var _actions: Array[Button] = []
 var _posture: OptionButton
 var _level: CheckBox
 var _feedback: Label
+var _names := {}
+var _drive_keys: Label
+
+
+static func input_legend(family: String, input: FlightInput, xbox: bool) -> String:
+	# The table below this legend remains the source of keyboard remaps.
+	var key := {}
+	for action: String in FlightInput.DEFAULT_KEY_BINDINGS:
+		key[action] = input.key_name(action)
+	match family:
+		"r6":
+			if xbox:
+				return "Argon R6 · Left stick mixes fans. Right stick translates. Bumpers turn. Triggers adjust collective. X toggles engine, A toggles cabin levelling, hold B to feather.\nDirect fan input · Left stick tilts the selected fans. Right stick turns the cabin. Bumpers adjust the governor."
+			var engine: String = key.deploy_wings + (" or X" if input.action_bound_to(KEY_X).is_empty() else "")
+			var feather: String = key.airbrake + (" or Space" if input.action_bound_to(KEY_SPACE) in ["", "runway_rotate"] else "")
+			return ("Argon R6 · Unassigned arrows translate. {yaw_left} / {yaw_right} turn. {legs} toggles cabin levelling. " +
+				engine + " toggles engine. " + feather + " feathers.\nDirect fan input · Roll and pitch tilt the selected fans. Lift changes their collective. Yaw turns the cabin. Boost adjusts the governor.").format(key)
+		"harpie":
+			if xbox:
+				return "Harpie · Triggers adjust throttle. A cycles posture. D-pad up stands, down goes prone. Right stick click or hold B centres the axes."
+			return "Harpie · {collective_up} / {collective_down} adjust throttle. {legs} cycles posture. {pods_vertical} stands, {pods_forward} goes prone. {manual_collective} or {airbrake} centres the axes.".format(key)
+		"ricochet":
+			if xbox:
+				return "Ricochet · Left stick controls elevator and ailerons. Right stick steers. Triggers adjust throttle, bumpers adjust differential thrust. A reverses, D-pad right or hold B cuts throttle."
+			return "Ricochet · Pitch, roll and yaw operate elevator, ailerons and rudder. Lift adjusts throttle, boost adjusts differential thrust. {legs} reverses, {brakes} or {airbrake} cuts throttle.".format(key)
+		"habilis", "nevaldi-nv001":
+			var name_text := "Habilis · Pitch, roll and steer. " if family == "habilis" else "NV-001 · Roll or yaw to steer. Pitch down to brake. "
+			if xbox:
+				return name_text + "Triggers adjust power. A switches mode. D-pad right or hold B cuts power."
+			return name_text + "{collective_up} / {collective_down} adjust power. {legs} switches mode. {brakes} or {airbrake} cuts power.".format(key)
+	return ""
+
+
+func set_key_names(input: FlightInput) -> void:
+	for action: String in FlightInput.DEFAULT_KEY_BINDINGS:
+		_names[action] = input.key_name(action)
+	_update_key_names()
+
+
+func _update_key_names() -> void:
+	if _names.is_empty():
+		return
+	if _family == "r6" and is_instance_valid(_yaw):
+		_yaw.text = "Hold heading · {yaw_left} / {yaw_right} to turn".format(_names)
+	if _family in ["habilis", "nevaldi-nv001"] and is_instance_valid(_drive_keys):
+		var hydro := _family == "habilis"
+		_drive_keys.text = ("{collective_up} / {collective_down}   Power     {yaw_left} / {yaw_right}   Steer\n" +
+			("{pitch_up} / {pitch_down}   Pitch     {roll_left} / {roll_right}   Roll" if hydro else
+			"{roll_left} / {roll_right}   Steer     {pitch_down}   Brake")).format(_names)
+		_actions[0].text = _names.legs + ("   Dive / skim" if hydro else "   Road / hover")
+		_actions[1].text = _names.brakes + "   Cut power"
 
 
 func update_view(family: String, view: Dictionary, held: Dictionary, enabled: bool) -> void:
@@ -69,7 +127,11 @@ func _rebuild() -> void:
 	_level = null
 	_posture = null
 	_feedback = null
+	_drive_keys = null
 	_fan = -1
+	_direct_fans = null
+	_fan_selector = null
+	_individual_rows.clear()
 	_azimuth.clear()
 	visible = _family in ["r6", "harpie", "ricochet", "habilis", "nevaldi-nv001"]
 	if not visible:
@@ -86,6 +148,7 @@ func _rebuild() -> void:
 			var keys := _label("R / F   Power     Q / E   Steer\n" + (
 				"W / S   Pitch     A / D   Roll" if hydro else "A / D   Steer     S   Brake"))
 			keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_drive_keys = keys
 			add_child(keys)
 			_action("L   Dive / skim" if hydro else "L   Road / hover", "legs")
 			_action("K   Cut power", "brakes")
@@ -96,6 +159,7 @@ func _rebuild() -> void:
 					_action("Cut throttle", "cut_throttle")
 					_title("Surface trim")
 				_slider(spec[1], spec[0], 0, 1, spec[2], "°" if spec[1].ends_with("_deg") else "")
+	_update_key_names()
 	_feedback = _label("")
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_feedback.add_theme_color_override("font_color", DIM)
@@ -103,7 +167,15 @@ func _rebuild() -> void:
 
 
 func yaw_enabled() -> bool:
-	return yaw_available and is_instance_valid(_yaw) and _yaw.button_pressed
+	return yaw_available and is_instance_valid(_yaw) and _yaw.button_pressed and not direct_fans_enabled()
+
+
+func direct_fans_enabled() -> bool:
+	return _family == "r6" and is_instance_valid(_direct_fans) and _direct_fans.button_pressed
+
+
+func selected_fan() -> int:
+	return _fan
 
 
 func release_yaw() -> void:
@@ -120,22 +192,40 @@ func _build_r6() -> void:
 	_yaw.toggled.connect(func(_on: bool) -> void: yaw_changed.emit())
 	add_child(_yaw)
 	_title("Engine and fans")
-	_slider("engine", "Engine / shaft governor", 0, 1, 0.01, "")
-	var selector := OptionButton.new()
-	selector.focus_mode = Control.FOCUS_NONE
-	selector.tooltip_text = "Select which fan targets to change"
+	_slider("engine", "Engine / shaft governor", 0, 1, 0.001, "")
+	_fan_selector = OptionButton.new()
+	_fan_selector.focus_mode = Control.FOCUS_NONE
+	_fan_selector.tooltip_text = "Select which fan targets to change"
 	for title in FAN_NAMES:
-		selector.add_item(title)
-	selector.item_selected.connect(func(item: int) -> void:
+		_fan_selector.add_item(title)
+	_fan_selector.item_selected.connect(func(item: int) -> void:
+		if direct_fans_enabled() and _fan != item - 1:
+			fan_input_changed.emit()
 		_fan = item - 1
 		_update_r6())
-	add_child(selector)
+	add_child(_fan_selector)
+	_direct_fans = CheckBox.new()
+	_direct_fans.text = "Direct fan input"
+	_direct_fans.focus_mode = Control.FOCUS_NONE
+	_direct_fans.tooltip_text = "Use the earlier keyboard and Xbox fan layout. Changing layout or fan releases held inputs. Centre and re-arm the pad."
+	add_child(_direct_fans)
+	var guide := _label("Roll / pitch → tilt X / Y\nLift → selected collective\nYaw → cabin heading\nBoost → governor\nHeading hold off")
+	guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	guide.hide()
+	add_child(guide)
+	_direct_fans.toggled.connect(func(active: bool) -> void:
+		if active:
+			_yaw.button_pressed = false
+		guide.visible = active
+		_yaw.disabled = not _enabled or active
+		fan_input_changed.emit())
 	_slider("collective_deg", "Collective", 0, 30, 0.1, "°")
 	_slider("tilt_x", "Tilt X", -20, 20, 0.1, "°")
 	_slider("tilt_y", "Tilt Y", -20, 20, 0.1, "°")
 	_slider("azimuth", "Tilt direction", 0, 360, 1, "°")
 	_slider("radius", "Tilt magnitude", 0, 20, 0.1, "°")
 	_action("Feather", "feather")
+	_build_individual_fans()
 	_title("Cabin gimbal")
 	_level = CheckBox.new()
 	_level.text = "Cabin levelling"
@@ -146,14 +236,33 @@ func _build_r6() -> void:
 	add_child(_level)
 	_slider("cabin_x", "Cabin X", -15, 15, 0.1, "°")
 	_slider("cabin_y", "Cabin Y", -15, 15, 0.1, "°")
-	_slider("cabin_yaw", "Cabin heading", -180, 180, 1, "°")
+	_slider("cabin_yaw", "Cabin heading", -180, 180, 0.1, "°")
 	_action("Face direction of travel", "face_travel")
+
+
+func _build_individual_fans() -> void:
+	var expand := CheckButton.new()
+	expand.text = "Individual fans"
+	expand.focus_mode = Control.FOCUS_NONE
+	expand.tooltip_text = "Each tilt edit keeps the other axis fixed within the 20° cone."
+	add_child(expand)
+	for i in 4:
+		for axis in [-1, 0, 1]:
+			var key := "fan_%d_%d" % [i, axis]
+			var title: String = FAN_NAMES[i + 1] + " · " + ["Collective", "Tilt X", "Tilt Y"][axis + 1]
+			_slider(key, title, 0 if axis < 0 else -20, 30 if axis < 0 else 20, 0.1, "°")
+			_individual_rows[key] = {"field": "collective_deg" if axis < 0 else "tilt_deg",
+				"index": [i] if axis < 0 else [i, axis]}
+			_sliders[key].row.hide()
+	expand.toggled.connect(func(open: bool) -> void:
+		for key: String in _individual_rows:
+			_sliders[key].row.visible = open)
 
 
 func _build_harpie() -> void:
 	_title("Harpie pilot")
 	for field: String in ["pitch", "roll", "yaw", "throttle"]:
-		_slider(field, field.capitalize() + " input", 0 if field == "throttle" else -1, 1, 0.01, "")
+		_slider(field, field.capitalize() + " input", 0 if field == "throttle" else -1, 1, 0.001, "")
 	add_child(_label("Body posture"))
 	_posture = OptionButton.new()
 	_posture.focus_mode = Control.FOCUS_NONE
@@ -225,6 +334,10 @@ func _on_slider(value: float, key: String) -> void:
 	if _family != "r6":
 		target_changed.emit(key, value, [])
 		return
+	if _individual_rows.has(key):
+		var entry: Dictionary = _individual_rows[key]
+		individual_fan_changed.emit(entry.field, value, entry.index)
+		return
 	var fan_index: Array = [] if _fan == -1 else [_fan]
 	match key:
 		"collective_deg":
@@ -248,7 +361,7 @@ func _display(key: String, value: Variant, allow := true, mixed := false) -> voi
 	slider.editable = _enabled and allow and _number(value)
 	if _number(value):
 		slider.set_value_no_signal(value)
-		row.target.text = "Mixed" if mixed else _format(value, row.unit)
+		row.target.text = "Mixed" if mixed else (("%.*f" % [step_decimals(slider.step), value]) + row.unit)
 	else:
 		row.target.text = "—"
 	row.precision.sync()
@@ -256,7 +369,15 @@ func _display(key: String, value: Variant, allow := true, mixed := false) -> voi
 
 func _update_r6() -> void:
 	_yaw.visible = yaw_available
-	_yaw.disabled = not _enabled
+	_yaw.disabled = not _enabled or direct_fans_enabled()
+	_direct_fans.disabled = not _enabled
+	_fan_selector.disabled = direct_fans_enabled() and not _enabled
+	for key: String in _individual_rows:
+		var entry: Dictionary = _individual_rows[key]
+		var value: Variant = _at(_held.get(entry.field), entry.index[0])
+		if entry.index.size() > 1:
+			value = _at(value, entry.index[1])
+		_display(key, value)
 	_display("engine", _held.get("engine"))
 	var pitch := _fan_values(_held.get("collective_deg"))
 	var x := _fan_values(_held.get("tilt_deg"), 0)

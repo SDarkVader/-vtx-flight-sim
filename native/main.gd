@@ -4,6 +4,7 @@ const BackendBridge = preload("res://runtime/bridge.gd")
 const WorldView = preload("res://world/meridian_world.gd")
 const AircraftView = preload("res://flight/phantom_view.gd")
 const FlightInput = preload("res://flight/flight_input.gd")
+const PadSetup = preload("res://ui/pad_setup.gd")
 const FlightActions = preload("res://flight/flight_actions.gd")
 const HarpyView = preload("res://flight/harpy_view.gd")
 const SpeedwayRouteMap = preload("res://world/speedway_route_map.gd")
@@ -87,8 +88,8 @@ const GUIDE_SECTIONS := [
 		["Direct collective", ["manual_collective"], "Press right stick", "Restore direct lift after airbraking"],
 	]],
 	["View and session", [
-		["Cycle camera", ["camera"], "View", "Chase, cockpit, Meridian and orbit"],
-		["Close orbit", ["orbit_camera"], "Cycle with View", "Drag to orbit, wheel to zoom"],
+		["Cockpit / orbit", ["camera"], "View", "Toggle cockpit and orbit. The camera menu includes the other views."],
+		["Close orbit", ["orbit_camera"], "Return with View", "Drag to orbit, wheel to zoom"],
 		["Start flight", ["start"], "Menu", "Start the selected mission"],
 		["Pause / resume", ["pause"], "Menu", "Pause or resume the current flight"],
 		["Arm Xbox pad", ["arm_pad"], "Press left stick", "Centre the pad first, then arm it"],
@@ -222,6 +223,8 @@ var pilot_button: Button
 var end_button: Button
 var departure_picker: OptionButton
 var pad_status: Label
+var pad_setup: PadSetup
+var _pad_arm: Button
 var configuration: Label
 var footer_panel: PanelContainer
 var pitch_row: HBoxContainer
@@ -265,6 +268,7 @@ var preset_picker: OptionButton
 var binding_status: Label
 var guide_search: LineEdit
 var guide_sections: Array[Dictionary] = []
+var _vehicle_legend := Label.new()
 var capture_action := ""
 var help_device := GUIDE_KEYBOARD
 var expanded_cockpit := false
@@ -331,6 +335,7 @@ func _ready() -> void:
 			get_tree().quit()
 			return
 		pilot.load_key_bindings()
+		pilot.calibration.load_profile()
 	var appearance := GraphicsSettings.load_settings()
 	if not benchmark_requested and not verify_only:
 		GraphicsSettings.DisplayOutput.startup(get_window(), appearance.output)
@@ -649,6 +654,8 @@ func create_hud() -> void:
 
 func setup_road_vehicles() -> void:
 	if not bridge.inspection_only():
+		_pad_arm = make_road_button(cockpit_workspace.systems_content, "Arm Xbox pad", handle_action.bind("arm_pad"))
+		_pad_arm.hide()
 		road_phantom_panel = RoadPhantomControlsPanel.new()
 		road_phantom_panel.command_changed.connect(edit_phantom_target)
 		cockpit_workspace.systems_content.add_child(road_phantom_panel)
@@ -684,8 +691,11 @@ func setup_road_vehicles() -> void:
 	road_harpie_conditions.hide()
 	cockpit_workspace.systems_content.add_child(road_harpie_conditions)
 	road_vehicle_panel = RoadVehicleControlsPanel.new()
+	road_vehicle_panel.set_key_names(pilot)
 	road_vehicle_panel.yaw_available = bridge.scenario_key == "meridian"
 	road_vehicle_panel.yaw_changed.connect(_argon_yaw.reset)
+	road_vehicle_panel.fan_input_changed.connect(_change_fan_input)
+	road_vehicle_panel.individual_fan_changed.connect(edit_road_vehicle_target.bind(true))
 	road_vehicle_panel.hide()
 	road_vehicle_panel.target_changed.connect(edit_road_vehicle_target)
 	road_vehicle_panel.pilot_action.connect(handle_action)
@@ -1613,6 +1623,16 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	help_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	help_body.add_theme_constant_override("separation", 3)
 	help_scroll.add_child(help_body)
+	pad_setup = PadSetup.new()
+	help_body.add_child(pad_setup)
+	pad_setup.setup(pilot)
+	_vehicle_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_vehicle_legend.add_theme_font_size_override("font_size", 15)
+	_vehicle_legend.add_theme_color_override("font_color", DeveloperStudio.INSPECTION_TEXT)
+	help_body.add_child(_vehicle_legend)
+	help_panel.visibility_changed.connect(func() -> void:
+		if help_panel.is_visible_in_tree():
+			_filter_controls(guide_search.text))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
@@ -1687,6 +1707,8 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 
 func _filter_controls(query: String) -> void:
 	var match_text := query.strip_edges().to_lower()
+	_vehicle_legend.text = RoadVehicleControlsPanel.input_legend(live_vehicle_family, pilot, help_device == GUIDE_XBOX)
+	_vehicle_legend.visible = not _vehicle_legend.text.is_empty() and (match_text.is_empty() or _vehicle_legend.text.to_lower().contains(match_text))
 	for group: Dictionary in guide_sections:
 		var any_match := false
 		for row: Dictionary in group.rows:
@@ -1710,6 +1732,7 @@ func select_help_device(device: int) -> void:
 	for i in range(help_device_buttons.size()):
 		help_device_buttons[i].set_pressed_no_signal(i == device)
 	var show_pad := device == GUIDE_XBOX
+	pad_setup.visible = show_pad
 	pad_status.visible = show_pad
 	preset_row.visible = not show_pad
 	for i in range(help_key_cells.size()):
@@ -1721,6 +1744,8 @@ func select_help_device(device: int) -> void:
 
 
 func refresh_key_labels() -> void:
+	if is_instance_valid(road_vehicle_panel):
+		road_vehicle_panel.set_key_names(pilot)
 	for key_action in help_key_buttons:
 		var button := help_key_buttons[key_action]
 		var name := pilot.key_name(key_action)
@@ -2549,6 +2574,11 @@ func on_view(view: Dictionary) -> void:
 			pilot.disarm_pad()
 	if changed_pilot:
 		pilot.release_vertical_speed_lever()
+		if not changed_run and not changed_activity and flight_command != "/api/mission":
+			pilot.disarm_pad()
+			pilot.resample_owned_axes()
+			road_vehicle_controls.reset_axes()
+			_argon_yaw.reset()
 	if live_vehicle_family == "phantom" and is_active and view.get("authority") == "manual" and view.get("mode") == "live":
 		pilot.observe_vertical_speed(command, view.get("paused", false) or _cockpit_in_transit("vertical_speed_m_s"))
 	pilot.set_pitch_feedback(view)
@@ -2559,6 +2589,7 @@ func on_view(view: Dictionary) -> void:
 			or live_vehicle_family == "phantom" and is_active):
 		pilot.disarm_pad()
 	if view.get("paused", false):
+		pilot.disarm_pad()
 		pilot.resample_owned_axes()
 	refresh_flight_controls()
 	open_options_after_pause()
@@ -2600,7 +2631,10 @@ func _process(delta: float) -> void:
 			or (is_instance_valid(graphics_panel) and graphics_panel.is_visible_in_tree()))
 		if editing or developer_studio_open():
 			road_view.clear_keys()
-		pilot.poll(get_window().has_focus() and not developer_studio_open())
+		# The calibration monitor needs raw samples while Options has paused
+		# the session. Gameplay and arming still require can_send_controls().
+		pilot.poll(get_window().has_focus() and (not developer_studio_open() \
+			or (is_instance_valid(pad_setup) and pad_setup.is_visible_in_tree())))
 	if closing:
 		return
 	_flush_placement()
@@ -3043,16 +3077,23 @@ func can_manage_flight() -> bool:
 
 
 func can_send_controls() -> bool:
+	if developer_studio_open() or replay_active() or closing:
+		return false
 	if _tour_locked():
 		return not _tour_return.is_empty() and _tour_role == "control" and link.mode == "control" and not link.pending \
 			and _tour_player_idle() and _cockpit_fresh() and flight_ready and latest.get("active", false) \
 			and not latest.get("paused", false) and latest.get("vehicle_family") == link.family and (latest.get("authority") == "manual" \
 			or (link.family == "r6" and latest.get("awaiting_input", false)))
-	return not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
+	return not startup_load_active() and flight_ready \
 		and flight_command.is_empty() and bridge.accepts_controls()
 
 
 func refresh_flight_controls() -> void:
+	if is_instance_valid(_pad_arm):
+		_pad_arm.visible = pilot.pad_id >= 0 and not verify_only and not replay_active()
+		_pad_arm.text = "Xbox pad armed" if pilot.pad_armed else "Arm Xbox pad"
+		_pad_arm.disabled = pilot.pad_armed or not pilot.pad_ready or not can_send_controls()
+		_pad_arm.tooltip_text = pilot.pad_name + " · Centre sticks and release triggers before arming."
 	var active: bool = latest.get("active", false)
 	var can_start := can_start_flight()
 	var can_manage := can_manage_flight()
@@ -3210,8 +3251,19 @@ func end_flight() -> void:
 func update_controls(delta: float) -> void:
 	if not can_send_controls():
 		return
+	_update_axes(delta)
+	var held_action := pilot.drain_hold_action(delta)
+	if not held_action.is_empty():
+		handle_action(held_action)
+
+
+func _update_axes(delta: float) -> void:
 	if live_vehicle_family != "phantom":
 		var heading: Variant = latest.get("observation", {}).get("cabin_heading_body_deg") if camera_mode == COCKPIT_CAMERA else null
+		if live_vehicle_family == "r6" and is_instance_valid(road_vehicle_panel) and road_vehicle_panel.direct_fans_enabled():
+			submit_flight_controls(road_vehicle_controls.direct_fan_step(pilot.road_axes(true), _cockpit_held(),
+				delta, road_vehicle_panel.selected_fan()))
+			return
 		if live_vehicle_family == "r6" and _tour_return.is_empty() and is_instance_valid(road_vehicle_panel) and road_vehicle_panel.yaw_enabled():
 			submit_flight_controls(_argon_yaw.mix(latest.get("observation", {}), pilot.road_axes(), _cockpit_held(), delta, heading))
 			return
@@ -3227,8 +3279,6 @@ func update_controls(delta: float) -> void:
 		patch.erase("collective")
 		patch.erase("booster_throttle")
 	submit_flight_controls(patch)
-	if pilot.drain_hold_action(delta) == "airbrake":
-		handle_action("airbrake")
 
 
 func submit_flight_controls(patch: Dictionary) -> void:
@@ -3243,11 +3293,24 @@ func road_vehicle_limits() -> Dictionary:
 	return latest.get("boat", {}).get("surface_limits", {})
 
 
-func edit_road_vehicle_target(field: String, value: Variant, index: Array) -> void:
+func _change_fan_input() -> void:
+	if live_vehicle_family != "r6":
+		return
+	# Release only the controls previously owned by the direct layout.
+	if can_send_controls():
+		submit_flight_controls(road_vehicle_controls.direct_fan_step({}, _cockpit_held(), 0.0, -1))
+	road_vehicle_controls.reset_axes()
+	pilot.resample_owned_axes()
+	pilot.disarm_pad()
+	_argon_yaw.reset()
+
+
+func edit_road_vehicle_target(field: String, value: Variant, index: Array, individual := false) -> void:
 	if live_vehicle_family == "r6" and field == "tilt_deg" and not index.is_empty() and index[0] >= 0:
 		road_vehicle_panel.release_yaw()
+	var keep_other_axis: bool = individual or (is_instance_valid(road_vehicle_panel) and road_vehicle_panel.direct_fans_enabled())
 	submit_flight_controls(RoadVehicleControls.edit_patch(live_vehicle_family, field, value,
-		_cockpit_held(), road_vehicle_limits(), index))
+		_cockpit_held(), road_vehicle_limits(), index, keep_other_axis))
 
 
 func edit_phantom_target(patch: Dictionary) -> void:
@@ -3338,16 +3401,19 @@ func _input(event: InputEvent) -> void:
 
 
 func unwanted_pointer_input(event: InputEvent) -> bool:
+	# Keep right-click away from flight controls and cameras. Only a map
+	# editing the departure can receive a secondary press and its release.
+	if (event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT) \
+			or (event is InputEventMouseMotion and event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+		return not (is_instance_valid(cockpit_workspace) and not developer_studio_open() \
+			and not replay_active() and cockpit_workspace.accepts_departure_pointer(interface_viewport().gui_get_hovered_control()))
 	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_RIGHT:
-			return true
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			var hovered := interface_viewport().gui_get_hovered_control()
 			text_pointer_down = event.pressed and (hovered is LineEdit or hovered is TextEdit)
 			return text_pointer_down and event.double_click
 	if event is InputEventMouseMotion:
-		return bool(event.button_mask & MOUSE_BUTTON_MASK_RIGHT) \
-			or (text_pointer_down and bool(event.button_mask & MOUSE_BUTTON_MASK_LEFT))
+		return text_pointer_down and bool(event.button_mask & MOUSE_BUTTON_MASK_LEFT)
 	return false
 
 
@@ -3447,6 +3513,8 @@ func on_pad_connection(device: int, connected: bool) -> void:
 
 func on_focus_lost() -> void:
 	finish_orbit_drag()
+	if is_instance_valid(cockpit_workspace):
+		cockpit_workspace.cancel_departure_pointer()
 	road_view.clear_keys()
 	start_pad_id = -1
 	end_key_capture()

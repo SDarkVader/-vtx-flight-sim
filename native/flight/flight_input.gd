@@ -3,8 +3,7 @@ extends RefCounted
 
 const YawTrim = preload("res://flight/yaw_trim.gd")
 const PitchHold = preload("res://flight/pitch_hold.gd")
-const STICK_DEADZONE := 0.15
-const TRIGGER_DEADZONE := 0.05
+const PadCalibration = preload("res://ui/pad_calibration.gd")
 const COLLECTIVE_RATE := 0.42
 const BOOSTER_RATE := 0.40
 const AIRBRAKE_HOLD_S := 0.50
@@ -49,6 +48,7 @@ const PAD_AXES := [
 const R6_TRANSLATION_KEYS := [KEY_UP, KEY_DOWN, KEY_RIGHT, KEY_LEFT]
 const PHANTOM_MAX_VERTICAL_SPEED_M_S := 3.0
 
+var calibration := PadCalibration.new()
 var pad_id := -1
 var pad_name := ""
 var pad_ready := false
@@ -245,20 +245,10 @@ func _suppress_held_keys() -> void:
 			suppress_key(key)
 
 
-func _suppress_held_key(action: String, next_keys: Dictionary = {}) -> void:
+func _suppress_held_key(action: String) -> void:
 	var key := bound_key(action)
-	if _keys.get(key, false) or next_keys.get(key, false):
+	if _keys.get(key, false):
 		suppress_key(key)
-
-
-func _suppress_held_controls(next_keys: Dictionary = {}) -> void:
-	for action: String in RUNWAY_ACTIONS:
-		_suppress_held_key(action, next_keys)
-	_suppress_held_key("yaw_right", next_keys)
-	_suppress_held_key("yaw_left", next_keys)
-	if _held_pitch != null:
-		_suppress_held_key("pitch_up", next_keys)
-		_suppress_held_key("pitch_down", next_keys)
 
 
 func poll(focused: bool) -> void:
@@ -277,8 +267,8 @@ func poll(focused: bool) -> void:
 	if selected >= 0 and focused:
 		for axis in PAD_AXES:
 			axes[axis] = Input.get_joy_axis(selected, axis)
-		if _vehicle_family == "r6":
-			axes[JOY_AXIS_RIGHT_Y] = Input.get_joy_axis(selected, JOY_AXIS_RIGHT_Y)
+		# Any logical channel can be assigned to the fourth physical axis.
+		axes[JOY_AXIS_RIGHT_Y] = Input.get_joy_axis(selected, JOY_AXIS_RIGHT_Y)
 		for button in BUTTON_ACTIONS:
 			if Input.is_joy_button_pressed(selected, button):
 				buttons[button] = true
@@ -311,15 +301,17 @@ func sample_state(focused: bool, device_id: int, axes: Dictionary, buttons: Dict
 	if focused and _focused and not _keyboard_capture and _keys.get(rotation_key, false) and not keys.get(rotation_key, false):
 		_capture_released_rotation_pitch()
 	if focused != _focused:
-		_suppress_held_controls(keys)
-		if _vehicle_family != "phantom":
-			for key: int in keys:
-				if keys[key]:
-					suppress_key(key)
+		_suppress_held_keys()
+		for key: int in keys:
+			if keys[key]:
+				suppress_key(key)
 	if device_id != pad_id or focused != _focused:
 		disarm_pad()
 		_button_down.clear()
 		_key_down.clear()
+		calibration.learning = false
+	elif focused and device_id >= 0:
+		calibration.sample_range(axes)
 	pad_id = device_id
 	_focused = focused
 	_axes = axes
@@ -338,7 +330,7 @@ func notify_disconnect(device: int, connected: bool) -> void:
 
 
 func arm_pad() -> bool:
-	if not pad_ready or not _axes_centered():
+	if not pad_ready or calibration.learning or not _axes_centered():
 		return false
 	# Either button can be the pilot's intentional arming gesture.
 	for button in _buttons:
@@ -365,12 +357,23 @@ func _axes_centered() -> bool:
 
 
 func _stick(axis: int) -> float:
-	var raw := clampf(float(_axes.get(axis, 0.0)), -1.0, 1.0)
-	return signf(raw) * maxf(absf(raw) - STICK_DEADZONE, 0.0) / (1.0 - STICK_DEADZONE)
+	return calibration.stick(axis, _axes)
 
 
 func _trigger(axis: int) -> float:
-	return clampf((float(_axes.get(axis, 0.0)) - TRIGGER_DEADZONE) / (1.0 - TRIGGER_DEADZONE), 0.0, 1.0)
+	return calibration.trigger(axis, _axes)
+
+
+func axis_monitor() -> Dictionary:
+	return {"pitch": _stick(JOY_AXIS_LEFT_Y), "roll": _stick(JOY_AXIS_LEFT_X),
+		"yaw": _stick(JOY_AXIS_RIGHT_X), "ry": _stick(JOY_AXIS_RIGHT_Y),
+		"increase": _trigger(JOY_AXIS_TRIGGER_RIGHT), "decrease": _trigger(JOY_AXIS_TRIGGER_LEFT)}
+
+
+func calibrate_center() -> bool:
+	disarm_pad()
+	return _focused and pad_id >= 0 and _buttons.is_empty() and is_zero_approx(_trigger(JOY_AXIS_TRIGGER_LEFT)) \
+		and is_zero_approx(_trigger(JOY_AXIS_TRIGGER_RIGHT)) and calibration.capture_center(_axes)
 
 
 func _key_pressed(action: String) -> bool:
@@ -395,7 +398,7 @@ func _booster_rate() -> float:
 
 func reset_demands(collective_value := 0.0, booster_value := 0.0) -> void:
 	set_power_targets(collective_value, booster_value)
-	_suppress_held_controls()
+	_suppress_held_keys()
 	clear_manual_pitch()
 	_pitch_attitude_hold.reset()
 	_yaw_trim.reset()
@@ -416,7 +419,7 @@ func resample_owned_axes() -> void:
 	# A pending centre command can be discarded when telemetry stops or the sortie pauses.
 	for field in _last_axes:
 		_last_axes[field] = null
-	_suppress_held_controls()
+	_suppress_held_keys()
 
 
 func release_vertical_speed_lever(panel_override := false) -> void:
@@ -500,12 +503,16 @@ func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_all
 	_update_pitch(runway_pitch_allowed)
 	if _axis_changed("pitch", pitch_target):
 		patch.pitch = pitch_target
-	var roll_keys := _key_axis("roll_right", "roll_left") * 0.46
+	var roll_keys := _key_axis("roll_right", "roll_left") * (1.0 if calibration.full_keys else 0.46)
 	_add_axis(patch, "roll", JOY_AXIS_LEFT_X, roll_keys)
 	var roll_stick := _stick(JOY_AXIS_LEFT_X) if pad_armed else 0.0
 	var yaw_stick := _stick(JOY_AXIS_RIGHT_X) if pad_armed else 0.0
 	var pilot_rolling := not is_zero_approx(roll_keys) or absf(roll_stick) > 0.01
-	var yaw := snappedf(_yaw_trim.command(_key_axis("yaw_right", "yaw_left"), yaw_stick, pilot_rolling, delta), 0.001)
+	var yaw_keys := _key_axis("yaw_right", "yaw_left")
+	var yaw := snappedf(_yaw_trim.command(yaw_keys, yaw_stick, pilot_rolling, delta), 0.001)
+	if calibration.full_keys and not is_zero_approx(yaw_keys):
+		_yaw_trim.clear_heading()
+		yaw = clampf(yaw_keys + yaw_stick, -1.0, 1.0)
 	if _axis_changed("yaw", yaw):
 		patch.yaw = yaw
 	var wheel_drive := 1.0 if wheel_drive_allowed and _key_pressed("wheel_drive") else 0.0
@@ -538,7 +545,7 @@ func get_axis_patch(delta: float, wheel_drive_allowed := false, runway_pitch_all
 	return patch
 
 
-func road_axes() -> Dictionary:
+func road_axes(direct_fans := false) -> Dictionary:
 	var roll_stick := _stick(JOY_AXIS_LEFT_X) if pad_armed else 0.0
 	var yaw_stick := _stick(JOY_AXIS_RIGHT_X) if pad_armed else 0.0
 	var yaw_keys := _key_axis("yaw_right", "yaw_left")
@@ -548,7 +555,11 @@ func road_axes() -> Dictionary:
 		"yaw": clampf(yaw_keys + yaw_stick, -1.0, 1.0),
 		"lift": _collective_rate(),
 	}
-	if _vehicle_family == "r6":
+	if _vehicle_family == "r6" and direct_fans:
+		# The legacy fan bank uses the right stick for cabin yaw, and the
+		# boost controls for the shaft governor. Road mixing stays the default.
+		axes["governor"] = _booster_rate()
+	elif _vehicle_family == "r6":
 		# Road's arrow keys drive common tilt. The Xbox right stick mirrors that
 		# input, leaving the bumpers to command differential yaw.
 		var translation_stick := _stick(JOY_AXIS_RIGHT_Y) if pad_armed else 0.0
@@ -626,7 +637,7 @@ func _update_pitch(runway_pitch_allowed: bool) -> void:
 				_held_pitch_stick = 0.0
 	_rotation_key_eligible = rotate
 	if _held_pitch == null:
-		var keyboard_pitch := 0.34 * (float((keys & PITCH_UP_HELD) != 0) - float((keys & PITCH_DOWN_HELD) != 0))
+		var keyboard_pitch := (1.0 if calibration.full_keys else 0.34) * (float((keys & PITCH_UP_HELD) != 0) - float((keys & PITCH_DOWN_HELD) != 0))
 		pitch_target = snappedf(clampf(keyboard_pitch + stick, -1.0, 1.0), 0.001)
 	else:
 		var corrected: Variant = _pitch_attitude_hold.trim_demand()

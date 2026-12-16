@@ -9,10 +9,10 @@ signal opacity_changed(amount: float)
 const InstrumentStyle = preload("road_instrument_style.gd")
 const PrecisionAxis = preload("road_precision_axis.gd")
 const AXES := [
-	["Pitch", "pitch", -1, 1, 0.02, -1, "Pitch"], ["Roll", "roll", -1, 1, 0.02, -1, "Bank"],
-	["Yaw / steer", "yaw", -1, 1, 0.02, -1, "Rudder"], ["Collective", "collective", 0, 1, 0.01, -1, "FCC output"],
-	["Left aileron trim", "aileron_trim_deg", -20, 20, 1, 0, "Aileron"], ["Right aileron trim", "aileron_trim_deg", -20, 20, 1, 1, "Aileron"],
-	["Boost both", "booster_throttle", 0, 1, 0.01, -1, "Spool L/R"], ["Wheel drive all", "wheel_drive", -1, 1, 0.01, -1, "Wheel RPM"],
+	["Pitch", "pitch", -1, 1, 0.001, -1, "Pitch"], ["Roll", "roll", -1, 1, 0.001, -1, "Bank"],
+	["Yaw / steer", "yaw", -1, 1, 0.001, -1, "Rudder"], ["Collective", "collective", 0, 1, 0.001, -1, "FCC output"],
+	["Left aileron trim", "aileron_trim_deg", -20, 20, 0.1, 0, "Aileron"], ["Right aileron trim", "aileron_trim_deg", -20, 20, 0.1, 1, "Aileron"],
+	["Boost both", "booster_throttle", 0, 1, 0.001, -1, "Spool L/R"], ["Wheel drive all", "wheel_drive", -1, 1, 0.001, -1, "Wheel RPM"],
 ]
 const SWITCHES := {"Brakes":"brake", "Pods":"pod_tilt_deg", "Legs":"leg_extension_m", "Wings":"wing", "Canards":"canard_fold", "Air brake":"airbrake"}
 const NARROW_AXES := {"Left aileron trim":"Trim L", "Right aileron trim":"Trim R",
@@ -475,6 +475,19 @@ func _edit(value: float, field: String, index: int) -> void:
 	_refresh()
 
 
+func can_hold_wing() -> bool:
+	return _switch_grid.is_visible_in_tree() and _switches_editable() and _choices.has("Wings") \
+		and not _busy.has("wing") and _held.get("wing") in ["deploy", "stow"]
+
+
+func hold_wing() -> void:
+	if can_hold_wing():
+		_busy = _busy.duplicate()
+		_busy["wing"] = true
+		command_changed.emit({"wing": "hold"})
+		_refresh()
+
+
 func _switch(caption: String) -> void:
 	var field: String = SWITCHES[caption]
 	if caption == "Wings" and _discard_wing_double_click:
@@ -541,6 +554,7 @@ func _refresh() -> void:
 		precision.set_target_available(_number(value))
 		if _number(value):
 			row.output.text = "%d°" % roundi(value) if s[5] >= 0 else _format(value, "%")
+			row.output.tooltip_text = ("Target %.1f° · Click to enter degrees" if s[5] >= 0 else "Target %.3f · Click to enter a fraction") % value
 		else:
 			row.output.text = "—"
 		var actual: String = _format(_at(ailerons, s[5]), "°") if s[5] >= 0 else feedback[field]

@@ -57,6 +57,7 @@ func run() -> void:
 	var side := dock
 	var cmd := {"stability_mode":"attitude", "collective":0.24, "vertical_speed_m_s":0.0, "pitch":0.2, "roll":-0.1, "yaw":0.3,
 		"booster_throttle":[0.35,0.12], "wheel_drive":[0.1,0.2,0.3,0.4], "aileron_trim_deg":[1.0,-2.0], "brake":[0.5,0,0,0],
+		"canard_pitch_deg":[0.0,-2.7], "flap_deg":[0.0,0.0],
 		"pod_tilt_deg":[0,0,0,0], "leg_extension_m":[0.30,0.30,0.30,0.30], "wing":"hold", "canard_fold":"folded", "airbrake":"off", "engine":1.0}
 	var obs := {"attitude_deg":{"pitch":3.0,"roll":-2.0}, "aileron_deg":[5.0,-4.0], "wing_state":{"left":"locked","right":"locked"},
 		"canard_fold_deg":[90,90],"pod_tilt_deg":[0,0,0,0],"leg_extension_m":[0.12,0.12,0.12,0.12],"velocity_world_m_s":[1.,2.,-0.62]}
@@ -155,6 +156,18 @@ func run() -> void:
 	trim_input.exact.get_line_edit().text_submitted.emit("12")
 	await process_frame
 	check(app.bridge.patches.back() == {"aileron_trim_deg":[12.,-6.]}, "Typed degrees use the same trim route")
+	for row: Dictionary in dock._rows:
+		var field_name: String = row.field
+		var expected_step := 0.1 if field_name.ends_with("_deg") else 0.001
+		check(is_equal_approx(row.slider.step, expected_step), "Exact fine step for " + field_name)
+		if field_name == "canard_pitch_deg" and row.index == 0 and row.bank == 1:
+			row.slider.value = 0.1
+			var surfaces: Array = app.bridge.patches.back().get("canard_pitch_deg", [])
+			check(surfaces.size() == 2 and is_equal_approx(surfaces[0], 0.1) and surfaces[1] == -2.7,
+				"A tenth of a degree changes one canard")
+		if field_name == "brake" and row.index == 2:
+			row.slider.value = 0.001
+			check(app.bridge.patches.back().get("brake") == [0.5,0,0.001,0], "One millistep at the rear left brake")
 	for axis: String in ["Pitch","Roll","Yaw / steer"]:
 		rows[axis].slider.value = -0.4
 		var field: String = rows[axis].spec[1]

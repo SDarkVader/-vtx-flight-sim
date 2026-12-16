@@ -33,6 +33,7 @@ var _last_pointer := Vector2.ZERO
 var _click := Timer.new()
 var _candidate := Vector2.ZERO
 var pick_enabled := false
+var departure_shortcut := false
 var _point_a: Variant = null
 var _point_b: Variant = null
 var _departure_heading: Variant = null
@@ -132,6 +133,10 @@ func pick_pending() -> bool:
 	return not _click.is_stopped()
 
 
+func secondary_pressed() -> bool:
+	return _press_action == "departure"
+
+
 func commit_pending_pick() -> void:
 	if pick_pending():
 		_click.stop()
@@ -170,7 +175,27 @@ func zoom_at(factor: float, display_point: Vector2) -> void:
 func _gui_input(event: InputEvent) -> void:
 	if not _chart_available:
 		return
-	if event is InputEventMouseMotion and _press_start != null:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_RIGHT:
+		# Use the ordinary bounded, delayed A pick. No destination edits,
+		# right-button pan or reinterpretation of an active left gesture.
+		if event.pressed:
+			if departure_shortcut and pick_enabled and not event.double_click and _press_start == null:
+				commit_pending_pick()
+				_press_start = event.position
+				_press_action = "departure"
+				_dragging = false
+		elif secondary_pressed():
+			if departure_shortcut and not _dragging and _press_start.distance_to(event.position) < 5.0:
+				_queue_point(event.position)
+			_press_start = null
+			_press_action = ""
+			_dragging = false
+	elif event is InputEventMouseMotion and secondary_pressed():
+		if not (event.button_mask & MOUSE_BUTTON_MASK_RIGHT):
+			cancel_pick()
+		elif _press_start.distance_to(event.position) >= 5.0:
+			_dragging = true
+	elif event is InputEventMouseMotion and _press_start != null:
 		if not (event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 			_press_start = null
 			_dragging = false
@@ -196,15 +221,10 @@ func _gui_input(event: InputEvent) -> void:
 		else:
 			if _press_start != null and not _dragging and _press_start.distance_to(event.position) < 5.0 \
 					and Rect2(Vector2.ZERO, size).has_point(event.position):
-				var point := _unproject(event.position)
 				if _press_action == "region":
 					toggle_region()
-				elif _press_action == "point" and pick_enabled and _layers.bounds.has_point(point):
-					_candidate = Vector2(point.x, -point.y).snapped(Vector2(0.01, 0.01))
-					_click.start()
-					queue_redraw()
-				elif _press_action == "point" and pick_enabled:
-					pick_outside_survey.emit()
+				elif _press_action == "point":
+					_queue_point(event.position)
 			_press_start = null
 			_press_action = ""
 			_dragging = false
@@ -215,6 +235,18 @@ func _gui_input(event: InputEvent) -> void:
 	else:
 		return
 	accept_event()
+
+
+func _queue_point(at: Vector2) -> void:
+	if not pick_enabled or not Rect2(Vector2.ZERO, size).has_point(at):
+		return
+	var point := _unproject(at)
+	if not _layers.bounds.has_point(point):
+		pick_outside_survey.emit()
+		return
+	_candidate = Vector2(point.x, -point.y).snapped(Vector2(0.01, 0.01))
+	_click.start()
+	queue_redraw()
 
 
 func _draw_chart() -> void:

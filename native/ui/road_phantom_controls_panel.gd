@@ -11,9 +11,9 @@ const MODES := ["attitude", "rate_damping", "attitude_vs", "off"]
 const MODE_NAMES := ["Direct collective", "Rate damping", "Assisted collective", "Stability off"]
 const CORNERS := ["Front left", "Front right", "Rear left", "Rear right"]
 const FLIGHT_AXES := [
-	["Collective", "collective", 0, 1, 0.01],
-	["Pitch", "pitch", -1, 1, 0.02], ["Roll", "roll", -1, 1, 0.02],
-	["Yaw", "yaw", -1, 1, 0.01], ["Engine", "engine", 0, 1, 0.05],
+	["Collective", "collective", 0, 1, 0.001],
+	["Pitch", "pitch", -1, 1, 0.001], ["Roll", "roll", -1, 1, 0.001],
+	["Yaw", "yaw", -1, 1, 0.001], ["Engine", "engine", 0, 1, 0.001],
 ]
 const COCKPIT_AXES := ["pitch", "roll", "yaw", "aileron_trim_deg",  "collective"]
 const ARM_POSITIONS := {"aileron_trim_deg": "aileron_deg", "flap_deg": "flap_deg",
@@ -36,6 +36,7 @@ var _banks: Array[GridContainer] = []
 var _rows: Array[Dictionary] = []
 var _mode := OptionButton.new()
 var _engage := Button.new()
+var _wing_hold := Button.new()
 var _actions := GridContainer.new()
 var _buttons := {}
 var _deck: Control
@@ -90,19 +91,19 @@ func _build() -> void:
 		_add_row(0, spec[0], spec[1], spec[2], spec[3], spec[4])
 	# Same ordering and ranges as Road's public/phantom-controls.js.
 	for side in 2:
-		_add_row(0, "Front %s surface" % ["L" if side == 0 else "R"], "canard_pitch_deg", -20, 25, 1, side, 2)
+		_add_row(0, "Front %s surface" % ["L" if side == 0 else "R"], "canard_pitch_deg", -20, 25, 0.1, side, 2)
 	for spec: Array in [["aileron", "aileron_trim_deg", -20, 20], ["flap", "flap_deg", -5, 35], ["canard", "canard_pitch_deg", -20, 25]]:
 		for side in 2:
-			_add_row(1, ("Left " if side == 0 else "Right ") + spec[0], spec[1], spec[2], spec[3], 1, side, 2)
+			_add_row(1, ("Left " if side == 0 else "Right ") + spec[0], spec[1], spec[2], spec[3], 0.1, side, 2)
 	for i in 4:
 		var bank := 2 if i < 2 else 3
-		_add_row(bank, CORNERS[i] + " wheel drive", "wheel_drive", -1, 1, 0.01, i, 4)
-		_add_row(bank, CORNERS[i] + " brake", "brake", 0, 1, 0.01, i, 4)
-		_add_row(bank, CORNERS[i] + " pod tilt", "pod_tilt_deg", 0, 90, 1, i, 4)
-		_add_row(bank, CORNERS[i] + " leg extension", "leg_extension_m", 0, 0.52, 0.01, i, 4)
+		_add_row(bank, CORNERS[i] + " wheel drive", "wheel_drive", -1, 1, 0.001, i, 4)
+		_add_row(bank, CORNERS[i] + " brake", "brake", 0, 1, 0.001, i, 4)
+		_add_row(bank, CORNERS[i] + " pod tilt", "pod_tilt_deg", 0, 90, 0.1, i, 4)
+		_add_row(bank, CORNERS[i] + " leg extension", "leg_extension_m", 0, 0.52, 0.001, i, 4)
 	for side in 2:
-		_add_row(4, "Left booster" if side == 0 else "Right booster", "booster_throttle", 0, 1, 0.01, side, 2)
-	_add_row(4, "Steer / yaw", "yaw", -1, 1, 0.01)
+		_add_row(4, "Left booster" if side == 0 else "Right booster", "booster_throttle", 0, 1, 0.001, side, 2)
+	_add_row(4, "Steer / yaw", "yaw", -1, 1, 0.001)
 	_ecu.hide()
 
 
@@ -138,6 +139,15 @@ func _build_mode_and_switches() -> void:
 		button.pressed.connect(_side_button.bind(caption))
 	switch_host.name = "AircraftConfigurationSwitches"
 	add_child(switch_host)
+	_wing_hold.text = "Wing command · Hold"
+	_wing_hold.tooltip_text = "Clear the deploy or stow request. The sequencer can finish motion already in progress."
+	_wing_hold.focus_mode = Control.FOCUS_NONE
+	_wing_hold.disabled = true
+	InstrumentStyle.style_key(_wing_hold)
+	_wing_hold.pressed.connect(func() -> void:
+		if _enabled and _wing_hold.is_visible_in_tree() and not _wing_hold.disabled and is_instance_valid(_deck):
+			_deck.hold_wing())
+	add_child(_wing_hold)
 
 
 func _side_button(caption: String) -> void:
@@ -156,6 +166,7 @@ func sync_actions(deck: Control) -> void:
 	if _buttons.is_empty():
 		return
 	_deck = deck
+	_wing_hold.disabled = not _enabled or not deck.can_hold_wing()
 	var shown := deck.is_visible_in_tree()
 	_actions.visible = shown
 	switch_host.visible = not shown
@@ -197,7 +208,7 @@ func _build_ecu() -> void:
 		_ecu_axes.add_child(column)
 	_collective_name = _label("Manual collective")
 	_ecu_manual.add_child(_collective_name)
-	_collective = _slider(0, 1, 0.01)
+	_collective = _slider(0, 1, 0.001)
 	_collective.value_changed.connect(func(value: float) -> void:
 		if _enabled and _ecu_editable:
 			_send({"collective": value}))
@@ -415,7 +426,8 @@ func _refresh_bank() -> void:
 		if row.bank == 4 and field == "yaw":
 			var steer: Variant = truth.get("phantom", {}).get("steer_deg")
 			output.text = "%s/%s" % [_fmt(_at(steer, 0), "", 0), _fmt(_at(steer, 1), "°", 0)]
-		output.tooltip_text = "%s · %s %s · Click to set command" % [slider.tooltip_text.trim_suffix(" command"), label, output.text]
+		output.tooltip_text = "%s · Target %s · %s %s · Click to set command" % [
+			slider.tooltip_text.trim_suffix(" command"), _fmt(target, unit, 1 if unit == "°" else 3), label, output.text]
 	_refresh_ecu(truth, observation)
 	var interlock: Variant = truth.get("phantom", {}).get("flap_interlock")
 	_flap_warning.text = _flap_limit(interlock)

@@ -215,6 +215,19 @@ func run() -> void:
 	check(app.bridge.patches.back().get("pitch", 0.0) != 0.0, "The pilot commands pitch before focus is lost")
 	app.on_focus_lost()
 	check(not app.pilot.pad_armed and app.bridge.patches.back().get("pitch") == 0.0, "Focus loss neutralizes pitch and disarms the pad")
+	app.live_vehicle_family = "harpie"
+	app.pilot.set_vehicle_family("harpie")
+	app.pilot.sample_state(true, 5, {}, {}, {})
+	app.handle_action("arm_pad")
+	app.pilot.sample_state(true, 5, {}, {JOY_BUTTON_B:true}, {})
+	count = app.bridge.patches.size()
+	for tick in 4:
+		app.update_controls(0.1)
+	check(app.bridge.patches.size() == count, "Short B press does not centre Harpie")
+	app.update_controls(0.1)
+	app.update_controls(0.1)
+	check(app.bridge.patches.size() == count + 1 and app.bridge.patches.back() == {"pitch":0.0, "roll":0.0, "yaw":0.0},
+		"The cockpit dispatches the Harpie hold once through the manual bridge")
 	print(JSON.stringify({"passed": failures.is_empty(), "window_focused": root.has_focus(), "checks": checks,
 		"failures": failures, "help_panel": str(panel), "viewport": str(bounds)}))
 	quit(0 if failures.is_empty() else 1)

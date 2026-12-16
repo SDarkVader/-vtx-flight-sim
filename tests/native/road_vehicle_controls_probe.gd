@@ -80,8 +80,37 @@ func run() -> void:
 	var cabin := Controls.action_patch("r6", "face_travel", r6,
 		{"gnss_velocity_mps": [5.0, 0.0, 0.0], "attitude_xyz_deg": [0.0, 0.0, 170.0]})
 	check(close_list(cabin.cabin_deg, [4.0, -7.0, -80.0]), "Cabin Face travel changes only yaw")
+	var individual := Controls.edit_patch("r6", "tilt_deg", 20.0, r6, {}, [2, 0], true)
+	check(close_list(individual.tilt_deg[2], [sqrt(175.0), 15.0]) and individual.tilt_deg[1] == r6.tilt_deg[1],
+		"Individual X input preserves Y and every other fan inside the 20 degree cone")
+	var direct := controls.direct_fan_step({"roll":1.0, "lift":1.0, "governor":-1.0, "yaw":-0.5}, r6, 0.05, 2)
+	check(close_list(direct.collective_deg, [10.0,10.0,10.63,10.0]) and is_equal_approx(direct.engine, 0.98)
+		and close_list(direct.tilt_deg[2], [sqrt(175.0), 15.0]) and close_list(direct.cabin_deg, [4.0,-7.0,-90.0]),
+		"West-only lift and tilt combine with cabin yaw and governor")
+	var released := controls.direct_fan_step({}, r6.merged(direct, true), 0.0, -1)
+	check(released.tilt_deg == r6.tilt_deg and released.cabin_deg == [4.0,-7.0,0.0]
+		and not released.has("engine") and not released.has("collective_deg"),
+		"Switching layouts centres only owned axes and retains governor and collective")
+	check(controls.direct_fan_step({}, r6, 0.0, -1).is_empty(), "No repeated neutral commands")
+	var diagonal := controls.direct_fan_step({"roll":1.0, "pitch":-1.0}, r6, 0.05, -1)
+	for i in 4:
+		check(close_list(diagonal.tilt_deg[i], [sqrt(200.0), -sqrt(200.0)]),
+			"Simultaneous full fan inputs remain on the physical cone")
 
 	var harpie := {"pitch": 0.2, "roll": 0.1, "yaw": 0.0, "throttle": 0.18, "posture": "standing"}
+	check(Controls.action_patch("harpie", "pods_vertical", harpie) == {"posture": "standing"}
+		and Controls.action_patch("harpie", "pods_forward", harpie) == {"posture": "horizontal_prone"},
+		"Harpie retains the two direct posture shortcuts alongside cycle posture")
+	for family: String in ["r6", "harpie", "ricochet", "habilis", "nevaldi-nv001"]:
+		pilot.set_vehicle_family(family)
+		pilot.sample_state(true, 3, {}, {}, {})
+		check(pilot.arm_pad(), "Arm a centred controller in " + family)
+		pilot.sample_state(true, 3, {}, {JOY_BUTTON_B:true}, {})
+		for frame in 4:
+			check(pilot.drain_hold_action(0.1).is_empty(), "No action before 0.5 s in " + family)
+		var expected: String = {"r6":"feather", "harpie":"center_axes", "ricochet":"cut_throttle"}.get(family, "airbrake")
+		check(pilot.drain_hold_action(0.1) == expected and pilot.drain_hold_action(0.1).is_empty(),
+			"One correct action per B hold in " + family)
 	var steer := controls.step("harpie", {"pitch": -0.8, "lift": 1.0}, harpie, 0.05)
 	check(is_equal_approx(steer.pitch, -0.8) and is_equal_approx(steer.throttle, 0.201)
 		and not steer.has("roll") and not steer.has("posture"), "A Harpie stick targets only its occupied axis and throttle")

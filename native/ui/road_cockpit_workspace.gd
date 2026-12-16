@@ -307,6 +307,15 @@ func map_pick_pending() -> bool:
 	return _nav.pick_pending()
 
 
+func accepts_departure_pointer(hovered: Control) -> bool:
+	return _nav.departure_shortcut and _nav.is_visible_in_tree() and (hovered == _nav or _nav.secondary_pressed())
+
+
+func cancel_departure_pointer() -> void:
+	if _nav.secondary_pressed():
+		_nav.cancel_pick()
+
+
 func show_placement_hint(draft_only: bool, waiting: bool) -> void:
 	_map_hint.visible = not _map_pick.is_empty()
 	if _map_pick == "B":
@@ -317,7 +326,7 @@ func show_placement_hint(draft_only: bool, waiting: bool) -> void:
 		_map_hint.text = "Click to plan A · Drag to pan"
 	else:
 		_map_hint.text = "Click to place A · Drag to pan"
-	_nav.tooltip_text = _map_hint.text
+	_nav.tooltip_text = _map_hint.text + (" · Right-click also sets A" if _map_pick == "A" else "")
 
 
 func update_recorded_view(frame: Dictionary, verified_terrain: bool) -> void:
@@ -468,6 +477,7 @@ func _set_map_pick(marker: String) -> void:
 		_nav.cancel_pick()
 	_map_pick = marker
 	_nav.pick_enabled = not marker.is_empty()
+	_nav.departure_shortcut = marker == "A"
 	_set_a.set_pressed_no_signal(marker == "A")
 	_set_b.set_pressed_no_signal(marker == "B")
 

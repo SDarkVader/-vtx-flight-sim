@@ -172,5 +172,35 @@ func _initialize() -> void:
 	controls.sample_state(true, -1, {}, {}, {})
 	controls.get_axis_patch(0.016)
 	near(controls.yaw_trim_heading_deg, 92.0, "Airborne heading holds after key release")
+	check_calibration()
 	print(JSON.stringify({"test": "injected_godot_input", "checks": checks, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
+
+
+func check_calibration() -> void:
+	var pad := FlightInput.new()
+	var cal := pad.calibration
+	near(cal.stick(JOY_AXIS_RIGHT_X, {JOY_AXIS_RIGHT_X: 0.575}), 0.5, "Fresh profiles keep Meridian linear steering")
+	cal.yaw_curve = 1.7
+	cal.assign(2, JOY_AXIS_RIGHT_Y)
+	cal.inverted[2] = true
+	check(cal.mapping == [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_Y, JOY_AXIS_RIGHT_X],
+		"All four logical axes stay independent after an assignment")
+	near(cal.stick(JOY_AXIS_RIGHT_X, {JOY_AXIS_RIGHT_Y: 0.575}), -pow(0.5, 1.7), "Mapped inverted nonlinear steering")
+	near(cal.stick(JOY_AXIS_RIGHT_X, {JOY_AXIS_RIGHT_Y: -1.0}), 1.0, "Curves preserve the end stop")
+	cal.swap_triggers = true
+	near(cal.trigger(JOY_AXIS_TRIGGER_RIGHT, {JOY_AXIS_TRIGGER_LEFT: 0.525}), 0.5, "Swapped triggers retain their range")
+	pad.sample_state(true, 1, {0:0.01, 1:0.01, 2:-0.01, 3:-0.02}, {}, {})
+	check(pad.calibrate_center(), "Capture a small physical centre offset")
+	cal.begin_range()
+	pad.sample_state(true, 1, {0:1.0, 1:1.0, 2:1.0, 3:1.0}, {}, {})
+	check(not cal.finish_range() and cal.low[0] == -1.0, "A partial sweep cannot replace previous travel")
+	cal.begin_range()
+	pad.sample_state(true, 1, {0:-0.85, 1:-0.8, 2:-0.9, 3:-0.95}, {}, {})
+	pad.sample_state(true, 1, {0:0.75, 1:0.8, 2:0.9, 3:0.95}, {}, {})
+	check(cal.finish_range(), "Capture both endpoints of each physical axis")
+	near(cal.stick(JOY_AXIS_LEFT_X, {JOY_AXIS_LEFT_X:0.75}), 1.0, "Short physical travel reaches full command")
+	cal.reset_defaults()
+	cal.full_keys = true
+	pad.sample_state(true, -1, {}, {}, {KEY_W:true, KEY_A:true, KEY_E:true})
+	check(pad.get_axis_patch(0.05) == {"pitch":1.0, "roll":-1.0, "yaw":1.0}, "Optional full-travel keyboard combination")
