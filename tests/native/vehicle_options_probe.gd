@@ -168,6 +168,13 @@ func run() -> void:
 	app.update_hud()
 	check("No stand" in app.status.text and app.pilot.key_name("collective_up") in app.status.text and "LIVE" in app.status.tooltip_text, "Ready warns before Go with active drive binding")
 	app.latest.active = true
+	app.latest.paused = true
+	app.latest.run_fault = "NV-001 solver lost stability"
+	app.refresh_flight_controls()
+	app.update_hud()
+	check(app.pause_button.disabled and "End run" in app.status.text and "solver" in app.status.text, "Fault explains End and disables resume")
+	app.latest.erase("run_fault")
+	app.latest.paused = false
 	for family in [NV,H,"phantom"]:
 		app.live_vehicle_family = family
 		app.refresh_flight_controls()

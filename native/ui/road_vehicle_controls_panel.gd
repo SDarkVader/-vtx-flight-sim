@@ -79,7 +79,7 @@ static func input_legend(family: String, input: FlightInput, xbox: bool) -> Stri
 				return ("NV-001 · Triggers adjust drive. Bumpers adjust lift. A selects road or hover. Right stick steers or yaws, pull back to brake. " +
 					"D-pad up / down gives fine steering. Left stick steers and brakes on road, pitches and rolls in hover. D-pad right cuts drive. Hold B to cut drive and lift.")
 			return ("NV-001 · {collective_up} / {collective_down} drive, {boost_up} / {boost_down} lift, {yaw_left} / {yaw_right} steer or yaw, {wheel_drive} brake. " +
-				"{pods_vertical} / {pods_forward} give fine steering. Road uses {roll_left} / {roll_right} to steer and {pitch_down} to brake. Hover uses {pitch_up} / {pitch_down} pitch and {roll_left} / {roll_right} roll. " +
+				"{pods_vertical} / {pods_forward} give fine steering. On road hold {pitch_up} for full drive, {pitch_down} to brake and {roll_left} / {roll_right} to steer. Hover uses {pitch_up} / {pitch_down} pitch and {roll_left} / {roll_right} roll. " +
 				"{legs} switches mode. {brakes} cuts drive. {airbrake} cuts drive and lift.").format(key)
 	return ""
 
@@ -103,7 +103,7 @@ func _update_key_names() -> void:
 		if hydro or _held.get("mode", false):
 			guide += "\n{pitch_up} / {pitch_down}   Pitch     {roll_left} / {roll_right}   Roll"
 		else:
-			guide += "\n{roll_left} / {roll_right}   Steer     {pitch_down}   Brake"
+			guide += "\n{pitch_up}   Drive   {pitch_down}   Brake   {roll_left} / {roll_right}   Steer"
 		_drive_keys.text = guide.format(_names)
 		_actions[0].text = _names.legs + ("   Dive / skim" if hydro else "   Road / hover")
 		_actions[1].text = _names.brakes + ("   Cut throttle" if hydro else "   Cut drive")

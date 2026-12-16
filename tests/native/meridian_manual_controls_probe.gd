@@ -31,6 +31,49 @@ func near(actual: Variant, target: float, label: String) -> void:
 	check(actual != null and is_equal_approx(float(actual), target), label)
 
 
+func check_road_keys() -> void:
+	var mixer := Controls.new()
+	var pilot := Pilot.new()
+	pilot.set_vehicle_family(NV)
+	var held := NV_HELD.duplicate()
+	var sample := func(keys: Dictionary) -> void:
+		pilot.sample_state(true, -1, {}, {}, keys)
+		held.merge(mixer.step(NV, pilot.road_axes(), held, 0.1), true)
+	sample.call({})
+	sample.call({KEY_W:true, KEY_D:true})
+	check(held.power == 1.0 and held.yaw == -1.0 and held.pitch == 0.3, "W drives while D steers")
+	sample.call({KEY_W:true, KEY_S:true, KEY_A:true})
+	check(held.power == 1.0 and held.brake == 1.0 and held.yaw == 1.0, "Independent drive, brake and steering")
+	sample.call({})
+	check(held.power == 0.6 and held.brake == 0.0 and held.yaw == 0.0, "Release restores precise drive")
+	sample.call({KEY_W:true})
+	held.merge(Controls.action_patch(NV, "brakes", held), true)
+	sample.call({KEY_W:true})
+	check(held.power == 0.0, "Held W cannot undo cut")
+	sample.call({})
+	check(held.power == 0.0, "W release cannot undo cut")
+	sample.call({KEY_W:true})
+	held.power = 0.371
+	sample.call({})
+	near(held.power, 0.371, "Later numeric power wins")
+	sample.call({KEY_W:true})
+	held.mode = true
+	sample.call({KEY_W:true})
+	check(held.power == 0.371 and held.pitch == 1.0, "Hover W pitches, road pedal released")
+	held.mode = false
+	sample.call({KEY_W:true})
+	check(held.power == 0.371, "No launch on hover to road")
+	sample.call({})
+	pilot._activate_key_settings("custom", Pilot.DEFAULT_KEY_BINDINGS.merged({"pitch_up":KEY_I}, true))
+	sample.call({KEY_W:true})
+	check(held.power == 0.371, "W can be unbound")
+	sample.call({KEY_I:true})
+	check(held.power == 1.0, "Drive follows keyboard binding")
+	pilot.set_keyboard_capture(true)
+	sample.call({KEY_I:true})
+	check(held.power == 0.371, "Keyboard capture releases drive")
+
+
 func check_keyboard() -> void:
 	var mixer := Controls.new()
 	var pilot := Pilot.new()
@@ -227,6 +270,7 @@ func check_panel() -> void:
 
 func run() -> void:
 	check_keyboard()
+	check_road_keys()
 	check_devices()
 	await check_panel()
 	print("Meridian control checks %d, failures %d" % [checks, failures])

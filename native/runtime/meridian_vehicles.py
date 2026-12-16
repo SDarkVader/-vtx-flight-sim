@@ -76,10 +76,14 @@ def package(root, family):
     return spec, location, module
 
 
-def _compose(world, source, path):
+def _compose(world, source, path, *, bike=False):
     """Keep vehicle bodies and contact constants. Attach the actual survey and solids."""
     tree = ET.parse(source)
     root = tree.getroot()
+    if bike:
+        # Include velocity derivatives of the spinning wheels' gyroscopic
+        # forces. implicitfast can add energy during an airborne tumble.
+        root.find("option").set("integrator", "implicit")
     asset, body = root.find("asset"), root.find("worldbody")
     low = float(world.heights.min())
     span = float(world.heights.max()) - low
@@ -212,17 +216,22 @@ def _hydro_command(module, a):
     )
 
 
+class RunFault(ValueError):
+    """An invalid physics step cannot be published or retried."""
+
+
 class Vehicle:
     def __init__(self, root, world, family):
         spec, location, module = package(root, family)
         self.spec, self.module, self.family = spec, module, family
         self.hydro = family == "habilis"
+        self.half_extent = float(world.half)
         self.chart = HarbourWorld(world)
         self._overlaps_water = world.harbour_overlaps
         self.supports = {o["id"] for o in world.obstacles if o.get("landable") or o["id"].startswith("vertical-loop-full-deck-")} | {"ground"}
         with tempfile.TemporaryDirectory(prefix="vtx-meridian-") as scratch:
             xml = Path(scratch) / "survey.xml"
-            heights = _compose(world, location / spec["xml"], xml)
+            heights = _compose(world, location / spec["xml"], xml, bike=not self.hydro)
             self.plant, self.owner = (_hydro(module, xml, self.chart) if self.hydro
                                       else _road(module, xml, world))
             self.composed_hash = hashlib.sha256(xml.read_bytes()).hexdigest()
@@ -379,9 +388,19 @@ class Vehicle:
                 self.scenery.apply(self.data)
             self.report = self.owner.step(cmd)
             self.ticks += 1
-            if not self.hydro and self.report.hull_contacts and self.scrape is None:
-                self.scrape = self._road_scrape()
-        if abs(self.data.time - self.ticks/HZ) > 1e-6 or not np.isfinite(self.data.qpos).all():
+            if not self.hydro:
+                # A solver reset or a departed survey ends this run. Never
+                # integrate another poll on invalid state or move the bike back.
+                d = self.data
+                if (not math.isclose(d.time, self.ticks / HZ, abs_tol=1e-6, rel_tol=0.)
+                        or not np.isfinite(d.qpos).all() or not np.isfinite(d.qvel).all()
+                        or not np.isfinite(d.qacc).all()):
+                    raise RunFault("NV-001 solver lost stability")
+                if max(abs(d.qpos[0]), abs(d.qpos[1])) > self.half_extent:
+                    raise RunFault("NV-001 left the surveyed world")
+                if self.report.hull_contacts and self.scrape is None:
+                    self.scrape = self._road_scrape()
+        if self.hydro and (abs(self.data.time - self.ticks/HZ) > 1e-6 or not np.isfinite(self.data.qpos).all()):
             raise ValueError("Invalid solver state or time. End the run and reselect the vehicle.")
 
     def _keel_clearance(self, hull, rotation):
@@ -492,6 +511,8 @@ class Session:
         self.root = root
         self.vehicle = self.world = None
         self.lock = asyncio.Lock()
+        self.last_view = None
+        self.stop_reason = None
 
     @property
     def active(self):
@@ -518,6 +539,8 @@ class Session:
             return staged.snapshot()
         if v is None:
             raise ValueError("Select a vehicle first.")
+        if self.stop_reason and action in ("poll", "pause"):
+            return self.last_view
         if action == "start" and not self.active:
             v.run_id = uuid4().hex
             self.clock = time.monotonic()
@@ -525,7 +548,10 @@ class Session:
             v.paused = body["paused"]
             self.clock = time.monotonic()
         elif action == "end" and self.active:
+            if self.stop_reason:
+                mj.mj_resetData(v.model, v.data)
             v.place(v.xy, v.heading)
+            self.stop_reason = None
         elif action == "poll":
             if "command" in body:
                 if (not self.active or v.paused or type(body.get("sequence")) is not int
@@ -538,14 +564,32 @@ class Session:
                 now = time.monotonic()
                 self.clock = max(self.clock, now - .125)
                 n = max(0, int((now - self.clock) * HZ))
-                v.advance(n)
+                # Charge this interval once, even if the client retries.
                 self.clock += n / HZ
+                try:
+                    v.advance(n)
+                except RunFault as fault:
+                    v.paused = True
+                    self.stop_reason = str(fault)
+                    rig = self.last_view["meridian_vehicle"].copy()
+                    rig.pop("scrape", None)
+                    self.last_view = dict(self.last_view, paused=True, run_fault=self.stop_reason,
+                                          meridian_vehicle=rig)
+                    return self.last_view
                 if "command" in body:
                     v.held = command
                     v.sequence += 1
         else:
             raise ValueError("End the active run before changing the vehicle or departure.")
-        return v.snapshot()
+        self.last_view = v.snapshot()
+        if action == "poll" and not v.hydro and self.active and not v.paused:
+            # A slow impact solve can consume several 40 ms control periods.
+            # Do not feed that backlog into the next poll as a burst of LIVE
+            # time. Preserve fractional ticks and normal network spacing.
+            overdue = int((time.monotonic() - self.clock) * HZ) - HZ // 25
+            if overdue > 0:
+                self.clock += overdue / HZ
+        return self.last_view
 
 
 def install(simulator, root):

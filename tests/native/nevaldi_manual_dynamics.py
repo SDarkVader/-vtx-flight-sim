@@ -18,7 +18,7 @@ RUNTIME = ROOT / "native/runtime"
 sys.path[:0] = [str(RUNTIME), str(ROOT / "src")]
 
 from meridian_grade import PIN, make_meridian_world
-from meridian_vehicles import HZ, SPAWNS, Vehicle, _command
+from meridian_vehicles import HZ, SPAWNS, Session, Vehicle, _command
 from vtx.world import world_fingerprint
 
 FAMILY = "nevaldi-nv001"
@@ -30,6 +30,7 @@ class ManualDynamics(unittest.TestCase):
         world = make_meridian_world()
         if world_fingerprint(world) != PIN:
             raise RuntimeError("Unverified Meridian test world")
+        cls.world = world
         cls.v = Vehicle(RUNTIME, world, FAMILY)
         print("World", PIN, "NV-001", cls.v.rig["commit"], cls.v.rig["model_xml_sha256"])
 
@@ -199,6 +200,96 @@ class ManualDynamics(unittest.TestCase):
                     shown = self.drive(ticks)["tyre_clearance_m"]
                     self.assertEqual(shown, self.v.report.tyre_clearance_m)
                     self.assertAlmostEqual(shown, .012 if ticks == 1 else 0., delta=.001)
+
+    def test_w1_airborne_spin_after_steering(self):
+        # Same 20 ms manual input samples that caused the original W1
+        # runaway at 11.9 s. No pose, velocity or wheel writes.
+        self.v.place([-546., -154.], 0.)
+        peak = spin = 0.
+        hit = False
+        for i in range(16 * 50):
+            t = i / 50
+            self.v.held.update(power=min(1., .42*t), yaw=float(8 <= t < 8.22))
+            self.v.advance(8)
+            hit |= bool(self.v.report.hull_contacts)
+            peak = max(peak, np.linalg.norm(self.d.qvel[:3]))
+            spin = max(spin, np.linalg.norm(self.d.qvel[3:6]))
+            self.assertEqual(self.v.report.balance_torque_nm, 0.)
+            self.assertAlmostEqual(self.d.time, (i+1) / 50)
+        self.assertTrue(hit)
+        self.assertGreater(peak, 45.)
+        self.assertLess(peak, 65.)  # Regression bands for this impact only.
+        self.assertLess(spin, 80.)
+        self.assertFalse(self.d.warning.number.any())
+        print(f"W1 peak {peak:.2f} m/s, {spin:.2f} rad/s")
+
+    def session_request(self):
+        seat = Session(RUNTIME)
+        seat.vehicle, seat.world = self.v, self.world
+
+        def request(action, **kwargs):
+            return seat.exchange(self.world, dict(action=action, family=FAMILY,
+                                 generation=self.v.generation, run_id=self.v.run_id, **kwargs))
+        return request
+
+    def test_live_clock_collision_cost_pause_and_retry(self):
+        request = self.session_request()
+        with patch("meridian_vehicles.time.monotonic") as clock:
+            clock.return_value = 30.
+            request("start")
+            clock.side_effect = [30.041, 30.341]  # impact solve cost 300 ms
+            first = request("poll")
+            clock.side_effect = None
+            clock.return_value = 30.341
+            second = request("poll")
+            self.assertAlmostEqual(first["observation"]["t_s"], .04)
+            self.assertAlmostEqual(second["observation"]["t_s"], .08)
+            self.assertEqual(request("poll")["t"], second["t"])
+            request("pause", paused=True)
+            clock.return_value = 60.
+            request("pause", paused=False)
+            self.assertEqual(request("poll")["t"], second["t"])
+            clock.return_value = 60.041
+            live = request("poll")
+            self.assertAlmostEqual(live["t"], .12)
+            self.assertAlmostEqual(live["t"], live["meridian_vehicle"]["ticks"] / HZ)
+            request("end")
+
+    def test_fault_keeps_last_good_pose_and_end_available(self):
+        for kind in ("time", "velocity", "boundary"):
+            with self.subTest(kind=kind), patch("meridian_vehicles.time.monotonic") as clock:
+                clock.return_value = 100.
+                request = self.session_request()
+                request("start")
+                clock.return_value += .04
+                good = request("poll")
+                clock.return_value += .04
+                step = self.v.owner.step
+
+                def fault(cmd):
+                    report = step(cmd)
+                    if kind == "time":
+                        self.d.time = 0.
+                    elif kind == "velocity":
+                        self.d.qvel[0] = float("nan")
+                    else:
+                        self.d.qpos[0] = self.world.half + 1.
+                    return report
+
+                with patch.object(self.v.owner, "step", side_effect=fault) as solver:
+                    stopped = request("poll")
+                    self.assertTrue(stopped["active"] and stopped["paused"] and stopped["run_fault"])
+                    self.assertEqual(stopped["observation"], good["observation"])
+                    self.assertEqual(stopped["meridian_vehicle"]["body"], good["meridian_vehicle"]["body"])
+                    json.dumps(stopped, allow_nan=False)
+                    clock.return_value += 2.
+                    self.assertEqual(request("poll"), stopped)
+                    self.assertEqual(request("pause", paused=False), stopped)
+                    self.assertEqual(solver.call_count, 1)
+                ended = request("end")
+                self.assertFalse(ended["active"] or ended["paused"])
+                self.assertNotIn("run_fault", ended)
+                self.assertEqual(ended["t"], 0.)
 
     def test_unassisted_at_rest(self):
         for _ in range(10 * HZ):

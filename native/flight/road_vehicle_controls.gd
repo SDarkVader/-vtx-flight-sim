@@ -27,6 +27,8 @@ const BALLAST_L_PER_S := 5.0
 const MAX_STEP_S := 0.10
 
 var _family := ""
+var _drive_key_down := false
+var _return_power := -1.0
 var _owned_axes: Dictionary = {}
 var _direct_targets: Dictionary = {}
 
@@ -34,6 +36,8 @@ var _direct_targets: Dictionary = {}
 func reset_axes() -> void:
 	_owned_axes.clear()
 	_direct_targets.clear()
+	_drive_key_down = false
+	_return_power = -1.0
 
 
 func step(family: String, axes: Dictionary, held: Dictionary, delta: float,
@@ -70,6 +74,8 @@ func _meridian_step(family: String, axes: Dictionary, held: Dictionary, seconds:
 	}
 	if bike:
 		demands.brake = maxf(_axis(axes, "brake"), maxf(0.0, -pitch) if road else 0.0)
+		if road and axes.get("nv_brake_key", false):
+			demands.brake = 1.0
 	# Release only the axis we moved, once. A newer exact edit takes
 	# precedence over a stationary stick, including when it returns to centre.
 	for field: String in demands:
@@ -82,6 +88,19 @@ func _meridian_step(family: String, axes: Dictionary, held: Dictionary, seconds:
 	var rates := {"power": _axis(axes, "lift")}
 	if bike:
 		rates.lift = _axis(axes, "nv_lift")
+		var down: bool = axes.get("nv_drive_key", false)
+		var power := float(held.get("power", 0.0))
+		# Momentary accelerator. A cut or later lever edit wins, and a
+		# pitch key held across a mode change cannot start the motor.
+		if power != 1.0:
+			_return_power = -1.0
+		if road and down and not _drive_key_down and rates.power == 0.0 and power < 1.0:
+			_return_power = power
+			patch.power = 1.0
+		elif _return_power >= 0.0 and (not road or not down or rates.power != 0.0):
+			patch.power = _return_power
+			_return_power = -1.0
+		_drive_key_down = down
 	elif held.get("zero_power", false):
 		rates.clear()
 	if not bike and _number(held.get("trim_ballast_l")):
@@ -93,7 +112,7 @@ func _meridian_step(family: String, axes: Dictionary, held: Dictionary, seconds:
 	for field: String in rates:
 		var rate: float = rates[field]
 		if rate != 0.0:
-			var current := float(held.get(field, 0.0))
+			var current := float(patch.get(field, held.get(field, 0.0)))
 			var value := clampf(current + seconds * rate * POWER_RATE, 0.0 if bike else -1.0, 1.0)
 			if value != current:
 				patch[field] = value

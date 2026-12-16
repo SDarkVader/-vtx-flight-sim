@@ -16,7 +16,7 @@ const ROWS := {
 		"boost_up": ["Hover lift + −", "RB / LB", "Raise or lower lift. You can set this before entering hover.", "Lift"],
 		"pods_vertical": ["Fine steer left / right", "D-pad up / down", "Apply 10% steering or hover yaw before sensitivity. Release to return to neutral.", "Fine steer"],
 		"wheel_drive": ["Brake", "Right stick back", "Hold to brake independently of drive or lift.", "Brake"],
-		"pitch_up": ["Hover pitch up / down", "Left stick back / forward", "In road mode the down key or a forward push brakes.", "Pitch"],
+		"pitch_up": ["Drive / brake or pitch", "Left stick back / forward", "Road keys apply full drive while held or brake. Push the stick forward to brake. In hover both control pitch.", "Drive / pitch"],
 		"roll_left": ["Road steer / hover roll", "Left stick left / right", "Steer on the road or bank in hover.", "Steer / roll"],
 		"yaw_left": ["Road steer / hover yaw", "Right stick left / right", "Steer on the road or turn in hover.", "Steer / yaw"],
 		"legs": ["Road / hover", "A", "Switch modes without resetting the drive and lift settings.", "Mode"],

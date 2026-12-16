@@ -770,6 +770,9 @@ func road_axes(direct_fans := false) -> Dictionary:
 		var brake_stick := _stick(JOY_AXIS_RIGHT_Y) if pad_armed else 0.0
 		axes["brake"] = maxf(float(_key_pressed("wheel_drive")), brake_stick)
 		axes["nv_lift"] = _booster_rate()
+		# Keep the two road pedals independent even with both keys down.
+		axes["nv_drive_key"] = _key_pressed("pitch_up")
+		axes["nv_brake_key"] = _key_pressed("pitch_down")
 		var fine := _key_axis("pods_forward", "pods_vertical")
 		if pad_armed:
 			fine += float(_buttons.get(JOY_BUTTON_DPAD_DOWN, false)) - float(_buttons.get(JOY_BUTTON_DPAD_UP, false))

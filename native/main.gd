@@ -3223,6 +3223,11 @@ func update_hud() -> void:
 		status.tooltip_text = space.warning
 		status.modulate = WARNING
 		return
+	if latest.has("run_fault"):
+		status.text = "Stopped · %s · End run" % latest.run_fault
+		status.tooltip_text = "Last valid frame held. End the run to return to placement."
+		status.modulate = WARNING
+		return
 	var age_ms := (Time.get_ticks_usec() - snapshot_usec) / 1000.0
 	if age_ms > 2000.0:
 		status.text = "Snapshot delayed  ·  %.0f ms" % age_ms
@@ -3253,6 +3258,8 @@ func update_hud() -> void:
 		status.modulate = WARNING if paused else Color("#8df0af")
 	elif live_vehicle_family == "nevaldi-nv001":
 		var drive_key := _shortcut_hint("collective_up", "RT")
+		if help_device != GUIDE_XBOX:
+			drive_key = _shortcut_hint("pitch_up", "") + " or " + drive_key
 		status.text = "No stand · %s to start, then %s to drive" % [_shortcut_hint("start", "Menu"), drive_key]
 		status.tooltip_text = "Apply drive as soon as LIVE appears. If you held %s through startup, release and press again." % drive_key
 		status.modulate = WARNING
@@ -3328,7 +3335,7 @@ func refresh_flight_controls() -> void:
 		departure_picker.select(0)
 	departure_picker.disabled = not can_start or verify_only or deck_start
 	departure_picker.visible = not locked and not active and live_vehicle_family == "phantom" and not benchmark_requested and not verify_only
-	pause_button.disabled = not can_manage or verify_only
+	pause_button.disabled = not can_manage or verify_only or latest.has("run_fault")
 	pause_button.visible = not locked and not verify_only and not bridge.inspection_only() and live_vehicle_family != "ricochet" \
 		and (active or not is_instance_valid(cockpit_workspace))
 	pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
@@ -3495,7 +3502,7 @@ func change_pilot() -> void:
 
 
 func toggle_pause() -> void:
-	if can_manage_flight() and bridge.pause(not latest.get("paused", false)):
+	if not latest.has("run_fault") and can_manage_flight() and bridge.pause(not latest.get("paused", false)):
 		begin_flight_command("/api/operator")
 
 
