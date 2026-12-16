@@ -185,6 +185,10 @@ class Vehicle:
             raise ValueError("The selected model does not match its GLB rig.")
         rest = mj.MjData(self.model)
         mj.mj_kinematics(self.model, rest)
+        # Keep one pose buffer per selected rig. mj_kinematics refreshes
+        # transforms (and normalizes quaternions) in its data argument. The
+        # display polling rate must never change the next plant step.
+        self._pose_data = rest
         self.rig = dict(root=spec["body"], rest=_poses(rest, self.ids),
                         skin=spec["package"] + "/" + spec["skin"],
                         glb_sha256=spec["files"][spec["skin"]],
@@ -298,8 +302,13 @@ class Vehicle:
             raise ValueError("Invalid solver state or time. End the run and reselect the vehicle.")
 
     def snapshot(self):
-        mj.mj_kinematics(self.model, self.data)
-        poses = _poses(self.data, self.ids)
+        pose = self._pose_data
+        pose.qpos[:] = self.data.qpos
+        if self.model.nmocap:
+            pose.mocap_pos[:] = self.data.mocap_pos
+            pose.mocap_quat[:] = self.data.mocap_quat
+        mj.mj_kinematics(self.model, pose)
+        poses = _poses(pose, self.ids)
         root, t = self.spec["body"], float(self.data.time)
         xyz, q = poses[root]
         speed = float(np.linalg.norm(self.data.qvel[:3]))
@@ -314,7 +323,7 @@ class Vehicle:
         if self.scrape is not None and live and not self.paused:
             vehicle["scrape"] = self.scrape
         self.scrape = None
-        mat = self.data.xmat[self.ids[root]].reshape(3, 3)
+        mat = pose.xmat[self.ids[root]].reshape(3, 3)
         attitude = [math.degrees(math.atan2(mat[2,1], mat[2,2])),
                     math.degrees(math.asin(float(np.clip(mat[2,0], -1., 1.)))),
                     math.degrees(math.atan2(mat[0,0], mat[1,0])) % 360.]

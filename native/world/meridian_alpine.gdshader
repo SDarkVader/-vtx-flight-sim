@@ -71,7 +71,7 @@ void fragment(){
 		vec3 grade = normalize(rock_normal);
 		float slope = pow(1.-clamp(dot(view,grade),0.,1.),3.);
 		float tyre = line_at(edge,1.92,.39)+line_at(edge,3.44,.41);
-		// This scan has a narrow linear range (.898 to .957 at P5/P95).
+		// Imported R07 scan P5/P95 is .898 to .961. Roll off just below P95.
 		// Break up broad repairs and the longitudinal polish independently.
 		float fine = smoothstep(.898,.957,grit);
 		float wear = smoothstep(.898,.957,texture(asphalt_roughness,UV*vec2(.84,.049)).r);
