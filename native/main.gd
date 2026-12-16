@@ -898,6 +898,10 @@ func build_road_toolbar() -> void:
 	sky_button.tooltip_text = "Sky conditions"
 	sky_button.custom_minimum_size.x = 88
 	radio_button.reparent(view_tools)
+	radio_button.tooltip_text = "Full radio panel and tuning dial"
+	# The transport belongs to the shared viewport, even when the cockpit
+	# layout has hidden its radio panel. All vehicles use the same player.
+	view_tools.add_child(radio.make_transport())
 	make_road_button(cockpit_workspace.look_controls, "‹ Look", nudge_cockpit.bind(PI / 12.0))
 	make_road_button(cockpit_workspace.look_controls, "Center", reset_cockpit_look)
 	make_road_button(cockpit_workspace.look_controls, "Look ›", nudge_cockpit.bind(-PI / 12.0))

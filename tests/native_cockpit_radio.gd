@@ -60,6 +60,27 @@ func run() -> void:
 	toggle.pressed = true
 	radio.hide()
 	check(not radio.handle_shortcut(toggle) and not radio.powered, "hidden radio ignores shortcuts")
+	var transport: HBoxContainer = radio.make_transport()
+	root.add_child(transport)
+	for control: Control in transport.get_children():
+		check(control.focus_mode == Control.FOCUS_NONE, "transport preserves keyboard focus")
+	for mode in range(5):
+		radio.set_camera_mode(mode)
+		check(transport.is_visible_in_tree() and not radio.is_visible_in_tree(), "independent of camera and cockpit")
+	radio._transport_power.pressed.emit()
+	check(radio.powered and radio.player.playing, "external play")
+	radio._transport_level.value = 0.35
+	check(is_equal_approx(radio.volume_control.value, 0.35), "toolbar to panel")
+	radio.volume_control.value = 1.05
+	check(is_equal_approx(radio._transport_level.value, 1.05), "panel to toolbar")
+	radio._transport_mute.pressed.emit()
+	check(radio.muted and radio.player.volume_linear == 0.0, "external mute")
+	radio._transport_mute.pressed.emit()
+	transport.get_child(2).pressed.emit()
+	check(radio.index == 2 % count, "external next")
+	transport.get_child(1).pressed.emit()
+	radio._transport_power.pressed.emit()
+	check(radio.index == 1 and not radio.powered, "external previous and pause")
 	radio.show()
 	toggle.ctrl_pressed = true
 	check(not radio.handle_shortcut(toggle) and not radio.powered, "modified shortcuts leave the radio unchanged")

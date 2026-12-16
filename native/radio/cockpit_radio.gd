@@ -20,6 +20,9 @@ var tracks: PackedStringArray = []
 var producer_tracks: PackedStringArray = []
 var index := -1
 var powered := false
+var _transport_power: Button
+var _transport_mute: Button
+var _transport_level: HSlider
 var volume := 1.0
 var muted := false
 var in_cockpit := false
@@ -249,15 +252,57 @@ func _make_panel() -> void:
 	volume_control.scrollable = false
 	volume_control.tooltip_text = "Radio volume"
 	InstrumentStyle.style_axis(volume_control)
-	volume_control.value_changed.connect(func(value: float) -> void:
-		volume = value
-		_apply_level()
-		save())
+	volume_control.value_changed.connect(_set_volume)
 	level_row.add_child(volume_control)
 	mute_button = _button("Mute", func() -> void: set_muted(not muted))
 	mute_button.toggle_mode = true
 	level_row.add_child(mute_button)
 	level_row.add_child(_button("Folder…", choose_folder))
+
+
+func _set_volume(value: float) -> void:
+	volume = clampf(value, volume_control.min_value, volume_control.max_value)
+	volume_control.set_value_no_signal(volume)
+	if is_instance_valid(_transport_level):
+		_transport_level.set_value_no_signal(volume)
+	_apply_level()
+	save()
+
+
+func make_transport() -> HBoxContainer:
+	# Keep mouse operations out of the flight focus chain. The full panel
+	# retains its original layout, knob and keyboard shortcut scope.
+	var row := HBoxContainer.new()
+	row.name = "RadioTransport"
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 3)
+	_transport_power = _button("Play", func() -> void: set_power(not powered))
+	row.add_child(_transport_power)
+	for direction: int in [-1, 1]:
+		var skip := _button("‹" if direction < 0 else "›", change.bind(direction))
+		skip.tooltip_text = "Previous track" if direction < 0 else "Next track"
+		skip.custom_minimum_size.x = 24
+		row.add_child(skip)
+	_transport_level = HSlider.new()
+	_transport_level.name = "RadioLevel"
+	_transport_level.focus_mode = Control.FOCUS_NONE
+	_transport_level.scrollable = false
+	_transport_level.tooltip_text = "Radio volume"
+	_transport_level.custom_minimum_size.x = 72
+	_transport_level.max_value = volume_control.max_value
+	_transport_level.step = volume_control.step
+	_transport_level.set_value_no_signal(volume)
+	_transport_level.value_changed.connect(_set_volume)
+	InstrumentStyle.style_axis(_transport_level)
+	row.add_child(_transport_level)
+	_transport_mute = _button("Mute", func() -> void: set_muted(not muted))
+	_transport_mute.toggle_mode = true
+	row.add_child(_transport_mute)
+	var browse := _button("…", choose_folder)
+	browse.tooltip_text = "Choose a music folder"
+	row.add_child(browse)
+	_show()
+	return row
 
 
 func choose_folder() -> void:
@@ -375,6 +420,12 @@ func _show() -> void:
 		station.text = title_of(tracks[index])
 		station_index.text = "%02d / %02d" % [index + 1, tracks.size()]
 	station.tooltip_text = station.text
+	if is_instance_valid(_transport_power):
+		_transport_power.disabled = tracks.is_empty()
+		_transport_power.text = "Pause" if powered else "Play"
+		_transport_power.tooltip_text = status.text + " · " + station.text
+		_transport_mute.set_pressed_no_signal(muted)
+		_transport_mute.tooltip_text = "Unmute radio" if muted else "Mute radio"
 	knob.position_index = maxi(index, 0)
 	knob.queue_redraw()
 
