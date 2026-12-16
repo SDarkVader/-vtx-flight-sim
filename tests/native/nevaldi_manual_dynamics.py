@@ -171,6 +171,35 @@ class ManualDynamics(unittest.TestCase):
         self.assertAlmostEqual(wheel["road_wheel_power_kw"], self.e.profile.rear_motor_peak_power_w / 1000.)
         print(f"Motor {wheel['rear_drive_torque_nm']:.2f} Nm, {wheel['road_wheel_power_kw']:.2f} kW")
 
+    def test_grade_clearance_tracks_both_axles_without_mutating_the_plant(self):
+        for heading in (0., 180.):
+            with self.subTest(heading=heading):
+                self.v.place([0., 800.], heading)
+                first = self.drive(1)
+                self.assertEqual(first["front_normal_n"] + first["rear_normal_n"], 0.)
+                self.assertAlmostEqual(first["tyre_clearance_m"], .012, delta=.0003)
+                self.assertLess(self.v.report.tyre_clearance_m, -.01)
+                loaded = self.drive(150)
+                self.assertGreater(min(loaded["front_normal_n"], loaded["rear_normal_n"]), 500.)
+                self.assertLess(abs(loaded["tyre_clearance_m"]), .001)
+                state = (self.d.qpos, self.d.qvel, self.d.act, self.d.ctrl, self.d.qacc_warmstart)
+                before = [a.tobytes() for a in state]
+                self.assertEqual(self.v.snapshot()["meridian_vehicle"]["telemetry"], loaded)
+                # A missing surface must not silently substitute a zero reading.
+                with patch.object(mj, "mj_ray", return_value=-1.):
+                    fallback = self.v.snapshot()["meridian_vehicle"]["telemetry"]
+                self.assertEqual(fallback["tyre_clearance_m"], self.v.report.tyre_clearance_m)
+                self.assertEqual([a.tobytes() for a in state], before)
+
+    def test_flat_runway_and_elevated_cargo_deck_keep_original_clearance(self):
+        for xy, bearing in (([-3885., 0.], 90.), ([-3353.292, 5726.765], 9.703)):
+            with self.subTest(xy=xy):
+                self.v.place(xy, bearing)
+                for ticks in (1, 150):
+                    shown = self.drive(ticks)["tyre_clearance_m"]
+                    self.assertEqual(shown, self.v.report.tyre_clearance_m)
+                    self.assertAlmostEqual(shown, .012 if ticks == 1 else 0., delta=.001)
+
     def test_unassisted_at_rest(self):
         for _ in range(10 * HZ):
             self.v.advance(1)

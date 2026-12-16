@@ -68,18 +68,18 @@ static func input_legend(family: String, input: FlightInput, xbox: bool) -> Stri
 		"ricochet":
 			if xbox:
 				return "Ricochet · Left stick controls elevator and ailerons. Right stick steers. Triggers adjust throttle, bumpers adjust differential thrust. A reverses, D-pad right or hold B cuts throttle."
-			return "Ricochet · Pitch, roll and yaw operate elevator, ailerons and rudder. Lift adjusts throttle, boost adjusts differential thrust. {legs} reverses, {brakes} or {airbrake} cuts throttle.".format(key)
+			return "Ricochet · Pitch, roll and yaw operate elevator, ailerons and rudder. {collective_up} / {collective_down} adjust throttle, {boost_up} / {boost_down} adjust thrust bias. {legs} reverses, {brakes} or {airbrake} cuts throttle.".format(key)
 		"habilis":
 			if xbox:
-				return "Habilis · Left stick pitches and rolls. Right stick steers. Triggers adjust signed thrust. A toggles skim. D-pad right or hold B cuts throttle."
+				return "Habilis · Left stick pitches and rolls. Right stick steers. Triggers adjust signed thrust. A toggles skim. Bumpers trim ballast. X toggles overboost. D-pad right or hold B cuts thrust."
 			return ("Habilis · {collective_up} / {collective_down} adjust signed thrust. {pitch_up} / {pitch_down} pitch, {roll_left} / {roll_right} roll, {yaw_left} / {yaw_right} steer. " +
-				"{legs} toggles skim. {brakes} or {airbrake} cuts throttle.").format(key)
+				"{legs} toggles skim. {boost_up} / {boost_down} trim ballast. {deploy_wings} toggles overboost. {stow_wings} restores auto sweep. {brakes} or {airbrake} cuts thrust.").format(key)
 		"nevaldi-nv001":
 			if xbox:
 				return ("NV-001 · Triggers adjust drive. Bumpers adjust lift. A selects road or hover. Right stick steers or yaws, pull back to brake. " +
-					"Left stick steers and brakes on road, pitches and rolls in hover. D-pad right cuts drive. Hold B to cut drive and lift.")
+					"D-pad up / down gives fine steering. Left stick steers and brakes on road, pitches and rolls in hover. D-pad right cuts drive. Hold B to cut drive and lift.")
 			return ("NV-001 · {collective_up} / {collective_down} drive, {boost_up} / {boost_down} lift, {yaw_left} / {yaw_right} steer or yaw, {wheel_drive} brake. " +
-				"Road uses {roll_left} / {roll_right} to steer and {pitch_down} to brake. Hover uses {pitch_up} / {pitch_down} pitch and {roll_left} / {roll_right} roll. " +
+				"{pods_vertical} / {pods_forward} give fine steering. Road uses {roll_left} / {roll_right} to steer and {pitch_down} to brake. Hover uses {pitch_up} / {pitch_down} pitch and {roll_left} / {roll_right} roll. " +
 				"{legs} switches mode. {brakes} cuts drive. {airbrake} cuts drive and lift.").format(key)
 	return ""
 
@@ -99,7 +99,7 @@ func _update_key_names() -> void:
 		var hydro := _family == "habilis"
 		var guide := "{collective_up} / {collective_down}   Power     {yaw_left} / {yaw_right}   Steer"
 		if not hydro:
-			guide += "\n{boost_up} / {boost_down}   Lift     {wheel_drive}   Brake"
+			guide += "\n{boost_up} / {boost_down}   Lift     {wheel_drive}   Brake\n{pods_vertical} / {pods_forward}   Fine steer"
 		if hydro or _held.get("mode", false):
 			guide += "\n{pitch_up} / {pitch_down}   Pitch     {roll_left} / {roll_right}   Roll"
 		else:
@@ -296,6 +296,8 @@ func _update_meridian(hydro: bool) -> void:
 	var cut: bool = _held.get("zero_power", false)
 	_drive_status.text = "%s   ·   %.1f m/s" % [mode, float(vehicle.get("speed", 0.0))]
 	_drive_status.add_theme_color_override("font_color", Color("#ffa47a") if cut else InstrumentStyle.FEEDBACK)
+	if not hydro and not _view.get("active", false):
+		_drive_status.text += "\nNo stand. Apply drive as soon as the run starts."
 	if cut:
 		_drive_status.text += "\nALL POWER OFF"
 	elif hydro and _number(_held.get("depth_hold_m")):

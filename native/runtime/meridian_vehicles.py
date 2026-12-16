@@ -346,6 +346,32 @@ class Vehicle:
                 return [road.tolist(), normal.tolist(), tangent.tolist()]
         return None
 
+    def _road_tyre_clearance(self):
+        """Resolve the road under each axle for the NV-001 display only."""
+        e, d = self.plant, self.data
+        original = self.report.tyre_clearance_m
+        if original == -1.:  # No valid rangefinder return.
+            return original
+        # The package uses one mean ground elevation for both wheels. On
+        # grades this puts the lower tyre below ground by half the rise.
+        # Start at the axles so an overhead deck cannot become the floor.
+        group = np.array([0, 0, 0, 0, 0, 1], dtype=np.uint8)
+        down = np.array([0., 0., -1.])
+        hit = np.empty(1, dtype=np.int32)
+        heights, gaps = [], []
+        for body, radius in ((e.front_wheel_body_id, e.profile.front_wheel_radius_m),
+                             (e.rear_wheel_body_id, e.profile.rear_wheel_radius_m)):
+            centre = d.xpos[body]
+            distance = mj.mj_ray(self.model, d, centre, down, group, True, -1, hit)
+            if distance < 0. or self.model.geom(hit[0]).name not in self.supports:
+                return original
+            heights.append(centre[2] - distance)
+            gaps.append(distance - radius)
+        if abs(heights[0] - heights[1]) < 1.e-6:
+            return original
+        # Retain the package tilt convention and signed contact deflection.
+        return min(gaps) * max(.25, float(d.xmat[e.chassis_id, 8]))
+
     def advance(self, ticks):
         cmd = _hydro_command(self.module, self.held) if self.hydro else self.held
         for _ in range(ticks):
@@ -357,6 +383,21 @@ class Vehicle:
                 self.scrape = self._road_scrape()
         if abs(self.data.time - self.ticks/HZ) > 1e-6 or not np.isfinite(self.data.qpos).all():
             raise ValueError("Invalid solver state or time. End the run and reselect the vehicle.")
+
+    def _keel_clearance(self, hull, rotation):
+        # Circular sections lie in the hull YZ plane. Project world down
+        # into that plane to find each section's lowest point, including
+        # its XY shift under pitch. Vertical hulls have level sections.
+        down = -rotation[2, 1:]
+        length = math.hypot(*down)
+        if length:
+            down /= length
+        centres = hull + self.plant._slice_pos_body @ rotation.T
+        keel = centres + self.plant._slice_r[:, None] * (rotation[:, 1:] @ down)
+        # Pair each point with its own survey height. The plant's floored
+        # blockage estimate uses a single bed minimum for the whole hull.
+        bed = self.chart.terrain_z_array(*keel[:, :2].T)
+        return float((keel[:, 2] - bed).min())
 
     def snapshot(self):
         pose = self._pose_data
@@ -372,7 +413,7 @@ class Vehicle:
         live = self.run_id is not None
         metrics = {}
         if self.report:
-            fields = (["depth_m", "keel_clearance_m", "submerged_fraction", "thrust_n",
+            fields = (["submerged_fraction", "thrust_n",
                         "lift_total_n", "drag_total_n", "roll_deg", "pitch_deg", "rotor_rpm",
                         "shaft_power_kw", "wing_sweep_deg", "cradle_world_roll_deg"]
                       if self.hydro else ["mode", "steer_deg", "front_normal_n", "rear_normal_n",
@@ -380,11 +421,22 @@ class Vehicle:
                                           "rear_drive_torque_nm", "front_brake_torque_nm", "road_wheel_power_kw"])
             metrics = {key: getattr(self.report, key) for key in fields}
             if self.hydro:
+                # The plant averages hull samples that include dry-mask sentinels.
+                # Read signed depth at the same post-step CG as the plant instead.
+                # A breach over water has negative depth. On land there is no depth.
+                hull = self.plant.hull_bid
+                rotation = self.data.xmat[hull].reshape(3, 3)
+                x, y, z = self.data.xpos[hull] + rotation @ self.plant.compiled_cg_body
+                level = self.plant.env.z_surf
+                if self.chart.mask(x, y) and self.chart.terrain_z(x, y) < level:
+                    metrics["depth_m"] = level - float(z)
+                    metrics["keel_clearance_m"] = self._keel_clearance(self.data.xpos[hull], rotation)
                 metrics.update(cmg_tau_body_nm=self.report.cmg_tau_body_nm.tolist(),
                                boost_remaining_s=max(0., self.plant.params.boost_duration_s
                                                      - self.plant.boost_energy_used_s))
             else:
                 metrics.update(self.owner.feedback())
+                metrics["tyre_clearance_m"] = self._road_tyre_clearance()
         vehicle = self.rig | dict(body=poses, speed=speed, ticks=self.ticks, telemetry=metrics)
         if self.hydro:
             vehicle["max_depth_m"] = self.plant.env.water_depth_m

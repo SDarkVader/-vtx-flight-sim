@@ -77,7 +77,8 @@ class HabilisControls(unittest.TestCase):
         self.assertEqual(snapshot["max_depth_m"], self.v.chart.harbour["waterLevelM"] - self.v.chart.z_min)
         metrics = snapshot["telemetry"]
         self.assertGreater(metrics["thrust_n"], 0.)
-        for key in ("thrust_n", "lift_total_n", "drag_total_n", "keel_clearance_m", "shaft_power_kw"):
+        self.assertAlmostEqual(metrics["keel_clearance_m"], self.expected_keel())
+        for key in ("thrust_n", "lift_total_n", "drag_total_n", "shaft_power_kw"):
             self.assertEqual(metrics[key], getattr(self.v.report, key))
         self.assertEqual(metrics["cmg_tau_body_nm"], self.v.report.cmg_tau_body_nm.tolist())
         self.send(zero_power=True)
@@ -88,6 +89,59 @@ class HabilisControls(unittest.TestCase):
         self.assertLess(self.v.report.thrust_n, 0.)
         self.v.place(*SPAWNS["habilis"])
         self.assertEqual(self.send(), self.v.module.ControlCommand())
+
+    def expected_keel(self):
+        # Independently find the low point of each circular cross-section
+        # by its local angle, then query the chart under that point.
+        v = self.v
+        rot = v.data.xmat[v.plant.hull_bid].reshape(3, 3)
+        angle = math.atan2(-rot[2, 2], -rot[2, 1])
+        gaps = []
+        for (station, _, _), radius in zip(v.plant._slice_pos_body, v.plant._slice_r):
+            local = (station, radius * math.cos(angle), radius * math.sin(angle))
+            x, y, z = v.report.pos_world_m + rot @ local
+            gaps.append(z - v.chart.terrain_z(x, y))
+        return min(gaps)
+
+    def test_signed_depth_through_breach_and_beaching(self):
+        # The same controls cross the eastern bank from this deep-water start.
+        # Use actual hull samples, with no edits to the vehicle state.
+        v = self.v
+        v.place([775., -1290.], 90.)
+        level = v.chart.harbour["waterLevelM"]
+        seen = set()
+        for seconds, command in (
+            (1., dict(power=.42)), (3., dict(mode=True)),
+            (2.5, dict(mode=False, depth_hold_m=2.5)),
+            (2., dict(depth_hold_m=None, power=1., pitch=1.)),
+            (1., dict(power=.42, pitch=0., mode=True)),
+        ):
+            v.held = _command(v, {"command": command})
+            for _ in range(round(seconds * 16)):
+                v.advance(HZ // 16)
+                metrics = v.snapshot()["meridian_vehicle"]["telemetry"]
+                plant = v.plant
+                rot = v.data.xmat[plant.hull_bid].reshape(3, 3)
+                hull = v.report.pos_world_m
+                samples = hull + plant._slice_pos_body @ rot.T
+                wet = v.chart.mask(*samples[:, :2].T)
+                x, y, z = hull + rot @ plant.compiled_cg_body
+                if wet.any() and not wet.all():
+                    seen.add("mixed")
+                if v.chart.mask(x, y) and v.chart.terrain_z(x, y) < level:
+                    self.assertAlmostEqual(metrics["depth_m"], level - z)
+                    self.assertAlmostEqual(metrics["keel_clearance_m"], self.expected_keel())
+                    if metrics["keel_clearance_m"] < v.report.keel_clearance_m - .1:
+                        seen.add("slope")
+                    if wet.all():
+                        self.assertEqual(metrics["depth_m"], v.report.depth_m)
+                        seen.add("above" if metrics["depth_m"] < 0 else "below")
+                else:
+                    self.assertNotIn("depth_m", metrics)
+                    self.assertNotIn("keel_clearance_m", metrics)
+                    if not wet.any():
+                        seen.add("dry")
+        self.assertEqual(seen, {"above", "below", "mixed", "dry", "slope"})
 
     def test_all_enums_and_input_validation(self):
         for key, options in HABILIS_MODES.items():

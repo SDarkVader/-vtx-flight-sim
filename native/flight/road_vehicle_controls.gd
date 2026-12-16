@@ -23,6 +23,7 @@ const HYDRO_LIMITS := {
 	"xtail_yaw_deg": 25.0, "xtail_roll_deg": 25.0, "roll_rate_deg_s": 360.0,
 }
 const POWER_RATE := 0.42
+const BALLAST_L_PER_S := 5.0
 const MAX_STEP_S := 0.10
 
 var _family := ""
@@ -83,6 +84,12 @@ func _meridian_step(family: String, axes: Dictionary, held: Dictionary, seconds:
 		rates.lift = _axis(axes, "nv_lift")
 	elif held.get("zero_power", false):
 		rates.clear()
+	if not bike and _number(held.get("trim_ballast_l")):
+		var ballast := _axis(axes, "ballast")
+		if ballast != 0.0:
+			var liters := clampf(float(held.trim_ballast_l) + ballast * seconds * BALLAST_L_PER_S, 0.0, 90.0)
+			if liters != held.trim_ballast_l:
+				patch.trim_ballast_l = liters
 	for field: String in rates:
 		var rate: float = rates[field]
 		if rate != 0.0:
@@ -157,6 +164,20 @@ static func action_patch(family: String, action: String, held: Dictionary,
 				return {"power": 0.0, "lift": 0.0}
 			if action in ["airbrake", "brakes"]:
 				return {"power": 0.0}
+			if family == "habilis":
+				match action:
+					"deploy_wings":
+						if held.get("overboost") is bool:
+							return {"overboost": not held.overboost}
+					"pods_vertical", "pods_forward", "stow_wings":
+						if held.get("wing_sweep_mode") in HYDRO_MODES.wing_sweep_mode:
+							var sweep := {"pods_vertical": "DEPLOY", "pods_forward": "SWEEP", "stow_wings": "AUTO"}
+							return {"wing_sweep_mode": sweep[action]}
+					"manual_collective":
+						var modes: Array = HYDRO_MODES.cmg_mode
+						var index := modes.find(held.get("cmg_mode"))
+						if index >= 0:
+							return {"cmg_mode": modes[(index + 1) % modes.size()]}
 		"r6":
 			match action:
 				"toggle_engine":

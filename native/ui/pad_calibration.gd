@@ -7,6 +7,7 @@ const STICKS := [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y, JOY_AXIS_RIGHT_X, JOY_AXIS_RI
 const LOGICAL := STICKS
 const NAMES := ["LX", "LY", "RX", "RY"]
 const LINEAR_MAP := STICKS
+var profile_family := ""
 var mapping: Array = LINEAR_MAP.duplicate()
 var inverted := [false, false, false, false]
 var center := [0.0, 0.0, 0.0, 0.0]
@@ -93,8 +94,15 @@ func finish_range() -> bool:
 	high = _high.duplicate()
 	return true
 
-func load_profile(path := PATH) -> void:
+func profile_path() -> String:
+	return PATH if profile_family.is_empty() else "user://xbox_controls_%s.cfg" % profile_family
+
+func load_profile(path := "") -> void:
 	reset_defaults()
+	if path.is_empty():
+		path = profile_path()
+		if not FileAccess.file_exists(path):
+			path = PATH
 	var cfg := ConfigFile.new()
 	if cfg.load(path) != OK or cfg.get_value("pad", "version", 0) != 1:
 		return
@@ -131,7 +139,9 @@ func _read_float(cfg: ConfigFile, section: String, key: String, fallback: float,
 		return fallback
 	return clampf(float(v), minimum, maximum)
 
-func save_profile(path := PATH) -> Error:
+func save_profile(path := "") -> Error:
+	if path.is_empty():
+		path = profile_path()
 	var cfg := ConfigFile.new()
 	cfg.set_value("pad", "version", 1)
 	cfg.set_value("pad", "stick_zone", stick_zone)

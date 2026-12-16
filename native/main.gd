@@ -4,6 +4,8 @@ const BackendBridge = preload("res://runtime/bridge.gd")
 const WorldView = preload("res://world/meridian_world.gd")
 const AircraftView = preload("res://flight/phantom_view.gd")
 const FlightInput = preload("res://flight/flight_input.gd")
+const VehicleBindings = preload("res://ui/vehicle_bindings.gd")
+const VehicleSteering = preload("res://ui/vehicle_steering.gd")
 const PadSetup = preload("res://ui/pad_setup.gd")
 const FlightActions = preload("res://flight/flight_actions.gd")
 const HarpyView = preload("res://flight/harpy_view.gd")
@@ -93,7 +95,8 @@ const GUIDE_SECTIONS := [
 	["Aircraft", [
 		["Landing legs", ["legs"], "A", "Retract or extend all four legs"],
 		["Pods vertical / forward", ["pods_vertical", "pods_forward"], "D-pad up / down", "Point the pods up for VTOL or forward"],
-		["Wings deploy / stow", ["deploy_wings", "stow_wings"], "X / D-pad left", "Move the wings and canards"],
+		["Deploy wings", ["deploy_wings"], "X", "Deploy the wings and canards"],
+		["Stow wings", ["stow_wings"], "D-pad left", "Stow the wings and canards"],
 		["Wheel brakes", ["brakes"], "D-pad right", "Apply or release all four wheel brakes"],
 		["Airbrake", ["airbrake"], "Hold B (½ s)", "Request ECU deceleration assistance"],
 		["Direct collective", ["manual_collective"], "Press right stick", "Restore direct lift after airbraking"],
@@ -274,7 +277,9 @@ var help_body: VBoxContainer
 var help_device_buttons: Array[Button] = []
 var help_key_cells: Array[HBoxContainer] = []
 var help_pad_cells: Array[Label] = []
-var help_pad_keyboard: Dictionary[Label, String] = {}
+var _profile_picker: VehicleSteering
+var _binding_titles := {}
+var _reserved_slots := CheckButton.new()
 var help_key_buttons: Dictionary[String, Button] = {}
 var shortcut_row: HBoxContainer
 var shortcut_identity: Label
@@ -1676,6 +1681,11 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 		preset_picker.add_item(preset[0])
 	preset_picker.item_selected.connect(select_binding_preset)
 	preset_row.add_child(preset_picker)
+	_reserved_slots.text = "Reserved keys"
+	_reserved_slots.tooltip_text = "Show inactive key slots so you can move a reserved binding."
+	_reserved_slots.focus_mode = Control.FOCUS_NONE
+	_reserved_slots.toggled.connect(func(_on: bool) -> void: _filter_controls(guide_search.text))
+	preset_row.add_child(_reserved_slots)
 	binding_status = make_label("", 14, SUBDUED)
 	binding_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	binding_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1688,9 +1698,10 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	help_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	help_body.add_theme_constant_override("separation", 3)
 	help_scroll.add_child(help_body)
-	var steering := preload("res://ui/vehicle_steering.gd").new()
-	help_body.add_child(steering)
-	steering.setup(pilot)
+	_profile_picker = VehicleSteering.new()
+	help_body.add_child(_profile_picker)
+	_profile_picker.setup(pilot)
+	_profile_picker.profile_selected.connect(_edit_vehicle_profile)
 	pad_setup = PadSetup.new()
 	help_body.add_child(pad_setup)
 	pad_setup.setup(pilot)
@@ -1700,8 +1711,8 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	_vehicle_legend.add_theme_color_override("font_color", DeveloperStudio.INSPECTION_TEXT)
 	help_body.add_child(_vehicle_legend)
 	help_panel.visibility_changed.connect(func() -> void:
-		if help_panel.is_visible_in_tree():
-			_filter_controls(guide_search.text))
+		if not help_panel.is_visible_in_tree():
+			_edit_vehicle_profile(""))
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 24)
@@ -1727,7 +1738,7 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 		heading.custom_minimum_size.y = 34
 		heading.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		heading.add_theme_font_override("font", InstrumentStyle.DISPLAY)
-		var group := {"header":[heading, HSeparator.new()], "rows":[]}
+		var group := {"header":[heading, HSeparator.new()], "rows":[], "title":section[0]}
 		guide_sections.append(group)
 		for node: Control in group.header:
 			grid.add_child(node)
@@ -1762,11 +1773,9 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 			binding_cell.add_child(pad_key)
 			pad_key.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			help_pad_cells.append(pad_key)
-			if row[2].is_empty():
-				help_pad_keyboard[pad_key] = row[1][0]
 			action.tooltip_text = row[3]
 			action.mouse_filter = Control.MOUSE_FILTER_PASS
-			group.rows.append({"nodes":[action, binding_cell], "actions":row[1], "pad":pad_key})
+			group.rows.append({"nodes":[action, binding_cell], "actions":row[1], "pad":pad_key, "source":row})
 	# Horizontal overflow on very narrow windows is handled by the scroll container.
 	help_scroll.custom_minimum_size.x = minf(640.0, help_body.get_combined_minimum_size().x)
 	get_viewport().size_changed.connect(fit_controls_panel)
@@ -1774,9 +1783,54 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	help_panel.hide()
 
 
+func _edit_vehicle_profile(family: String) -> void:
+	end_key_capture()
+	pilot.set_edit_family(family)
+	pad_setup.edit_profile(pilot.binding_profile(), pilot.binding_family())
+	_reserved_slots.set_pressed_no_signal(false)
+	binding_status.text = ""
+	refresh_key_labels()
+
+
+func _select_input_vehicle(family: String) -> void:
+	pilot.set_vehicle_family(family)
+	if is_instance_valid(_profile_picker):
+		if help_panel.is_visible_in_tree():
+			_profile_picker._show_current()
+		else:
+			_edit_vehicle_profile("")
+
+
+func _describe_bindings(editor: FlightInput) -> void:
+	var family := pilot.binding_family()
+	var titles: Array = VehicleBindings.GROUPS.get(family, [])
+	_reserved_slots.visible = not titles.is_empty()
+	for i in guide_sections.size():
+		var group: Dictionary = guide_sections[i]
+		group.header[0].text = (titles[i] if i < titles.size() else group.title).to_upper()
+		for row: Dictionary in group.rows:
+			var original: Array = row.source
+			var first: String = row.actions[0] if not row.actions.is_empty() else ""
+			var spec := VehicleBindings.row(family, first)
+			row.unused = i < titles.size() and spec.is_empty()
+			var display: String = original[0] if spec.is_empty() else spec[0]
+			if first == "start" and not titles.is_empty():
+				display = "Start run"
+			var label: Label = row.nodes[0]
+			label.text = ("Reserved · " if row.unused else "") + display
+			label.tooltip_text = original[3] if spec.is_empty() else spec[2]
+			if row.unused:
+				label.tooltip_text = "This binding has no function on the selected vehicle. Rebind it to free its key."
+			row.pad.text = original[2] if spec.is_empty() else spec[1]
+			if row.pad.text.is_empty() and not first.is_empty():
+				row.pad.text = editor.key_name(first) + "  ·  Keyboard"
+			for action: String in row.actions:
+				_binding_titles[action] = label.text
+
+
 func _filter_controls(query: String) -> void:
 	var match_text := query.strip_edges().to_lower()
-	_vehicle_legend.text = RoadVehicleControlsPanel.input_legend(live_vehicle_family, pilot, help_device == GUIDE_XBOX)
+	_vehicle_legend.text = RoadVehicleControlsPanel.input_legend(pilot.binding_family(), pilot.binding_profile(), help_device == GUIDE_XBOX)
 	_vehicle_legend.visible = not _vehicle_legend.text.is_empty() and (match_text.is_empty() or _vehicle_legend.text.to_lower().contains(match_text))
 	for group: Dictionary in guide_sections:
 		var any_match := false
@@ -1786,8 +1840,9 @@ func _filter_controls(query: String) -> void:
 				parts.append(row.pad.text)
 			else:
 				for action: String in row.actions:
-					parts.append(pilot.key_name(action))
-			var show_row := match_text.is_empty() or " ".join(parts).to_lower().contains(match_text)
+					parts.append(pilot.binding_profile().key_name(action))
+			var visible_slot: bool = not row.unused or (help_device == GUIDE_KEYBOARD and _reserved_slots.button_pressed)
+			var show_row := visible_slot and (match_text.is_empty() or " ".join(parts).to_lower().contains(match_text))
 			for node: Control in row.nodes:
 				node.visible = show_row
 			any_match = any_match or show_row
@@ -1815,15 +1870,15 @@ func select_help_device(device: int) -> void:
 func refresh_key_labels() -> void:
 	if is_instance_valid(road_vehicle_panel):
 		road_vehicle_panel.set_key_names(pilot)
+	var editor: FlightInput = pilot.binding_profile()
+	_describe_bindings(editor)
 	for key_action in help_key_buttons:
 		var button := help_key_buttons[key_action]
-		var name := pilot.key_name(key_action)
+		var name := editor.key_name(key_action)
 		button.text = "Press a key" if key_action == capture_action else name
-		button.tooltip_text = "Rebind %s (%s)" % [key_action.replace("_", " "), name]
-	for label in help_pad_keyboard:
-		label.text = pilot.key_name(help_pad_keyboard[label]) + "  ·  Keyboard"
+		button.tooltip_text = "Rebind %s (%s)" % [_binding_titles[key_action], name]
 	for i in range(PRESETS.size()):
-		if PRESETS[i][1] == pilot.key_binding_preset():
+		if PRESETS[i][1] == editor.key_binding_preset():
 			preset_picker.select(i)
 			break
 	update_control_hints()
@@ -1837,9 +1892,16 @@ func _shortcut_hint(action: String, xbox: String) -> String:
 		if stick == null:
 			return xbox
 		var axis: Variant = JOYSTICK_AXES.get(action)
+		if pilot.vehicle_family() == "nevaldi-nv001" and action == "wheel_drive":
+			axis = JOY_AXIS_RIGHT_Y
+		if pilot.vehicle_family() == "r6" and action in ["yaw_left", "yaw_right"] and not (is_instance_valid(road_vehicle_panel) and road_vehicle_panel.direct_fans_enabled()):
+			var turn := JOY_BUTTON_LEFT_SHOULDER if action == "yaw_left" else JOY_BUTTON_RIGHT_SHOULDER
+			return "Button %d" % stick.buttons[turn] if stick.buttons.has(turn) else pilot.key_name(action)
 		if axis != null and stick.axes.has(axis):
 			return "Axis %d" % stick.axes[axis]
 		var button: Variant = JOYSTICK_BUTTONS.get(action, FlightInput.BUTTON_ACTIONS.find_key(action))
+		if action == "airbrake":
+			button = JOY_BUTTON_B
 		if button != null and stick.buttons.has(button):
 			return "Button %d" % stick.buttons[button]
 	return pilot.key_name(action)
@@ -1849,23 +1911,30 @@ func update_control_hints() -> void:
 	_update_camera_hint()
 	var show_pad := help_device == GUIDE_XBOX
 	var device := "Joystick" if pilot.joystick != null else "Xbox / XInput"
-	shortcut_identity.text = device if show_pad else "Keyboard · " + str(PRESETS[preset_picker.selected][0])
+	var preset := {"default":"Default", "custom":"Custom", "arrows":"Arrow keys"}
+	shortcut_identity.text = device if show_pad else "Keyboard · " + str(preset[pilot.key_binding_preset()])
 	help_button.text = "Controls   " + _shortcut_hint("help", "Y")
 	for i in range(SHORTCUTS.size()):
 		var shortcut: Array = SHORTCUTS[i]
+		var family := pilot.vehicle_family()
+		var first: String = shortcut[1][0]
+		var spec := VehicleBindings.row(family, first)
+		var binding: String = spec[1] if not spec.is_empty() else shortcut[2]
 		var keys := PackedStringArray()
 		for action: String in shortcut[1]:
-			var hint := _shortcut_hint(action, shortcut[2])
+			var hint := _shortcut_hint(action, binding)
 			if not keys.has(hint):
 				keys.append(hint)
 		shortcut_keys[i].text = " / ".join(keys)
 		var entry := shortcut_keys[i].get_parent() as Control
-		entry.visible = not show_pad or not shortcut[2].is_empty()
+		entry.get_child(0).text = spec[3] if not spec.is_empty() else shortcut[0]
+		var shared := first in ["camera", "orbit_camera", "pause"]
+		entry.visible = (shared or not VehicleBindings.unused(family, first)) and (not show_pad or not binding.is_empty())
 
 
 func select_binding_preset(index: int) -> void:
 	end_key_capture()
-	var result := pilot.apply_key_preset(PRESETS[index][1])
+	var result: Error = pilot.binding_profile().apply_key_preset(PRESETS[index][1])
 	refresh_key_labels()
 	binding_status.text = "%s selected." % PRESETS[index][0] if result == OK else "Could not save the preset."
 
@@ -1897,11 +1966,12 @@ func capture_key_event(event: InputEventKey) -> void:
 	if event.get_physical_keycode_with_modifiers() != key or key in [KEY_SHIFT, KEY_CTRL, KEY_ALT, KEY_META]:
 		binding_status.text = "Choose one key without modifiers."
 		return
-	var occupied := pilot.action_bound_to(key)
+	var editor: FlightInput = pilot.binding_profile()
+	var occupied := editor.action_bound_to(key)
 	if not occupied.is_empty() and occupied != capture_action:
-		binding_status.text = "%s already controls %s. Choose another key." % [pilot.key_name(occupied), occupied.replace("_", " ")]
+		binding_status.text = "%s already controls %s. Choose another key." % [editor.key_name(occupied), _binding_titles.get(occupied, occupied)]
 		return
-	var result := pilot.bind_key(capture_action, key)
+	var result := editor.bind_key(capture_action, key)
 	if result == ERR_INVALID_PARAMETER:
 		binding_status.text = "Choose a single keyboard key."
 	elif result == OK:
@@ -2407,7 +2477,7 @@ func _reset_tour_input() -> void:
 	pilot.set_keyboard_capture(true)
 	pilot.disarm_pad()
 	pilot.reset_demands()
-	pilot.set_vehicle_family(live_vehicle_family)
+	_select_input_vehicle(live_vehicle_family)
 	road_vehicle_controls.reset_axes()
 	rebase_after_airbrake = false
 
@@ -2530,7 +2600,7 @@ func on_measured_view(view: Dictionary) -> void:
 		if live_vehicle_family != family:
 			aircraft.hide()
 			live_vehicle_family = family
-			pilot.set_vehicle_family(family)
+			_select_input_vehicle(family)
 			if camera_override < 0 and camera_mode not in [CITY_CAMERA, FREE_CAMERA]:
 				set_camera_mode(CITY_CAMERA)
 	elif ensure_live_vehicle(family, view):
@@ -2624,7 +2694,7 @@ func ensure_live_vehicle(family: String, view: Dictionary) -> bool:
 		reset_cockpit_look()
 		reset_camera_motion()
 	live_vehicle_family = family
-	pilot.set_vehicle_family(family)
+	_select_input_vehicle(family)
 	chase_initialised = false
 	orbit_initialised = false
 	return true

@@ -5,10 +5,26 @@ signal bindings_changed
 const Cal = preload("res://ui/pad_calibration.gd")
 const FlightInput = preload("res://flight/flight_input.gd")
 const Joystick = preload("res://flight/joystick_profile.gd")
-const AXIS_LABELS := ["Roll / lateral", "Pitch / longitudinal", "Yaw / R6 sideways", "R6 forward / back · NV brake", "Lift down", "Lift up"]
-const BUTTON_LABELS := ["A · Legs / mode", "X · Wings / R6 engine", "Y · Help", "View · Camera", "Menu · Start / pause",
-	"Left click · Arm", "Right click · Manual", "Left · Stow", "Up · Vertical", "Down · Forward", "Right · Brake",
-	"B · Hold action", "LB · Boost down / turn", "RB · Boost up / turn"]
+const AXES_BY_VEHICLE := {
+	"phantom": ["Roll", "Pitch", "Yaw", "Unused · R6 travel / NV brake", "Lift down", "Lift up"],
+	"r6": ["Roll / fan tilt", "Pitch / fan tilt", "Sideways / cabin yaw", "Forward / back", "Collective down", "Collective up"],
+	"harpie": ["Roll", "Pitch", "Yaw", "Unused · R6 travel / NV brake", "Throttle down", "Throttle up"],
+	"ricochet": ["Ailerons", "Elevator", "Rudder", "Unused · R6 travel / NV brake", "Throttle down", "Throttle up"],
+	"habilis": ["Roll", "Pitch", "Steer", "Unused · R6 travel / NV brake", "Thrust down", "Thrust up"],
+	"nevaldi-nv001": ["Steer / roll", "Brake / pitch", "Steer / yaw", "Brake · pull back", "Drive down", "Drive up"],
+}
+# Same order as Joystick.BUTTONS. Inactive slots remain editable.
+const BUTTON_NAMES := ["A", "X", "Y", "View", "Menu", "LS", "RS", "Left", "Up", "Down", "Right", "Hold B", "LB", "RB"]
+const BUTTONS_BY_VEHICLE := {
+	"phantom": ["Legs", "Deploy", "Manual lift", "Stow", "Vertical", "Forward", "Wheel brakes", "Airbrake", "Boost −", "Boost +"],
+	"r6": ["Cabin level", "Engine", "", "", "", "", "", "Feather", "Turn / governor −", "Turn / governor +"],
+	"harpie": ["Posture", "", "Centre axes", "", "Stand", "Prone", "", "Centre axes", "", ""],
+	"ricochet": ["Reverse", "", "", "", "", "", "Cut throttle", "Cut throttle", "Bias −", "Bias +"],
+	"habilis": ["Dive / skim", "Overboost", "Gyro mode", "Auto sweep", "Deploy wings", "Sweep wings", "Cut thrust", "Cut thrust", "Ballast −", "Ballast +"],
+	"nevaldi-nv001": ["Road / hover", "", "", "", "Fine steer left", "Fine steer right", "Cut drive", "Cut drive + lift", "Lift −", "Lift +"],
+}
+var _axis_names: Array[Label] = []
+var _button_names: Array[Label] = []
 var _devices := OptionButton.new()
 var _device_ids: Array[int] = []
 var _xbox := VBoxContainer.new()
@@ -52,7 +68,8 @@ func setup(input: FlightInput) -> void:
 	grid.columns = 3
 	_xbox.add_child(grid)
 	for i in Cal.LOGICAL.size():
-		grid.add_child(_label(AXIS_LABELS[i]))
+		_axis_names.append(_label(""))
+		grid.add_child(_axis_names.back())
 		var p := OptionButton.new()
 		p.focus_mode = Control.FOCUS_NONE
 		for axis: String in Cal.NAMES:
@@ -131,7 +148,32 @@ func setup(input: FlightInput) -> void:
 		if not is_visible_in_tree():
 			pilot.calibration.learning = false
 	)
+	edit_profile(input, input.binding_family())
+
+
+func edit_profile(input: FlightInput, family: String) -> void:
+	if pilot != input:
+		pilot.calibration.learning = false
+		if pilot.joystick != null:
+			pilot.joystick.monitoring = false
+	pilot = input
+	if pilot.joystick != null:
+		pilot.joystick.monitoring = is_visible_in_tree()
+	var axes: Array = AXES_BY_VEHICLE[family]
+	for i in _axis_names.size():
+		_axis_names[i].text = axes[i % axes.size()]
+	var local: Array = BUTTONS_BY_VEHICLE[family]
+	var buttons: Array = local.slice(0, 2) + ["Help", "Camera", "Start / pause", "Arm"] + local.slice(2)
+	for i in _button_names.size():
+		_button_names[i].text = BUTTON_NAMES[i] + " · " + ("Unused" if buttons[i].is_empty() else buttons[i])
+	_full.visible = family == "phantom"
+	_message.text = ""
+	_status.text = "Release controls, set centre, then sweep both sticks."
+	_current_id = -2
+	_refresh_devices()
 	_read()
+	_sync_custom()
+
 
 func _edit() -> void:
 	pilot.disarm_pad()
@@ -271,7 +313,8 @@ func _build_custom() -> void:
 	_custom.add_child(grid)
 	for i in Joystick.AXES.size():
 		var target: int = Joystick.AXES[i]
-		grid.add_child(_label(AXIS_LABELS[i]))
+		_axis_names.append(_label(""))
+		grid.add_child(_axis_names.back())
 		_axis_pickers[target] = _channel_picker(grid, target, true)
 		var invert := CheckButton.new()
 		invert.text = "Invert"
@@ -280,7 +323,7 @@ func _build_custom() -> void:
 		grid.add_child(invert)
 		_invert_axis[target] = invert
 	for field: String in ["zone", "trigger_zone", "curve"]:
-		grid.add_child(_label({"zone":"Stick dead zone", "trigger_zone":"Lift dead zone", "curve":"Steering exponent"}[field]))
+		grid.add_child(_label({"zone":"Stick dead zone", "trigger_zone":"Trigger dead zone", "curve":"Steering exponent"}[field]))
 		var amount := SpinBox.new()
 		amount.min_value = 1.0 if field == "curve" else 0.0
 		amount.max_value = 3.0 if field == "curve" else 0.49
@@ -291,7 +334,8 @@ func _build_custom() -> void:
 		_tuning[field] = amount
 	for i in Joystick.BUTTONS.size():
 		var target: int = Joystick.BUTTONS[i]
-		grid.add_child(_label(BUTTON_LABELS[i]))
+		_button_names.append(_label(""))
+		grid.add_child(_button_names.back())
 		_button_pickers[target] = _channel_picker(grid, target, false)
 		grid.add_child(Control.new())
 

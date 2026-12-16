@@ -36,6 +36,10 @@ const AXIS_ACTIONS := [
 	"pitch_up", "pitch_down", "roll_right", "roll_left", "yaw_right", "yaw_left",
 	"collective_up", "collective_down", "boost_up", "boost_down", "wheel_drive", "runway_rotate",
 ]
+# Additional manual trim inputs on NV-001. Full steering remains available.
+const NV_FINE_KEYS := ["pods_vertical", "pods_forward"]
+const NV_SAMPLE_ACTIONS := AXIS_ACTIONS + NV_FINE_KEYS
+const NV_FINE_STEER := 0.10
 const RUNWAY_ACTIONS := ["wheel_drive", "runway_rotate"]
 const RUNWAY_ROTATION_PITCH := 0.70
 const PITCH_UP_HELD := 1
@@ -96,6 +100,14 @@ var _space_release_armed := false
 var _pitch_attitude_hold := PitchHold.new()
 var _yaw_trim := YawTrim.new()
 var _vehicle_family := "phantom"
+var _editor
+var _settings_only := false
+var _calibrations := {}
+var _joysticks := {}
+
+
+func _init() -> void:
+	calibration.profile_family = _profile_family()
 
 
 func bound_key(action: String) -> int:
@@ -152,9 +164,19 @@ func reset_key_bindings() -> Error:
 	return apply_key_preset("default")
 
 
+func key_bindings_path() -> String:
+	return "user://keyboard_bindings_%s.cfg" % _profile_family()
+
+
 func load_key_bindings() -> void:
+	# Read an existing global profile until this family gets its own file.
+	# Invalid files must never carry a previous vehicle's active bindings over.
+	_activate_key_settings("default", DEFAULT_KEY_BINDINGS.duplicate())
+	var path := key_bindings_path()
+	if not FileAccess.file_exists(path):
+		path = KEY_BINDINGS_PATH
 	var config := ConfigFile.new()
-	if config.load(KEY_BINDINGS_PATH) != OK or config.get_value("keyboard", "version", 0) != KEY_BINDINGS_VERSION:
+	if config.load(path) != OK or config.get_value("keyboard", "version", 0) != KEY_BINDINGS_VERSION:
 		return
 	var preset: Variant = config.get_value("keyboard", "preset", "default")
 	if not preset is String or not preset in ["default", "arrows", "custom"]:
@@ -185,10 +207,11 @@ func _save_key_settings(preset: String, custom: Dictionary) -> Error:
 	config.set_value("keyboard", "preset", preset)
 	for action: String in custom:
 		config.set_value("custom", action, custom[action])
-	var temp_path := "%s.%d.tmp" % [KEY_BINDINGS_PATH, OS.get_process_id()]
+	var path := key_bindings_path()
+	var temp_path := "%s.%d.tmp" % [path, OS.get_process_id()]
 	var result := config.save(temp_path)
 	if result == OK:
-		result = DirAccess.rename_absolute(temp_path, KEY_BINDINGS_PATH)
+		result = DirAccess.rename_absolute(temp_path, path)
 	if result == OK:
 		_activate_key_settings(preset, custom)
 	elif FileAccess.file_exists(temp_path):
@@ -235,16 +258,97 @@ func save_steering(family: String, percent: int) -> Error:
 	return result
 
 
+func _profile_family() -> String:
+	return _vehicle_family if _vehicle_family in Steering.FAMILIES else "phantom"
+
+
+func binding_family() -> String:
+	return _editor.vehicle_family() if _editor != null else _profile_family()
+
+
+func binding_profile():
+	# Only Options follows this choice. Gameplay always reads the active object.
+	return _editor if _editor != null else self
+
+
+func set_edit_family(family := "") -> void:
+	if _settings_only or (not family.is_empty() and family not in Steering.FAMILIES):
+		return
+	if _editor != null:
+		if _editor.vehicle_family() == family:
+			return
+		_editor.calibration.learning = false
+		# Reselecting the same device in Options creates a fresh profile object.
+		# Retain those edits without adopting a different input device.
+		if joystick != null and _editor.joystick != null and _editor.joystick.identity == joystick.identity:
+			_joysticks[_editor.vehicle_family()] = _editor.joystick
+		_editor = null
+	if family.is_empty() or family == _profile_family():
+		return
+	_editor = get_script().new()
+	_editor._settings_only = true
+	_editor._vehicle_family = family
+	_editor.load_key_bindings()
+	_editor.calibration = _pad_for(family)
+	if joystick != null:
+		_editor.joystick = _stick_for(family, joystick)
+
+
 func set_vehicle_family(family: String) -> void:
 	if family == _vehicle_family:
 		return
-	_suppress_held_keys()
-	disarm_pad()
+	set_edit_family()
+	var previous := _profile_family()
 	_vehicle_family = family
+	if previous != _profile_family():
+		_switch_bindings(previous)
+	else:
+		_suppress_held_keys()
+		disarm_pad()
 	if _focused and family == "r6":
 		for key: int in R6_TRANSLATION_KEYS:
 			if Input.is_physical_key_pressed(key):
 				suppress_key(key)
+
+
+func _pad_for(family: String) -> PadCalibration:
+	if not _calibrations.has(family):
+		var profile := PadCalibration.new()
+		profile.profile_family = family
+		profile.load_profile()
+		_calibrations[family] = profile
+	return _calibrations[family]
+
+
+func _stick_for(family: String, current: JoystickProfile) -> JoystickProfile:
+	var next: JoystickProfile = _joysticks.get(family)
+	if next == null or current.identity != next.identity:
+		next = JoystickProfile.new()
+		next.profile_family = family
+		next.device = current.device
+		next.identity = current.identity
+		next.load_profile()
+		_joysticks[family] = next
+	next.device = current.device
+	next.monitoring = current.monitoring
+	next.raw.clear()
+	next.pressed.clear()
+	return next
+
+
+func _switch_bindings(previous: String) -> void:
+	disarm_pad()
+	_buttons.clear()
+	_axes.clear()
+	load_key_bindings()
+	# Preserve unsaved calibration edits for this session, but never transfer
+	# a range capture, held button, stale axis sample or arm state.
+	calibration.learning = false
+	_calibrations[previous] = calibration
+	calibration = _pad_for(_profile_family())
+	if joystick != null:
+		_joysticks[previous] = joystick
+		joystick = _stick_for(_profile_family(), joystick)
 
 
 func suppress_key(key: int) -> void:
@@ -275,8 +379,10 @@ func select_device(device: int) -> void:
 	pad_id = -1
 	pad_name = ""
 	joystick = null
+	_joysticks.clear()
 	if device >= 0:
 		joystick = JoystickProfile.new()
+		joystick.profile_family = _profile_family()
 		if device in Input.get_connected_joypads():
 			joystick.device = device
 			joystick.identity = JoystickProfile.fingerprint(device)
@@ -284,7 +390,17 @@ func select_device(device: int) -> void:
 
 
 func poll(focused: bool) -> void:
+	if _settings_only:
+		return
 	var devices := Input.get_connected_joypads()
+	# Options may monitor calibration for another vehicle. It receives raw
+	# controller readings only, never keyboard events or a live pilot seat.
+	if _editor != null:
+		_editor._sample_controller(devices, focused)
+	_sample_controller(devices, focused)
+
+
+func _sample_controller(devices: Array[int], focused: bool) -> void:
 	var selected := pad_id
 	if joystick != null:
 		selected = joystick.device
@@ -317,11 +433,23 @@ func poll(focused: bool) -> void:
 		for button in [JOY_BUTTON_B, JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER]:
 			if Input.is_joy_button_pressed(selected, button):
 				buttons[button] = true
+	pad_name = Input.get_joy_name(selected) if selected >= 0 else ""
+	if _settings_only:
+		_focused = focused
+		pad_id = selected
+		_axes = axes
+		_buttons = buttons
+		if focused and selected >= 0:
+			calibration.sample_range(axes)
+		else:
+			calibration.learning = false
+		return
 	if focused:
 		for key: int in _suppressed_keys.keys():
 			if not Input.is_physical_key_pressed(key):
 				_suppressed_keys.erase(key)
-		for action: String in AXIS_ACTIONS:
+		var sampled := NV_SAMPLE_ACTIONS if _vehicle_family == "nevaldi-nv001" else AXIS_ACTIONS
+		for action: String in sampled:
 			var key := bound_key(action)
 			if key != KEY_NONE and Input.is_physical_key_pressed(key):
 				keys[key] = true
@@ -330,7 +458,6 @@ func poll(focused: bool) -> void:
 				if Input.is_physical_key_pressed(key):
 					keys[key] = true
 	sample_state(focused, selected, axes, buttons, keys)
-	pad_name = Input.get_joy_name(selected) if selected >= 0 else ""
 
 
 static func is_xbox_mapping(known: bool, mapped_name: String, raw_name: String) -> bool:
@@ -365,6 +492,8 @@ func sample_state(focused: bool, device_id: int, axes: Dictionary, buttons: Dict
 
 
 func notify_disconnect(device: int, connected: bool) -> void:
+	if _editor != null:
+		_editor.notify_disconnect(device, connected)
 	if not connected and joystick != null and joystick.device == device:
 		joystick.device = -1
 		disarm_pad()
@@ -374,7 +503,7 @@ func notify_disconnect(device: int, connected: bool) -> void:
 
 
 func arm_pad() -> bool:
-	if not pad_ready or calibration.learning or not _axes_centered():
+	if _settings_only or not pad_ready or calibration.learning or not _axes_centered():
 		return false
 	# Either button can be the pilot's intentional arming gesture.
 	for button in _buttons:
@@ -633,12 +762,18 @@ func road_axes(direct_fans := false) -> Dictionary:
 		axes["yaw"] = clampf(yaw_keys + _shoulder_axis(), -1.0, 1.0)
 	elif _vehicle_family == "ricochet":
 		axes["differential"] = _booster_rate()
+	elif _vehicle_family == "habilis":
+		axes["ballast"] = _booster_rate()
 	elif _vehicle_family == "nevaldi-nv001":
 		# The power lever keeps the same two triggers on both vehicles.
 		# J and the calibrated right stick brake without occupying pitch.
 		var brake_stick := _stick(JOY_AXIS_RIGHT_Y) if pad_armed else 0.0
 		axes["brake"] = maxf(float(_key_pressed("wheel_drive")), brake_stick)
 		axes["nv_lift"] = _booster_rate()
+		var fine := _key_axis("pods_forward", "pods_vertical")
+		if pad_armed:
+			fine += float(_buttons.get(JOY_BUTTON_DPAD_DOWN, false)) - float(_buttons.get(JOY_BUTTON_DPAD_UP, false))
+		axes.yaw = clampf(axes.yaw + NV_FINE_STEER * clampf(fine, -1.0, 1.0), -1.0, 1.0)
 	# Pass sensitivity only to the local mixer. NV steering combines both
 	# sticks on road, while R6 uses bumpers for turn rate in the mixed layout.
 	var percent := steering.percent(_vehicle_family)
@@ -736,6 +871,8 @@ func _axis_changed(field: String, value: float) -> bool:
 
 
 func action_for_event(event: InputEvent) -> String:
+	if _settings_only:
+		return ""
 	if event is InputEventKey:
 		var key: Key = event.physical_keycode
 		if not event.pressed:
@@ -752,6 +889,8 @@ func action_for_event(event: InputEvent) -> String:
 					action = "toggle_engine"
 				elif key == KEY_SPACE and action in ["", "runway_rotate"]:
 					action = "feather"
+			if _vehicle_family == "nevaldi-nv001" and action in NV_FINE_KEYS:
+				return ""
 			if not action.is_empty() and not action in AXIS_ACTIONS:
 				_key_down[key] = true
 				return _vehicle_action(action)
@@ -772,6 +911,8 @@ func action_for_event(event: InputEvent) -> String:
 		elif not _button_down.has(button) and BUTTON_ACTIONS.has(button):
 			_button_down[button] = true
 			var action: String = BUTTON_ACTIONS[button]
+			if _vehicle_family == "nevaldi-nv001" and action in NV_FINE_KEYS:
+				return ""
 			if pad_armed or action in ["help", "camera", "arm_pad", "start_or_pause"]:
 				return _vehicle_action(action)
 	return ""

@@ -9,6 +9,7 @@ const BUTTONS := [JOY_BUTTON_A, JOY_BUTTON_X, JOY_BUTTON_Y, JOY_BUTTON_BACK, JOY
 
 var device := -1
 var identity := ""
+var profile_family := ""
 var axes := {}
 var buttons := {}
 var reversed := {}
@@ -131,8 +132,12 @@ func poll(output: Dictionary) -> void:
 			output[target] = true
 
 
-func path() -> String:
+func _legacy_path() -> String:
 	return "user://joystick_%s.cfg" % identity
+
+
+func path() -> String:
+	return _legacy_path() if profile_family.is_empty() else "user://joystick_%s_%s.cfg" % [identity, profile_family]
 
 
 func save() -> Error:
@@ -153,7 +158,10 @@ func save() -> Error:
 func load_profile() -> bool:
 	clear()
 	var cfg := ConfigFile.new()
-	if not unique_device() or cfg.load(path()) != OK or cfg.get_value("device", "identity", "") != identity \
+	var source := path()
+	if not FileAccess.file_exists(source):
+		source = _legacy_path()
+	if not unique_device() or cfg.load(source) != OK or cfg.get_value("device", "identity", "") != identity \
 			or cfg.get_value("device", "version", 0) != 1:
 		return false
 	var clean := {}

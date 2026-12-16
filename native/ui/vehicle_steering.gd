@@ -1,5 +1,7 @@
 extends VBoxContainer
 ## Shared by both Controls tabs. Choosing a profile never selects a vehicle.
+signal profile_selected(family: String)
+
 const FlightInput = preload("res://flight/flight_input.gd")
 const Steering = preload("res://flight/steering_response.gd")
 const Selector = preload("res://ui/road_vehicle_selector.gd")
@@ -18,7 +20,7 @@ func setup(input: FlightInput) -> void:
 	var header := HBoxContainer.new()
 	add_child(header)
 	var title := Label.new()
-	title.text = "Steering sensitivity"
+	title.text = "Vehicle profile"
 	title.add_theme_font_override("font", Style.MEDIUM)
 	header.add_child(title)
 	_vehicles.focus_mode = Control.FOCUS_NONE
@@ -38,13 +40,13 @@ func setup(input: FlightInput) -> void:
 	_rail.scrollable = false
 	_rail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_rail.custom_minimum_size = Vector2(108, 26)
-	_rail.accessibility_name = title.text
+	_rail.accessibility_name = "Steering sensitivity"
 	_rail.tooltip_text = "Adjust sensitivity in 1% steps. 100% keeps the calibrated response."
 	Style.style_axis(_rail)
 	_rail.value_changed.connect(_preview)
 	row.add_child(_rail)
 	_button(row, "+", func() -> void: _rail.value += 1)
-	_percent.custom_minimum_size.x = 54
+	_percent.custom_minimum_size.x = 126
 	_percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_percent.add_theme_color_override("font_color", Style.FEEDBACK)
 	row.add_child(_percent)
@@ -75,10 +77,11 @@ func _read(index: int) -> void:
 	_vehicles.select(index)
 	_rail.set_value_no_signal(_pilot.steering.percent(Steering.FAMILIES[index]))
 	_preview(_rail.value)
+	profile_selected.emit(Steering.FAMILIES[index])
 
 
 func _preview(value: float) -> void:
-	_percent.text = "%d%%" % int(value)
+	_percent.text = "Steering  %d%%" % int(value)
 	var family: String = Steering.FAMILIES[_vehicles.selected]
 	_save.disabled = int(value) == _pilot.steering.percent(family)
 	match family:
@@ -87,7 +90,7 @@ func _preview(value: float) -> void:
 		"phantom":
 			_hint.text = "Adjusts stick yaw and heading key steps. Full-travel keys still reach both stops."
 		"nevaldi-nv001":
-			_hint.text = "Adjusts both steering sticks on the road and yaw in hover. Hover roll stays unchanged."
+			_hint.text = "Adjusts both sticks and fine steering. Full steering keys retain full travel."
 		_:
 			_hint.text = "Lower values soften stick steering near centre. Full stick and key travel stay available."
 	if not _save.disabled:
