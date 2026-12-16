@@ -316,19 +316,29 @@ void fragment() {
 		float chip = smoothstep(.18,.41,grain.g);
 		float pore = (1.-chip)*resolved*exposure;
 		surface *= 1.-pore*(.24+.16*coarse);
+		// The fixed scan already carries two scales of mineral detail.
+		// Keep broad wet patches readable between light pools. Only the
+		// measured race UVs can support lengthwise polishing.
+		float breakup = 1.;
+		if (wet_road) {
+			float aggregate = smoothstep(.898,.957,rough);
+			float polish_band = race ? path : smoothstep(.899,.961,wear);
+			breakup += resolved*(.32*(aggregate-.5)+.22*(polish_band-.5));
+			surface *= 1. + resolved*(.22*(chip-.5)-.13*polish_band);
+		}
 		ROUGHNESS = scan.x;
 		reflectivity = mix(.36+.11*binder, .68,film) * (1.-.64*pore);
 		if (evening > 0.001) {
 			// Light at the air/water interface sits above the dark porous
 			// binder. Let the aggregate break up the return at puddle edges.
 			float oblique = 1.0 - incidence;
-			float gloss = mirror * (0.62 + 0.38 * polish) * (1.0 - 0.42 * pore);
+			float gloss = clamp(mirror * (0.62 + 0.38 * polish) * (1.0 - 0.42 * pore) * breakup,0.,1.);
 			surface *= mix(vec3(1.0), vec3(0.77, 1.14, 1.04), evening);
 			surface += reflected * vec3(0.76, 1.32, 1.20) * gloss * (0.058 + 0.44 * oblique * oblique);
 			ROUGHNESS = mix(scan.x, max(0.035, scan.x * 0.62), mirror);
 			reflectivity = mix(reflectivity, 0.82, gloss);
 			if (street_lens_grid.w > 0.0) {
-				surface += street_lens_glint(normalize(normal_site), cloud_ray, ray, film, polish) * evening;
+				surface += street_lens_glint(normalize(normal_site), cloud_ray, ray, film, polish) * evening * breakup;
 			}
 		}
 		if (street) {

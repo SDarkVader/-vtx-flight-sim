@@ -19,7 +19,22 @@ float line_at(float x, float c, float w) {
 }
 
 float pulse(float x, float period, float width) {
-	return line_at(mod(x,period), period*.5,width);
+	// Measure the unwrapped station. Distant dashes resolve to their
+	// coverage rather than sparkling or disappearing at each wrap.
+	float px = max(.0001,.62*fwidth(x));
+	float distance_m = abs(mod(x,period) - period*.5);
+	float mark = (1.-smoothstep(width-px,width+px,distance_m))*min(1.,width/px);
+	return mix(mark,2.*width/period,smoothstep(.18,.51,px/period));
+}
+
+// Twelve metre light bays in the same station frame as the tunnel skin.
+// The narrow guide stays lit between the main lamps. No time-driven flash.
+float bay(float station) {
+	return .21 + .79*pulse(station,12.,4.14);
+}
+
+vec3 fixture(float station, vec3 guide, vec3 service) {
+	return mix(mix(vec3(.78,.91,1.),guide,.41),service,.68*pulse(station,60.,4.12));
 }
 
 void fragment(){
@@ -53,27 +68,47 @@ void fragment(){
 		float margin = 1.-smoothstep(.1,.35,edge);
 		float chevron = pulse(s-edge*1.8,4.,.51)*margin;
 		vec3 view = normalize(CAMERA_POSITION_WORLD-xyz);
-		float slope = pow(1.-clamp(view.y,0.,1.),3.);
+		vec3 grade = normalize(rock_normal);
+		float slope = pow(1.-clamp(dot(view,grade),0.,1.),3.);
 		float tyre = line_at(edge,1.92,.39)+line_at(edge,3.44,.41);
-		lane *= 1.-.27*seam-.29*tyre;
+		// This scan has a narrow linear range (.898 to .957 at P5/P95).
+		// Break up broad repairs and the longitudinal polish independently.
+		float fine = smoothstep(.898,.957,grit);
+		float wear = smoothstep(.898,.957,texture(asphalt_roughness,UV*vec2(.84,.049)).r);
+		float patchiness = smoothstep(.898,.957,texture(asphalt_roughness,UV*vec2(.097,.062)).r);
+		float detail = 1.-smoothstep(.08,.55,max(length(dFdx(UV)),length(dFdy(UV))));
+		float film = clamp(.15+.37*tyre+.42*patchiness+.27*(wear-.5),.04,.96);
+		lane *= (1.-.28*seam-.22*tyre) * (1.+.29*(patchiness-.5)+detail*(.36*(fine-.5)+.26*(wear-.5)));
 		panel = mix(lane,white,clamp(sides+split,0.,1.));
 		panel = mix(panel,warm,chevron);
 		light = ice*pin*2.6 + warm*(studs*3.+.25*chevron) + white*(.18*sides+.107*split);
 		if (part == 15) {
-			// Shoulder luminaires mirrored below the observer in the wet tread.
-			float scatter = grit*.32 + texture(asphalt_roughness,vec2(h*1.4,s*.06)).g*.3;
-			float across = dot(view.xz,normalize(vec2(dFdx(h)*dFdy(xyz.z)-dFdy(h)*dFdx(xyz.z),
-				dFdy(h)*dFdx(xyz.x)-dFdx(h)*dFdy(xyz.x))+vec2(.0000001)));
-			float x = h-across*5.61/max(.045,view.y);
-			float band = exp(-.43*abs(abs(x+scatter)-7.8));
-			light += (.21+scatter)*ice*band*(.10+.74*slope)+.006*white+.03*ice*margin;
-			light += .027*ice*line_at(edge,1.55,1.4)+lane*.18;
+			// Intersect the reflected ray with the lamp height above grade.
+			// The shallow bore's lamps are below its 4.85 m spring line.
+			vec3 dx = dFdx(xyz), dy = dFdy(xyz);
+			vec2 du = dFdx(UV), dv = dFdy(UV);
+			float hand = sign(du.x*dv.y-du.y*dv.x);
+			vec3 across = dx*dv.y-dy*du.y;
+			vec3 along = dy*du.x-dx*dv.x;
+			across *= hand*inversesqrt(max(1e-15,dot(across,across)));
+			along *= hand*inversesqrt(max(1e-15,dot(along,along)));
+			vec3 ray = reflect(-view,grade);
+			float height = shallow ? 4.22 : 5.61;
+			float rail = shallow ? 9. : sqrt(81.-(5.61-2.25)*(5.61-2.25));
+			vec2 hit = UV + vec2(dot(ray,across),dot(ray,along))*height/max(.06,dot(ray,grade));
+			float ripple = (wear-.5)*.93 + detail*(fine-.5)*.42;
+			float offset = abs(abs(hit.x+ripple)-rail);
+			float band = exp(-offset*mix(.51,1.23,film));
+			float shine = band*(.18+.83*film)*(.12+.81*slope)*(.75+.41*fine);
+			light += fixture(hit.y,ice,warm)*bay(hit.y)*shine;
+			float wash = (.16+.84*bay(s))*exp(-abs(edge)*.30);
+			light += fixture(s,ice,warm)*wash*.13+.006*white+.03*ice*margin+lane*.18;
 			panel *= .48;
 		} else {
 			vec2 refl = vec2(atan(view.x+.00001,view.z)/6.283185, .46+.25*view.y+grit*.053);
-			light += mix(texture(sky_day,refl).rgb,texture(sky_night,refl).rgb,night_amount)*(.022+.159*slope);
+			light += mix(texture(sky_day,refl).rgb,texture(sky_night,refl).rgb,night_amount)*(.022+.159*slope)*(.58+.79*film);
 		}
-		rough = .19+.24*grit-.055*tyre;
+		rough = clamp(.48+.12*(fine-.5)-.33*film,.10,.64);
 		metal = .13;
 	} else if (part==3 || part==4) {
 		float joint = pulse(s,5.,.035);
@@ -83,12 +118,12 @@ void fragment(){
 		float weather = texture(asphalt_roughness,UV*.14).r;
 		panel *= (1.+weather*.61-joint*.68-seam*.42-slots*.55+edging*.67);
 		panel *= .26+.21*pulse(s,10.,.47);
-		float lamp = line_at(h,5.61,.091)+.58*line_at(h,5.94,.046);
-		if (shallow) {
-			lamp = line_at(h,4.22,.109)*pulse(s,12.,5.45)+.57*line_at(h,4.54,.04);
-		}
-		light = panel*.22 + mix(white,ice,.52)*lamp*1.65;
-		light += ice*(.092*exp(-abs(h-5.61)*1.85)+.021*edging)+warm*line_at(h,.74,.054)*pulse(s,10.,.98)*1.82;
+		float height = shallow ? 4.22 : 5.61;
+		float lamp = line_at(h,height,shallow ? .109 : .091);
+		float guide = line_at(h,height+.33,.046);
+		vec3 tint = fixture(s,ice,warm)*bay(s);
+		light = panel*.22 + tint*(lamp*2.04+.126*exp(-abs(h-height)*1.43));
+		light += ice*(.65*guide+.021*edging)+warm*line_at(h,.74,.054)*pulse(s,10.,.98)*1.82;
 		light += white*line_at(h,2.90,.084)*pulse(s,26.,2.6)*.81;
 		light += warm*line_at(h,9.68,.071)*pulse(s,19.,1.58)*.86;
 	} else if (part==17) {
@@ -151,7 +186,7 @@ void fragment(){
 		panel = mix(panel,rock,mask);
 		metal *= 1.-mask;
 		rough = mix(rough,.93,mask);
-		float spill = exp(-distance_from_rail*.61)*.87+.71*pulse(s,19.,1.64);
+		float spill = exp(-distance_from_rail*.61)*(.28+.59*bay(s))+.71*pulse(s,19.,1.64);
 		light = mix(light,rock*(.22+(part==16 ? vec3(.02) : ice*spill)),mask);
 		NORMAL = normalize(NORMAL+mask*.24*vec3(slab.r-grit,grit-.2,.0));
 	}
