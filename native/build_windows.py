@@ -137,13 +137,25 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
             raise ValueError(f"Aircraft GLB does not match the reviewed Phantom visual: {glb}")
 
 
+def meridian_launcher(build_id):
+    """Use the same entry point for a portable package and both installed shortcuts."""
+    if not re.fullmatch(r"[0-9a-f]{12}", build_id):
+        raise ValueError("Expected a Meridian build ID.")
+    script = (SOURCE / "Play Meridian.cmd").read_text(encoding="ascii")
+    marker = 'set "MERIDIAN_BUILD=portable"'
+    if script.count(marker) != 1:
+        raise ValueError("Missing or ambiguous Meridian launcher revision.")
+    return script.replace(marker, f'set "MERIDIAN_BUILD={build_id}"')
+
+
 def stage_scenario_launchers(output, meridian_only=False):
     registry = json.loads((output / "game" / "scenarios.json").read_text(encoding="utf-8"))
     if meridian_only:
         if "meridian" not in registry:
             raise ValueError("Missing Meridian scenario")
         launcher_name = "Play Meridian.cmd"
-        shutil.copy2(SOURCE / launcher_name, output)
+        revision = (output / "game" / "BUILD_COMMIT").read_text(encoding="ascii").strip()
+        (output / launcher_name).write_text(meridian_launcher(revision[:12]), encoding="ascii", newline="\r\n")
         return {"meridian": dict(registry["meridian"], launcher=launcher_name)}
     for key, scenario in registry.items():
         if not re.fullmatch(r"[a-z][a-z0-9-]*", key):
@@ -231,7 +243,10 @@ def stage_runtime(output, original, revision, runner=()):
     return probe.stdout.strip()
 
 
-def require_windows_application(path, *, embedded_pack=False):
+def require_windows_application(path, *, embedded_pack=False, x86_bootstrap=False):
+    if x86_bootstrap and embedded_pack:
+        raise ValueError("The Godot application must be x64.")
+    machine, magic = (0x14C, b"\x0b\x01") if x86_bootstrap else (0x8664, b"\x0b\x02")
     with path.open("rb") as stream:
         dos = stream.read(64)
         if len(dos) != 64 or dos[:2] != b"MZ":
@@ -239,10 +254,10 @@ def require_windows_application(path, *, embedded_pack=False):
         stream.seek(struct.unpack_from("<I", dos, 60)[0])
         header = stream.read(24)
         if (len(header) != 24 or header[:4] != b"PE\0\0"
-                or struct.unpack_from("<H", header, 4)[0] != 0x8664):
-            raise ValueError(f"Expected a 64-bit Windows application: {path}")
+                or struct.unpack_from("<H", header, 4)[0] != machine):
+            raise ValueError(f"Unexpected Windows application architecture: {path}")
         optional = stream.read(struct.unpack_from("<H", header, 20)[0])
-        if len(optional) < 70 or optional[:2] != b"\x0b\x02" or optional[68:70] != b"\x02\0":
+        if len(optional) < 70 or optional[:2] != magic or optional[68:70] != b"\x02\0":
             raise ValueError(f"Expected a Windows GUI application: {path}")
         if embedded_pack:
             sections = stream.read(40 * struct.unpack_from("<H", header, 6)[0])
@@ -382,13 +397,40 @@ def stage_benchmark(output, source, native_source):
     return fingerprints
 
 
-def compile_installer(workspace, stage, compiler, revision):
+def use_x86_bootstrap(compiler):
+    """Prefer native NSIS. Portable NSIS 3.13 may only ship the R02 x86 setup stub."""
+    for root in (compiler.parent, compiler.parent.parent):
+        stubs = root / "Stubs"
+        if (stubs / "lzma_solid-amd64-unicode").is_file():
+            return False
+        if (stubs / "lzma_solid-x86-unicode").is_file():
+            return True
+    raise ValueError("Cannot find the NSIS solid LZMA Unicode stub beside makensis.")
+
+
+def verify_meridian_payload(stage, revision, paths):
+    manifest = json.loads((stage / "BUILD_MANIFEST.json").read_bytes())
+    if (manifest.get("source_git_commit") != revision or manifest.get("meridian_only_launcher") is not True
+            or manifest.get("local_rtx_test") or set(manifest["scenarios"]) != {"meridian"}
+            or manifest["scenarios"]["meridian"]["launcher"] != "Play Meridian.cmd"
+            or (stage / "game/BUILD_COMMIT").read_text(encoding="ascii").strip() != revision
+            or (stage / "Play Meridian.cmd").read_text(encoding="ascii") != meridian_launcher(revision[:12])):
+        raise ValueError("Meridian installer identity does not match the staged launcher.")
+    require_windows_application(stage / "VTX Native Flight.exe", embedded_pack=True)
+    actual = {p.relative_to(stage).as_posix(): file_sha(p) for p in paths
+              if p.is_file() and p != stage / "BUILD_MANIFEST.json"}
+    if actual != manifest["files"]:
+        raise ValueError("Meridian payload changed after manifest generation.")
+
+
+def compile_installer(workspace, stage, compiler, revision, *, meridian_only=False):
     build_id = revision[:12]
-    install = workspace / f"Vaderland-Road-Native-{build_id}-win-x64-Setup.exe"
+    product = "VTX-Meridian" if meridian_only else "Vaderland-Road-Native"
+    install = workspace / f"{product}-{build_id}-win-x64-Setup.exe"
     uninstall = workspace / "uninstall-files.nsh"
     script = ROOT / INSTALLER_SCRIPT
     paths = sorted(stage.rglob("*"))
-    if any(path.is_symlink() for path in paths):
+    if any(path.is_symlink() or (hasattr(path, "is_junction") and path.is_junction()) for path in paths):
         raise ValueError("The Windows installer payload must contain regular files and directories.")
     installed = [(path, str(path.relative_to(stage)).replace("/", "\\")) for path in paths]
     if any(re.search(r'[\x00-\x1f"$]', value) for value in (str(stage), str(workspace), str(script),
@@ -400,9 +442,20 @@ def compile_installer(workspace, stage, compiler, revision):
     delete.extend(f'  RMDir "$INSTDIR\\{name}"' for _, name in directories)
     uninstall.write_text("\n".join(delete) + "\n", encoding="utf-8-sig")
     prefix = "/" if sys.platform == "win32" else "-"
-    run(str(compiler), f"{prefix}V2", f"{prefix}DBUILD_ID={build_id}", f"{prefix}DSTAGE_DIR={stage}",
+    defines = []
+    x86_bootstrap = False
+    if meridian_only:
+        verify_meridian_payload(stage, revision, paths)
+        version = run(str(compiler), f"{prefix}VERSION", capture_output=True, text=True).stdout.strip()
+        if not re.fullmatch(r"v?3\.13(?:\.0)?", version):
+            raise ValueError("Expected NSIS 3.13.")
+        defines.extend((f"{prefix}DMERIDIAN", f"{prefix}DSOURCE_REVISION={revision}"))
+        x86_bootstrap = use_x86_bootstrap(compiler)
+        if x86_bootstrap:
+            defines.append(f"{prefix}DX86_BOOTSTRAP")
+    run(str(compiler), f"{prefix}V2", *defines, f"{prefix}DBUILD_ID={build_id}", f"{prefix}DSTAGE_DIR={stage}",
         f"{prefix}DOUTPUT_FILE={install}", f"{prefix}DUNINSTALL_FILES={uninstall}", str(script))
-    require_windows_application(install)
+    require_windows_application(install, x86_bootstrap=x86_bootstrap)
     (workspace / "installer.sha256").write_text(f"{file_sha(install)}  {install.name}\n", encoding="ascii")
     return install
 
@@ -473,8 +526,9 @@ def main():
         # Side-by-side releases get separate settings, saved flights and checkpoint ownership.
         suffix = " RTX Test" if local_rtx else ""
         flags = "\n[vtx]\nlocal_rtx_test=true\n" if local_rtx else ""
+        profile = "VTX Meridian" if args.meridian_only else "VTX Road Native"
         (output / "override.cfg").write_text(
-            f'[application]\nconfig/custom_user_dir_name="VTX Road Native {revision[:12]}{suffix}"\n{flags}',
+            f'[application]\nconfig/custom_user_dir_name="{profile} {revision[:12]}{suffix}"\n{flags}',
             encoding="utf-8",
         )
     native_source = workspace / "export-project" if native_ref else SOURCE
@@ -523,7 +577,8 @@ def main():
         make_zip(output, workspace / args.archive_name)
     print(executable, flush=True)
     if args.installer_compiler:
-        print(compile_installer(workspace, output, args.installer_compiler.resolve(strict=True), revision),
+        print(compile_installer(workspace, output, args.installer_compiler.resolve(strict=True), revision,
+                                meridian_only=args.meridian_only),
               flush=True)
 
 
