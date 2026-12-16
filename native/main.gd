@@ -3251,6 +3251,11 @@ func update_hud() -> void:
 		elif latest.get("recording_mode") == "compact":
 			status.tooltip_text = "Lightweight save and replay points · automatic checkpoint every 5 s"
 		status.modulate = WARNING if paused else Color("#8df0af")
+	elif live_vehicle_family == "nevaldi-nv001":
+		var drive_key := _shortcut_hint("collective_up", "RT")
+		status.text = "No stand · %s to start, then %s to drive" % [_shortcut_hint("start", "Menu"), drive_key]
+		status.tooltip_text = "Apply drive as soon as LIVE appears. If you held %s through startup, release and press again." % drive_key
+		status.modulate = WARNING
 	else:
 		var look := "Detailed" if world.detailed_city else "Original"
 		var start_key := _shortcut_hint("start", "Menu")
@@ -3314,6 +3319,8 @@ func refresh_flight_controls() -> void:
 	if is_instance_valid(road_vehicle_selector):
 		start_button.text = "Go"
 		start_button.tooltip_text = "Start at the selected location"
+		if live_vehicle_family == "nevaldi-nv001":
+			start_button.tooltip_text = "No stand. Apply drive (%s) as soon as LIVE appears." % _shortcut_hint("collective_up", "RT")
 		if live_vehicle_family == "harpie" and latest.get("stage") == "ended":
 			start_button.hide()
 	var deck_start: bool = live_vehicle_family == "phantom" and is_instance_valid(cockpit_workspace) and cockpit_workspace.mission_panel.on_cargo_deck()
@@ -3334,7 +3341,9 @@ func refresh_flight_controls() -> void:
 	status.custom_minimum_size.x = 166.0 if external and pilot_button.visible else 0.0
 	end_button.visible = active and not verify_only and not locked
 	end_button.disabled = not can_manage or verify_only
-	if latest.get("recording_mode") == "off":
+	if live_vehicle_family in BackendBridge.MERIDIAN_VEHICLES:
+		end_button.tooltip_text = "End this run and return to placement. No flight record is saved."
+	elif latest.get("recording_mode") == "off":
 		end_button.tooltip_text = "End and save the fleet without a telemetry log" if live_vehicle_family == "ricochet" else "End without a telemetry log"
 	else:
 		end_button.tooltip_text = "End and save your last safe position" if latest.get("recording_mode") == "position" else "End the current flight and retain its record"

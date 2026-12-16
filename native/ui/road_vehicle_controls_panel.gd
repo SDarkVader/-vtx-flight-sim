@@ -296,8 +296,6 @@ func _update_meridian(hydro: bool) -> void:
 	var cut: bool = _held.get("zero_power", false)
 	_drive_status.text = "%s   ·   %.1f m/s" % [mode, float(vehicle.get("speed", 0.0))]
 	_drive_status.add_theme_color_override("font_color", Color("#ffa47a") if cut else InstrumentStyle.FEEDBACK)
-	if not hydro and not _view.get("active", false):
-		_drive_status.text += "\nNo stand. Apply drive as soon as the run starts."
 	if cut:
 		_drive_status.text += "\nALL POWER OFF"
 	elif hydro and _number(_held.get("depth_hold_m")):

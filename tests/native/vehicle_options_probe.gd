@@ -161,5 +161,18 @@ func run() -> void:
 	check(app.pilot.bound_key("legs") == KEY_U, "saved binding activated on vehicle change")
 	app._select_input_vehicle(NV)
 	check(app.pilot.bound_key("legs") == KEY_L and app._binding_titles.legs == "Road / hover", "bike restores separate profile")
+	app.live_vehicle_family = NV
+	app.latest = {"active":false, "authority":"manual", "observation":{}}
+	app.snapshot_usec = Time.get_ticks_usec()
+	app.refresh_flight_controls()
+	app.update_hud()
+	check("No stand" in app.status.text and app.pilot.key_name("collective_up") in app.status.text and "LIVE" in app.status.tooltip_text, "Ready warns before Go with active drive binding")
+	app.latest.active = true
+	for family in [NV,H,"phantom"]:
+		app.live_vehicle_family = family
+		app.refresh_flight_controls()
+		app.update_hud()
+		check("No stand" not in app.status.text and "LIVE" in app.status.text, "no stale warning " + family)
+		check(("No flight record" in app.end_button.tooltip_text) == (family in [H,NV]), "End reflects actual recording " + family)
 	print(JSON.stringify({"checks":count,"failures":failures}))
 	quit(0 if failures.is_empty() else 1)
