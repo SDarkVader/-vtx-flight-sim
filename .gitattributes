@@ -207,3 +207,9 @@ public/vendor/fonts/*-OFL.txt text eol=crlf
 /src/vtx/phantom/energy_bus.py text eol=lf
 /src/vtx/player_storage.py text eol=lf
 /src/vtx/player_journal.py text eol=crlf
+
+# Keep the Meridian survey and freight data byte-identical on checkout.
+/native/runtime/ovb_sites.json text eol=lf
+/native/world/freight01/surfaces.json text eol=crlf
+/native/runtime/scenarios.json text eol=lf
+/native/runtime/station_contacts.json text eol=crlf
