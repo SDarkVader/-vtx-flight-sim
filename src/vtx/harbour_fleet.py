@@ -746,6 +746,7 @@ class HarbourFleet:
                     position=p.tolist(),
                     heading_rad=h,
                     speed_mps=float(np.linalg.norm(v[3:5])),
+                    velocity_world_m_s=v[3:6].tolist(),
                     command=deepcopy(craft.command),
                     surface_limits=deepcopy(craft.surface_limits),
                     control_surfaces=craft.control_surface_telemetry(),

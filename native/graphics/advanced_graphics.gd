@@ -395,9 +395,9 @@ func _build_panel() -> void:
 	motion_row.add_child(_light_motion_readout)
 	light_motion_slider.value_changed.connect(_light_motion_changed)
 	motion_blur_slider = _lens_slider(options, "Motion blur",
-		"Short exposure on the outer scenery at speed in Chase and Cockpit. Zero turns this off.")
+		"Short exposure on the outer scenery at speed in Chase, Cockpit and close orbit. Zero turns this off.")
 	depth_of_field_slider = _lens_slider(options, "Depth of field",
-		"Softens the distant background in Chase and Cockpit. Zero keeps the full view sharp.")
+		"Softens the distant background in Chase, Cockpit and close orbit. Zero keeps the full view sharp.")
 
 	options.add_child(_label("MSAA preference" if Settings.directx_msaa_fallback() else "3D antialiasing", 14, SUBDUED))
 	msaa_picker = _picker(Settings.MSAA_NAMES)

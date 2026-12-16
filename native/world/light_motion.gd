@@ -61,7 +61,9 @@ static func _view_velocity(view: Dictionary, actor: Node3D, camera: Camera3D) ->
 	var observation: Variant = view.get("observation")
 	if not observation is Dictionary:
 		return Vector3.INF
-	var v: Variant = observation.get("velocity_world_m_s")
+	var v: Variant = observation.get("velocity_world_m_s", observation.get("gnss_velocity_mps"))
+	if view.get("vehicle_family") == "ricochet" and view.get("boat") is Dictionary:
+		v = view.boat.get("velocity_world_m_s")
 	if not v is Array or v.size() != 3:
 		return Vector3.INF
 	for value: Variant in v:
