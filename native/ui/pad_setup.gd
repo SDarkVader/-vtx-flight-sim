@@ -2,6 +2,22 @@ extends VBoxContainer
 ## SDL logical axes; this panel edits only input normalization, never the plant.
 const Cal = preload("res://ui/pad_calibration.gd")
 const FlightInput = preload("res://flight/flight_input.gd")
+const Joystick = preload("res://flight/joystick_profile.gd")
+const AXIS_LABELS := ["Roll / lateral", "Pitch / longitudinal", "Yaw / R6 sideways", "R6 forward / back", "Lift down", "Lift up"]
+const BUTTON_LABELS := ["A · Legs / mode", "X · Wings / R6 engine", "Y · Help", "View · Camera", "Menu · Start / pause",
+	"Left click · Arm", "Right click · Manual", "Left · Stow", "Up · Vertical", "Down · Forward", "Right · Brake",
+	"B · Hold action", "LB · Boost down / turn", "RB · Boost up / turn"]
+var _devices := OptionButton.new()
+var _device_ids: Array[int] = []
+var _xbox := VBoxContainer.new()
+var _custom := VBoxContainer.new()
+var _raw := Label.new()
+var _message := Label.new()
+var _axis_pickers := {}
+var _button_pickers := {}
+var _invert_axis := {}
+var _tuning := {}
+var _current_id := -2
 var pilot: FlightInput
 var pickers: Array[OptionButton] = []
 var inversions: Array[CheckButton] = []
@@ -17,13 +33,22 @@ var _last_monitor := -1
 
 func setup(input: FlightInput) -> void:
 	pilot = input
-	add_child(_label("Xbox input calibration"))
+	add_child(_label("Controller · select a device to configure it"))
+	add_child(_devices)
+	_devices.focus_mode = Control.FOCUS_NONE
+	_devices.fit_to_longest_item = false
+	_devices.item_selected.connect(_select_device)
+	add_child(_custom)
+	add_child(_xbox)
+	_build_custom()
+	_refresh_devices()
+	_xbox.add_child(_label("Xbox input calibration"))
 	_monitor.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(_monitor)
+	_xbox.add_child(_monitor)
 	var grid := GridContainer.new()
 	grid.columns = 3
-	add_child(grid)
+	_xbox.add_child(grid)
 	for i in Cal.LOGICAL.size():
 		grid.add_child(_label(["Roll / lateral", "Pitch / longitudinal", "Yaw / R6 sideways", "R6 forward / back"][i]))
 		var p := OptionButton.new()
@@ -68,7 +93,7 @@ func setup(input: FlightInput) -> void:
 			n.text = "%.2f" % v
 		)
 	var switches := HBoxContainer.new()
-	add_child(switches)
+	_xbox.add_child(switches)
 	_swap = CheckButton.new()
 	_swap.text = "Swap triggers"
 	_swap.focus_mode = Control.FOCUS_NONE
@@ -87,18 +112,20 @@ func setup(input: FlightInput) -> void:
 		pilot.calibration.full_keys = on
 	)
 	var actions := HBoxContainer.new()
-	add_child(actions)
+	_xbox.add_child(actions)
 	_center_button = _button(actions, "Set centre", _center, "Release both sticks and both triggers first")
 	_range_button = _button(actions, "Learn travel", _learn)
 	var profile := HBoxContainer.new()
-	add_child(profile)
+	_xbox.add_child(profile)
 	_button(profile, "Save profile", _save)
 	_button(profile, "Reload", _load)
 	_button(profile, "Defaults", _defaults)
 	_button(profile, "Earlier steering", _legacy_steering, "Set the previous native steering exponent of 1.70")
-	add_child(_status)
+	_xbox.add_child(_status)
 	_status.text = "Release controls, set centre, then sweep both sticks."
 	visibility_changed.connect(func() -> void:
+		if pilot.joystick != null:
+			pilot.joystick.monitoring = is_visible_in_tree()
 		if not is_visible_in_tree():
 			pilot.calibration.learning = false
 	)
@@ -159,6 +186,17 @@ func _process(_delta: float) -> void:
 	if not is_visible_in_tree() or pilot == null or Time.get_ticks_msec() - _last_monitor < 75:
 		return
 	_last_monitor = Time.get_ticks_msec()
+	_refresh_devices()
+	if pilot.joystick != null:
+		var joystick := pilot.joystick
+		if joystick.device < 0:
+			_raw.text = "Disconnected. Select a device again and centre it before arming."
+			return
+		var readings := PackedStringArray()
+		for channel: int in joystick.raw:
+			readings.append("%d  %+.3f" % [channel, joystick.raw[channel]])
+		_raw.text = "Raw axes   " + "    ".join(readings) + "\nPressed buttons   " + str(joystick.pressed)
+		return
 	var v := pilot.axis_monitor()
 	_monitor.text = "%s  ·  P %+.2f   R %+.2f   Y %+.2f   RY %+.2f   + %.2f   − %.2f" % [pilot.pad_name if pilot.pad_id >= 0 else "Disconnected", v.pitch, v.roll, v.yaw, v.ry, v.increase, v.decrease]
 	_center_button.disabled = pilot.pad_id < 0
@@ -180,3 +218,146 @@ func _button(host: Control, caption: String, target: Callable, hint := "") -> Bu
 	item.pressed.connect(target)
 	host.add_child(item)
 	return item
+
+
+func _refresh_devices() -> void:
+	var ids: Array[int] = []
+	for id: int in Input.get_connected_joypads():
+		if not FlightInput.is_xbox_mapping(Input.is_joy_known(id), Input.get_joy_name(id), Input.get_joy_info(id).get("raw_name", "")):
+			ids.append(id)
+	var selected := -1 if pilot.joystick == null else pilot.joystick.device
+	if ids == _device_ids and selected == _current_id and (pilot.joystick == null) == _xbox.visible:
+		return
+	_device_ids = ids
+	_current_id = selected
+	_devices.clear()
+	_devices.add_item("Xbox / XInput · automatic")
+	for device: int in ids:
+		_devices.add_item("%s · device %d" % [Input.get_joy_name(device), device])
+	_devices.select(0 if pilot.joystick == null else (ids.find(selected) + 1 if selected in ids else -1))
+	_custom.visible = pilot.joystick != null
+	_xbox.visible = not _custom.visible
+
+
+func _select_device(index: int) -> void:
+	if index < 0 or index > _device_ids.size():
+		return
+	pilot.select_device(-1 if index == 0 else _device_ids[index - 1])
+	if pilot.joystick != null:
+		pilot.joystick.monitoring = is_visible_in_tree()
+	_current_id = -2
+	_refresh_devices()
+	_sync_custom()
+	_message.text = "Disarmed. Confirm the raw channels and neutral positions before arming."
+	if pilot.joystick != null and not pilot.joystick.unique_device():
+		_message.text = "Device disconnected or indistinguishable from another controller. Profile saving and loading are disabled."
+
+
+func _build_custom() -> void:
+	var guide := _label("Move one control at a time. Match its raw number below. Leave unused controls unassigned. Release all controls, then set neutral. After returning to flight, arm with the keyboard or side panel.")
+	for line: Label in [guide, _raw, _message]:
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_custom.add_child(line)
+	var actions := HFlowContainer.new()
+	_custom.add_child(actions)
+	_button(actions, "Set neutral", _neutral)
+	_button(actions, "Save joystick", _save_joystick)
+	_button(actions, "Reload", _reload_joystick)
+	_button(actions, "Unassign all", _clear_joystick)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	_custom.add_child(grid)
+	for i in Joystick.AXES.size():
+		var target: int = Joystick.AXES[i]
+		grid.add_child(_label(AXIS_LABELS[i]))
+		_axis_pickers[target] = _channel_picker(grid, target, true)
+		var invert := CheckButton.new()
+		invert.text = "Invert"
+		invert.focus_mode = Control.FOCUS_NONE
+		invert.toggled.connect(_invert.bind(target))
+		grid.add_child(invert)
+		_invert_axis[target] = invert
+	for field: String in ["zone", "trigger_zone", "curve"]:
+		grid.add_child(_label({"zone":"Stick dead zone", "trigger_zone":"Lift dead zone", "curve":"Steering exponent"}[field]))
+		var amount := SpinBox.new()
+		amount.min_value = 1.0 if field == "curve" else 0.0
+		amount.max_value = 3.0 if field == "curve" else 0.49
+		amount.step = 0.01
+		amount.value_changed.connect(_tune.bind(field))
+		grid.add_child(amount)
+		grid.add_child(Control.new())
+		_tuning[field] = amount
+	for i in Joystick.BUTTONS.size():
+		var target: int = Joystick.BUTTONS[i]
+		grid.add_child(_label(BUTTON_LABELS[i]))
+		_button_pickers[target] = _channel_picker(grid, target, false)
+		grid.add_child(Control.new())
+
+
+func _channel_picker(grid: GridContainer, target: int, axis: bool) -> OptionButton:
+	var picker := OptionButton.new()
+	picker.focus_mode = Control.FOCUS_NONE
+	picker.add_item("Unassigned")
+	for i in (JOY_AXIS_MAX if axis else JOY_BUTTON_MAX):
+		picker.add_item(("Axis " if axis else "Button ") + str(i))
+	picker.item_selected.connect(_map_channel.bind(target, axis))
+	grid.add_child(picker)
+	return picker
+
+
+func _map_channel(index: int, target: int, axis: bool) -> void:
+	var stick := pilot.joystick
+	if stick == null:
+		return
+	pilot.disarm_pad()
+	var ok := stick.bind_axis(target, index - 1) if axis else stick.bind_button(target, index - 1)
+	_message.text = "Changed. Set neutral before arming." if ok else "Already assigned. Unassign that channel first."
+	_sync_custom()
+
+
+func _invert(enabled: bool, target: int) -> void:
+	if pilot.joystick != null:
+		pilot.disarm_pad()
+		pilot.joystick.reversed[target] = enabled
+
+
+func _tune(value: float, field: String) -> void:
+	if pilot.joystick != null:
+		pilot.disarm_pad()
+		pilot.joystick.set(field, value)
+
+
+func _sync_custom() -> void:
+	var stick := pilot.joystick
+	if stick == null:
+		return
+	for target: int in _axis_pickers:
+		_axis_pickers[target].select(stick.axes.get(target, -1) + 1)
+		_invert_axis[target].disabled = not stick.axes.has(target)
+		_invert_axis[target].set_pressed_no_signal(stick.reversed.get(target, false))
+	for target: int in _button_pickers:
+		_button_pickers[target].select(stick.buttons.get(target, -1) + 1)
+	for field: String in _tuning:
+		_tuning[field].set_value_no_signal(stick.get(field))
+
+
+func _neutral() -> void:
+	pilot.disarm_pad()
+	_message.text = "Neutral captured." if pilot.joystick.capture_center() else "Release buttons, centre assigned sticks and release lift axes."
+
+
+func _save_joystick() -> void:
+	_message.text = "Joystick profile saved." if pilot.joystick.save() == OK else "Could not save. Check assignments, neutral and device connection."
+
+
+func _reload_joystick() -> void:
+	pilot.disarm_pad()
+	_message.text = "Joystick profile loaded." if pilot.joystick.load_profile() else "No compatible profile. All channels unassigned."
+	_sync_custom()
+
+
+func _clear_joystick() -> void:
+	pilot.disarm_pad()
+	pilot.joystick.clear()
+	_sync_custom()
+	_message.text = "All joystick channels unassigned for this session."

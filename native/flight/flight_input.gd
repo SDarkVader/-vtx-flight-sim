@@ -4,6 +4,7 @@ extends RefCounted
 const YawTrim = preload("res://flight/yaw_trim.gd")
 const PitchHold = preload("res://flight/pitch_hold.gd")
 const PadCalibration = preload("res://ui/pad_calibration.gd")
+const JoystickProfile = preload("res://flight/joystick_profile.gd")
 const COLLECTIVE_RATE := 0.42
 const BOOSTER_RATE := 0.40
 const AIRBRAKE_HOLD_S := 0.50
@@ -49,6 +50,7 @@ const R6_TRANSLATION_KEYS := [KEY_UP, KEY_DOWN, KEY_RIGHT, KEY_LEFT]
 const PHANTOM_MAX_VERTICAL_SPEED_M_S := 3.0
 
 var calibration := PadCalibration.new()
+var joystick: JoystickProfile
 var pad_id := -1
 var pad_name := ""
 var pad_ready := false
@@ -251,10 +253,33 @@ func _suppress_held_key(action: String) -> void:
 		suppress_key(key)
 
 
+func select_device(device: int) -> void:
+	disarm_pad()
+	calibration.learning = false
+	_button_down.clear()
+	_buttons.clear()
+	_axes.clear()
+	pad_id = -1
+	pad_name = ""
+	joystick = null
+	if device >= 0:
+		joystick = JoystickProfile.new()
+		if device in Input.get_connected_joypads():
+			joystick.device = device
+			joystick.identity = JoystickProfile.fingerprint(device)
+			joystick.load_profile()
+
+
 func poll(focused: bool) -> void:
 	var devices := Input.get_connected_joypads()
 	var selected := pad_id
-	if not devices.has(selected):
+	if joystick != null:
+		selected = joystick.device
+		if selected >= 0 and (not devices.has(selected) or joystick.identity != JoystickProfile.fingerprint(selected)):
+			joystick.device = -1
+			selected = -1
+			disarm_pad()
+	elif not devices.has(selected):
 		selected = -1
 		for id in devices:
 			var raw_name: String = Input.get_joy_info(id).get("raw_name", "")
@@ -264,7 +289,11 @@ func poll(focused: bool) -> void:
 	var axes := {}
 	var buttons := {}
 	var keys := {}
-	if selected >= 0 and focused:
+	if selected >= 0 and focused and joystick != null:
+		joystick.poll(buttons)
+		for axis: int in JoystickProfile.AXES:
+			axes[axis] = joystick.value(axis)
+	elif selected >= 0 and focused:
 		for axis in PAD_AXES:
 			axes[axis] = Input.get_joy_axis(selected, axis)
 		# Any logical channel can be assigned to the fourth physical axis.
@@ -324,6 +353,9 @@ func sample_state(focused: bool, device_id: int, axes: Dictionary, buttons: Dict
 
 
 func notify_disconnect(device: int, connected: bool) -> void:
+	if not connected and joystick != null and joystick.device == device:
+		joystick.device = -1
+		disarm_pad()
 	if device == pad_id and not connected:
 		sample_state(_focused, -1, {}, {}, _keys)
 		pad_name = ""
@@ -347,6 +379,15 @@ func disarm_pad() -> void:
 
 
 func _axes_centered() -> bool:
+	if joystick != null:
+		if not joystick.ready():
+			return false
+		for target: int in joystick.axes:
+			var raw: float = joystick.raw.get(joystick.axes[target], NAN)
+			if not is_finite(raw) or joystick.value(target) != 0.0:
+				return false
+			if target in [JOY_AXIS_TRIGGER_LEFT, JOY_AXIS_TRIGGER_RIGHT] and absf(raw - joystick.centers[target]) > joystick.trigger_zone:
+				return false
 	for axis in PAD_AXES:
 		if axis == JOY_AXIS_TRIGGER_LEFT or axis == JOY_AXIS_TRIGGER_RIGHT:
 			if _trigger(axis) > 0.0:
@@ -357,10 +398,14 @@ func _axes_centered() -> bool:
 
 
 func _stick(axis: int) -> float:
+	if joystick != null:
+		return _axes.get(axis, 0.0)
 	return calibration.stick(axis, _axes)
 
 
 func _trigger(axis: int) -> float:
+	if joystick != null:
+		return _axes.get(axis, 0.0)
 	return calibration.trigger(axis, _axes)
 
 
@@ -684,6 +729,11 @@ func action_for_event(event: InputEvent) -> String:
 		return ""
 	if event is InputEventJoypadButton and pad_ready and event.device == pad_id:
 		var button: int = event.button_index
+		if joystick != null:
+			var logical: Variant = joystick.buttons.find_key(button)
+			if logical == null:
+				return ""
+			button = logical
 		if not event.pressed:
 			_button_down.erase(button)
 			if button == JOY_BUTTON_B:

@@ -93,7 +93,7 @@ const GUIDE_SECTIONS := [
 		["Close orbit", ["orbit_camera"], "Return with View", "Drag to orbit, wheel to zoom"],
 		["Start flight", ["start"], "Menu", "Start the selected mission"],
 		["Pause / resume", ["pause"], "Menu", "Pause or resume the current flight"],
-		["Arm Xbox pad", ["arm_pad"], "Press left stick", "Centre the pad first, then arm it"],
+		["Arm controller", ["arm_pad"], "Press left stick", "Centre the controller first, then arm it"],
 		["Controls", ["help"], "Y", "Open Controls in Options"],
 		["Options", [], "Options button", "Open Options or return to the game", "Escape"],
 		["Exit VTX", [], "Exit VTX in Options", "Exit VTX and its local simulator", "Exit VTX in Options"],
@@ -665,7 +665,7 @@ func create_hud() -> void:
 
 func setup_road_vehicles() -> void:
 	if not bridge.inspection_only():
-		_pad_arm = make_road_button(cockpit_workspace.systems_content, "Arm Xbox pad", handle_action.bind("arm_pad"))
+		_pad_arm = make_road_button(cockpit_workspace.systems_content, "Arm controller", handle_action.bind("arm_pad"))
 		_pad_arm.hide()
 		road_phantom_panel = RoadPhantomControlsPanel.new()
 		road_phantom_panel.command_changed.connect(edit_phantom_target)
@@ -1596,7 +1596,7 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	guide_search.text_changed.connect(_filter_controls)
 	help_header.add_child(guide_search)
 	var devices := ButtonGroup.new()
-	for device in ["Keyboard", "Xbox"]:
+	for device in ["Keyboard", "Xbox / joystick"]:
 		var tab := Button.new()
 		tab.text = device
 		tab.focus_mode = Control.FOCUS_NONE
@@ -3015,9 +3015,11 @@ func update_hud() -> void:
 		gear_text, pod_state, wings.get("left", "—"), wings.get("right", "—"), brake_state, ecu.get("airbrake", "—"),
 		command.get("stability_mode", "—"), CAMERA_NAMES[camera_mode]]
 	if pilot.pad_id < 0:
-		pad_status.text = "Keyboard ready   ·   Xbox pad disconnected"
+		pad_status.text = "Keyboard ready   ·   Controller disconnected"
 	elif pilot.pad_armed:
 		pad_status.text = "%s   ·   Armed" % pilot.pad_name
+	elif pilot.joystick != null:
+		pad_status.text = "%s   ·   Set neutral in Controls, centre and use %s to arm" % [pilot.pad_name, pilot.key_name("arm_pad")]
 	elif latest.get("active", false):
 		pad_status.text = "%s   ·   Centre sticks, release controls, then click left stick to arm" % pilot.pad_name
 	else:
@@ -3128,7 +3130,7 @@ func can_send_controls() -> bool:
 func refresh_flight_controls() -> void:
 	if is_instance_valid(_pad_arm):
 		_pad_arm.visible = pilot.pad_id >= 0 and not verify_only and not replay_active()
-		_pad_arm.text = "Xbox pad armed" if pilot.pad_armed else "Arm Xbox pad"
+		_pad_arm.text = "Controller armed" if pilot.pad_armed else "Arm controller"
 		_pad_arm.disabled = pilot.pad_armed or not pilot.pad_ready or not can_send_controls()
 		_pad_arm.tooltip_text = pilot.pad_name + " · Centre sticks and release triggers before arming."
 	var active: bool = latest.get("active", false)

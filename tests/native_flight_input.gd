@@ -173,6 +173,7 @@ func _initialize() -> void:
 	controls.get_axis_patch(0.016)
 	near(controls.yaw_trim_heading_deg, 92.0, "Airborne heading holds after key release")
 	check_calibration()
+	check_opt_in_joystick()
 	print(JSON.stringify({"test": "injected_godot_input", "checks": checks, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)
 
@@ -204,3 +205,45 @@ func check_calibration() -> void:
 	cal.full_keys = true
 	pad.sample_state(true, -1, {}, {}, {KEY_W:true, KEY_A:true, KEY_E:true})
 	check(pad.get_axis_patch(0.05) == {"pitch":1.0, "roll":-1.0, "yaw":1.0}, "Optional full-travel keyboard combination")
+
+
+func check_opt_in_joystick() -> void:
+	var pilot := FlightInput.new()
+	var profile := FlightInput.JoystickProfile.new()
+	profile.device = 7
+	pilot.joystick = profile
+	pilot.sample_state(true, 7, {}, {}, {})
+	check(not pilot.arm_pad() and profile.buttons.is_empty() and profile.axes.is_empty(), "No implicit joystick mapping")
+	check(profile.bind_axis(JOY_AXIS_LEFT_X, 2) and not profile.bind_axis(JOY_AXIS_LEFT_Y, 2),
+		"Duplicate physical axes cannot silently share a command")
+	check(profile.bind_axis(JOY_AXIS_TRIGGER_RIGHT, 1) and profile.bind_button(JOY_BUTTON_A, 4)
+		and not profile.bind_button(JOY_BUTTON_X, 4), "Assign lift and a separate button")
+	profile.raw = {1:-1.0, 2:0.5}
+	check(not profile.capture_center(), "Do not learn a deflected centre")
+	profile.raw[2] = 0.0
+	check(profile.capture_center(), "Capture a centred stick and released endpoint trigger")
+	pilot.sample_state(true, 7, {}, {}, {})
+	check(pilot.arm_pad(), "Explicit arm from neutral")
+	profile.raw = {1:0.0, 2:0.575}
+	profile.reversed[JOY_AXIS_LEFT_X] = true
+	var axes := {JOY_AXIS_LEFT_X:profile.value(JOY_AXIS_LEFT_X), JOY_AXIS_TRIGGER_RIGHT:profile.value(JOY_AXIS_TRIGGER_RIGHT)}
+	pilot.sample_state(true, 7, axes, {}, {KEY_W:true})
+	var command := pilot.get_axis_patch(0.1)
+	near(command.get("pitch"), 0.34, "Keyboard and joystick remain simultaneous")
+	near(command.get("roll"), -0.5, "Joystick inversion retains analogue magnitude")
+	near(command.get("collective"), 0.021, "Endpoint trigger maps to a proportional rate")
+	var press := InputEventJoypadButton.new()
+	press.device = 7
+	press.button_index = JOY_BUTTON_A
+	press.pressed = true
+	check(pilot.action_for_event(press).is_empty(), "Unassigned physical A is silent")
+	press.button_index = JOY_BUTTON_BACK
+	check(pilot.action_for_event(press) == "legs", "Physical button 4 reaches its configured logical function")
+	pilot.sample_state(false, 7, {}, {}, {})
+	pilot.sample_state(true, 7, axes, {}, {})
+	check(not pilot.pad_armed and not pilot.arm_pad(), "Held axes across focus loss cannot re-arm")
+	pilot.notify_disconnect(7, false)
+	pilot.notify_disconnect(7, true)
+	check(pilot.pad_id == -1 and profile.device == -1 and not pilot.arm_pad(), "Reconnect requires selection")
+	check(profile.bind_axis(JOY_AXIS_LEFT_X, -1) and profile.value(JOY_AXIS_LEFT_X) == 0.0, "Unassign an axis")
+	check(pilot.calibration.mapping == [0,1,2,3] and pilot.calibration.yaw_curve == 1.0, "Xbox settings remain separate")
