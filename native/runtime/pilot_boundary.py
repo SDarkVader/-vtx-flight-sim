@@ -316,6 +316,9 @@ class PilotBoundary:
 
 def install(simulator, cockpit, pilot, developer):
     status = next(route.endpoint for route in simulator.app.routes if getattr(route, "path", None) == "/api/pilot/status")
+    # Set before the first Laboratory is constructed, including startup recovery.
+    if hasattr(simulator, "Laboratory"):
+        simulator.Laboratory.scoped_checkpoint_seats = True
     boundary = PilotBoundary(cockpit, pilot, developer, status, simulator.invalidate_pilot)
     boundary.reviewed_runs = getattr(simulator, "reviewed_runs", boundary.reviewed_runs)
     simulator.app.middleware("http")(boundary.dispatch)

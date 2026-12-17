@@ -877,6 +877,20 @@ class Laboratory:
         self.log('checkpoint_continuation',lineage)
         return dict(run_id=child,parent_run_id=parent,checkpoint_time_s=checkpoint_time,paused=True,continuation=lineage)
 
+    def _release_restored_seat(self):
+        """Recover the physical state, never the prior native client's authority."""
+        if not getattr(self, "scoped_checkpoint_seats", False):
+            return True
+        self.pilot_owner = self.pending_pilot = None
+        self.fallback_controller = self.fallback_status = None
+        self.pilot_epoch += 1
+        retained = True
+        for row in self.action_log[self.next_pending_action:]:
+            if row["issued"].get("authority") == "colin":
+                row["cancelled"] = True
+                retained = False
+        return retained
+
     def restore_checkpoint(self):
         """Restore exact persisted plant state, held until explicit operator resume."""
         path=self.checkpoint_path
@@ -1022,9 +1036,10 @@ class Laboratory:
             self.landing_recorded=session.get('landing_recorded',False);self.last_landing=session.get('last_landing')
             self.last_checkpoint_t=float(d.time)
             self.end_summary=None
+            retained = self._release_restored_seat()
             self.log('flight_checkpoint_restored',
                      dict(checkpoint_t_s=d.time,paused=True,
-                          pending_actions_retained=True,
+                          pending_actions_retained=retained,
                           reason='Explicit operator resume required; physics position and velocity retained'))
             return True
         except (OSError,ValueError,KeyError,TypeError,IndexError) as exc:
@@ -1111,7 +1126,8 @@ class Laboratory:
         self.last_obs=None;self.observations={};self.last_sensor_t=-1.;self.last_audit_t=session['last_audit_t']
         self.settled_s=session['settled_s'];self.left_ground=session['left_ground'];self.landing_recorded=session.get('landing_recorded',False);self.last_landing=session.get('last_landing');self.last_checkpoint_t=float(candidate.data.time);self.end_summary=None
         self.phantom_cg_gate=session.get('phantom_cg_gate');self.phantom_landing_site=(self.last_landing or {}).get('closest_reference')
-        self.log('flight_checkpoint_restored',dict(checkpoint_t_s=candidate.data.time,paused=True,pending_actions_retained=True,variant=candidate.variant,
+        retained = self._release_restored_seat()
+        self.log('flight_checkpoint_restored',dict(checkpoint_t_s=candidate.data.time,paused=True,pending_actions_retained=retained,variant=candidate.variant,
                  reason='Explicit operator resume required; physics position and velocity retained'))
         return True
 

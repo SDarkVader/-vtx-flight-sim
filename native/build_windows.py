@@ -297,7 +297,42 @@ if (game / "src/vtx/harpie_live.py").is_file():
 """, cwd=game)
 
 
-def stage_runtime(output, original, revision, runner=()):
+# Microsoft VC++ x64 14.51.36247.0. Keep the application-local set together.
+MERIDIAN_CRT = {
+    "msvcp140.dll": "7c26614e1d733892c2deac7e245ce115504b1d80592dd0a01b08e3e5a55f89ca",
+    "msvcp140_atomic_wait.dll": "3d0cbfaa1bf3eecf5a3f4491d2960ee803cb994f30292c6adc4a07c498f60e2b",
+    "vcruntime140.dll": "d1f4225df2cd877dbf130d5668a021dce3f94118455ff5ec952061c30afc9ce7",
+    "vcruntime140_1.dll": "a7146c08f89fe5b04541ab507cdb59ff7b44534d4ba3c668a426c6450a03434e",
+}
+
+
+def stage_meridian_crt(built, source, runner=()):
+    for name, expected in MERIDIAN_CRT.items():
+        src = source / name
+        if not src.is_file() or file_sha(src) != expected:
+            raise ValueError(f"Supply the pinned VC++ x64 14.51.36247.0 redist directory via --vc-redist-dir ({name})")
+    for name, expected in MERIDIAN_CRT.items():
+        if source.resolve() != built.resolve():
+            shutil.copyfile(source / name, built / name)
+        if file_sha(built / name) != expected:
+            raise ValueError(f"Staged VC++ dependency changed: {name}")
+    # A successful import alone can silently use the build machine's installed CRT.
+    run(*runner, str(built / "python.exe"), "-I", "-B", "-c", """
+import ctypes, pathlib, sys
+import mujoco
+base = pathlib.Path(sys.executable).resolve().parent
+kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+kernel.GetModuleHandleW.restype = ctypes.c_void_p
+kernel.GetModuleFileNameW.argtypes = (ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint)
+for name in sys.argv[1:]:
+    buf = ctypes.create_unicode_buffer(32768)
+    handle = kernel.GetModuleHandleW(name)
+    if not handle or not kernel.GetModuleFileNameW(handle, buf, len(buf)) or pathlib.Path(buf.value).resolve() != base / name:
+        raise RuntimeError(f"Expected local {name}, got {buf.value!r}")
+""", *MERIDIAN_CRT)
+
+
+def stage_runtime(output, original, revision, runner=(), *, crt_source=None):
     run("git", "diff", "--quiet", "8266b5cc", revision, "--", RUNTIME_LOCK)
     built = output / "runtime"
     shutil.copytree(original, built, symlinks=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
@@ -308,6 +343,8 @@ def stage_runtime(output, original, revision, runner=()):
         "python314.zip", ".", "Lib/site-packages"
     ]:
         raise ValueError("The embedded Python runtime must use only its bundled search paths.")
+    if crt_source is not None:
+        stage_meridian_crt(built, crt_source, runner)
     probe = run(*runner, str(built / "python.exe"), "-B", "-c",
                 "import fastapi, mujoco, struct, sys, uvicorn; "
                 "assert struct.calcsize('P') == 8; "
@@ -557,6 +594,7 @@ def main():
     parser.add_argument("--godot", type=Path, required=True, help="Godot 4.7.2 console executable")
     parser.add_argument("--update-public-key", type=Path, help="R10 RSA-3072 public XML")
     parser.add_argument("--template", type=Path, required=True, help="Matching verified Windows x64 release template")
+    parser.add_argument("--vc-redist-dir", type=Path, help="Microsoft x64 app-local CRT directory for Meridian")
     parser.add_argument("--runtime-from", type=Path, required=True, help="Verified preview runtime folder")
     parser.add_argument("--webview2-sdk", type=Path, help="Microsoft.Web.WebView2 1.0.3179.45 nupkg for embedded tools")
     parser.add_argument("--wine", type=Path, help="Wine launcher for the bundled Windows Python probes on Linux")
@@ -633,7 +671,8 @@ def main():
     if args.meridian_only:
         require_meridian_argon(output / "game", native_source, staged=True)
         require_meridian_world(output / "game", native_source)
-    runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision, runner)
+    runtime_versions = stage_runtime(output, args.runtime_from.resolve(strict=True), revision, runner,
+                                     crt_source=(args.vc_redist_dir or args.runtime_from) if args.meridian_only else None)
     verify_staged_scenarios(output, runner)
     documents = ["README.md", "GODOT-LICENSE.txt"]
     if not args.meridian_only:
