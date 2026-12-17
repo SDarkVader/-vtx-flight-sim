@@ -123,25 +123,18 @@ class UpdateTests(unittest.TestCase):
                 update.apply(self.live, self.package, work, True)
             self.assertEqual(update.verified(self.live), self.prev)
 
-    def test_optional_import(self):
-        local = self.live/"local"
-        roaming = self.live/"roaming"
-        installed = local/"VTX/Applications/Meridian-R10"
-        installed.mkdir(parents=True)
-        (installed/update.MANIFEST).write_text(json.dumps({"scenarios":{"meridian":{"world_hash":"test"}}}))
-        origin = roaming/"VTX Meridian 713540269b17"
-        origin.mkdir(parents=True)
-        (origin/"keyboard_bindings.cfg").write_text("steve")
-        (origin/"ready.json").write_text("session")
-        target = roaming/"VTX Meridian R10"
-        with patch.dict(os.environ, LOCALAPPDATA=str(local), APPDATA=str(roaming)):
-            update.import_apex(installed)
-            self.assertEqual((target/"keyboard_bindings.cfg").read_text(), "steve")
-            self.assertFalse((target/"ready.json").exists())
-            (target/"keyboard_bindings.cfg").write_text("custom")
-            update.import_apex(installed)
-            self.assertEqual((target/"keyboard_bindings.cfg").read_text(), "custom")
-            self.assertEqual((origin/"keyboard_bindings.cfg").read_text(), "steve")
+    def test_no_previous_release_import(self):
+        script = Path(update.__file__).resolve()
+        for path in (script, script.with_name("Update Meridian.cmd")):
+            self.assertNotRegex(path.read_text().lower(), r"apex|713540269b17|c915a91b577d")
+        with TemporaryDirectory() as home:
+            env = dict(os.environ)
+            env.update(dict.fromkeys(("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"), home))
+            result = subprocess.run(
+                [sys.executable, "-I", "-B", str(script), "import-apex"],
+                cwd=home, env=env, capture_output=True, timeout=10)
+            self.assertEqual(result.returncode, 2, result.stderr)
+            self.assertFalse(list(Path(home).iterdir()))
 
     def test_busy_install(self):
         with (self.live/"VTX Native Flight.exe").open("rb"), self.assertRaises(ValueError):

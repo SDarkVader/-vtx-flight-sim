@@ -342,53 +342,9 @@ def maintenance(root):
                 marker.unlink(missing_ok=True)
 
 
-def import_apex(root):
-    """Optional, copy-only import. Never copy replay, authority, caches or secrets."""
-    local = Path(os.environ["LOCALAPPDATA"])
-    roaming = Path(os.environ["APPDATA"])
-    require(root == local/"VTX/Applications/Meridian-R10", "Use installed R10 for import")
-    source = safe(roaming, "VTX Meridian 713540269b17")
-    dest = safe(roaming, "VTX Meridian R10")
-    survey = json.loads((root/MANIFEST).read_bytes())["scenarios"]["meridian"]["world_hash"]
-    names = {"graphics_settings.cfg", "vehicle_steering.cfg", "cockpit_radio.cfg",
-             "phantom_cockpit_hud.cfg", "vaderland-console-layouts.json", "vehicle-sounds.json"}
-    entries = []
-    if source.is_dir():
-        for item in source.iterdir():
-            name = item.name
-            if name in names or re.fullmatch(r"(joystick|keyboard_bindings|xbox_controls)[a-zA-Z0-9_-]*\.cfg", name):
-                entries.append((safe(source, name), safe(dest, name)))
-        sounds = safe(source, "vehicle-sounds")
-        if sounds.is_dir():
-            for item in sounds.iterdir():
-                if re.fullmatch(r"[a-f0-9]{64}\.(ogg|mp3|wav)", item.name):
-                    audio = safe(sounds, item.name)
-                    require(digest(audio) == audio.stem, "Invalid Studio audio pin")
-                    entries.append((audio, safe(dest, "vehicle-sounds/" + audio.name)))
-    for family in ("phantom-a10d", "r6"):
-        name = f"Player Data/sessions/positions/{family}.json"
-        point = safe(local, "VTX/Meridian/713540269b17/" + name)
-        if point.is_file() and point.stat().st_size <= 1024:
-            data = json.loads(point.read_bytes())
-            p = data["position"]
-            if (p["variant"] == family and p["schema"] == "meridian-position-v1"
-                    and p["world_sha256"] == survey and sha256(packed(p)).hexdigest() == data["sha256"]):
-                entries.append((point, safe(local, "VTX/Meridian/R10/" + name)))
-    count = 0
-    for item, out in entries:
-        if out.exists():
-            continue
-        out.parent.mkdir(parents=True, exist_ok=True)
-        with item.open("rb") as src, out.open("xb") as dst:
-            shutil.copyfileobj(src, dst)
-        require(digest(out) == digest(item), "Source changed while importing " + out.name)
-        count += 1
-    print("Imported", count, "missing R10 settings, sound assets and bookmarks")
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("apply", "rollback", "recover", "cleanup", "import-apex"))
+    parser.add_argument("action", choices=("apply", "rollback", "recover", "cleanup"))
     parser.add_argument("patch", nargs="?", type=Path)
     args = parser.parse_args()
     root = Path(__file__).resolve().parent
@@ -399,8 +355,6 @@ def main():
             apply(root, args.patch.resolve(), work, False)
         elif args.action == "rollback":
             rollback(root, work, False)
-        elif args.action == "import-apex":
-            import_apex(root)
         elif args.action == "cleanup":
             # Restore the initial installer inventory before NSIS removes its own files.
             initial = (root/"R10_INITIAL.json").read_bytes()
