@@ -10,6 +10,8 @@ Fly a loop over Meridian, ride the mountain circuit or dive beneath Lantern Mari
 
 **Two passes through the hoop. One rooftop landing.** Steve flew both runs manually in R10.
 
+On the second run, Steve took off vertically, added a little boost and pitched the Phantom through the hoop. With one eye on battery load and coolant temperature, he used the belly camera to line up over the rooftop, eased down to half a metre per second and landed. The systems cooled on the pad, ready for another takeoff.
+
 [![Cockpit view of the illuminated hoop above Meridian Avenue](docs/media/meridian/r10/phantom-hoop.jpg)](docs/media/meridian/r10/phantom-hoop.jpg)
 
 | Above the towers | Rooftop landing |
