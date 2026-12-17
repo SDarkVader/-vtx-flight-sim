@@ -4,7 +4,21 @@
 
 Fly a loop over Meridian, ride the mountain circuit or dive beneath Lantern Marina. The city, airfield, freight stations and open water share one world in VTX Playground. Take the controls yourself or watch a pilot work from live telemetry.
 
-**R10 · Windows x64 · Test build** · [First run](#your-first-run) · [Watch the 66-second world film](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Playground.mp4) · [Offline tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Pocket.html) · [Pilot guide](native/MERIDIAN.md)
+**[R10 · Windows x64 · Installer and patches](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r10-21a5d683df68)** · [First run](#your-first-run) · [Watch the 66-second world film](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Playground.mp4) · [Offline tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Pocket.html) · [Pilot guide](native/MERIDIAN.md)
+
+## Phantom A10-D over Meridian
+
+**Two passes through the hoop. One rooftop landing.** Steve flew both runs manually in R10.
+
+[![Cockpit view of the illuminated hoop above Meridian Avenue](docs/media/meridian/r10/phantom-hoop.jpg)](docs/media/meridian/r10/phantom-hoop.jpg)
+
+| Above the towers | Rooftop landing |
+| --- | --- |
+| [![Phantom flying between the towers in mist](docs/media/meridian/r10/phantom-skyline.jpg)](docs/media/meridian/r10/phantom-skyline.jpg) | [![Phantom resting inside the green lights of a rooftop helipad](docs/media/meridian/r10/phantom-rooftop.jpg)](docs/media/meridian/r10/phantom-rooftop.jpg) |
+
+[Open the full-resolution flyby](docs/media/meridian/r10/phantom-flyby.png) to see the hoop behind the Phantom and the belly camera looking down at the street.
+
+### Earlier world tour
 
 [![A 40-second tour of the six VTX vehicles, the city streets, F01, the high bridge and the harbour above and below water](docs/media/meridian/r09/playground.gif)](docs/media/meridian/r09/README.md)
 
@@ -103,14 +117,14 @@ The [offline HTML tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/d
 
 ## Your first run
 
-1. Use the standalone R10 installer supplied to testers. Apex is not required. The installer is revision `4395b8d6`. Apply the signed Habilis patch with **Update Meridian.cmd** to reach `cfe0e638`. Launch **VTX Meridian R10** from the desktop.
+1. Use the standalone R10 installer supplied to testers. Apex is not required. The installer is revision `4395b8d6`. Close the game and drop each signed patch onto **Update Meridian.cmd** in order. Apply the Habilis patch to reach `cfe0e638`, then the kickstand and avionics patch to reach `21a5d683`. Check `game/BUILD_COMMIT` against the [release instructions](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r10-21a5d683df68). Launch **VTX Meridian R10** from the desktop.
 2. Choose **Mission → Change vehicle**. Right-click the map to set A, or right-click a surface in the parked Playground view when placement is enabled. Check the heading and clearance.
 3. Choose manual or AI control and set **Record engineering telemetry** before **Go**. All six vehicles support both choices. Turning recording off leaves live instruments available. Last safe position is separate. Handover keeps the recording choice.
 4. Use **C** for the cockpit. On Habilis, try **L** for skim or dive and **R/F** for thrust.
 
 ### Nevaldi NV-001 · Road and hover
 
-The installed cfe0 build has no kickstand. In the development version, press **Release** to fold the stand or **Deploy** to lower it. Start straight at **W1** and apply drive as soon as **LIVE** appears. Hold **W** for full drive. Release it to return to the lever setting. **R/F** adjust the lever, **A/D** steer and **S** brakes. **1/2** give finer steering. **K** cuts drive and **B** cuts drive and lift.
+With the second R10 patch installed, press **Release** to fold the stand or **Deploy** to lower it. Start straight at **W1** and apply drive as soon as **LIVE** appears. Hold **W** for full drive. Release it to return to the lever setting. **R/F** adjust the lever, **A/D** steer and **S** brakes. **1/2** give finer steering. **K** cuts drive and **B** cuts drive and lift.
 
 **L** switches to hover. **W/S** now control pitch, **A/D** roll, **Q/E** yaw and **T/Y** lift. If the solver stops or the bike leaves the surveyed world, choose **End run** to return to placement.
 
@@ -120,7 +134,7 @@ Fresh-PC acceptance and live pilot testing are pending. The Nevaldi has no kicks
 
 ### Check the R10 baseline
 
-With Python 3.11 or later, run `python tests/native/check_r10_baseline.py --installed "<R10 folder>"` against the patched installation. This checks the pinned manifest and its 7,165 files. CI separately checks the checkout before and after regression tests. Neither check certifies flight behaviour.
+With Python 3.11 or later, run `python tests/native/check_r10_baseline.py --installed "<R10 folder>"` only against the intermediate `cfe0e638` installation. The gate does not yet cover `21a5d683`. This checks the pinned manifest and its 7,165 files. CI separately checks the checkout before and after regression tests. Neither check certifies flight behaviour.
 
 
 
