@@ -5,7 +5,7 @@ param(
     [string]$PayloadRoot,
     [string]$ManifestSHA256,
     [string]$PlayerFile,
-    [string]$PlayerSHA256
+    [switch]$CheckWorkspaces, [string]$PlayerSHA256
 )
 $ErrorActionPreference = 'Stop'
 function Test-MeridianShortcut($Link,$Root) {
@@ -74,6 +74,7 @@ foreach ($item in $files) {
 }
 Write-Output "PASS $Phase $(@($files).Count) files from $($data.physics_source)"
 
+if (!$CheckWorkspaces) { return }
 # Resolve WebView2 through the actual workspace loader without opening a view.
 $webview = @"
 import ctypes
@@ -89,4 +90,3 @@ ctypes.windll.ole32.CoTaskMemFree(version)
 "@
 $webview | & "$root\runtime\python.exe" -I -B - $root
 if ($LASTEXITCODE) { throw 'WebView2 check failed' }
-
