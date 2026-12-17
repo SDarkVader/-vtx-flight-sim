@@ -232,6 +232,8 @@ func _show_index(document: Dictionary) -> void:
 			var source := str(item.get("source_label", "Historical summary"))
 			var place: Variant = item.get("environment")
 			var caption := "%s   ·   %s" % [item.run_id, source if group == "saved" or not place is String or place.is_empty() else place]
+			if item.get("engineering_only", false):
+				caption = "Engineering only   ·   " + caption
 			var index := _list.add_item(caption)
 			_list.set_item_metadata(index, item)
 			_list.set_item_tooltip(index, "%s\n%s" % [source, str(item.get("outcome", item.get("recorded_outcome", "")))])

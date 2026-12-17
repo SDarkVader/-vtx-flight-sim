@@ -103,17 +103,20 @@ def install(simulator, directory):
         return module, packet
 
     async def invalidate_pilot():
+        from flight_archive import mark_reviewed
         # Paused diagnostics revoke all earlier grants, observations and pending inputs.
         async with lock:
             module, data = await source()
             if module:
                 reject_unless(data["paused"], "Pause before diagnostics.")
+                mark_reviewed(directory, data["run_id"], seat["recording"])
                 samples.clear()
                 seat.update(pilot_epoch=seat["pilot_epoch"]+1, pilot_owner=None, last_id=None)
                 return
             lab = simulator.get_lab()
             reject_unless(not lab.active or lab.paused, "Pause before diagnostics.")
             if lab.active:
+                mark_reviewed(directory, lab.run_id, lab.log_path is not None)
                 lab.pilot_owner = lab.pending_pilot = lab.fallback_controller = lab.fallback_status = None
                 lab.pilot_epoch += 1
                 lab.observations.clear()

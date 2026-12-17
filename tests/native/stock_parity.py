@@ -85,6 +85,8 @@ async def test(directory):
                     assert (await call("observe"))["control_sequence"] == seq
                     await call("operator", dict(run_id=run, authority="manual", paused=True))
                     await call("stop", dict(run_id=run))
+                    from flight_archive import reviewed
+                    assert reviewed(profile, run) == record
                     assert (profile / "evidence" / "flights" / run).is_dir() == record
                     print("PASS", family, authority, record, flush=True)
     finally:

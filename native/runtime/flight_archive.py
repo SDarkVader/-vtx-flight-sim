@@ -616,8 +616,44 @@ def _adapter_live(simulator):
                 or getattr(getattr(simulator, "native_helm", None), "run", None))
 
 
+def review_marker(session: Path, run_id: str) -> Path:
+    # Single direct child of the trusted session. Never interpolate a supplied path.
+    return session / ("engineering-" + hashlib.sha256(run_id.encode()).hexdigest() + ".flag")
+
+
+def mark_reviewed(session: Path, run_id: str, recording: bool) -> None:
+    if not recording:
+        return
+    marker = review_marker(session, run_id)
+    try:
+        marker.touch(exist_ok=False)
+    except FileExistsError:
+        if marker.is_symlink() or marker.is_junction() or not marker.is_file():
+            raise OSError("Invalid engineering marker")
+
+
+def reviewed(session: Path, run_id: str) -> bool:
+    try:
+        review_marker(session, run_id).lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        return True
+    return True
+
+
+def classify_records(session, rows):
+    for row in rows:
+        source, uid = row.get("source"), row.get("run_id")
+        folder = session if source == "current" else (
+            child(session.parent, source) if isinstance(source, str) and SESSION_ID.fullmatch(source) else None)
+        if folder and isinstance(uid, str) and reviewed(folder, uid):
+            row["engineering_only"] = True
+
+
 def install_flight_archive(simulator, session: Path) -> None:
     from checkpoint_recovery import install_recovery
+    simulator.reviewed_runs = set()
     router = APIRouter(prefix="/api/native")
     install_recovery(router, simulator, session)
 
@@ -650,6 +686,7 @@ def install_flight_archive(simulator, session: Path) -> None:
                 "active": row.get("active", False),
                 "replay_available": not row.get("active") and run is not None and replay_path(run) is not None,
             })
+        await asyncio.to_thread(classify_records, session, records + saved)
         records.sort(key=lambda row: (row.get("active", False), row["run_id"]), reverse=True)
         return {"records": records, "saved": saved, "historical_summaries": historical.get("records", [])}
 
@@ -675,6 +712,9 @@ def install_flight_archive(simulator, session: Path) -> None:
                     raise
                 check_import_destination(simulator, lab, session, run_id, state, metadata)
                 with claim_restore(session, source, run_id):
+                    if reviewed(session.parent / source, run_id):
+                        mark_reviewed(session, run_id, True)
+                        simulator.reviewed_runs.add(run_id)
                     return attach_portable_flight(lab, session, stage, run_id)
         except (OSError, ValueError, TypeError, KeyError, AttributeError, EOFError) as error:
             raise HTTPException(409, "The parked flight could not be verified or restored. Its original evidence was retained.") from error
@@ -696,7 +736,8 @@ def install_flight_archive(simulator, session: Path) -> None:
                 found = await asyncio.to_thread(lambda: next(((kind, log) for uid, kind, log in _adapter_logs(archive)
                                                              if uid == run_id), None))
                 if found:
-                    return await asyncio.to_thread(adapter_timeline, source, run_id, *found)
+                    timeline = await asyncio.to_thread(adapter_timeline, source, run_id, *found)
+                    return {**timeline, "engineering_only": reviewed(archive, run_id)}
             except (OSError, KeyError, IndexError, AttributeError, TypeError, ValueError, OverflowError, RecursionError) as exc:
                 raise HTTPException(409, "The recorded telemetry is incomplete or invalid.") from exc
         flights = flight_directory(archive) if archive is not None else None
@@ -712,7 +753,7 @@ def install_flight_archive(simulator, session: Path) -> None:
             raise HTTPException(422, "The retained replay log cannot be read.") from error
         if simulator.get_lab().active:
             raise HTTPException(409, "A live flight has started. Recorded states were not opened.")
-        return {**result, "run_id": run_id, "source": source}
+        return {**result, "run_id": run_id, "source": source, "engineering_only": reviewed(archive, run_id)}
 
     routes = simulator.app.router.routes
     offset = next((index for index, route in enumerate(routes)

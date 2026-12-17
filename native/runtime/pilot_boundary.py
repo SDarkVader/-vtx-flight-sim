@@ -206,7 +206,10 @@ class PilotBoundary:
         if type(body.get("inspect")) is not bool:
             return blocked()
         if body["inspect"]:
-            await self.invalidate()
+            try:
+                await self.invalidate()
+            except OSError:
+                return blocked("Cannot preserve the engineering classification", 503)
             self.reviewed_runs.add(state["run_id"])
             self.owner = self.sample = None
         self.diagnosing = body["inspect"]
@@ -314,5 +317,6 @@ class PilotBoundary:
 def install(simulator, cockpit, pilot, developer):
     status = next(route.endpoint for route in simulator.app.routes if getattr(route, "path", None) == "/api/pilot/status")
     boundary = PilotBoundary(cockpit, pilot, developer, status, simulator.invalidate_pilot)
+    boundary.reviewed_runs = getattr(simulator, "reviewed_runs", boundary.reviewed_runs)
     simulator.app.middleware("http")(boundary.dispatch)
     return boundary

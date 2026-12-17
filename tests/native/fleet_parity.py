@@ -89,6 +89,8 @@ async def test(directory):
                 assert view["recording_mode"] == ("engineering" if recording else "off")
                 view = await update("end")
                 path = directory / "evidence"/"meridian-flights"/run
+                from flight_archive import reviewed
+                assert reviewed(directory, run) == recording
                 assert path.exists() == recording
                 if recording:
                     frames = [json.loads(row) for row in (path/"frames.jsonl").read_text().splitlines()]

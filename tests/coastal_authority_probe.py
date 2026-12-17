@@ -47,6 +47,7 @@ async def send(app, path, body=None, status=200, *, token=None, client=None):
 class Trial:
     def __init__(self, simulator, family, uid):
         self.simulator, self.family, self.uid = simulator, family, uid
+        self.reviewed = False
 
     async def call(self, path, *args):
         return await send(self.simulator.app, path, *args)
@@ -81,6 +82,9 @@ class Trial:
                                                                "port_ski", "stbd_ski"}
             for limits in packet["surface_limits"].values():
                 assert limits.keys() <= {"min", "max", "unit", "rate_per_s", "rate_deg_s", "max_deg"}
+        if self.reviewed:
+            assert packet["engineering_only"] is True
+            common = common | {"engineering_only"}
         assert set(packet) == common | sensors, set(packet) ^ (common | sensors)
         assert packet["active"] and not packet["paused"] and packet["vehicle_family"] == self.family
         assert packet["run_id"] == self.uid and packet["pilot_epoch"] == self.seat["pilot_epoch"]
@@ -101,6 +105,7 @@ class Trial:
     async def transfers(self, change, resume, revision=0):
         await self.take_seat("pre-diagnostics")
         await self.simulator.invalidate_pilot()
+        self.reviewed = getattr(self.simulator, "scoped_probe", False)
         after = await self.call("/api/pilot/status")
         assert after["paused"] and after["pilot_owner"] is None and after["pilot_epoch"] > self.seat["pilot_epoch"]
         await self.take_seat("offline-a")
@@ -441,6 +446,8 @@ async def recording_cycle(simulator, profile):
             else:
                 uid = await ricochet(simulator, options=options, authority=authority)
                 assert not lab.harbour_session.recording and lab.harbour_session.saved.is_file()
+            from flight_archive import reviewed
+            assert reviewed(profile, uid) == bool(options.get("engineering_recording"))
             after = recording_files(profile)
             changed = [p for p in after if after[p] != before.get(p)]
             if options.get("engineering_recording"):
