@@ -27,11 +27,11 @@ command_lease_remaining_s command_mode
 """.split())
 SENSORS = set("""rotor_rpm shaft_power_kw wing_sweep_deg cradle_world_roll_deg depth_m keel_clearance_m
 boost_remaining_s mode steer_deg front_normal_n rear_normal_n tyre_clearance_m rear_drive_torque_nm
-front_brake_torque_nm road_wheel_power_kw""".split())
+front_brake_torque_nm road_wheel_power_kw stand_rad stand_contact stand_rate_rad_s""".split())
 CONTROLS = set("""engine throttle tilt_deg collective_deg collective pitch roll yaw rudder_deg aileron_deg
 elevator_deg differential_thrust reverse_bucket ski_incidence_deg ski_differential_deg aft_ski_incidence_deg
 ecu_assist posture flap_deg canard_pitch_deg leg_extension_m pod_tilt_deg wing_deg brakes wheel_drive
-canard_fold_deg thrust steering brake booster_throttle aileron_trim_deg vertical_speed_m_s stability_mode wing canard_fold airbrake power lift mode overboost roll_rate_deg_s wing_sweep_mode
+canard_fold_deg thrust steering brake booster_throttle aileron_trim_deg vertical_speed_m_s stability_mode wing canard_fold airbrake power lift stand_deployed mode overboost roll_rate_deg_s wing_sweep_mode
 wing_collective_deg wing_diff_deg xtail_pitch_deg xtail_yaw_deg xtail_roll_deg cmg_mode cradle_mode
 trim_ballast_l depth_hold_m desaturate_cmg zero_power""".split())
 

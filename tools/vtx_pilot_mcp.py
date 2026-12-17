@@ -489,6 +489,7 @@ for axis in ("pitch","roll"):
     properties[axis] = dict(type="number", minimum=-6.28318530718, maximum=6.28318530718,
                             description="Normalized -1..1 except Habilis extended attitude editor.")
 properties.update(power=dict(type="number", minimum=-1, maximum=1, description="NV 0..1, Habilis -1..1"),
+                  stand_deployed=dict(type="boolean", description="NV-001 kickstand. True deploys, false releases."),
                   lift=dict(type="number", minimum=0, maximum=1),
                   roll_rate_deg_s=dict(type="number", minimum=-360, maximum=360),
                   trim_ballast_l=dict(type="number", minimum=0, maximum=90),

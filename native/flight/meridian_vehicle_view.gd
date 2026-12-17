@@ -19,6 +19,7 @@ const SPECS := {
 }
 
 var articulation_ready := false
+var _stand: Node3D
 var pose_ready := false
 var asset_sha256 := ""
 var family := ""
@@ -129,6 +130,38 @@ func update_from_view(view: Dictionary, _delta: float) -> void:
 	visible = true
 	if family == "nevaldi-nv001":
 		_update_scrape(view, rig)
+		_update_stand(rig.get("telemetry", {}))
+
+
+func _update_stand(metrics: Dictionary) -> void:
+	if not metrics.has("stand_rad"):
+		if _stand != null:
+			_stand.visible = false
+		return
+	if _stand == null:
+		_stand = Node3D.new()
+		add_child(_stand)
+		_stand.position = Vector3(-0.14, 0, 0.32)
+		var steel := StandardMaterial3D.new()
+		steel.albedo_color = Color("49606b")
+		steel.metallic = 0.8
+		steel.roughness = 0.3
+		for side in [-1.0, 1.0]:
+			var start := Vector3(0, side * 0.15, 0)
+			var end := Vector3(0, side * 0.32, -0.30)
+			var leg := MeshInstance3D.new()
+			var shape := CapsuleMesh.new()
+			shape.radius = 0.018
+			shape.height = start.distance_to(end) + 2.0 * shape.radius
+			shape.radial_segments = 12
+			shape.rings = 4
+			leg.mesh = shape
+			leg.material_override = steel
+			leg.position = (start + end) * 0.5
+			leg.quaternion = Quaternion(Vector3.UP, (end - start).normalized())
+			_stand.add_child(leg)
+	_stand.visible = true
+	_stand.rotation.y = float(metrics.stand_rad)
 
 
 func _update_scrape(view: Dictionary, rig: Dictionary) -> void:

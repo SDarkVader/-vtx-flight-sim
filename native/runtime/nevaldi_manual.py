@@ -10,6 +10,25 @@ import mujoco as mj
 import numpy as np
 
 
+STOW_RAD = 1.57
+
+
+def fit_stand(root):
+    """Attach only to the composed Meridian chassis. Preserve stock joint indices."""
+    import xml.etree.ElementTree as ET
+    chassis = root.find("./worldbody/body[@name='chassis']")
+    stand = ET.SubElement(chassis, "body", name="parking_stand", pos="-.14 0 .32")
+    ET.SubElement(stand, "joint", name="parking_hinge", type="hinge", axis="0 1 0",
+                  range=f"0 {STOW_RAD}", damping="3", armature=".03")
+    for side in (-1, 1):
+        ET.SubElement(stand, "geom", name=f"stand_foot_{side}", type="capsule",
+                      fromto=f"0 {side*.15} 0 0 {side*.32} -.30", size=".018",
+                      mass=".35", material="mat_dark_metal")
+    ET.SubElement(root.find("actuator"), "position", name="fold_stand",
+                  joint="parking_hinge", kp="500", kv="10", forcerange="-65 65",
+                  ctrlrange=f"0 {STOW_RAD}")
+
+
 class ManualNV001:
     def __init__(self, env, module, contact_step=mj.mj_step):
         self._contact_step = contact_step
@@ -22,7 +41,10 @@ class ManualNV001:
         self.trim = 2. * np.array([front, front, 1. - front, 1. - front])
         self.reset()
 
-    def reset(self):
+    def reset(self, airborne=False):
+        self.initial_stand_down = not airborne
+        if airborne:
+            self.env.data.joint("parking_hinge").qpos[0] = STOW_RAD
         self.cumulative_energy_j = 0.
 
     def _lift(self, cmd):
@@ -42,6 +64,8 @@ class ManualNV001:
         limits = e.model.actuator_ctrlrange
         u = d.ctrl
         u[:] = 0.  # Includes act_balance_roll. Never command a righting torque.
+        # Independent position target. Never infer intent from motion or throttle.
+        d.actuator("fold_stand").ctrl[0] = 0. if cmd["stand_deployed"] else STOW_RAD
         brake = cmd["brake"]
         # Friction brakes oppose each wheel's actual spin, including in reverse.
         u[e.act_front_brake] = -brake * p.front_brake_max_torque_nm * math.tanh(wf / .35)

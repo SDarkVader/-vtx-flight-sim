@@ -11,6 +11,11 @@ const INK := Color("#f8fbff")
 const MUTED := Color("#c9d7e1")
 const AMBER := Color("#ffd786")
 
+var _aux_title := "FUEL REMAINING"
+var _aux_unit := "kg"
+var _aux_value: Variant
+var _power_title := "SHAFT POWER"
+var _stand_view: Dictionary = {}
 var _speed: Variant = null
 var _height: Variant = null
 var _altitude: Variant = null
@@ -115,12 +120,50 @@ func _sync_values() -> void:
 	values["Fuel"].text = "Fuel " + _format(_fuel, 2) + " kg"
 	values["Power"].text = "Power " + _format(_power, 1) + " kW"
 	values["RPM"].text = "RPM " + (_rpm.replace(" / ", "/") if _rpm.length() > 17 else _rpm)
+	# NV-001 has no fuel, engine shaft power or fan RPM channels.
+	for key in ["Fuel", "Power", "RPM"]:
+		values[key].accessibility_name = key
+	if _aux_title == "BOOST LEFT":
+		values["Fuel"].accessibility_name = "Boost remaining"
+		values["Fuel"].text = "Boost " + _format(_aux_value, 1) + " s"
+	if not _stand_view.is_empty():
+		_stand_readout()
 	for key: String in values:
 		_fit(key)
 
 
+func _stand_readout() -> void:
+	var sensors: Dictionary = _stand_view.get("meridian_vehicle", {}).get("telemetry", {})
+	var request: Variant = _stand_view.get("held", {}).get("stand_deployed")
+	var angle: Variant = sensors.get("stand_rad")
+	var rate: Variant = sensors.get("stand_rate_rad_s")
+	var contact: Variant = sensors.get("stand_contact")
+	var status := "NO DATA"
+	values["Fuel"].accessibility_name = "Kickstand request"
+	values["Power"].accessibility_name = "Kickstand fold angle"
+	values["RPM"].accessibility_name = "Kickstand position and contact"
+	values["Fuel"].text = ("SET DOWN" if request else "SET UP") if request is bool else "SET —"
+	values["Power"].text = "STAND —"
+	if NavigationMap._is_number(angle):
+		values["Power"].text = "STAND %.1f°" % rad_to_deg(angle)
+		if contact is bool and NavigationMap._is_number(rate):
+			if absf(rate) > 0.1:
+				status = "FOLDING" if rate > 0 else "EXTENDING"
+			elif absf(angle) <= 0.05:
+				status = "DOWN" if request == true else "DOWN · CHECK"
+			elif absf(angle - 1.57) <= 0.05:
+				status = "UP" if request == false and not contact else "UP · CHECK"
+			else:
+				status = "PARTIAL"
+			status += " · CONTACT" if contact else " · CLEAR"
+	values["RPM"].text = status
+
+
 func present(obs: Dictionary, view: Dictionary = {}) -> void:
 	var family: String = view.get("vehicle_family", "")
+	_stand_view = view if family == "nevaldi-nv001" else {}
+	var boat: Dictionary = view.get("boat", {}) if family == "ricochet" else {}
+	var metrics: Dictionary = view.get("meridian_vehicle", {}).get("telemetry", {})
 	_speed_title = "Airspeed"
 	_height_title = "Radar height"
 	_speed = obs.get("airspeed_m_s", obs.get("airspeed_mps"))
@@ -151,16 +194,18 @@ func present(obs: Dictionary, view: Dictionary = {}) -> void:
 	_heading = NavigationMap.heading_degrees(obs)
 	var attitude: Variant = obs.get("attitude_deg")
 	var axes: Variant = obs.get("roll_pitch_heading_deg", obs.get("attitude_xyz_deg"))
+	if NavigationMap._is_number(boat.get("heading_rad")):
+		_heading = fposmod(90.0 - rad_to_deg(boat.heading_rad), 360.0)
 	_pitch = attitude.get("pitch") if attitude is Dictionary else (axes[1] if axes is Array and axes.size() > 1 else null)
 	_bank = attitude.get("roll") if attitude is Dictionary else (axes[0] if axes is Array and axes.size() > 1 else null)
-	var velocity: Variant = obs.get("velocity_world_m_s", obs.get("gnss_velocity_mps"))
+	var velocity: Variant = obs.get("velocity_world_m_s", obs.get("gnss_velocity_mps", boat.get("velocity_world_m_s")))
 	_ground = null
 	_vertical = null
 	if velocity is Array and velocity.size() >= 3:
 		if NavigationMap._is_number(velocity[0]) and NavigationMap._is_number(velocity[1]):
 			_ground = Vector2(float(velocity[0]), float(velocity[1])).length()
 		_vertical = velocity[2]
-	_fuel = obs.get("fuel_kg")
+	_fuel = obs.get("fuel_kg", boat.get("fuel_kg"))
 	if _fuel is Array and not _fuel.is_empty() and _fuel.all(NavigationMap._is_number):
 		var total := 0.0
 		for quantity: Variant in _fuel:
@@ -169,6 +214,25 @@ func present(obs: Dictionary, view: Dictionary = {}) -> void:
 	_generator = obs.has("generator_kw")
 	_power = obs.get("generator_kw", obs.get("engine_shaft_kw"))
 	var speeds: Variant = obs.get("fan_rpm", obs.get("rotor_rpm"))
+	_aux_title = "FUEL REMAINING"
+	_aux_unit = "kg"
+	_aux_value = _fuel
+	_power_title = "GENERATOR" if _generator else "SHAFT POWER"
+	if family == "habilis":
+		_power = metrics.get("shaft_power_kw")
+		speeds = metrics.get("rotor_rpm")
+		_aux_title = "BOOST LEFT"
+		_aux_unit = "s"
+		_aux_value = metrics.get("boost_remaining_s")
+	elif family == "nevaldi-nv001":
+		_power = metrics.get("road_wheel_power_kw")
+		_power_title = "WHEEL POWER"
+		_aux_title = "LIFT"
+		_aux_unit = "N"
+		_aux_value = metrics.get("lift_n")
+	elif family == "ricochet":
+		var fans: Dictionary = boat.get("control_surfaces", {}).get("fan_rotors", {})
+		speeds = [fans.get("port_rpm"), fans.get("stbd_rpm")]
 	var labels := PackedStringArray()
 	if speeds is Array and speeds.all(NavigationMap._is_number):
 		for speed: Variant in speeds:

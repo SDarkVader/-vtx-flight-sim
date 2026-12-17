@@ -122,7 +122,7 @@ func _meridian_step(family: String, axes: Dictionary, held: Dictionary, seconds:
 static func _edit_meridian(family: String, field: String, value: Variant, held: Dictionary,
 		limits: Dictionary) -> Dictionary:
 	var hydro := family == "habilis"
-	if field == "mode":
+	if field == "mode" or (family == "nevaldi-nv001" and field == "stand_deployed"):
 		return {field: value} if value is bool else {}
 	if hydro:
 		if field in HYDRO_MODES:

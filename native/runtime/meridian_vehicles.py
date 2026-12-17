@@ -28,7 +28,7 @@ from vtx.world import world_fingerprint
 MANIFEST = "d9985c430fbc7ff444c2624d7beb40f715247cdd429893f27b5aa0ae84425201"
 SPAWNS = {"habilis": ([640., -1290.], 90.), "nevaldi-nv001": ([0., 800.], 0.)}
 NEUTRAL = dict(power=0., yaw=0., pitch=0., roll=0., brake=0., mode=False)
-NV_NEUTRAL = dict(NEUTRAL, lift=0.)
+NV_NEUTRAL = dict(NEUTRAL, lift=0., stand_deployed=True)
 HABILIS_NEUTRAL = dict(
     NEUTRAL, overboost=False, roll_rate_deg_s=0., wing_sweep_mode="AUTO",
     wing_collective_deg=None, wing_diff_deg=None, xtail_pitch_deg=None,
@@ -81,6 +81,8 @@ def _compose(world, source, path, *, bike=False):
     tree = ET.parse(source)
     root = tree.getroot()
     if bike:
+        from nevaldi_manual import fit_stand
+        fit_stand(root)
         # Include velocity derivatives of the spinning wheels' gyroscopic
         # forces. implicitfast can add energy during an airborne tumble.
         root.find("option").set("integrator", "implicit")
@@ -247,6 +249,8 @@ class Vehicle:
         self.scenery = native_scenery(self.model, self.data, world)
         if self.model.opt.timestep != 1 / HZ:
             raise ValueError("The original 400 Hz solver timebase is required.")
+        if not self.hydro:
+            self.stand_feet = {self.model.geom(f"stand_foot_{side}").id for side in (-1, 1)}
         skin = (location / spec["skin"]).read_bytes()
         glb = json.loads(skin[20:20 + int.from_bytes(skin[12:16], "little")])
         names = {node.get("name") for node in glb["nodes"]}
@@ -304,7 +308,7 @@ class Vehicle:
                 self.plant.reset(pos_world=(*xy, elevation), yaw_deg=90. - heading)
             else:
                 self.plant.reset(init_z_offset_m=elevation)
-                self.owner.reset()
+                self.owner.reset(airborne=receipt["height_offset_m"] > 0.)
                 self.data.qpos[:2] = xy
                 yaw = math.radians(90. - heading) / 2
                 self.data.qpos[3:7] = [math.cos(yaw), 0., 0., math.sin(yaw)]
@@ -354,6 +358,8 @@ class Vehicle:
         self.generation, self.run_id = uuid4().hex, None
         self.sequence, self.ticks, self.paused = -1, 0, False
         self.held, self.report = (HABILIS_NEUTRAL if self.hydro else NV_NEUTRAL).copy(), None
+        if not self.hydro:
+            self.held["stand_deployed"] = self.owner.initial_stand_down
         self.scrape = None
         self.authority, self.authority_revision, self.recording = "manual", 0, False
 
@@ -483,6 +489,12 @@ class Vehicle:
             else:
                 metrics.update(self.owner.feedback())
                 metrics["tyre_clearance_m"] = self._road_tyre_clearance()
+        if not self.hydro:
+            metrics["stand_contact"] = any(
+                c.efc_address >= 0 and self.stand_feet.intersection(c.geom)
+                for c in self.data.contact)
+            metrics["stand_rate_rad_s"] = float(self.data.joint("parking_hinge").qvel[0])
+            metrics["stand_rad"] = float(self.data.joint("parking_hinge").qpos[0])
         vehicle = self.rig | dict(body=poses, speed=speed, ticks=self.ticks, telemetry=metrics)
         if self.hydro:
             vehicle["max_depth_m"] = self.plant.env.water_depth_m
@@ -539,7 +551,7 @@ SENSORS = {
                 "depth_m", "keel_clearance_m", "boost_remaining_s"),
     "nevaldi-nv001": ("mode", "steer_deg", "front_normal_n", "rear_normal_n",
                       "tyre_clearance_m", "rear_drive_torque_nm", "front_brake_torque_nm",
-                      "road_wheel_power_kw"),
+                      "road_wheel_power_kw", "stand_rad", "stand_contact", "stand_rate_rad_s"),
 }
 
 

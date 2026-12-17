@@ -79,7 +79,7 @@ From F01, cross the four timing lines in sequence. The first bend inside the car
 | --- | --- |
 | ![The arches through the rider's view](docs/media/meridian/r09/nv-city.jpg) | ![The marina from above the water](docs/media/meridian/r09/marina.jpg) |
 | **Habilis · Surface** | **Habilis · Submerged** |
-| ![Shoreline through the circular viewport](docs/media/meridian/r09/habilis-skim.jpg) | ![Seabed visible below the surface](docs/media/meridian/r09/habilis-deep.jpg) |
+| ![Shoreline through the R10 canopy](docs/media/meridian/r10/habilis-skim.png) | ![Seabed visible below the surface](docs/media/meridian/r10/habilis-deep.png) |
 
 ## Sound is part of the world
 
@@ -91,7 +91,7 @@ Try the same approach to Glassworks in daylight and fog. At night, follow the st
 
 ## Watch it first
 
-These **R09 archive** views show the routes and fleet. The Habilis cockpit pictured above predates the R10 canopy update.
+These **R09 archive** views show the routes and fleet. The two Habilis cockpit stills above show the R10 canopy update.
 
 ### How the views were captured
 
@@ -110,7 +110,7 @@ The [offline HTML tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/d
 
 ### Nevaldi NV-001 · Road and hover
 
-The bike has no kickstand. Start straight at **W1** and apply drive as soon as **LIVE** appears. Hold **W** for full drive. Release it to return to the lever setting. **R/F** adjust the lever, **A/D** steer and **S** brakes. **1/2** give finer steering. **K** cuts drive and **B** cuts drive and lift.
+The installed cfe0 build has no kickstand. In the development version, press **Release** to fold the stand or **Deploy** to lower it. Start straight at **W1** and apply drive as soon as **LIVE** appears. Hold **W** for full drive. Release it to return to the lever setting. **R/F** adjust the lever, **A/D** steer and **S** brakes. **1/2** give finer steering. **K** cuts drive and **B** cuts drive and lift.
 
 **L** switches to hover. **W/S** now control pitch, **A/D** roll, **Q/E** yaw and **T/Y** lift. If the solver stops or the bike leaves the surveyed world, choose **End run** to return to placement.
 

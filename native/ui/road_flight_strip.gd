@@ -8,6 +8,7 @@ const UNITS := ["m", "m/s", "m/s", "kW", "kg"]
 const DIGITS := [2, 2, 2, 1, 2]
 var _face := Control.new()
 var _numbers: Array[Label] = []
+var _units: Array[Label] = []
 var _titles: Array[Label] = []
 
 
@@ -36,6 +37,7 @@ func _ready() -> void:
 		reading.accessibility_name = TITLES[i].capitalize()
 		_numbers.append(reading)
 		var unit := _label(line, UNITS[i], Style.MEDIUM, 10, Color("#b7cbd4"), 0, 26)
+		_units.append(unit)
 		unit.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		unit.add_theme_constant_override("line_spacing", 0)
 	resized.connect(_place)
@@ -64,15 +66,19 @@ func _place() -> void:
 
 
 func present(instrument: Control) -> void:
-	var readings := [instrument._height, instrument._vertical, instrument._ground, instrument._power, instrument._fuel]
+	var readings := [instrument._height, instrument._vertical, instrument._ground, instrument._power, instrument._aux_value]
 	for i in readings.size():
 		var number: Variant = readings[i]
 		var text: String = instrument._format(number, DIGITS[i])
 		if i == 1 and text != "—" and float(number) >= 0.005:
 			text = "+" + text
 		_numbers[i].text = text
-	_titles[3].text = "GENERATOR" if instrument._generator else TITLES[3]
-	_titles[0].text = "UNDER KEEL" if instrument._height_title == "Under keel" else "CLEARANCE"
+	_titles[3].text = instrument._power_title
+	_titles[4].text = instrument._aux_title
+	_units[4].text = instrument._aux_unit
+	_titles[0].text = instrument._height_title.to_upper() if instrument._height_title in ["Under keel", "Depth"] else "CLEARANCE"
+	for i in [0, 3, 4]:
+		_numbers[i].accessibility_name = _titles[i].text.capitalize()
 
 
 func _draw() -> void:

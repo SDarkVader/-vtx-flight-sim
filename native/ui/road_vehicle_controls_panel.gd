@@ -213,6 +213,9 @@ func _build_meridian(hydro: bool) -> void:
 		_hydro_switch("overboost", "Overboost", "Request up to 450 kW within the 15 second boost budget.")
 	else:
 		_action("Cut drive and lift", "airbrake")
+		_title("Kickstand")
+		_stand_button("Release", false)
+		_stand_button("Deploy", true)
 		_slider("power", "Drive / surge", 0, 1, 0.001, "")
 		_slider("brake", "Brake", 0, 1, 0.001, "")
 	_slider("yaw", "Steer / yaw (+ left)", -1, 1, 0.001, "")
@@ -224,6 +227,18 @@ func _build_meridian(hydro: bool) -> void:
 	_slider("roll", "Roll (+ right)", -180 if hydro else -1, 180 if hydro else 1,
 		0.01 if hydro else 0.001, "°" if hydro else "")
 	_title("Measured forces")
+
+
+func _stand_button(title: String, deployed: bool) -> void:
+	var button := Button.new()
+	button.text = title
+	button.focus_mode = Control.FOCUS_NONE
+	InstrumentStyle.style_key(button)
+	button.pressed.connect(func() -> void:
+		if _enabled:
+			target_changed.emit("stand_deployed", deployed, []))
+	add_child(button)
+	_actions.append(button)
 
 
 func _hydro_switch(key: String, title: String, tip: String) -> void:
@@ -337,6 +352,8 @@ func _update_meridian(hydro: bool) -> void:
 		_reading(lines, "Cradle roll", metrics.get("cradle_world_roll_deg"), "°")
 		_series(lines, "Gyro XYZ", metrics.get("cmg_tau_body_nm"), " Nm")
 	else:
+		if _number(metrics.get("stand_rad")):
+			_reading(lines, "Kickstand fold", rad_to_deg(metrics.stand_rad), "°")
 		_reading(lines, "Steer", metrics.get("steer_deg"), "°")
 		_reading(lines, "Rear torque", metrics.get("rear_drive_torque_nm"), " Nm")
 		_reading(lines, "Front brake", metrics.get("front_brake_torque_nm"), " Nm")
