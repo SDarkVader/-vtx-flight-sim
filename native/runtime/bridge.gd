@@ -106,7 +106,9 @@ func start() -> void:
 	if not FileAccess.file_exists(python) or not FileAccess.file_exists(launcher):
 		_fail("The VTX simulator bundle is missing beside the game executable.")
 		return
-	if scenario_key == "meridian" and OS.get_environment("VTX_RECORDING_PROFILE").is_empty():
+	if scenario_key == "meridian" and not diagnostic_preview:
+		# The data directory may differ, but only the per-run choice enables recording.
+		OS.set_environment("VTX_PLAYER_SAVE", "position")
 		OS.set_environment("VTX_RECORDING_PROFILE", "compact")
 	var data_root := OS.get_environment("VTX_NATIVE_DATA_ROOT")
 	if data_root.is_empty():
@@ -298,8 +300,6 @@ func _launch_flight(route: Dictionary, configuration: String, from_position: boo
 	if vehicle_family() in ["harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		var weather: String = route.get("weather", last_view.get("harpie", {}).get("weather", "calm"))
 		var authority: String = route.get("authority", "manual")
-		if vehicle_family() in MERIDIAN_VEHICLES and authority != "manual":
-			return false
 		if weather not in VehicleTransport.WEATHER or authority not in ["manual", "colin"]:
 			return false
 		_queue_vehicle(_vehicles.start.bind(weather, authority, route.get("engineering_recording", false)), "/api/mission")
@@ -401,9 +401,7 @@ func field_in_transit(field: String) -> bool:
 func pause(paused: bool) -> bool:
 	if not can_manage_run() or paused == last_view.get("paused", false):
 		return false
-	if vehicle_family() == "ricochet":
-		return false
-	if vehicle_family() == "harpie" or vehicle_family() in MERIDIAN_VEHICLES:
+	if vehicle_family() in ["harpie","ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		_queue_vehicle(_vehicles.pause.bind(paused, last_view.run_id, last_view.authority), "/api/operator")
 		return true
 	_queue_session_command("/api/operator", {"paused": paused, "run_id": last_view.run_id})
@@ -487,7 +485,7 @@ func restore_saved_flight(record: Dictionary) -> bool:
 func can_change_pilot() -> bool:
 	if not can_manage_run() or not last_view.get("run_id") is String or last_view.run_id.is_empty():
 		return false
-	if vehicle_family() in ["harpie", "ricochet"]:
+	if vehicle_family() in ["harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		return _vehicles.can_change_pilot(last_view.run_id, last_view.authority)
 	return vehicle_family() in ["phantom", "r6"]
 
@@ -495,7 +493,7 @@ func can_change_pilot() -> bool:
 func change_pilot(authority: String) -> bool:
 	if not can_change_pilot() or authority not in ["manual", "colin"] or authority == last_view.authority:
 		return false
-	if vehicle_family() in ["harpie", "ricochet"]:
+	if vehicle_family() in ["harpie", "ricochet"] or vehicle_family() in MERIDIAN_VEHICLES:
 		_queue_vehicle(_vehicles.change_pilot.bind(last_view.run_id, authority), "/api/operator")
 		return true
 	_queue_session_command("/api/operator", {"run_id": last_view.run_id, "authority": authority, "paused": true})

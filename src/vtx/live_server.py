@@ -105,6 +105,16 @@ def landing_support(world,point,purpose,variant):
     return world.validate(point,purpose)
 
 
+def departure_surface(world, request):
+    if not request.placement_id:
+        return landing_support(world, MapPoint(*request.departure), 'departure', request.airframe_variant)
+    if not getattr(place_at_departure, "_native_r6_heading", False):
+        raise ValueError("Free placement requires the native Meridian runtime")
+    from placement import air_surface
+    pose = air_surface(world, request)
+    return SurfaceDecision(True, "Selected surface", pose["surface_z_m"] + pose["height_offset_m"])
+
+
 def place_at_departure(aircraft, request, terrain_z):
     if phantom_live.is_phantom_variant(request.airframe_variant):
         # An as-flown preset with no new heading retains its recorded spawn convention.
@@ -152,6 +162,10 @@ class Mission(BaseModel):
     model_config=ConfigDict(extra='forbid',allow_inf_nan=False)
     departure:list[float]=Field(default_factory=lambda:[0.,0.])
     departure_heading_deg:float|None=Field(default=None, allow_inf_nan=False)
+    placement_id:str|None=Field(default=None, min_length=1, max_length=128)
+    placement_world:str|None=None
+    surface_z_m:float|None=None
+    height_offset_m:float=0.
     destination:list[float]=Field(default_factory=lambda:[-50.,20.])
     authority:str='manual'
     time_scale:float=Field(default=1.,ge=.01,le=1)
@@ -220,6 +234,9 @@ def mission_dump(request):
     Phantom requests also record whether the top-level fuel_kg was set by the
     operator; an unset value is the four-fan default and is not Phantom fuel."""
     d=request.model_dump()
+    if not request.placement_id:
+        for key in ("placement_id", "placement_world", "surface_z_m", "height_offset_m"):
+            d.pop(key, None)
     if not d.get('engineering_recording'):d.pop('engineering_recording',None)
     if d.get('phantom') is None:d.pop('phantom',None)
     if d.get('departure_heading_deg') is None:d.pop('departure_heading_deg',None)
@@ -571,7 +588,14 @@ class Laboratory:
         self.pilot_owner=self.pending_pilot=self.fallback_controller=self.fallback_status=None
         self.action_log=[];self.next_pending_action=0;self.error=None
         self.position_run=None
+        if point is None:
+            # Leave the previous safe location untouched. Retry this exact
+            # departure in memory only, never the unrelated older bookmark.
+            self.retry_hint=dict(run_id=self.run_id,mission=self.mission,request=run.request)
+            return None
         saved={**run.request, 'departure':point['xy_m'], 'departure_heading_deg':point['heading_deg']}
+        for key in ("placement_id", "placement_world", "surface_z_m", "height_offset_m"):
+            saved.pop(key, None)
         self.retry_hint=dict(run_id=self.run_id,mission={**self.mission,'departure':point['xy_m']},request=saved,
                              position_sha256=player_position.digest(point))
         return point
@@ -590,7 +614,8 @@ class Laboratory:
         if expected_run_id!=self.run_id:raise HTTPException(409,'Flight changed; refresh before saving')
         if self.position_run is not None:
             point=self.finish_position()
-            return dict(run_id=self.run_id,environment=point['world'],saved=True,kind='position',position=point)
+            return dict(run_id=self.run_id,environment=self.world.environment_key,saved=point is not None,
+                        kind='position',position=point,position_skipped=point is None)
         saved=self.saved_flights_path/(self.run_id+'.json')
         if saved.exists():raise HTTPException(409,'A saved checkpoint for this flight already exists')
         if getattr(self.aircraft,'is_phantom',False) and self.aircraft.step_log:
@@ -1174,7 +1199,7 @@ class Laboratory:
         return obs
 
     def _invalidate_position_samples(self):
-        if self.position_run is not None:
+        if self.position_run is not None or getattr(self,"native_pilot_gate",False):
             self.observations.clear()
             self.last_obs=None
 
@@ -1266,7 +1291,7 @@ class Laboratory:
         flight_world=copy.copy(target_world) if request.ignore_scenery_collisions else target_world
         if request.ignore_scenery_collisions:flight_world.obstacles=[]
         self.preview_generation+=1
-        departure_check=landing_support(flight_world,MapPoint(*request.departure),'departure',request.airframe_variant)
+        departure_check=departure_surface(flight_world,request)
         if not departure_check.valid:raise ValueError('INVALID_DEPARTURE: '+departure_check.reason)
         target=MapPoint(*request.destination)
         if max(abs(target.x_m),abs(target.y_m))>flight_world.half-8:
@@ -1298,7 +1323,8 @@ class Laboratory:
             self.aircraft.set_command(dict(engine=1.0))
         self.flight_world=flight_world
         self.aircraft.stability_assist=request.stability_assist
-        self.active=True;self.paused=False;self.time_scale=request.time_scale;self.authority=request.authority
+        self.active=True;self.paused=bool(getattr(self,"native_pilot_gate",False) and request.authority=="colin")
+        self.time_scale=request.time_scale;self.authority=request.authority
         self.run_id=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-'+uuid.uuid4().hex[:6]
         self.mission=dict(departure=request.departure,destination=request.destination,
                           departure_z_m=departure_check.terrain_z_m,destination_z_m=target_z,
@@ -1550,7 +1576,7 @@ class Laboratory:
         if self.position_run is not None:
             point=self.finish_position()
             self.end_summary=dict(run_id=self.run_id,outcome=outcome,reason=reason,simulated_seconds=float(p.data.time),
-                                  decisions=self.action_sequence,recording_profile='position',position=point)
+                                  decisions=self.action_sequence,recording_profile='position',position=point,position_skipped=point is None)
             return self.end_summary
         summary=dict(run_id=self.run_id,outcome=outcome,reason=reason,simulated_seconds=float(p.data.time),
                      wall_seconds=time.monotonic()-self.wall_started,decisions=self.action_sequence,
@@ -1651,6 +1677,8 @@ class Laboratory:
         if not retry_env:raise HTTPException(409,'Retained mission has no environment; choose one explicitly')
         m=Mission(departure=hint['mission']['departure'],destination=hint['mission']['destination'],
                   position_sha256=hint.get('position_sha256'),
+                  placement_id=old.get('placement_id'), placement_world=old.get('placement_world'),
+                  surface_z_m=old.get('surface_z_m'), height_offset_m=old.get('height_offset_m',0.),
                   engineering_recording=request.get('engineering_recording',False),
                   departure_heading_deg=old.get('departure_heading_deg'),
                   authority=request.get('authority','manual'),time_scale=retained('time_scale'),
@@ -1697,6 +1725,7 @@ class Laboratory:
         point=self.positions.get(self) if self.positions and self.inspection_selection_known and not self.active else None
         return dict(mode='live' if self.active else 'inspection',run_id=self.run_id,authority=self.authority,
                     recording_space=getattr(self,'recording_space',{}),
+                    placement_receipt=getattr(self.aircraft,'placement_receipt',None),
                     last_position=dict(point,position_sha256=player_position.digest(point)) if point else None,
                     position_enabled=self.positions is not None,
                     position_warning=self.positions.warning if self.positions else None,
@@ -2126,6 +2155,10 @@ async def model_preview(request:dict):
             if not options.pop('fuel_kg_explicit',True):options.pop('fuel_kg',None)
     phantom={**(options.get('phantom') or {}),'start_configuration':request.get('start_configuration','vtol')}
     options.update(environment=request.get('environment'),airframe_variant=variant,departure=request.get('departure',dep_default),phantom=phantom)
+    for key in ("placement_id", "placement_world", "surface_z_m", "height_offset_m"):
+        options.pop(key, None)
+        if key in request:
+            options[key] = request[key]
     if 'departure_heading_deg' in request:options['departure_heading_deg']=request['departure_heading_deg']
     if 'position_sha256' in request:options['position_sha256']=request['position_sha256']
     # An inspection from an earlier sortie must not override the current
@@ -2139,8 +2172,8 @@ async def model_preview(request:dict):
     except ValidationError as e:raise HTTPException(422,str(e))
     flight_world=copy.copy(target_world) if selection.ignore_scenery_collisions else target_world
     if selection.ignore_scenery_collisions:flight_world.obstacles=[]
-    point=MapPoint(*selection.departure)
-    verdict = landing_support(flight_world, point, 'departure', selection.airframe_variant)
+    try:verdict = departure_surface(flight_world, selection)
+    except ValueError as e:raise HTTPException(422,str(e)) from e
     if not verdict.valid:raise HTTPException(422,verdict.reason)
     lab.preview_generation+=1
     generation=lab.preview_generation
@@ -2390,7 +2423,7 @@ async def restart_flight(request:dict):
             raise HTTPException(409,'Pilot changed; refresh before restarting')
         point=lab.finish_position()
         saved=dict(lab.retry_hint['request'])
-        saved['position_sha256']=player_position.digest(point)
+        if point is not None:saved['position_sha256']=player_position.digest(point)
     else:
         saved = json.loads((lab.log_path/'metadata.json').read_text(encoding='utf-8'))['request']
     if not saved.pop('fuel_kg_explicit', True):
@@ -2400,7 +2433,7 @@ async def restart_flight(request:dict):
     if not position:lab.save_flight_for_switching(lab.run_id)
     try:
         result=lab.start(selection)
-        if position:result['position']=point
+        if position:result.update(position=point,position_skipped=point is None)
         return result
     except ValueError as exc:raise HTTPException(422,str(exc)) from exc
     except OSError as exc:raise HTTPException(507,'Restart failed. Saved point or checkpoint retained.') from exc

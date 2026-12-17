@@ -42,9 +42,11 @@ def main():
             return JSONResponse({}, status_code=401)
         return await call_next(request)
 
-    lab = SimpleNamespace(world=make_meridian_world(), active=False, recovery_blocked=False)
+    lab = SimpleNamespace(data_root=base, world=make_meridian_world(), active=False, recovery_blocked=False)
     simulator = SimpleNamespace(app=app, get_lab=lambda:lab, harpie_session=None, _HARPIE_STOCK_MUTATIONS=set())
     meridian_vehicles.install(simulator, runtime)
+    import mission_authority
+    mission_authority.install(simulator, base)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]

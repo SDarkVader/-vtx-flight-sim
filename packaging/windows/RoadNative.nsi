@@ -178,6 +178,10 @@ Section "${PRODUCT}"
     SetOverwrite try
     File /r "${STAGE_DIR}\*"
     IfErrors install_failed
+!ifdef MERIDIAN
+    CopyFiles /SILENT "$INSTDIR\BUILD_MANIFEST.json" "$INSTDIR\R10_INITIAL.json"
+    IfErrors install_failed
+!endif
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     IfErrors install_failed
     CreateDirectory "$SMPROGRAMS\VTX"
@@ -215,7 +219,8 @@ Section "${PRODUCT}"
     ; The destination was empty. Remove only the recorded payload.
     SetOutPath "$TEMP"
 !ifdef MERIDIAN
-    Delete "$INSTDIR\game\BUILD_COMMIT"
+    Delete "$INSTDIR\R10_INITIAL.json"
+    Delete "$INSTDIR\R10_CHANNEL"
 !endif
     !include "${UNINSTALL_FILES}"
     Delete "$INSTDIR\Uninstall.exe"
@@ -240,7 +245,7 @@ Section "Uninstall"
   ReadRegStr $0 HKCU "${PRODUCT_KEY}" "DisplayVersion"
   StrCmp $0 "${BUILD_ID}" 0 refuse
   ClearErrors
-  FileOpen $0 "$INSTDIR\game\BUILD_COMMIT" r
+  FileOpen $0 "$INSTDIR\R10_CHANNEL" r
   IfErrors refuse
   FileRead $0 $1
   FileSeek $0 0 CUR $2
@@ -248,8 +253,8 @@ Section "Uninstall"
   FileClose $0
   IfErrors refuse
   StrCmp $2 $3 0 refuse
-  StrCmpS $1 "${SOURCE_REVISION}$\r$\n" +2
-  StrCmpS $1 "${SOURCE_REVISION}$\n" 0 refuse
+  StrCmpS $1 "${BUILD_ID}$\r$\n" +2
+  StrCmpS $1 "${BUILD_ID}$\n" 0 refuse
   ; Fail before removing anything when the game or private simulator is in use.
   ; A previous interrupted pass may already have removed one executable.
   ReadRegStr $8 HKCU "${PRODUCT_KEY}" "RemovalStarted"
@@ -257,7 +262,7 @@ Section "Uninstall"
     System::Call 'kernel32::CreateFileW(w "$INSTDIR\${binary}", i 0x40000000, i 0, p 0, i 3, i 0, p 0) p.r0 ?e'
     Pop $1
     ${If} $0 P= -1
-      StrCmp $8 "${SOURCE_REVISION}" 0 refuse
+      StrCmp $8 "${BUILD_ID}" 0 refuse
       StrCmp $1 ${ERROR_FILE_NOT_FOUND} +2
       StrCmp $1 ${ERROR_PATH_NOT_FOUND} 0 refuse
     ${Else}
@@ -274,7 +279,12 @@ Section "Uninstall"
     Quit
   verified:
     ClearErrors
-    WriteRegStr HKCU "${PRODUCT_KEY}" "RemovalStarted" "${SOURCE_REVISION}"
+    StrCmp $8 "${BUILD_ID}" release_removed
+    ExecWait '"$INSTDIR\maintenance\python.exe" -B "$INSTDIR\r10_update.py" cleanup' $0
+    IfErrors incomplete
+    StrCmp $0 "0" 0 incomplete
+    release_removed:
+    WriteRegStr HKCU "${PRODUCT_KEY}" "RemovalStarted" "${BUILD_ID}"
     IfErrors incomplete
     Push "$DESKTOP\${SHORTCUT}"
     Call un.RemoveMeridianLink
@@ -284,8 +294,9 @@ Section "Uninstall"
     IfErrors incomplete
     RMDir "$SMPROGRAMS\VTX"
     !define CHECK_REMOVAL
+    !insertmacro RemoveMeridianFile "$INSTDIR\R10_INITIAL.json"
     !include "${UNINSTALL_FILES}"
-    !insertmacro RemoveMeridianFile "$INSTDIR\game\BUILD_COMMIT"
+    !insertmacro RemoveMeridianFile "$INSTDIR\R10_CHANNEL"
     !undef CHECK_REMOVAL
     ClearErrors
     Delete "$INSTDIR\Uninstall.exe"
@@ -301,9 +312,9 @@ Section "Uninstall"
     Quit
   retain_identity:
     ; Restore the verified marker if the uninstaller itself is locked.
-    FileOpen $0 "$INSTDIR\game\BUILD_COMMIT" w
+    FileOpen $0 "$INSTDIR\R10_CHANNEL" w
     IfErrors incomplete
-    FileWrite $0 "${SOURCE_REVISION}$\r$\n"
+    FileWrite $0 "${BUILD_ID}$\r$\n"
     FileClose $0
   incomplete:
     MessageBox MB_ICONSTOP "Removal stopped. Close any programs using this installation and retry from Installed apps. Your player data is separate." /SD IDOK

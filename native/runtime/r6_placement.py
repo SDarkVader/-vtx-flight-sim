@@ -118,6 +118,9 @@ def install(simulator):
 
     @wraps(original)
     def place_at_departure(aircraft, request, terrain_z):
+        if getattr(request, "placement_id", None):
+            from placement import place_aircraft
+            return place_aircraft(aircraft, request)
         if request.airframe_variant != "r6":
             return original(aircraft, request, terrain_z)
         fitted = aircraft.world.environment_key == MERIDIAN

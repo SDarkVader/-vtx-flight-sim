@@ -79,6 +79,11 @@ def install_worker():
         heading, point = position["departure_heading_deg"], position["departure"]
         if type(heading) not in (int, float) or not 0 <= heading <= 360:
             raise ValueError("Enter a compass bearing between 0 and 360 degrees.")
+        if position.get("placement_id"):
+            from placement import resolve
+            pose = resolve(world, point, heading, position)
+            return restart(world, fleet, dict(boatId=boat_id, profile=body["profile"], position=point),
+                           free_pose=pose)
         yaw = math.radians(90. - heading)
         # Keep type(fleet).restore and the original command log, wake, vessel
         # replacement, contact checks, and publication barrier. Override only the
@@ -109,6 +114,7 @@ class Run:
     sequence: int = -1
     authority_revision: int = 0
     recording: bool = True
+    paused: bool = False
 
 
 def _selected(state):
@@ -132,13 +138,17 @@ class Helm:
                     or boat["dockedAt"] or boat["crashed"] or boat["capsized"]):
             if run.recording and self.recording_optional:
                 self.simulator.get_lab().harbour_session.set_recording(False)
+            if run.paused:
+                self.simulator.get_lab().harbour_session.worker.request("pause_helm", False)
             self.run = run = None
         if boat:
-            boat.update(active=bool(run), authority=run.authority if run else "manual",
+            boat.update(paused=bool(run and run.paused), active=bool(run), authority=run.authority if run else "manual",
                         recording_optional=self.recording_optional,
                         recording_mode=("engineering" if run.recording else "off") if run else None,
                         authority_revision=run.authority_revision if run else 0,
                         run_id=run.run_id if run else None, control_sequence=run.sequence if run else -1)
+            if hasattr(self.simulator, "pilot_info"):
+                boat.update(self.simulator.pilot_info(boat))
         return state
 
     def apply(self, lab, request, pilot=False):
@@ -180,8 +190,16 @@ class Helm:
                         any(type(x) not in (int, float) or not -world.half <= x <= world.half for x in point)):
                     raise ValueError("Choose an east and north position within the harbour.")
                 position = dict(departure=point, departure_heading_deg=request.get("departure_heading_deg"))
+                from placement import FIELDS, resolve
+                receipt = None
+                if "placement_id" in request:
+                    receipt = resolve(world, point, position["departure_heading_deg"], request)
+                    position.update({key:receipt[key] for key in FIELDS})
                 body = dict(boatId=boat_id, profile=profile, position=position)
                 state = session.act(world, "restart", body)
+                if receipt:
+                    receipt["position"] = _selected(state)["position"]
+                    position["placement_receipt"] = receipt
                 _selected(state).update(position)
                 return self.publish(state)
             if action == "start" and not self.run:
@@ -194,14 +212,18 @@ class Helm:
                 if self.recording_optional:
                     session.set_recording(recording)
                 try:
+                    if authority=="colin":
+                        session.worker.request("pause_helm", True)
                     if boat["dockedAt"]:
                         state = session.act(world, "undock", dict(boatId=boat_id))
                 except BaseException:
+                    if authority=="colin":
+                        session.worker.request("pause_helm", False)
                     if self.recording_optional:
                         session.set_recording(False)
                     raise
                 self.run = Run(state["generation"], boat_id, profile, authority, "ricochet-" + uuid4().hex,
-                               recording=recording)
+                               recording=recording, paused=authority=="colin")
                 return self.publish(state)
             run = self.run
             if not run or request.get("run_id") != run.run_id:
@@ -211,9 +233,17 @@ class Helm:
                 raise ValueError("Helm authority changed. Refresh the current vessel.")
             if action == "authority" and authority in ("manual", "colin") and not pilot:
                 if run.authority != authority:
+                    session.worker.request("pause_helm", True)
+                    run.paused = True
                     run.authority = authority
                     run.authority_revision += 1
-            elif action == "command" and run.authority == ("colin" if pilot else "manual"):
+            elif action == "pause" and type(request.get("paused")) is bool and not pilot:
+                if not request["paused"]:
+                    self.simulator.check_pilot_resume(run)
+                session.worker.request("pause_helm", request["paused"])
+                run.paused = request["paused"]
+                state = session.status(world, resume=False)
+            elif action == "command" and not run.paused and run.authority == ("colin" if pilot else "manual"):
                 sequence = request.get("sequence")
                 if type(sequence) is not int or sequence <= run.sequence:
                     raise ValueError("Expected an increasing helm command sequence.")
@@ -236,6 +266,8 @@ class Helm:
                 state = session.act(world, "save", {})
                 if self.recording_optional:
                     session.set_recording(False)
+                if run.paused:
+                    session.worker.request("pause_helm", False)
                 self.run = None
             else:
                 raise ValueError("This action is unavailable under the current helm authority.")
@@ -280,7 +312,7 @@ def _instruments(state):
     limits = {field: {key: value for key, value in boat["surface_limits"][field].items()
                       if key in ("min", "max", "unit", "rate_per_s", "rate_deg_s", "max_deg")}
               for field in HELM_FIELDS if field in boat["surface_limits"]}
-    return dict(vehicle_family="ricochet", paused=False, active=True, t_s=state["t_s"],
+    return dict(vehicle_family="ricochet", paused=boat.get("paused", False), active=True, t_s=state["t_s"],
                 heading_deg=(90. - math.degrees(boat["heading_rad"])) % 360.,
                 command={key: boat["command"][key] for key in HELM_FIELDS if key in boat["command"]},
                 surface_limits=limits, actuator_feedback_deg=measured,
@@ -324,7 +356,7 @@ def install(simulator):
     @router.post("/action")
     async def action(request: dict):
         if request.get("action") not in ("activate", "select", "set_profile", "place", "start",
-                                         "command", "authority", "end"):
+                                         "command", "authority", "pause", "end"):
             raise HTTPException(422, "Unknown Ricochet action.")
         return await helm.exchange(request)
 

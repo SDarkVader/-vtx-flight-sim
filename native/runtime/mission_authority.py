@@ -1,7 +1,7 @@
 """One authenticated pilot protocol for the native Missions panel.
 
 The existing laboratory retains Phantom and R6 authority. The adapter only
-owns the identity and observation fence for the other two session types.
+owns the identity and observation fence for the remaining native vehicle families.
 """
 import asyncio
 from collections import deque
@@ -50,8 +50,34 @@ def install(simulator, directory):
             stream.write(json.dumps(dict(wall_time=time.time(), event=kind, run_id=seat["run_id"],
                                          epoch=seat["pilot_epoch"], payload=body), allow_nan=False)+"\n")
 
+    road_session = getattr(simulator, "meridian_session", None)
+    if road_session is not None:
+        import meridian_vehicles
+        for family, neutral in (("habilis", meridian_vehicles.HABILIS_NEUTRAL),
+                                ("nevaldi-nv001", meridian_vehicles.NV_NEUTRAL)):
+            SCHEMAS[family] = family+"-1"
+            FIELDS[family] = set(neutral) - ({"brake"} if family=="habilis" else set())
+
+    def pilot_info(view):
+        current = (view.get("run_id") and view["run_id"] == seat.get("run_id")
+                   and view["authority_revision"] == seat.get("revision"))
+        return dict(pilot_owner=seat.get("pilot_owner") if current else None,
+                    pilot_epoch=seat.get("pilot_epoch", 0) if current else 0)
+
+    def check_resume(run):
+        if run.authority == "colin":
+            reject_unless(seat.get("pilot_owner") and run.run_id == seat["run_id"]
+                          and run.authority_revision == seat["revision"],
+                          "Awaiting a pilot. Take control or assign Colin before resuming.")
+        samples.clear()
+
+    simulator.pilot_info = pilot_info
+    simulator.check_pilot_resume = check_resume
+
     async def source():
-        if boat_mission.engaged(simulator):
+        if road_session is not None and road_session.active:
+            family, module = road_session.vehicle.family, meridian_vehicles
+        elif boat_mission.engaged(simulator):
             family, module = "ricochet", boat_mission
         elif getattr(simulator.harpie_session, "active", False):
             family, module = "harpie", harpie_mission
@@ -63,7 +89,8 @@ def install(simulator, directory):
         if run != seat.get("run_id"):
             seat.clear()
             recording = (simulator.harpie_session.log_path is not None if family == "harpie"
-                         else simulator.native_helm.run.recording)
+                         else simulator.native_helm.run.recording if family=="ricochet"
+                         else road_session.vehicle.recording)
             seat.update(run_id=run, pilot_epoch=0, pilot_owner=None, objective=None, recording=recording,
                         last_id=None, authority=packet["authority"], revision=packet["authority_revision"])
             samples.clear()
@@ -74,6 +101,27 @@ def install(simulator, directory):
             samples.clear()
         packet = dict(packet, vehicle_family=family)
         return module, packet
+
+    async def invalidate_pilot():
+        # Paused diagnostics revoke all earlier grants, observations and pending inputs.
+        async with lock:
+            module, data = await source()
+            if module:
+                reject_unless(data["paused"], "Pause before diagnostics.")
+                samples.clear()
+                seat.update(pilot_epoch=seat["pilot_epoch"]+1, pilot_owner=None, last_id=None)
+                return
+            lab = simulator.get_lab()
+            reject_unless(not lab.active or lab.paused, "Pause before diagnostics.")
+            if lab.active:
+                lab.pilot_owner = lab.pending_pilot = lab.fallback_controller = lab.fallback_status = None
+                lab.pilot_epoch += 1
+                lab.observations.clear()
+                lab.last_obs = None
+                for row in lab.action_log[lab.next_pending_action:]:
+                    row["cancelled"] = True
+
+    simulator.invalidate_pilot = invalidate_pilot
 
     # These two calls can now be Harpie pilot calls. Each stock fallback below
     # still applies the original selection fence before passing to Laboratory.
@@ -103,6 +151,8 @@ def install(simulator, directory):
             lab = simulator.get_lab()
             if "run_id" in request:
                 reject_unless(lab.active and request["run_id"] == lab.run_id, "Flight changed")
+            if request.get("paused") is False and request.get("authority",lab.authority)=="colin":
+                reject_unless(lab.authority=="colin" and lab.pilot_owner, "Awaiting a pilot before resume.")
             return await simulator.operator(request)
 
     @router.get("/api/pilot/status")
@@ -155,7 +205,8 @@ def install(simulator, directory):
                 return dict(observation, **info)
             serial += 1
             data.update(observation_id=serial, pilot_epoch=seat["pilot_epoch"])
-            samples.append((serial, data["t_s"]))
+            if not data["paused"] and seat["pilot_owner"]:
+                samples.append((serial, data["t_s"]))
             record("observation",data)
             return data
 

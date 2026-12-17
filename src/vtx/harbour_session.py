@@ -280,7 +280,7 @@ def _rebuild_fleet_with_profile(world, fleet, boat_id, profile):
     return result
 
 
-def _restart_boat(world, fleet, body):
+def _restart_boat(world, fleet, body, *, free_pose=None):
     """Stage a fresh selected vessel while retaining the fleet and water clock."""
     from .ricochet.plant import RicochetCraft
     from .ricochet.real_components import resolve_profile_id
@@ -315,10 +315,12 @@ def _restart_boat(world, fleet, body):
     else:
         if (not isinstance(xy, list) or len(xy) != 2 or
                 any(type(n) not in (int, float) or not math.isfinite(n) for n in xy) or
-                not fleet.world.mask(*xy)):
+                (free_pose is None and not fleet.world.mask(*xy))):
             raise ValueError("Choose a position in harbour water, in world metres")
         berth_id = None
         heading = trial["heading_rad"] if trial else fleet._pose(boat_id)[1]
+        if free_pose is not None:
+            heading = math.radians(90. - free_pose["departure_heading_deg"])
 
     # spawn resets a craft's water field. Spawn on its private field before
     # attaching the existing shared field, so the other vessel keeps its wake.
@@ -336,6 +338,10 @@ def _restart_boat(world, fleet, body):
                           profile=profile)
     result._retime_adapter(craft)
     craft.spawn(*xy, result.water.config.water_level_m, yaw_deg=math.degrees(heading))
+    if free_pose is not None:
+        from placement import finish_pose
+        craft.data.qpos[2] = free_pose["surface_z_m"] + free_pose["height_offset_m"]
+        finish_pose(craft.model, craft.data, free_pose)
     craft.water_field = result.water
     craft.step_count = result.step_count
     craft.data.time = result.data.time
@@ -352,7 +358,7 @@ def _restart_boat(world, fleet, body):
         result.data.xfrc_applied[mapped_body] = 0
     result._copy_masses()
     moving = set(mapping["gids"])
-    if any((c.geom1 in moving) != (c.geom2 in moving) and c.dist < 0 for c in result.data.contact):
+    if free_pose is None and any((c.geom1 in moving) != (c.geom2 in moving) and c.dist < 0 for c in result.data.contact):
         raise ValueError("Boat has insufficient clearance at this position")
     result.release(boat_id)
     if berth_id:
@@ -401,12 +407,13 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, p
     fault = None
     last = time.monotonic()
     due = 0.0
+    helm_paused = False
     published = last
     try:
         while True:
             # A timed pipe poll on Windows can round 1 ms up to a full 15 ms.
             # Check commands immediately while running and pace only unused time.
-            if connection.poll(0.0 if current and rate.value and not fault else 0.1):
+            if connection.poll(0.0 if current and rate.value and not fault and not helm_paused else 0.1):
                 action, body = connection.recv()
                 try:
                     if action == "close":
@@ -459,6 +466,13 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, p
                         if attaching:
                             current = path
                             last = published = time.monotonic()
+                        result = None
+                    elif action == "pause_helm":
+                        if type(body) is not bool:
+                            raise ValueError("Invalid helm pause")
+                        helm_paused = body
+                        last = time.monotonic()
+                        due = 0.0
                         result = None
                     elif action == "iris":
                         fleet.scenery.command(fleet.data,body['door'],body['open'],body['snap'])
@@ -527,7 +541,7 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, p
                     connection.send((False, str(exc)))
             now = time.monotonic()
             speed = rate.value
-            if not current or not speed or fault:
+            if not current or not speed or fault or helm_paused:
                 last = now
                 due = 0.0
                 continue

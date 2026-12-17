@@ -200,7 +200,10 @@ class PositionRun:
         if heading is None:
             heading = request.get('departure_heading_deg', 180. if request['airframe_variant']=='r6' else 90.)
         checked = set()
-        for candidate in (self.settled, previous, (xy, heading)):
+        # A free placement can be suspended over a roof, or underwater.
+        # Never convert an unlanded departure into a ground bookmark.
+        free = bool(request.get("placement_id"))
+        for candidate in (self.settled, previous, None if free else (xy, heading)):
             if candidate is None:
                 continue
             key = (tuple(candidate[0]), candidate[1])
@@ -212,6 +215,8 @@ class PositionRun:
                 self.settled = candidate
                 break
         else:
+            if free:
+                return None
             raise ValueError('No supported restart point, including departure')
         config = getattr(lab.aircraft, 'start_configuration', '') if request['airframe_variant'] != 'r6' else ''
         return lab.positions.put(lab, xy, heading, config, expected=self.expected)

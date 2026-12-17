@@ -96,8 +96,9 @@ class Trial:
         assert result["accepted"] and result["sequence"] == observed["control_sequence"] + 1
         return body
 
-    async def transfers(self, change):
+    async def transfers(self, change, resume):
         await self.take_seat("offline-a")
+        await resume(0)
         earlier = await self.sample()
         first = await self.sample()
         stale = self.decision(earlier, throttle=.1)
@@ -124,6 +125,7 @@ class Trial:
         after = await self.call("/api/pilot/status")
         assert after["pilot_owner"] is None and after["pilot_epoch"] > renewed["pilot_epoch"]
         await self.take_seat("offline-c")
+        await resume(renewed["authority_revision"]+2)
         await self.call("/api/action", self.decision(renewed, throttle=.1), 409)
         resumed = await self.sample()
         assert resumed["authority_revision"] == renewed["authority_revision"] + 2
@@ -151,7 +153,9 @@ def all_departures(world):
         for site in sites(world):
             session = SurveySession()
             session.select(world, weather, *prepare_grounded(world, weather, site["id"]))
+            from harpie_mission import Pause
             session.start("colin")
+            session.pause(Pause(run_id=session.run_id, paused=False))
             peak = check_idle(session)
             print("PASS idle", weather, site["id"], "peak motion", round(peak, 6), flush=True)
 
@@ -260,7 +264,8 @@ async def harpie(simulator, orbit=False, *, handoff_only=False, options=None):
     uid = v["run_id"]
     trial = Trial(simulator, "harpie", uid)
     assert v["harpie"]["contact"]["grounded"] and not v["harpie"]["launch_assist"]
-    check_idle(session)
+    assert v["paused"]
+    await operator("pause", dict(run_id=uid, paused=False, authority_revision=0), 409)
 
     async def transfer(revision):
         pose = session.view()["rendering_truth"]
@@ -272,10 +277,16 @@ async def harpie(simulator, orbit=False, *, handoff_only=False, options=None):
         await operator("pause", manual, 409)
         await operator("end", dict(run_id=uid, authority_revision=revision), 409)
         await operator("pause", dict(manual, authority_revision=revision+1, authority="colin"))
-        resumed = await operator("pause", dict(run_id=uid, paused=False, authority_revision=revision+2))
-        assert resumed["rendering_truth"] == pose
+        assert session.view()["rendering_truth"] == pose
 
-    await trial.transfers(transfer)
+    async def resume(revision):
+        pose = session.view()["rendering_truth"]
+        resumed = await operator("pause", dict(run_id=uid, paused=False, authority_revision=revision))
+        assert resumed["rendering_truth"] == pose and not resumed["paused"]
+        if not revision:
+            check_idle(session)
+
+    await trial.transfers(transfer, resume)
     start = await trial.sample()
     if handoff_only:
         assert start["command"]["throttle"] == 0. and not start["launch_assist"]
@@ -355,7 +366,12 @@ async def ricochet(simulator, *, options=None):
         restored = await operator("authority", authority="colin", authority_revision=revision+1)
         assert restored["run_id"] == trial.uid and restored["authority"] == "colin"
 
-    await trial.transfers(transfer)
+    async def resume(revision):
+        resumed = await operator("pause", paused=False, authority_revision=revision)
+        assert not resumed["paused"]
+
+    assert started["paused"]
+    await trial.transfers(transfer, resume)
     lab.harbour_session.set_rate(1.)
     initial = await trial.sample()
     await trial.command(initial, throttle=.15, rudder_deg=8.)

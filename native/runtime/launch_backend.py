@@ -258,6 +258,7 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     monitor = None
                     if road_workspace and scenario_key == "meridian":
                         from vtx import player_storage, player_position
+                        lab.native_pilot_gate = True
                         if manifest.get("player_save") == "position":
                             lab.positions = player_position.Positions(session.parent / "positions")
                             lab.harbour_session.set_recording(False)

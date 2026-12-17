@@ -1,6 +1,10 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
 cd /d "%~dp0" || exit /b 1
+if exist "%~dp0.updating" (
+  echo Interrupted update or maintenance in progress. Run Update Meridian.cmd recover.
+  exit /b 1
+)
 if not exist "%~dp0VTX Native Flight.exe" exit /b 1
 if not exist "%~dp0game\launch_backend.py" exit /b 1
 if not exist "%~dp0runtime\pythonw.exe" if not exist "%~dp0runtime\python.exe" exit /b 1

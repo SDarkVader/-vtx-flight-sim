@@ -23,6 +23,10 @@ Revision = Annotated[int, Field(ge=0, strict=True)]
 
 
 class Placement(h.Selection):
+    placement_id: str | None = Field(default=None, min_length=1, max_length=128)
+    placement_world: str | None = None
+    surface_z_m: Coordinate | None = None
+    height_offset_m: Coordinate = 0.
     departure: tuple[Coordinate, Coordinate]
     departure_heading_deg: Coordinate
 
@@ -78,6 +82,7 @@ class SurveySession(h.HarpieSession):
         self.controls = h.Controls(run_id=run_id, sequence=0, throttle=0.)
         self.last_command_time = time.monotonic()
         self.stage, self.active = "flying", True
+        self.paused = authority == "colin"
         self._log("ground_launch", authority=authority, launch_assist=False,
                   support=self.simulator.contact_summary())
         return self.view()
@@ -88,8 +93,11 @@ class SurveySession(h.HarpieSession):
                       release_sites=self.release_sites,
                       recording_optional=self.recording_optional,
                       recording_mode=("engineering" if self.log_path is not None else "off") if self.active else None)
+        if hasattr(getattr(self,"native_context",None), "pilot_info"):
+            result.update(self.native_context.pilot_info(result))
         if self.launch is not None:
             location = self.proof["launch_site"]
+            result.update(placement_receipt=location.get("placement_receipt"))
             result.update(departure=location["departure"], departure_heading_deg=location["departure_heading_deg"])
             result["harpie"].update(initial_release_speed_mps=0., launch_assist=False,
                                     launch_phase=self.phase(), release=self.launch.release)
@@ -200,19 +208,20 @@ def install(simulator):
     if current.engaged:
         raise RuntimeError("Cannot replace an engaged Harpie session")
     session = SurveySession(current.data_root)
+    session.native_context = simulator
     router = APIRouter(prefix="/api/harpie")
 
     def unavailable():
         lab = simulator.get_lab()
         return lab.active or lab.recovery_blocked
 
-    async def prepare(world, weather, site, heading=None, departure=None):
+    async def prepare(world, weather, site, heading=None, departure=None, placement=None):
         if unavailable() or session.active or session.stage == "loading":
             raise HTTPException(409, "Save or end the active flight before placing Harpie.")
         previous = session.stage
         session.stage = "loading"
         try:
-            sim, proof = await asyncio.to_thread(prepare_grounded, world, weather, site, heading, departure)
+            sim, proof = await asyncio.to_thread(prepare_grounded, world, weather, site, heading, departure, placement)
             if unavailable() or simulator.get_lab().world is not world:
                 raise HTTPException(409, "The world changed during preparation.")
             session.recording_optional = getattr(simulator.get_lab(), "positions", None) is not None
@@ -238,6 +247,9 @@ def install(simulator):
     async def place(request: Placement):
         if session.stage != "ready" or session.world is not simulator.get_lab().world:
             raise HTTPException(409, "Select Harpie in this world before placing it.")
+        if request.placement_id:
+            return await prepare(session.world, request.weather, "custom", request.departure_heading_deg,
+                                 request.departure, request.model_dump())
         nearest = min(session.release_sites, key=lambda row: math.dist(request.departure, row["departure"]))
         bearing = request.departure_heading_deg
         if (math.dist(request.departure, nearest["departure"]) < .0005
@@ -257,6 +269,8 @@ def install(simulator):
 
     @router.post("/pause")
     async def pause(request: Pause):
+        if not request.paused and hasattr(simulator, "check_pilot_resume"):
+            simulator.check_pilot_resume(session)
         return session.pause(request)
 
     @router.post("/end")

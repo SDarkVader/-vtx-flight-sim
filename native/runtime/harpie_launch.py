@@ -149,7 +149,12 @@ def _add_scenery(sim, scene, roof=None):
     spec = sim.scene_spec
     if roof is not None:
         ledge = spec.geom("launch_ledge")
-        if roof["kind"] == "cylinder":
+        if roof["kind"] == "marker":
+            # Keep the study's geom index but never introduce a proxy roof.
+            ledge.contype = 0
+            ledge.conaffinity = 0
+            ledge.rgba = [0., 0., 0., 0.]
+        elif roof["kind"] == "cylinder":
             ledge.type = mujoco.mjtGeom.mjGEOM_CYLINDER
             ledge.size = [roof["half"][0], roof["half"][2], 0.]
         elif roof["kind"] == "mesh":
@@ -190,7 +195,7 @@ def _add_scenery(sim, scene, roof=None):
     mujoco.mj_forward(model, sim.data)
 
 
-def prepare_grounded(world, weather, site="cirque", heading=None, departure=None):
+def prepare_grounded(world, weather, site="cirque", heading=None, departure=None, placement=None):
     if world.id not in h.WORLD_PINS or h.world_fingerprint(world) != h.WORLD_PINS[world.id]:
         raise ValueError("Ground launch requires a verified Vaderland survey")
     if mujoco.__version__ != h.EXPECTED_MUJOCO_VERSION or h._study_source_sha256() != h.STUDY_SOURCE_SHA256:
@@ -201,7 +206,13 @@ def prepare_grounded(world, weather, site="cirque", heading=None, departure=None
     if departure is not None:
         if world.id != "vaderland-33-meridian" or heading is None or not math.isfinite(heading):
             raise ValueError("Choose a valid Meridian roof and heading")
-        box = _roof_at(world, departure)
+        if placement:
+            from placement import finish_pose, resolve
+            receipt = resolve(world, departure, heading, placement)
+            level = receipt["surface_z_m"] + receipt["height_offset_m"]
+            box = dict(id="custom", kind="marker", center=[*departure, level - .5], half=[1., 1., .5])
+        else:
+            box = _roof_at(world, departure)
         site, bearing = "custom", heading % 360.
         location = dict(id=site, name=box["id"], departure=list(departure),
                         departure_heading_deg=bearing, altitude_m=box["center"][2]+box["half"][2])
@@ -242,10 +253,12 @@ def prepare_grounded(world, weather, site="cirque", heading=None, departure=None
     sim = simulator(env, config, spawn_pos_enu=spawn)
     scene = env.local_scene()
     _add_scenery(sim, scene, box if departure is not None else None)
-    if departure is not None:
+    if placement:
+        location["placement_receipt"] = finish_pose(sim.model, sim.data, receipt)
+    elif departure is not None:
         _check_support(sim)
     contact = sim.contact_summary()
-    if (not contact["grounded"] or contact["ledge_normal_n"] <= 1.0 or np.any(sim.data.qvel)
+    if not placement and (not contact["grounded"] or contact["ledge_normal_n"] <= 1.0 or np.any(sim.data.qvel)
             or GroundLaunch(sim).outcome() is not None):
         raise ValueError("The Harpie does not have stable support at this site")
     proof = dict(source_study_sha256=h.STUDY_SOURCE_SHA256, source_study_world_sha256=h.STAGE_FINGERPRINT,

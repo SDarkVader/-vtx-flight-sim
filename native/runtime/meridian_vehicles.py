@@ -1,6 +1,6 @@
 """Meridian adapters for the two owner-pinned 400 Hz VTX-Lab packages.
 
-No replacement model is chosen on failure. Each transient manual session
+No replacement model is chosen on failure. Each session
 has one owner of mj_step, the Habilis plant or the direct NV-001 driver.
 """
 import asyncio
@@ -226,6 +226,7 @@ class Vehicle:
         self.spec, self.module, self.family = spec, module, family
         self.hydro = family == "habilis"
         self.half_extent = float(world.half)
+        self.world = world
         self.chart = HarbourWorld(world)
         self._overlaps_water = world.harbour_overlaps
         self.supports = {o["id"] for o in world.obstacles if o.get("landable") or o["id"].startswith("vertical-loop-full-deck-")} | {"ground"}
@@ -291,7 +292,30 @@ class Vehicle:
             raise ValueError("The NV-001 tyres cannot fit this uneven surface or edge.")
         return float((z[2,1] + z[0,1]) / 2 + .012), pitch
 
-    def place(self, xy, heading):
+    def place(self, xy, heading, placement=None):
+        from placement import finish_pose, resolve
+        self.placement_receipt = None
+        self.placement = placement
+        if placement:
+            receipt = resolve(self.world, xy, heading, placement)
+            elevation = receipt["surface_z_m"] + receipt["height_offset_m"]
+            heading = receipt["departure_heading_deg"]
+            if self.hydro:
+                self.plant.reset(pos_world=(*xy, elevation), yaw_deg=90. - heading)
+            else:
+                self.plant.reset(init_z_offset_m=elevation)
+                self.owner.reset()
+                self.data.qpos[:2] = xy
+                yaw = math.radians(90. - heading) / 2
+                self.data.qpos[3:7] = [math.cos(yaw), 0., 0., math.sin(yaw)]
+            if self.scenery:
+                self.scenery.apply(self.data)
+            self.placement_receipt = finish_pose(self.model, self.data, receipt)
+        else:
+            self._preset(xy, heading)
+        self._park(xy, heading)
+
+    def _preset(self, xy, heading):
         if not (isinstance(xy, list) and len(xy) == 2
                 and all(_number(v, -self.chart.half + 4, self.chart.half - 4) for v in xy)
                 and _number(heading, 0., 360.)):
@@ -324,11 +348,14 @@ class Vehicle:
         mj.mj_forward(self.model, self.data)
         if self.data.ncon:
             raise ValueError("The vehicle intersects Meridian geometry. Choose clear space.")
+
+    def _park(self, xy, heading):
         self.xy, self.heading = xy, heading
         self.generation, self.run_id = uuid4().hex, None
         self.sequence, self.ticks, self.paused = -1, 0, False
         self.held, self.report = (HABILIS_NEUTRAL if self.hydro else NV_NEUTRAL).copy(), None
         self.scrape = None
+        self.authority, self.authority_revision, self.recording = "manual", 0, False
 
     def _road_scrape(self):
         """Strong, sliding NV-001 hull contact against a surveyed road surface."""
@@ -474,9 +501,11 @@ class Vehicle:
         return dict(vehicle_family=self.family, meridian_vehicle=vehicle, rendering_truth=truth,
                     observation=obs,
                     environment=dict(id=ENVIRONMENT, version=VERSION, displayed_world_sha256=PIN),
-                    authority="manual", authority_revision=0, active=live, paused=self.paused,
+                    authority=self.authority, authority_revision=self.authority_revision, active=live, paused=self.paused,
+                    recording_optional=True, recording_mode=("engineering" if self.recording else "off") if live else None,
                     mode="live" if live else "inspection", inspection_selection_known=True,
                     run_id=self.run_id, generation=self.generation, sequence=self.sequence,
+                    placement_receipt=self.placement_receipt,
                     departure=self.xy, departure_heading_deg=self.heading, held=self.held.copy(), t=t)
 
 
@@ -505,10 +534,59 @@ def _command(vehicle, request):
     return fields
 
 
+SENSORS = {
+    "habilis": ("rotor_rpm", "shaft_power_kw", "wing_sweep_deg", "cradle_world_roll_deg",
+                "depth_m", "keel_clearance_m", "boost_remaining_s"),
+    "nevaldi-nv001": ("mode", "steer_deg", "front_normal_n", "rear_normal_n",
+                      "tyre_clearance_m", "rear_drive_torque_nm", "front_brake_torque_nm",
+                      "road_wheel_power_kw"),
+}
+
+
+def instruments(view):
+    # Read the last committed cockpit sample. Observing never advances the solver.
+    family = view["vehicle_family"]
+    rig = view["meridian_vehicle"]
+    measured = rig["telemetry"]
+    return dict(view["observation"], vehicle_family=family, paused=view["paused"],
+                active=view["active"], run_id=view["run_id"], authority=view["authority"],
+                authority_revision=view["authority_revision"], control_sequence=view["sequence"],
+                speed_mps=rig["speed"], command=view["held"],
+                vehicle_sensors={k: measured[k] for k in SENSORS[family] if k in measured})
+
+
+async def observe(simulator):
+    session = simulator.meridian_session
+    async with session.lock:
+        return instruments(session.last_view) if session.active else None
+
+
+async def pilot(simulator, controls):
+    session = simulator.meridian_session
+    async with session.lock:
+        if not session.active:
+            raise HTTPException(409, "The vehicle run has ended.")
+        v = session.vehicle
+        controls = controls.copy()
+        message = dict(action="poll", family=v.family, generation=v.generation, authority="colin",
+                       run_id=controls.pop("run_id"), sequence=controls.pop("sequence"),
+                       authority_revision=controls.pop("authority_revision"), command=controls)
+        try:
+            view = await asyncio.to_thread(session.exchange, session.world, message, pilot=True)
+        except (ValueError, OSError) as exc:
+            raise HTTPException(409, str(exc)) from exc
+        if view.get("run_fault"):
+            raise HTTPException(409, "Vehicle physics stopped. Review the paused run.")
+        return instruments(view)
+
+
 class Session:
     """One seat per private server. A lost heartbeat cannot drive an unattended craft."""
     def __init__(self, root):
         self.root = root
+        self.data_root = None
+        self.last_sample = None
+        self.log_path = None
         self.vehicle = self.world = None
         self.lock = asyncio.Lock()
         self.last_view = None
@@ -518,10 +596,30 @@ class Session:
     def active(self):
         return self.vehicle is not None and self.vehicle.run_id is not None
 
-    def exchange(self, world, body):
+    def record(self, event, view):
+        if self.log_path is None:
+            return
+        key = (view["meridian_vehicle"]["ticks"], view["sequence"], view["authority_revision"], view["paused"])
+        if event == "poll" and key == self.last_sample:
+            return
+        frame = dict(event=event, t_s=view["t"], run_id=view["run_id"], sequence=view["sequence"],
+                     pilot=view["authority"], authority_revision=view["authority_revision"], paused=view["paused"],
+                     ticks=key[0], observation=view["observation"], command=view["held"],
+                     telemetry=view["meridian_vehicle"]["telemetry"], body=view["meridian_vehicle"]["body"],
+                     fault=view.get("run_fault"))
+        try:
+            with (self.log_path / "frames.jsonl").open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps(frame, allow_nan=False, separators=(",",":"))+"\n")
+            self.last_sample = key
+        except (OSError, ValueError, TypeError):
+            self.vehicle.paused = True
+            self.stop_reason = "Engineering recording failed. The run is paused."
+            self.last_view = dict(view, paused=True, run_fault=self.stop_reason)
+
+    def exchange(self, world, body, *, pilot=False):
         action, family = body.get("action"), body.get("family")
-        if not isinstance(family, str) or family not in SPAWNS or body.get("authority", "manual") != "manual":
-            raise ValueError("Select the original Meridian vehicle with manual controls.")
+        if not isinstance(family, str) or family not in SPAWNS or body.get("authority", "manual") not in ("manual","colin"):
+            raise ValueError("Select the original Meridian vehicle and a valid pilot.")
         v = self.vehicle
         if action != "select" and (v is None or self.world is not world or v.family != family
                 or v.generation != body.get("generation") or v.run_id != body.get("run_id")):
@@ -534,27 +632,54 @@ class Session:
                 raise ValueError("Select a position and bearing.")
             # Build off to the side. Invalid positions leave the existing inspection intact.
             staged = Vehicle(self.root, world, family)
-            staged.place(body.get("departure", xy), body.get("departure_heading_deg", heading))
+            from placement import FIELDS
+            fields = {k: body[k] for k in FIELDS if k in body} if "placement_id" in body else None
+            staged.place(body.get("departure", xy), body.get("departure_heading_deg", heading), fields)
             self.vehicle, self.world = staged, world
             return staged.snapshot()
         if v is None:
             raise ValueError("Select a vehicle first.")
-        if self.stop_reason and action in ("poll", "pause"):
+        if self.stop_reason and action in ("poll", "pause", "authority"):
             return self.last_view
         if action == "start" and not self.active:
-            v.run_id = uuid4().hex
+            requested = body.get("engineering_recording", False)
+            if type(requested) is not bool or (requested and self.data_root is None):
+                raise ValueError("A recording choice and available storage are required.")
+            run = uuid4().hex
+            authority = body.get("authority", "manual")
+            if requested:
+                path = Path(self.data_root) / "evidence" / "meridian-flights" / run
+                path.mkdir(parents=True, exist_ok=False)
+                metadata = dict(run_id=run, family=family, vehicle=v.rig, world=PIN,
+                                authority=authority, departure=v.xy, heading_deg=v.heading, solver_hz=HZ)
+                (path / "metadata.json").write_text(json.dumps(metadata, allow_nan=False), encoding="utf-8")
+                self.log_path, self.last_sample = path, None
+            v.run_id, v.authority, v.recording = run, authority, requested
+            v.paused = authority == "colin"
             self.clock = time.monotonic()
+        elif action == "authority" and self.active and body.get("authority") in ("manual","colin"):
+            if body.get("authority_revision") != v.authority_revision or body["authority"] == v.authority:
+                raise ValueError("Refresh vehicle authority.")
+            v.authority = body["authority"]
+            v.authority_revision += 1
+            v.paused = True
         elif action == "pause" and self.active and type(body.get("paused")) is bool:
+            if body.get("authority_revision", v.authority_revision) != v.authority_revision:
+                raise ValueError("Refresh vehicle authority.")
             v.paused = body["paused"]
             self.clock = time.monotonic()
         elif action == "end" and self.active:
+            self.record("end", self.last_view)
+            self.log_path = None
             if self.stop_reason:
                 mj.mj_resetData(v.model, v.data)
-            v.place(v.xy, v.heading)
+            v.place(v.xy, v.heading, v.placement)
             self.stop_reason = None
         elif action == "poll":
             if "command" in body:
                 if (not self.active or v.paused or type(body.get("sequence")) is not int
+                        or v.authority != ("colin" if pilot else "manual")
+                        or body.get("authority_revision", 0) != v.authority_revision
                         or body["sequence"] != v.sequence + 1):
                     raise ValueError("Invalid manual control sequence or inactive vehicle.")
                 command = _command(v, body)
@@ -575,6 +700,7 @@ class Session:
                     rig.pop("scrape", None)
                     self.last_view = dict(self.last_view, paused=True, run_fault=self.stop_reason,
                                           meridian_vehicle=rig)
+                    self.record("fault", self.last_view)
                     return self.last_view
                 if "command" in body:
                     v.held = command
@@ -582,6 +708,7 @@ class Session:
         else:
             raise ValueError("End the active run before changing the vehicle or departure.")
         self.last_view = v.snapshot()
+        self.record(action, self.last_view)
         if action == "poll" and not v.hydro and self.active and not v.paused:
             # A slow impact solve can consume several 40 ms control periods.
             # Do not feed that backlog into the next poll as a burst of LIVE
@@ -599,13 +726,14 @@ def install(simulator, root):
 
     router = APIRouter()
     seat = Session(root)
+    simulator.meridian_session = seat
 
     @simulator.app.middleware("http")
     async def exclusive(request, call_next):
         path = request.url.path
         if request.method == "POST" and (seat.active or seat.lock.locked()) and (
                 path in simulator._HARPIE_STOCK_MUTATIONS or path.startswith("/api/harpie/")
-                or path in ("/api/action", "/api/pilot/handover", "/api/native/harbour/action")):
+                or path == "/api/native/harbour/action"):
             return JSONResponse({"detail": "End the current Meridian vehicle run first."}, status_code=409)
         return await call_next(request)
 
@@ -617,7 +745,14 @@ def install(simulator, root):
                     or getattr(simulator.harpie_session, "engaged", False)):
                 raise HTTPException(409, "Resolve recovery or end the active flight first.")
             try:
-                return await asyncio.to_thread(seat.exchange, lab.world, request)
+                seat.data_root = getattr(lab, "data_root", None)
+                if request.get("action") == "pause" and request.get("paused") is False and seat.active:
+                    if hasattr(simulator, "check_pilot_resume"):
+                        simulator.check_pilot_resume(seat.vehicle)
+                    elif seat.vehicle.authority=="colin":
+                        raise ValueError("External pilot unavailable.")
+                view = await asyncio.to_thread(seat.exchange, lab.world, request)
+                return dict(view, **simulator.pilot_info(view)) if hasattr(simulator, "pilot_info") else view
             except (ValueError, KeyError, OSError, ImportError) as exc:
                 raise HTTPException(409, str(exc)) from exc
 

@@ -346,7 +346,7 @@ def command(a):
         raise ValueError('Read current instruments and supply their run_id and observation_id.')
     family = v.get('vehicle_family') or v.get('airframe_variant')
     schema = {'r6': None, 'r6-argon-20261103': None, 'ricochet': 'ricochet-1',
-              'harpie': 'harpie-1'}.get(family, 'phantom-fbw-1')
+              'harpie': 'harpie-1', 'habilis': 'habilis-1', 'nevaldi-nv001': 'nevaldi-nv001-1'}.get(family, 'phantom-fbw-1')
     if schema is None and not {'engine','tilt_deg','collective_deg'} <= fields.keys():
         raise ValueError('R6 requires engine, four collective_deg and four X/Y tilt_deg pairs.')
     act = dict(authority='colin', expected_run_id=v['run_id'],
@@ -418,6 +418,26 @@ CONTROLS['properties'].update(
 for field in ('differential_thrust','rudder_deg','elevator_deg','aileron_deg','reverse_bucket',
               'ski_incidence_deg','ski_differential_deg','aft_ski_incidence_deg','ecu_assist'):
     CONTROLS['properties'][field] = dict(type='number',description='Ricochet helm, see current surface_limits')
+
+# Keep Phantom's independent brake array and Nevaldi's scalar brake distinct.
+properties = CONTROLS["properties"]
+properties["brake"] = dict(anyOf=[properties["brake"], dict(type="number", minimum=0, maximum=1)])
+for axis in ("pitch","roll"):
+    properties[axis] = dict(type="number", minimum=-6.28318530718, maximum=6.28318530718,
+                            description="Normalized -1..1 except Habilis extended attitude editor.")
+properties.update(power=dict(type="number", minimum=-1, maximum=1, description="NV 0..1, Habilis -1..1"),
+                  lift=dict(type="number", minimum=0, maximum=1),
+                  roll_rate_deg_s=dict(type="number", minimum=-360, maximum=360),
+                  trim_ballast_l=dict(type="number", minimum=0, maximum=90),
+                  wing_sweep_mode=dict(enum=["AUTO","DEPLOY","SWEEP"]),
+                  cmg_mode=dict(enum=["LOCK","SPORT","FREE-ROLL","OFF"]),
+                  cradle_mode=dict(enum=["HORIZON-LOCK","SPORT-BANK","HULL-LOCK"]),
+                  depth_hold_m=dict(type=["number","null"], minimum=0))
+for field in ("mode","overboost","desaturate_cmg","zero_power"):
+    properties[field] = dict(type="boolean")
+for field in ("wing_collective_deg","wing_diff_deg","xtail_pitch_deg","xtail_yaw_deg","xtail_roll_deg"):
+    limit = 18 if field.startswith("wing") else 25
+    properties[field] = dict(type=["number","null"], minimum=-limit, maximum=limit)
 
 REVIEW = dict(run_id=dict(type='string', description='Run ID from the reviewed vtx_status'),
               pilot_epoch=dict(type='integer', minimum=0, description='Pilot epoch from that same vtx_status'))

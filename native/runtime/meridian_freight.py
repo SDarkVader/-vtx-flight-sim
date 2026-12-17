@@ -177,7 +177,7 @@ def install_departures(simulator, root):
     @wraps(place)
     def place_at_departure(aircraft, request, terrain_z):
         result = place(aircraft, request, terrain_z)
-        if (request.airframe_variant in ("r6", "phantom-a10d")
+        if (not getattr(request, "placement_id", None) and request.airframe_variant in ("r6", "phantom-a10d")
                 and aircraft.world.environment_key == ENVIRONMENT):
             meridian_roofs.check_support(aircraft, request, terrain_z)
         return result

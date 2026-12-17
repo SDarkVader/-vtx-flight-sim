@@ -232,7 +232,9 @@ func start(weather: String, authority := "manual", engineering_recording := fals
 	operating = true
 	var error := ""
 	if family in MERIDIAN_FAMILIES:
-		error = await _meridian_action("start", {"authority":authority})
+		error = await _meridian_action("start", {"authority":authority, "engineering_recording":engineering_recording})
+		if error.is_empty() and _state.get("authority") != authority:
+			error = "The vehicle did not confirm its pilot."
 	elif family == "harpie":
 		var prepare_only: bool = _state.get("stage") == "ended"
 		if _state.get("stage") == "ready" and _state.get("harpie", {}).get("weather") != weather:
@@ -284,7 +286,7 @@ func start(weather: String, authority := "manual", engineering_recording := fals
 func can_change_pilot(run_id: Variant, current: String) -> bool:
 	return run_id is String and not run_id.is_empty() and _state.get("run_id") == run_id \
 		and _state.get("active") == true and _state.get("authority") == current and not _stopping \
-		and (family == "harpie" or (family == "ricochet" and _helm_active and _selected_hull()))
+		and (family in MERIDIAN_FAMILIES or family == "harpie" or (family == "ricochet" and _helm_active and _selected_hull()))
 
 
 func _harpie_command(fields: Dictionary) -> Dictionary:
@@ -303,7 +305,11 @@ func change_pilot(run_id: Variant, authority: String) -> void:
 	if authority not in ["manual", "colin"] or not can_change_pilot(run_id, previous):
 		_finish("/api/operator", error)
 		return
-	if family == "harpie":
+	if family in MERIDIAN_FAMILIES:
+		error = await _meridian_action("authority", {"authority": authority})
+		if error.is_empty() and (_state.authority != authority or not _state.paused):
+			error = "The pilot handover was not confirmed."
+	elif family == "harpie":
 		var reply := await _exchange(HARPIE + "/pause", _harpie_command({"paused": true, "authority": authority}))
 		if not reply.error.is_empty():
 			error = reply.error
@@ -327,7 +333,17 @@ func pause(paused: bool, run_id: String, authority: String) -> void:
 	operating = true
 	_pending.clear()
 	var error := "The pilot or flight changed before the pause request completed."
-	if family in MERIDIAN_FAMILIES and run_id == _state.get("run_id") and authority == "manual":
+	if family == "ricochet" and can_change_pilot(run_id, authority):
+		var body := _hull_identity()
+		body.paused = paused
+		var reply := await _boat_action("pause", body)
+		if not reply.error.is_empty():
+			error = reply.error
+		else:
+			var boat := _find_boat(reply.data, _boat_id)
+			if boat.get("run_id") == run_id and boat.get("authority") == authority and boat.get("paused") == paused:
+				error = _adopt_boat(reply.data)
+	elif family in MERIDIAN_FAMILIES and can_change_pilot(run_id, authority):
 		error = await _meridian_action("pause", {"paused":paused})
 	elif family == "harpie" and can_change_pilot(run_id, authority):
 		var reply := await _exchange(HARPIE + "/pause", _harpie_command({"paused": paused}))
@@ -410,7 +426,7 @@ func poll(now: int, accepts_controls: bool) -> void:
 	accepts_controls = accepts_controls and _state.get("authority") == "manual" \
 		and _state.get("active", false) and not _state.get("paused", false)
 	if family in MERIDIAN_FAMILIES:
-		_next_poll = now + (40 if accepts_controls else 100)
+		_next_poll = now + (40 if _state.get("active", false) and not _state.get("paused", false) else 100)
 		var update := {}
 		if accepts_controls:
 			update = {"command":held.duplicate(), "sequence":int(_state.sequence) + 1}
@@ -460,6 +476,7 @@ func poll(now: int, accepts_controls: bool) -> void:
 
 func _meridian_body(action: String, fields := {}) -> Dictionary:
 	var body := {"action":action, "family":family, "generation":_state.generation, "run_id":_state.run_id}
+	body.authority_revision = int(_state.get("authority_revision", 0))
 	body.merge(fields)
 	return body
 
@@ -475,15 +492,15 @@ func _meridian_action(action: String, fields := {}) -> String:
 
 func _adopt_meridian(view: Dictionary, expected: String, action: String) -> String:
 	var rig: Dictionary = view.get("meridian_vehicle", {})
-	var active: bool = action == "start" or (action in ["poll", "pause"] and _state.get("active") == true)
-	if view.get("vehicle_family") != expected or view.get("authority") != "manual" \
+	var active: bool = action == "start" or (action in ["poll", "pause", "authority"] and _state.get("active") == true)
+	if view.get("vehicle_family") != expected or view.get("authority") not in ["manual", "colin"] \
 			or view.get("environment", {}).get("displayed_world_sha256") != _world.get("displayed_world_sha256") \
 			or not MeridianView.valid_identity(expected, rig) or not view.get("generation") is String \
 			or not view.get("held") is Dictionary or view.get("active") != active \
 			or (active and not view.get("run_id") is String) or (not active and view.get("run_id") != null) \
-			or (action in ["poll","pause"] and view.get("run_id") != _state.get("run_id")) \
-			or (action in ["poll","pause","start"] and view.generation != _state.get("generation")):
-		return "The package identity, world or manual session changed."
+			or (action in ["poll","pause","authority"] and view.get("run_id") != _state.get("run_id")) \
+			or (action in ["poll","pause","start","authority"] and view.generation != _state.get("generation")):
+		return "The package identity, world or pilot session changed."
 	if action != "poll":
 		_pending.clear()
 	if action == "select":
@@ -617,7 +634,8 @@ func _adopt_boat(fleet: Dictionary, starting := false) -> String:
 	held = boat.command.duplicate()
 	held.merge(_pending, true)
 	_state = {
-		"vehicle_family": family, "run_id": boat.get("run_id"), "authority": boat.get("authority", "manual"), "paused": false,
+		"vehicle_family": family, "run_id": boat.get("run_id"), "authority": boat.get("authority", "manual"), "paused": boat.get("paused", false),
+		"pilot_epoch": boat.get("pilot_epoch", 0), "pilot_owner": boat.get("pilot_owner"),
 		"authority_revision": boat.get("authority_revision", 0),
 		"recording_optional": boat.get("recording_optional", false),
 		"recording_mode": boat.get("recording_mode"),

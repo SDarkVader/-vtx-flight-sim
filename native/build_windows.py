@@ -53,7 +53,7 @@ def git_text(*args):
 def require_pinned_native_checkout(revision):
     if git_text("rev-parse", "HEAD") != revision:
         raise ValueError("The Windows source ref must be checked out at HEAD.")
-    if git_text("status", "--porcelain=v1", "--untracked-files=all", "--", "native", "packaging/workspaces", RUNTIME_LOCK, INSTALLER_SCRIPT):
+    if git_text("status", "--porcelain=v1", "--untracked-files=all", "--", "native", "packaging/workspaces", RUNTIME_LOCK, INSTALLER_SCRIPT, "packaging/windows/r10_update.py", "packaging/windows/Update Meridian.cmd"):
         raise ValueError("The pinned native source has local changes. Build from a clean checkout.")
 
 
@@ -109,7 +109,7 @@ MERIDIAN_ARGON_FILES = {
 MERIDIAN_ARGON_SCRIPTS = {
     "flight/road_air_vehicle.gd": "9d93145209a3d81873c0c8a7b26e60ebd70737ede4f24f0407d1a5f6c7521a21",
     "flight/r6_manual_yaw.gd": "ad51bee4441b9841f0e44585f436b2d0657ee111e4862099145798b3a90f8958",
-    "runtime/r6_placement.py": "81cdf5999d1a08491f176ca5743e7a6ba3f589a00bd9b6e2eede54dd53e1615d",
+    "runtime/r6_placement.py": "c2f8100263d590d60cbad4885d1ca603a7c6cd5769820e824cd2bd7768b3d57e",
 }
 
 
@@ -184,6 +184,9 @@ def stage_game(output, revision, runtime_sha256, game_paths, native_source):
                    "r6_placement", "meridian_vehicles", "nevaldi_manual", "meridian_summit", "meridian_headwaters", "ovb_service", "ovb_load", "mission_authority", "proving_access", "meridian_grade", "meridian_crossing",
                    "meridian_alpine", "meridian_freight", "meridian_roofs", "meridian_ribs", "mission_tours", "air_tours", "coastal_tours"):
         shutil.copy2(native_source / "runtime" / (module + ".py"), game / (module + ".py"))
+    # The export project's runtime directory contains only Git-tracked files.
+    for module_path in (native_source / "runtime").glob("*.py"):
+        shutil.copy2(module_path, game / module_path.name)
     packages = native_source / "runtime" / "vehicle_packages"
     # Only files from the tracked export are included. These GLBs are loaded
     # directly with their original package names and byte identities.
@@ -217,7 +220,7 @@ def meridian_launcher(build_id):
     marker = 'set "MERIDIAN_BUILD=portable"'
     if script.count(marker) != 1:
         raise ValueError("Missing or ambiguous Meridian launcher revision.")
-    return script.replace(marker, f'set "MERIDIAN_BUILD={build_id}"')
+    return script.replace(marker, 'set "MERIDIAN_BUILD=R10"')
 
 
 def stage_scenario_launchers(output, meridian_only=False):
@@ -420,7 +423,7 @@ def verify_local_rtx(project, output):
                 streamline=lock["tag"], lock_sha256=file_sha(lockfile), exports_sha256=exports)
 
 
-def export_project(temp, output, godot, template, source_ref, *, local_rtx_test=None):
+def export_project(temp, output, godot, template, source_ref, *, local_rtx_test=None, modular=False):
     project = temp / "export-project"
     if source_ref:
         copy_tracked_files(project, source_ref, ("native",), prefix="native")
@@ -430,6 +433,10 @@ def export_project(temp, output, godot, template, source_ref, *, local_rtx_test=
         stage_local_rtx(project, local_rtx_test)
     path = project / "export_presets.cfg"
     preset = path.read_text(encoding="utf-8")
+    if modular:
+        preset = preset.replace("binary_format/embed_pck=true", "binary_format/embed_pck=false")
+        with (project / "project.godot").open("a", encoding="utf-8") as config:
+            config.write("\n[vtx]\nmodular=true\n")
     setting = 'custom_template/release=""'
     if preset.count(setting) != 1:
         raise ValueError("The Windows release preset is missing.")
@@ -445,7 +452,10 @@ def export_project(temp, output, godot, template, source_ref, *, local_rtx_test=
         run(*command, "--export-release", "Windows x64", str(executable), stdout=log, stderr=subprocess.STDOUT)
     if not executable.is_file():
         raise ValueError("The Godot export did not produce a Windows executable.")
-    require_windows_application(executable, embedded_pack=True)
+    require_windows_application(executable, embedded_pack=not modular)
+    if modular:
+        from modular_export import split
+        split(output)
     return executable
 
 
@@ -488,7 +498,10 @@ def verify_meridian_payload(stage, revision, paths):
             or (stage / "game/BUILD_COMMIT").read_text(encoding="ascii").strip() != revision
             or (stage / "Play Meridian.cmd").read_text(encoding="ascii") != meridian_launcher(revision[:12])):
         raise ValueError("Meridian installer identity does not match the staged launcher.")
-    require_windows_application(stage / "VTX Native Flight.exe", embedded_pack=True)
+    require_windows_application(stage / "VTX Native Flight.exe")
+    if not all((stage / name).is_file() for name in (
+            "VTX Native Flight.pck", "vehicles.pck", "environment.pck", "audio.pck", "update-public.xml")):
+        raise ValueError("Missing modular R10 packages")
     actual = {p.relative_to(stage).as_posix(): file_sha(p) for p in paths
               if p.is_file() and p != stage / "BUILD_MANIFEST.json"}
     if actual != manifest["files"]:
@@ -496,7 +509,7 @@ def verify_meridian_payload(stage, revision, paths):
 
 
 def compile_installer(workspace, stage, compiler, revision, *, meridian_only=False):
-    build_id = revision[:12]
+    build_id = "R10" if meridian_only else revision[:12]
     product = "VTX-Meridian" if meridian_only else "Vaderland-Road-Native"
     install = workspace / f"{product}-{build_id}-win-x64-Setup.exe"
     uninstall = workspace / "uninstall-files.nsh"
@@ -512,7 +525,7 @@ def compile_installer(workspace, stage, compiler, revision, *, meridian_only=Fal
     # a second attempt can verify the same installation after a sharing error.
     if meridian_only:
         delete = [f'  !insertmacro RemoveMeridianFile "$INSTDIR\\{name}"'
-                  for path, name in installed if path.is_file() and name != r"game\BUILD_COMMIT"]
+                  for path, name in installed if path.is_file() and name != "R10_CHANNEL"]
     else:
         delete = [f'  Delete "$INSTDIR\\{name}"' for path, name in installed if path.is_file()]
     directories = sorted(((path, name) for path, name in installed if path.is_dir()),
@@ -542,6 +555,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="New build workspace")
     parser.add_argument("--godot", type=Path, required=True, help="Godot 4.7.2 console executable")
+    parser.add_argument("--update-public-key", type=Path, help="R10 RSA-3072 public XML")
     parser.add_argument("--template", type=Path, required=True, help="Matching verified Windows x64 release template")
     parser.add_argument("--runtime-from", type=Path, required=True, help="Verified preview runtime folder")
     parser.add_argument("--webview2-sdk", type=Path, help="Microsoft.Web.WebView2 1.0.3179.45 nupkg for embedded tools")
@@ -602,16 +616,16 @@ def main():
         run(sys.executable, "-B", str(ROOT / "packaging/workspaces/build.py"),
             str(output / "devtools"), str(args.webview2_sdk.resolve(strict=True)), *runner)
     native_ref = revision if args.source_ref is not None else None
-    executable = export_project(workspace, output, godot, template, native_ref,
+    executable = export_project(workspace, output, godot, template, native_ref, modular=args.meridian_only,
                                 local_rtx_test=args.local_rtx_test.resolve(strict=True) if args.local_rtx_test else None)
     local_rtx = verify_local_rtx(workspace / "export-project", output) if args.local_rtx_test else None
     if native_ref or local_rtx:
         # Side-by-side releases get separate settings, saved flights and checkpoint ownership.
         suffix = " RTX Test" if local_rtx else ""
         flags = "\n[vtx]\nlocal_rtx_test=true\n" if local_rtx else ""
-        profile = "VTX Meridian" if args.meridian_only else "VTX Road Native"
+        profile = "VTX Meridian R10" if args.meridian_only else "VTX Road Native " + revision[:12]
         (output / "override.cfg").write_text(
-            f'[application]\nconfig/custom_user_dir_name="{profile} {revision[:12]}{suffix}"\n{flags}',
+            f'[application]\nconfig/custom_user_dir_name="{profile}{suffix}"\n{flags}',
             encoding="utf-8",
         )
     native_source = workspace / "export-project" if native_ref else SOURCE
@@ -662,8 +676,32 @@ def main():
                                                                native_source)
     if local_rtx:
         identity["local_rtx_test"] = local_rtx
+    if args.meridian_only:
+        from xml.etree import ElementTree
+        import base64
+        key = args.update_public_key.read_bytes() if args.update_public_key else b""
+        if not key or len(key)>2048:
+            parser.error("R10 requires --update-public-key")
+        rsa = ElementTree.fromstring(key)
+        if (rsa.tag != "RSAKeyValue" or [child.tag for child in rsa] != ["Modulus", "Exponent"]
+                or len(base64.b64decode(rsa[0].text, validate=True)) != 384 or rsa[1].text != "AQAB"):
+            parser.error("Expected a 3072-bit public key only")
+        (output / "update-public.xml").write_text(ElementTree.tostring(rsa, encoding="unicode"), encoding="ascii")
+        tools = output / "maintenance"
+        tools.mkdir()
+        for name in ("python.exe", "python314.dll", "python314.zip", "vcruntime140.dll",
+                     "vcruntime140_1.dll", "_hashlib.pyd", "libcrypto-3.dll", "_bz2.pyd",
+                     "_lzma.pyd", "_ctypes.pyd", "libffi-8.dll", "select.pyd", "_zstd.pyd"):
+            shutil.copy2(output / "runtime" / name, tools / name)
+        (tools / "python314._pth").write_text("python314.zip\n.\n", encoding="ascii")
+        for name in ("r10_update.py", "Update Meridian.cmd"):
+            shutil.copy2(ROOT / "packaging/windows" / name, output / name)
+        (output / "R10_CHANNEL").write_text("R10\n", encoding="ascii")
     identity["files"] = {path.relative_to(output).as_posix(): file_sha(path)
                          for path in sorted(output.rglob("*")) if path.is_file()}
+    if args.meridian_only:
+        from modular_export import inventory
+        identity.update(update_channel="R10", components=inventory(identity["files"]))
     (output / "BUILD_MANIFEST.json").write_text(json.dumps(identity, indent=2) + "\n", encoding="utf-8")
     if not args.skip_zip:
         make_zip(output, workspace / args.archive_name)
