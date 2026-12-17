@@ -6,11 +6,24 @@ Fly a loop over Meridian, ride the mountain circuit or dive beneath Lantern Mari
 
 **R10 · Windows x64 · Test build** · [First run](#your-first-run) · [Watch the 66-second world film](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Playground.mp4) · [Offline tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Pocket.html) · [Pilot guide](native/MERIDIAN.md)
 
-![Meridian from above with the mountains beyond](docs/media/meridian/r09/meridian.jpg)
-
 [![A 40-second tour of the six VTX vehicles, the city streets, F01, the high bridge and the harbour above and below water](docs/media/meridian/r09/playground.gif)](docs/media/meridian/r09/README.md)
 
+**R09 slideshow · 40 seconds** · Six vehicles, from the city streets to the high bridge and beneath the harbour.
+
+## Three runs in Meridian
+
+Choose a vehicle to watch its [R07 film](docs/media/meridian/r07/README.md). These earlier runs show the routes before the R10 cockpit changes.
+
+| [▶ Phantom A10-D · 44.4 s](docs/media/meridian/r07/phantom.mp4?raw=true) | [▶ JS-Nevaldi NV-001 · 44.7 s](docs/media/meridian/r07/nevaldi.mp4?raw=true) | [▶ JS-Habilis · 19.6 s](docs/media/meridian/r07/habilis.mp4?raw=true) |
+| --- | --- | --- |
+| [![Phantom over the avenue](docs/media/meridian/r07/gateway.jpg)](docs/media/meridian/r07/phantom.mp4?raw=true) | [![NV-001 leaning into a bend](docs/media/meridian/r07/bank.jpg)](docs/media/meridian/r07/nevaldi.mp4?raw=true) | [![Habilis clear of the water](docs/media/meridian/r07/breach.jpg)](docs/media/meridian/r07/habilis.mp4?raw=true) |
+| **City** · Climb through the three arches and duck beneath the elevated road. | **Mountain** · Run the freight circuit through rock vaults, open galleries and steel spans. | **Water** · Watch the hull settle, dive and break the surface before skimming away. |
+
+The films use scripted controls in the VTX physics models. Godot renders the recorded poses at 50 frames per second with external cameras and the HUD hidden. The sound effects were made for these films. [Read the capture notes](docs/media/meridian/r07/README.md#how-the-films-were-made).
+
 ## From the runway to Meridian
+
+![Meridian from above with the mountains beyond](docs/media/meridian/r09/meridian.jpg)
 
 Follow the steel arches into the centre, then head out along the 11.57 km perimeter. Watch for Lantern Cut after dark and the reflections on the approach to Glassworks. The times below follow the R09 world film.
 
@@ -109,21 +122,7 @@ Fresh-PC acceptance and live pilot testing are pending. The Nevaldi has no kicks
 
 With Python 3.11 or later, run `python tests/native/check_r10_baseline.py --installed "<R10 folder>"` against the patched installation. This checks the pinned manifest and its 7,165 files. CI separately checks the checkout before and after regression tests. Neither check certifies flight behaviour.
 
-<details>
-<summary>R07 archive · Phantom, Nevaldi and Habilis films</summary>
 
-[Earlier gallery and capture notes](docs/media/meridian/r07/README.md) · [Six-minute flight tests](docs/media/meridian/r07/README.md#six-minutes-airborne)
-
-## Three runs in Meridian
-
-| [▶ Phantom A10-D · 44.4 s](docs/media/meridian/r07/phantom.mp4?raw=true) | [▶ JS-Nevaldi NV-001 · 44.7 s](docs/media/meridian/r07/nevaldi.mp4?raw=true) | [▶ JS-Habilis · 19.6 s](docs/media/meridian/r07/habilis.mp4?raw=true) |
-| --- | --- | --- |
-| [![Phantom over the avenue](docs/media/meridian/r07/gateway.jpg)](docs/media/meridian/r07/phantom.mp4?raw=true) | [![NV-001 leaning into a bend](docs/media/meridian/r07/bank.jpg)](docs/media/meridian/r07/nevaldi.mp4?raw=true) | [![Habilis clear of the water](docs/media/meridian/r07/breach.jpg)](docs/media/meridian/r07/habilis.mp4?raw=true) |
-| **City** · Climb through the three arches and duck beneath the elevated road. | **Mountain** · Run the freight circuit through rock vaults, open galleries and steel spans. | **Water** · Watch the hull settle, dive and break the surface before skimming away. |
-
-The films use scripted controls in the VTX physics models. Godot renders the recorded poses at 50 frames per second with external cameras and the HUD hidden. The sound effects were made for these films. [Read the capture notes](docs/media/meridian/r07/README.md#how-the-films-were-made).
-
-</details>
 
 <details>
 <summary>Earlier films, freight locations and the original F01 design</summary>
