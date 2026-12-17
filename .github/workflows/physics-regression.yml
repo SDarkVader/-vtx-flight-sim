@@ -19,12 +19,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check clean source before regression tests
+        run: python tests/native/check_r10_baseline.py --checkout "${{ github.sha }}"
       - name: Verify frontend controls, cameras, identities and visual routes
         run: node --experimental-loader ./tests/vendor-three-loader.mjs --test tests/*.mjs
       - name: Assert algebra, trajectory and calibration gate
         env:
           PYTHONPATH: src
         run: python -m pytest -v --durations=15 -o faulthandler_timeout=180
+      - name: Detect regression tests changing source or game files
+        if: always()
+        run: python tests/native/check_r10_baseline.py --checkout "${{ github.sha }}"
       - name: Produce labelled reference-only outputs
         env:
           PYTHONPATH: src
