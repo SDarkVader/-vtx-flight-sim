@@ -150,6 +150,7 @@ var road_recovery_was_blocked := false
 var pilot := FlightInput.new()
 var camera := Camera3D.new()
 var latest: Dictionary = {}
+var freedom := preload("res://ui/gameplay_permissions.gd").new()
 var scene_placement := preload("res://ui/playground_pointer.gd").new()
 var world_data: Dictionary = {}
 var world_ready := false
@@ -744,6 +745,9 @@ func _prepare_next_departure() -> void:
 
 func _departure_preview() -> Dictionary:
 	var preview: Dictionary = cockpit_workspace.mission_panel.departure_draft()
+	if bridge.scenario_key == "meridian":
+		freedom.decorate(preview)
+		preview.height_offset_m = cockpit_workspace.mission_panel.height_offset.value
 	preview.start_configuration = "vtol" if cockpit_workspace.mission_panel.on_cargo_deck() else departure_picker.get_selected_metadata()
 	if live_vehicle_family in ["phantom", "r6"]:
 		preview.ignore_scenery_collisions = cockpit_workspace.mission_panel.preview_ignores_scenery(preview.get("start", []))
@@ -755,7 +759,15 @@ func _can_edit_placement() -> bool:
 		and (bridge.can_place_vehicle(live_vehicle_family) or bridge.placement_in_progress(live_vehicle_family))
 
 
+func _can_plan_next() -> bool:
+	return bridge.scenario_key == "meridian" and latest.get("active",false) and not verify_only and not _tour_locked() \
+		and not replay_active() and not developer_studio_open() and not closing and freedom.placement() == "free"
+
+
 func _queue_placement(_index := -1) -> void:
+	if _can_plan_next():
+		freedom.pending = {"family":live_vehicle_family, "run":latest.run_id, "draft":_departure_preview()}
+		return
 	if _can_edit_placement() and not _changing_vehicle():
 		cockpit_workspace.mission_panel.show_placement_error("")
 		_placement_family = live_vehicle_family
@@ -763,7 +775,20 @@ func _queue_placement(_index := -1) -> void:
 
 
 func _flush_placement() -> void:
+	if not freedom.pending.is_empty() and not latest.get("active",false) and flight_command.is_empty():
+		if freedom.pending.family != live_vehicle_family or freedom.placement() != "free":
+			freedom.pending.clear()
+		elif _can_edit_placement():
+			var draft: Dictionary = freedom.pending.draft
+			freedom.pending.clear()
+			cockpit_workspace.mission_panel.restore_departure(draft.start,draft.heading_deg)
+			cockpit_workspace.mission_panel.height_offset.set_value_no_signal(draft.get("height_offset_m",0.0))
+			_queue_placement()
+		elif live_vehicle_family == "harpie" and latest.get("stage") == "ended":
+			_prepare_next_departure()
 	if _placement_family.is_empty():
+		return
+	if _placement_family == live_vehicle_family and not bridge.has_fresh_snapshot() and not latest.get("active",false):
 		return
 	if _placement_family != live_vehicle_family or not _can_edit_placement():
 		_placement_family = ""
@@ -774,20 +799,17 @@ func _flush_placement() -> void:
 	# during the asynchronous rebuild schedules just one further preview.
 	_placement_family = ""
 	var preview := _departure_preview()
-	if live_vehicle_family == "ricochet" and not cockpit_workspace.on_harbour_water(Vector2(preview.start[0], preview.start[1])):
-		flight_command_error = "Choose open harbour water for Ricochet."
-		cockpit_workspace.mission_panel.show_placement_error(flight_command_error)
-		_restore_parked_departure(latest)
-	elif bridge.select_vehicle(live_vehicle_family, "", "", road_harpie_weather, preview, true):
+	if bridge.select_vehicle(live_vehicle_family, "", "", road_harpie_weather, preview, true):
 		begin_flight_command("vehicle/place")
 	else:
 		flight_command_error = "The simulator could not accept the new departure."
 		cockpit_workspace.mission_panel.show_placement_error(flight_command_error)
-		_restore_parked_departure(latest)
 
 
 func _restore_parked_departure(view: Dictionary) -> void:
 	if not is_instance_valid(cockpit_workspace) or not bridge.can_place_vehicle(live_vehicle_family):
+		return
+	if not freedom.pending.is_empty():
 		return
 	var panel := cockpit_workspace.mission_panel
 	panel.set_family(live_vehicle_family)
@@ -855,6 +877,10 @@ func select_road_vehicle(family: String, berth: String, profile: String) -> void
 	if family in ["phantom", "r6"]:
 		departure = departure.duplicate(true)
 		departure.ignore_scenery_collisions = panel.preview_ignores_scenery(departure.get("start", []))
+	if live_vehicle_family != family or request.has("departure"):
+		freedom.picked_z = null
+		freedom.adjusting = false
+		panel.height_offset.set_value_no_signal(0.0)
 	if not bridge.select_vehicle(family, berth, profile, weather, departure):
 		flight_command_error = "The current simulator state does not allow this vehicle change."
 		road_vehicle_selector.finish(flight_command_error)
@@ -1054,6 +1080,8 @@ func add_road_page_button(page: String) -> void:
 
 
 func open_road_page(page: String) -> void:
+	if page in ["Flight test dashboard","Physics experiments"] and latest.get("active",false) and not freedom.diagnosing:
+		return
 	cockpit_workspace.show_page(page, not cockpit_workspace.page_is_open(page))
 	sync_road_pages()
 
@@ -1128,13 +1156,13 @@ func request_developer_options(page: String = "") -> void:
 
 
 func can_pause_for_options() -> bool:
-	return options_needs_pause() and live_vehicle_family != "ricochet" and can_manage_flight()
+	return options_needs_pause() and can_manage_flight()
 
 
 func options_needs_pause() -> bool:
 	if not latest.get("active", false) or latest.get("paused", false):
 		return false
-	return live_vehicle_family != "ricochet" or latest.get("boat", {}).get("dockedAt") == null
+	return true
 
 
 func open_options_after_pause() -> void:
@@ -1189,6 +1217,8 @@ func developer_options_blocker() -> String:
 
 
 func current_engineering_snapshot() -> Dictionary:
+	if not freedom.diagnosing or not latest.get("paused",false):
+		return {}
 	if _tour_locked() or replay_active() or not latest.get("active", false) or not bridge.has_fresh_snapshot():
 		return {}
 	return latest.duplicate(true)
@@ -1414,7 +1444,9 @@ func update_road_hud() -> void:
 	if bridge.supports_vehicle_selection():
 		editable = _can_edit_placement() or (live_vehicle_family == "unselected" and fresh and flight_command.is_empty() \
 			and not bridge.requires_recovery and not latest.get("active", false) and not latest.get("paused", false))
-	cockpit_workspace.set_mission_editable(editable and not verify_only and not _tour_locked())
+	cockpit_workspace.set_mission_editable(editable and not verify_only and not _tour_locked(),_can_plan_next())
+	if bridge.scenario_key == "meridian" and is_instance_valid(freedom.mode) and freedom.mode.is_inside_tree():
+		freedom.update(self, latest)
 	cockpit_workspace.mission_panel.show_pilot(latest, can_start_flight() and not verify_only)
 	cockpit_workspace.show_placement_hint(live_vehicle_family == "unselected" or not bridge.supports_vehicle_selection(),
 		not _placement_family.is_empty() or flight_command == "vehicle/place")
@@ -2250,6 +2282,7 @@ func create_developer_studio(hud: CanvasLayer) -> void:
 	actions.vehicle_sounds = vehicle_sounds
 	if bridge.scenario_key == "meridian":
 		actions.pointer_option = scene_placement.option()
+		actions.permissions = freedom.setup(self)
 	if is_instance_valid(cockpit_workspace):
 		cockpit_workspace.bind_cockpit_profile(profile)
 		actions.merge({
@@ -3271,7 +3304,7 @@ func update_hud() -> void:
 
 
 func _mission_setup_open() -> bool:
-	return not _tour_locked() and not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
+	return not freedom.diagnosing and not freedom.syncing and not _tour_locked() and not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
 		and not bridge.inspection_only() \
 		and not bridge.requires_recovery \
 		and not latest.get("active", false)
@@ -3284,7 +3317,7 @@ func can_start_flight() -> bool:
 
 func can_manage_flight() -> bool:
 	return not _tour_locked() and not startup_load_active() and not replay_active() and not developer_studio_open() and flight_ready and not closing \
-		and flight_command.is_empty() and bridge.can_manage_run()
+		and not freedom.diagnosing and not freedom.syncing and flight_command.is_empty() and bridge.can_manage_run()
 
 
 func can_send_controls() -> bool:
@@ -3306,6 +3339,10 @@ func refresh_flight_controls() -> void:
 		_pad_arm.disabled = pilot.pad_armed or not pilot.pad_ready or not can_send_controls()
 		_pad_arm.tooltip_text = pilot.pad_name + " · Centre sticks and release triggers before arming."
 	var active: bool = latest.get("active", false)
+	if is_instance_valid(cockpit_workspace):
+		cockpit_workspace.systems_active(active and not replay_active() and live_vehicle_family != "unselected")
+		if road_page_buttons.has("Controls"):
+			road_page_buttons["Controls"].disabled = not active or replay_active()
 	var can_start := can_start_flight()
 	var can_manage := can_manage_flight()
 	var locked := _tour_locked()
@@ -3336,11 +3373,14 @@ func refresh_flight_controls() -> void:
 	departure_picker.disabled = not can_start or verify_only or deck_start
 	departure_picker.visible = not locked and not active and live_vehicle_family == "phantom" and not benchmark_requested and not verify_only
 	pause_button.disabled = not can_manage or verify_only or latest.has("run_fault")
-	pause_button.visible = not locked and not verify_only and not bridge.inspection_only() and live_vehicle_family != "ricochet" \
+	pause_button.visible = not locked and not verify_only and not bridge.inspection_only() \
 		and (active or not is_instance_valid(cockpit_workspace))
 	pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
 	var external: bool = latest.get("authority") == "colin"
-	pilot_button.visible = active and live_vehicle_family not in BackendBridge.MERIDIAN_VEHICLES and not locked and not verify_only and not bridge.inspection_only() and not replay_active()
+	pilot_button.visible = active and (freedom.allowed("ai") or external) and not locked and not verify_only and not bridge.inspection_only() and not replay_active()
+	if external and latest.get("paused", false) and latest.has("pilot_owner") and not latest.get("pilot_owner"):
+		pause_button.text = "Awaiting pilot"
+		pause_button.disabled = true
 	pilot_button.disabled = not can_manage or not bridge.can_change_pilot()
 	pilot_button.text = "Take control" if external else "Hand to Colin"
 	pilot_button.tooltip_text = "Transfer the helm immediately. The boat stays underway." if live_vehicle_family == "ricochet" \
@@ -3348,9 +3388,8 @@ func refresh_flight_controls() -> void:
 	status.custom_minimum_size.x = 166.0 if external and pilot_button.visible else 0.0
 	end_button.visible = active and not verify_only and not locked
 	end_button.disabled = not can_manage or verify_only
-	if live_vehicle_family in BackendBridge.MERIDIAN_VEHICLES:
-		end_button.tooltip_text = "End this run and return to placement. No flight record is saved."
-	elif latest.get("recording_mode") == "off":
+	end_button.text = "End & place" if not freedom.pending.is_empty() else "End run"
+	if latest.get("recording_mode") == "off":
 		end_button.tooltip_text = "End and save the fleet without a telemetry log" if live_vehicle_family == "ricochet" else "End without a telemetry log"
 	else:
 		end_button.tooltip_text = "End and save your last safe position" if latest.get("recording_mode") == "position" else "End the current flight and retain its record"
@@ -3484,6 +3523,9 @@ func start_flight(from_pad := false) -> void:
 		route.merge(cockpit_workspace.mission_options(), true)
 	if live_vehicle_family == "harpie":
 		route.weather = road_harpie_weather
+	if bridge.scenario_key == "meridian":
+		freedom.decorate(route)
+		freedom.adjusting = false
 	if not bridge.start_flight(route, departure_configuration):
 		return
 	start_pad_id = pilot.pad_id if from_pad and pilot.arm_pad() else -1
@@ -3611,6 +3653,13 @@ func _input(event: InputEvent) -> void:
 		# authority remain unchanged while browsing during a run.
 		if event is InputEventMouse or not latest.get("active", false):
 			return
+	if event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] \
+			and freedom.adjusting and not latest.get("active",false) and is_instance_valid(cockpit_workspace) and interface_viewport().gui_get_hovered_control() == null:
+		var heading := cockpit_workspace.mission_panel.departure_heading()
+		var step := 0.1 if event.shift_pressed else 5.0
+		heading.value = fposmod(heading.value + (step if event.button_index == MOUSE_BUTTON_WHEEL_UP else -step),360.0)
+		get_viewport().set_input_as_handled()
+		return
 	if unwanted_pointer_input(event):
 		get_viewport().set_input_as_handled()
 		return
@@ -3679,20 +3728,24 @@ func _scene_departure_pointer(event: InputEventMouse, hovered: Control) -> void:
 	var allowed: bool = hovered == null and bounds.has_point(event.position) and world_ready \
 		and is_instance_valid(cockpit_workspace) and world_data.get("id") == "vaderland-33-meridian" \
 		and camera_mode != COCKPIT_CAMERA and not orbit_dragging and not _changing_vehicle() \
-		and not cockpit_workspace.map_pick_pending() and _can_edit_placement()
+		and not cockpit_workspace.map_pick_pending() and (_can_edit_placement() or _can_plan_next()) \
+		and freedom.placement() == "free" and freedom.allowed("pointer")
 	if not scene_placement.click(event, allowed, live_vehicle_family):
 		return
 	var pixel := event.position
 	if camera.get_viewport() == cockpit_workspace.scene_viewport:
 		pixel = (pixel-bounds.position)/bounds.size * Vector2(cockpit_workspace.scene_viewport.size)
-	var xy := scene_placement.hit(world,world_data,camera.project_ray_origin(pixel),
+	var xy := scene_placement.hit_3d(world,world_data,camera.project_ray_origin(pixel),
 		camera.project_ray_normal(pixel),camera.far)
 	var panel := cockpit_workspace.mission_panel
 	if not xy.is_finite():
-		panel.show_placement_error("Choose a visible road, landing surface or open water.")
+		panel.show_placement_error("Choose a visible point inside the Playground.")
 		return
 	panel.show_placement_error("")
-	panel.place_on_scene(xy)
+	freedom.picked_z = xy.z
+	freedom.adjusting = true
+	freedom.picked_at = Vector2(xy.x,xy.y)
+	panel.place_on_scene(freedom.picked_at)
 
 
 func unwanted_pointer_input(event: InputEvent) -> bool:

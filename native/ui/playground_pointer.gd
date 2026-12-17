@@ -129,14 +129,14 @@ static func _ground(world: Node3D, p: Vector3) -> float:
 	return height
 
 
-static func hit(world: Node3D, data: Dictionary, origin: Vector3, ray: Vector3, limit: float) -> Vector2:
+static func hit_3d(world: Node3D, data: Dictionary, origin: Vector3, ray: Vector3, limit: float) -> Vector3:
 	var half := float(data.half_m)
 	var distance := INF
 	var valid := false
 	var d := ray.normalized()
 	var step := minf(5.,float(world._step)*.25)
 	if step <= 0. or d.is_zero_approx() or not origin.is_finite() or not ray.is_finite():
-		return Vector2.INF
+		return Vector3.INF
 	var t := 0.
 	while t <= limit:
 		var p := origin + t*d
@@ -159,11 +159,15 @@ static func hit(world: Node3D, data: Dictionary, origin: Vector3, ray: Vector3, 
 		var face := _solid(item,eye,direction,minf(limit,distance))
 		if face.w < distance:
 			distance = face.w
-			valid = not item.has("motion") and face.z > .7 and (item.get("landable",false) \
-				or (item.get("role") == "architecture" and face.z > .99999))
+			valid = true
 	if not valid:
-		return Vector2.INF
+		return Vector3.INF
 	var point := eye+direction*distance
 	if absf(point.x)>half or absf(point.y)>half:
-		return Vector2.INF
+		return Vector3.INF
+	return point
+
+
+static func hit(world: Node3D, data: Dictionary, origin: Vector3, ray: Vector3, limit: float) -> Vector2:
+	var point := hit_3d(world,data,origin,ray,limit)
 	return Vector2(point.x,point.y)

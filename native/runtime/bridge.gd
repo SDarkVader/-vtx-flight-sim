@@ -18,7 +18,8 @@ const VIEW_READ_INTERVAL_MSEC := 250
 const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
-const ROAD_RUNTIME_SHA256 := "bd7691c42b937b60fec68475f68d3f5c34278b005f25a0a4db7c3df07ddccca4"
+var _developer_token := ""
+var _runtime_pin := "bd7691c42b937b60fec68475f68d3f5c34278b005f25a0a4db7c3df07ddccca4"
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -134,7 +135,18 @@ func start() -> void:
 	])
 	if diagnostic_preview:
 		arguments.append("--diagnostic-preview")
+	if scenario_key == "meridian" and not diagnostic_preview:
+		_token = Crypto.new().generate_random_bytes(32).hex_encode()
+		_developer_token = Crypto.new().generate_random_bytes(32).hex_encode()
+		_runtime_pin = _read_json(bundle.path_join("BUILD_MANIFEST.json")).get("physics_source_sha256", "")
+		if not _hex_identity(_runtime_pin,64):
+			_fail("Missing verified runtime identity.")
+			return
+		OS.set_environment("VTX_R10_COCKPIT", _token)
+		OS.set_environment("VTX_R10_DEVELOPER", _developer_token)
 	_pid = OS.create_process(python, arguments, false)
+	OS.unset_environment("VTX_R10_COCKPIT")
+	OS.unset_environment("VTX_R10_DEVELOPER")
 	if _pid == -1:
 		_fail("Windows could not start the bundled VTX simulator.")
 	elif scenario_key == "meridian" and not diagnostic_preview:
@@ -181,10 +193,14 @@ func placement_in_progress(family: String) -> bool:
 		and _parked_selection_matches(family)
 
 
+func _ended_aircraft(family: String) -> bool:
+	return family in ["phantom", "r6"] and last_view.get("paused") == true and last_view.get("end_summary") is Dictionary and last_view.end_summary.get("run_id") == last_view.get("run_id")
+
+
 func _parked_selection_matches(family: String) -> bool:
 	if not supports_vehicle_selection() or vehicle_family() != family or last_view.get("vehicle_family") != family \
 			or last_view.get("mode") != "inspection" or last_view.get("active") != false \
-			or last_view.get("paused") != false or not last_view.has("run_id") or last_view.run_id != null \
+			or not last_view.has("run_id") or (last_view.run_id != null and not _ended_aircraft(family)) \
 			or requires_recovery or startup_status == "busy":
 		return false
 	if family in ["harpie", "ricochet"] or family in MERIDIAN_VEHICLES:
@@ -222,6 +238,9 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 		options.ignore_scenery_collisions = preview.ignore_scenery_collisions
 	if family in ["phantom", "r6"] and preview.get("position_sha256") is String:
 		options.position_sha256 = preview.position_sha256
+	var free_pick := scenario_key == "meridian" and not preview.has("position_sha256") and options.has("departure")
+	if free_pick and not placement_only and family in ["phantom","r6","habilis","nevaldi-nv001"]:
+		_tag_placement(options, preview)
 	if placement_only:
 		# A map edit must never become a switch, a save or a launch.
 		if not can_place_vehicle(family) or not options.has("departure") or not options.has("departure_heading_deg"):
@@ -230,6 +249,8 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 			options = {"departure": options.departure, "departure_heading_deg": options.departure_heading_deg}
 			if family == "harpie":
 				options.weather = weather
+		if free_pick:
+			_tag_placement(options, preview)
 		_queue_vehicle(_dispatch_placement.bind(family, options), "vehicle/place")
 		return true
 	if last_view.get("active") and vehicle_family() in ["phantom", "r6"]:
@@ -240,6 +261,14 @@ func select_vehicle(family: String, boat_id := "", profile := "", weather := "ca
 		options.save_run_id = last_view.run_id
 	_queue_vehicle(_vehicles.select.bind(family, options, boat_id, profile, weather), "vehicle/select")
 	return true
+
+
+func _tag_placement(body: Dictionary, draft: Dictionary) -> void:
+	body.placement_id = Crypto.new().generate_random_bytes(16).hex_encode()
+	body.placement_world = scenario.environment
+	for key in ["surface_z_m","height_offset_m"]:
+		if draft.has(key):
+			body[key] = draft[key]
 
 
 func start_flight(route: Dictionary = {}, configuration := "") -> bool:
@@ -310,6 +339,8 @@ func _launch_flight(route: Dictionary, configuration: String, from_position: boo
 		body.phantom = {"start_configuration": configuration}
 	if route.get("position_sha256") is String:
 		body.position_sha256 = route.position_sha256
+	if scenario_key == "meridian" and not from_position and not body.has("position_sha256"):
+		_tag_placement(body, route)
 	_queue_session_command("/api/retry" if from_position else "/api/mission", body)
 	if last_view.get("position_enabled") == true:
 		_session_command.expected_recording = "engineering" if body.get("engineering_recording") else "position"
@@ -616,6 +647,10 @@ func _confirm_started_flight() -> String:
 func _confirm_position_stop(view: Dictionary) -> String:
 	var summary: Variant = view.get("end_summary")
 	var saved: Variant = view.get("last_position")
+	if summary is Dictionary and summary.get("position_skipped") == true and summary.get("position") == null \
+			and view.get("active") == false and view.get("mode") == "inspection" and view.get("paused") == true \
+			and summary.get("run_id") == _session_command.body.run_id and view.get("run_id") == summary.run_id:
+		return ""
 	if view.get("active") != false or view.get("paused") != true or view.get("mode") != "inspection" \
 			or view.get("run_id") != _session_command.body.run_id or not summary is Dictionary \
 			or summary.get("run_id") != view.run_id or summary.get("recording_profile") != "position" \
@@ -838,17 +873,21 @@ func _readiness_check() -> void:
 	if state.is_empty():
 		return
 	_port = int(state.get("port", 0))
-	_token = str(state.get("token", ""))
+	if _developer_token.is_empty():
+		_token = str(state.get("token", ""))
+	elif state.get("pilot_scoped") != true or state.get("token") == _token:
+		_fail("Expected independent pilot access.")
+		return
 	var identity: Dictionary = state.get("identity", {})
 	var unselected: bool = state.get("unselected") == true
 	var compatible: bool = identity.get("variant") == scenario.aircraft and identity.get("verified") == true
 	if unselected or (supports_vehicle_selection() and identity.get("variant") == "r6"):
 		compatible = supports_vehicle_selection() and not diagnostic_preview and identity.get("variant") == "r6" \
-			and identity.get("runtime_source_sha256") == ROAD_RUNTIME_SHA256 and identity.get("pinned") == false \
+			and identity.get("runtime_source_sha256") == _runtime_pin and identity.get("pinned") == false \
 			and identity.has("verified") and identity.verified == null and identity.get("active") == false \
 			and identity.get("mismatches") == [] and identity.has("run_id") and identity.run_id == null
 	if supports_vehicle_selection():
-		compatible = compatible and identity.get("runtime_source_sha256") == ROAD_RUNTIME_SHA256
+		compatible = compatible and identity.get("runtime_source_sha256") == _runtime_pin
 	if (
 		_port < 1 or _port > 65535 or _token.length() < 32 or int(state.get("pid", -2)) != _pid
 		or not compatible
@@ -1409,6 +1448,21 @@ func request_experiments(client: HTTPRequest, path: String) -> Error:
 	if not allowed:
 		return ERR_INVALID_PARAMETER
 	return client.request(_url(path), _headers(), HTTPClient.METHOD_GET)
+
+
+func developer_request(kind: String, body: Dictionary) -> bool:
+	if kind not in ["permissions", "diagnostics"] or _developer_token.is_empty() or not _ready:
+		return false
+	var client := HTTPRequest.new()
+	client.timeout = 6.0
+	add_child(client)
+	var headers := PackedStringArray(["Authorization: Bearer " + _developer_token, "Content-Type: application/json"])
+	if client.request(_url("/api/native/" + kind), headers, HTTPClient.METHOD_POST, JSON.stringify(body)) != OK:
+		client.queue_free()
+		return false
+	var reply: Array = await client.request_completed
+	client.queue_free()
+	return reply[0] == HTTPRequest.RESULT_SUCCESS and reply[1] == 200
 
 
 func request_dashboard(client: HTTPRequest, path: String, method: HTTPClient.Method, body: String) -> Error:

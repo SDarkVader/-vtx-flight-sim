@@ -77,7 +77,8 @@ var _circuit_label: Label
 var _left_width := 238.0
 var _right_width := 238.0
 var _left_open := true
-var _right_open := true
+var _right_open := false
+var _systems_active := false
 var _left_mode := "Mission"
 var _right_mode := "Controls"
 var _preferred_left := true
@@ -193,11 +194,21 @@ func set_mission_open(open: bool) -> void:
 	show_page("Mission", open)
 
 
+func systems_active(active: bool) -> void:
+	if _systems_active == active:
+		return
+	_systems_active = active
+	if active or _right_mode == "Controls":
+		show_page("Controls", active)
+
+
 func set_systems_open(open: bool) -> void:
 	show_page("Controls", open)
 
 
 func show_page(page: String, opened: bool) -> void:
+	if page == "Controls" and opened and not _systems_active:
+		return
 	if page == "Mission" or page == "Flight test dashboard":
 		_left_open = opened
 		_left_mode = page
@@ -309,14 +320,16 @@ func on_harbour_water(east_north: Vector2) -> bool:
 	return _nav.on_harbour_water(east_north)
 
 
-func set_mission_editable(enabled: bool) -> void:
+func set_mission_editable(enabled: bool, live_draft := false) -> void:
+	mission_panel.allow_live_draft(live_draft)
 	mission_panel.set_editable(enabled)
+	enabled = (enabled or live_draft) and mission_panel._placement_access == "free"
 	_nav.show_departure_heading(mission_panel.visible_heading())
 	_set_a.disabled = not enabled
-	_set_b.disabled = not enabled
+	_set_b.disabled = not enabled or live_draft
 	if not enabled:
 		_set_map_pick("")
-	elif _map_pick.is_empty():
+	elif _map_pick.is_empty() or (live_draft and _map_pick == "B"):
 		_set_map_pick("A")
 
 

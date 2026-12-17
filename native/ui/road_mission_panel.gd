@@ -22,6 +22,33 @@ var _deck_selected := false
 var _ignore_before_deck := false
 var _preset_label: Label
 var _free_site := false
+var height_offset := SpinBox.new()
+var _placement_access := "free"
+var _allow_height := true
+var _allow_ai := true
+var _allow_recording := true
+var _live_draft := false
+var _draft_only := false
+
+
+func permissions(access: String, altitude: bool, ai: bool, recording: bool) -> void:
+	_placement_access = access
+	_allow_height = altitude
+	_allow_ai = ai
+	_allow_recording = recording
+	if not altitude:
+		height_offset.set_value_no_signal(0)
+	if not ai:
+		_pilot_drafts.clear()
+		_authority.select(0)
+	if not recording:
+		record_engineering.button_pressed = false
+
+
+func allow_live_draft(enabled: bool) -> void:
+	_live_draft = enabled and _placement_access == "free"
+	_draft_only = _live_draft or _placement_access != "free"
+
 var _sites := OptionButton.new()
 var _placement_error := Label.new()
 var _family := ""
@@ -133,6 +160,15 @@ func _add_heading_controls() -> void:
 		if _family in ["phantom", "r6"] and not _presets.disabled:
 			departure_edited.emit())
 	heading_controls.add_child(_align_road)
+	height_offset.min_value = -10000.0
+	height_offset.max_value = 10000.0
+	height_offset.step = 0.05
+	height_offset.prefix = "Height"
+	height_offset.suffix = "m"
+	height_offset.tooltip_text = "Offset from surface. Negative values allow submerged starts."
+	height_offset.value_changed.connect(_mark_custom)
+	heading_controls.add_child(height_offset)
+	height_offset.hide()
 
 
 func _snap_heading(angle: int) -> void:
@@ -342,22 +378,24 @@ func route() -> Dictionary:
 
 
 func set_editable(enabled: bool) -> void:
-	_presets.disabled = not enabled
+	_presets.disabled = not enabled or _placement_access == "locked"
+	height_offset.visible = _free_site and _allow_height and _placement_access == "free"
+	height_offset.editable = (enabled or _live_draft) and _allow_height
 	_sites.disabled = not enabled or _sites.item_count == 0
-	_heading.editable = enabled and (_free_site or _family != "harpie")
+	_heading.editable = (enabled or _live_draft) and _placement_access == "free" and (_free_site or _family != "harpie")
 	_heading_slider.editable = _heading.editable
 	for button in _cardinals:
 		button.disabled = not _heading.editable
 	_ignore.disabled = not enabled or _deck_selected
 	_landing_precision.editable = enabled
-	_authority.disabled = not enabled or _family in ["habilis", "nevaldi-nv001"]
+	_authority.disabled = not enabled or not _allow_ai
 	_time_scale.disabled = not enabled
 	for field in [_r6_rpm, _r6_gear, _r6_atmosphere]:
 		field.disabled = not enabled
 	for field in [_r6_fuel, _r6_power, _r6_assist] + _r6_wind:
 		field.editable = enabled
 	for i in _fields.size():
-		_fields[i].editable = enabled and (i >= 2 or _free_site or _family != "harpie")
+		_fields[i].editable = enabled and (i >= 2 or _placement_access == "free") and (i >= 2 or _free_site or _family != "harpie")
 	_show_alignment()
 
 
@@ -380,10 +418,9 @@ func set_family(family: String) -> void:
 	record_engineering.button_pressed = false
 	record_engineering.visible = family in ["r6", "phantom"]
 	var aircraft := family in ["unselected", "phantom", "r6"]
-	_preset_label.text = "Start location" if aircraft else "Ricochet · place A on clear water"
+	_preset_label.text = "Start location" if aircraft else "Ricochet · start location"
 	if family in ["habilis", "nevaldi-nv001"]:
-		_authority.select(0)
-		_preset_label.text = "Habilis · choose deep water" if family == "habilis" else "NV-001 · land departure"
+		_preset_label.text = "Start location"
 	_preset_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_presets.visible = aircraft or family == "nevaldi-nv001"
 	_sites.visible = family == "harpie"
@@ -397,7 +434,7 @@ func set_family(family: String) -> void:
 
 func _refresh_launch_controls() -> void:
 	if _family == "harpie":
-		_preset_label.text = "Harpie · roof or ledge" if _free_site else "Harpie · map A selects the nearest ledge"
+		_preset_label.text = "Harpie · start location" if _free_site else "Harpie · map A selects the nearest ledge"
 	var adjustable := _free_site or _family != "harpie"
 	_heading_label.text = "Heading" if adjustable else "Ledge heading"
 	_heading_slider.visible = adjustable
@@ -411,6 +448,20 @@ func show_pilot(view: Dictionary, can_start: bool) -> void:
 	if not active:
 		_offer_last_stop(view.get("last_position"))
 	var position_enabled: bool = view.get("position_enabled", false)
+	if _free_site:
+		record_engineering.visible = _allow_recording and not active and _family != "unselected"
+		record_engineering.tooltip_text = "Next run only. Live instruments and pilot handover work with recording off."
+		record_engineering.disabled = not can_start
+		_authority.disabled = active or not can_start or not _allow_ai
+		if active != _showing_live_pilot:
+			if active:
+				_pilot_drafts[_family] = _authority.selected
+			else:
+				_authority.select(_pilot_drafts.get(_family, 0) if _allow_ai else 0)
+		if active:
+			_authority.select(1 if view.get("authority") == "colin" else 0)
+		_showing_live_pilot = active
+		return
 	var coastal: bool = _family in ["harpie", "ricochet"] and view.get("recording_optional") == true
 	if coastal:
 		record_engineering.tooltip_text = "Next run only. Save telemetry and pilot decisions. Off keeps live instruments and handovers." + (" End still saves the fleet." if _family == "ricochet" else "")
@@ -581,6 +632,9 @@ func mission_options() -> Dictionary:
 	var result := {"ignore_scenery_collisions": _ignore.button_pressed,
 		"landing_precision_m": precise.to_float() if precise.is_valid_float() and precise.to_float() >= 0.01 else null,
 		"authority": _authority.get_selected_metadata(), "time_scale": _time_scale.get_selected_metadata()}
+	if _free_site:
+		result.engineering_recording = false
+		result.height_offset_m = height_offset.value if _allow_height else 0.0
 	if record_engineering.visible and record_engineering.button_pressed:
 		result.engineering_recording = true
 	if _r6_fields.visible:
@@ -600,7 +654,7 @@ func place_on_scene(point: Vector2) -> void:
 
 
 func set_map_point(departure: bool, point: Vector2) -> void:
-	if _presets.disabled or not point.is_finite():
+	if (departure and _placement_access != "free") or (_presets.disabled and not (_live_draft and departure)) or not point.is_finite():
 		return
 	if departure and _family == "harpie" and not _free_site:
 		_choose_site(_nearest_site(point))
@@ -713,6 +767,7 @@ func _add_preset(title: String, start: Variant, destination: Variant, heading: V
 
 
 func _choose_preset(index: int) -> void:
+	height_offset.set_value_no_signal(0.0)
 	if _presets.disabled:
 		return
 	if index > 0:
@@ -739,7 +794,7 @@ func _set_coordinates(start: Array, destination: Array, direction: float) -> voi
 
 
 func _mark_custom(_value: float, departure := true) -> void:
-	if not _assigned and not _presets.disabled:
+	if not _assigned and (not _presets.disabled or _live_draft):
 		if departure and _family == "harpie" and _free_site:
 			_sync_site(Vector2(_fields[0].value, _fields[1].value))
 		if departure or not (_special_selected() or _presets.selected == _last_stop):

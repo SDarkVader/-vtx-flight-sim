@@ -92,7 +92,7 @@ func select(family_name: String, options: Dictionary, boat_id: String, profile: 
 		match family_name:
 			"habilis", "nevaldi-nv001":
 				var request := {"action":"select", "family":family_name}
-				for key in ["departure", "departure_heading_deg"]:
+				for key in ["departure", "departure_heading_deg", "placement_id", "placement_world", "height_offset_m", "surface_z_m"]:
 					if options.has(key):
 						request[key] = options[key]
 				var selected := await _exchange(MERIDIAN_API, request, 120.0)

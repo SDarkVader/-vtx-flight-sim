@@ -109,7 +109,12 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
     from proving_access import register
 
     register()
-    access_token = secrets.token_urlsafe(32)
+    scoped = scenario_key == "meridian" and not diagnostic_preview and scenario.get("multi_vehicle")
+    access_token = os.environ.pop("VTX_R10_COCKPIT", "") if scoped else secrets.token_urlsafe(32)
+    developer_token = os.environ.pop("VTX_R10_DEVELOPER", "")
+    if scoped and (len(access_token) != 64 or len(developer_token) != 64 or developer_token == access_token):
+        raise RuntimeError("Start Meridian through the matching R10 cockpit")
+    pilot_token = secrets.token_urlsafe(32) if scoped else access_token
     os.environ["VTX_CLOUD_ACCESS_TOKEN"] = access_token
 
     manifest = {
@@ -167,7 +172,8 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     write_json(session / "ready.json", {
                         "pid": os.getpid(),
                         "port": port,
-                        "token": access_token,
+                        "token": pilot_token,
+                        "pilot_scoped": bool(scoped),
                         "identity": identity,
                         "scenario": scenario_key,
                         "world_hash": scenario["world_hash"],
@@ -223,6 +229,9 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     fleet = mission_tours.install(simulator, root, scenario, session)
                 install_flight_archive(simulator, session)
                 install_dashboard_data(app, session)
+                if scoped:
+                    import pilot_boundary
+                    pilot_boundary.install(simulator, access_token, pilot_token, developer_token)
                 candidate_lifespan = app.router.lifespan_context
 
                 @asynccontextmanager

@@ -21,6 +21,7 @@ from urllib.request import Request, urlopen
 URL = os.environ.get('VTX_LAB_URL', 'http://127.0.0.1:8765').rstrip('/')
 TOKEN = os.environ.get('VTX_CLOUD_ACCESS_TOKEN', '')
 PILOT_ID = os.environ.get('VTX_PILOT_ID') or 'ai-pilot-' + uuid.uuid4().hex[:6]
+CLIENT = uuid.uuid4().hex + uuid.uuid4().hex
 seat = dict(run_id=None, epoch=None)          # this process's ownership of the Colin seat, per flight
 last_instruments = None
 reviewed_status = None  # Only a coherent vtx_status or its confirmed handover can set this.
@@ -29,7 +30,7 @@ native_ready = None
 native_package = None
 native_build = False
 
-KEYS = ('t_s', 'gnss_xy_m', 'baro_m', 'radar_altimeter_m', 'airspeed_m_s', 'velocity_world_m_s', 'velocity_body_m_s', 'attitude_deg',
+KEYS = ('vehicle_sensors', 't_s', 'gnss_xy_m', 'baro_m', 'radar_altimeter_m', 'airspeed_m_s', 'velocity_world_m_s', 'velocity_body_m_s', 'attitude_deg',
         'body_rates_deg_s', 'weight_on_wheels', 'fan_rpm', 'pod_tilt_deg', 'leg_extension_m', 'wing_state', 'flap_deg', 'canard_pitch_deg',
         'generator_kw', 'buffer_soc', 'fuel_kg', 'stability_mode', 'warning_lamps', 'faults', 'observation_id', 'run_id',
         'vehicle_family', 'launch_assist', 'launch_phase', 'airspeed_mps', 'roll_pitch_heading_deg', 'heading_deg',
@@ -65,7 +66,7 @@ def backend_matches(pid, package):
 
 
 def meridian_build(config):
-    match = re.search(r'^config/custom_user_dir_name="VTX Meridian ([a-f0-9]{12})(?: RTX Test)?"$', config, re.MULTILINE)
+    match = re.search(r'^config/custom_user_dir_name="VTX Meridian (R10|[a-f0-9]{12})(?: RTX Test)?"$', config, re.MULTILINE)
     return match[1] if match else None
 
 
@@ -106,7 +107,8 @@ def verify_meridian(package, folder, ready, build):
     revision = (package / 'game' / 'BUILD_COMMIT').read_text(encoding='ascii').strip()
     scenario = manifest['scenarios']['meridian']
     session = json.loads((folder / 'native-scenario.json').read_bytes())
-    if (not re.fullmatch('[0-9a-f]{40}', revision) or revision[:12] != build
+    if (not re.fullmatch('[0-9a-f]{40}', revision) or (build != "R10" and revision[:12] != build)
+            or (build == "R10" and ready.get("pilot_scoped") is not True)
             or manifest['source_git_commit'] != revision or manifest['meridian_only_launcher'] is not True
             or scenario['environment'] != 'vaderland-33-meridian'
             or ready['scenario'] != 'meridian' or ready['world_hash'] != scenario['world_hash']
@@ -160,7 +162,11 @@ def call(path, payload=None):
         connect_native(session_for_build(Path(__file__).resolve().parents[2]))
     if native_session:
         require_same_session()
-    headers = {'Content-Type': 'application/json'}
+        if native_ready.get('pilot_scoped') and (path, payload is None) not in {
+                ('/api/pilot/status', True), ('/api/observe', True),
+                ('/api/action', False), ('/api/pilot/handover', False)}:
+            raise RuntimeError('Pilot access is limited to instruments, the seat and controls.')
+    headers = {'Content-Type': 'application/json', 'X-VTX-Pilot-Client': CLIENT}
     if TOKEN:
         headers['Authorization'] = 'Bearer ' + TOKEN
     req = Request(URL + path, data=None if payload is None else json.dumps(payload).encode(), headers=headers)
@@ -247,6 +253,8 @@ def status(_):
 
 
 def remember(observation):
+    global observed_at
+    observed_at = time.perf_counter()
     global last_instruments
     last_instruments = telemetry(observation)
     return last_instruments
@@ -349,16 +357,19 @@ def command(a):
     # A network failure after dispatch must not allow a blind resend.
     last_instruments = None
     t0 = time.perf_counter()
+    decision_ms = round((t0 - globals().get('observed_at', t0)) * 1000, 1)
     ack = call('/api/action', act)
     seq = ack.get('sequence')
     if ack.get('accepted', True) is not True or type(seq) is not int:
         raise RuntimeError('No valid acknowledgement. Inspect the mission before sending another command.')
-    result = dict(accepted=True, sequence=seq, apply_t_s=ack.get('apply_t_s'),
+    result = dict(accepted=True, sequence=seq, decision_ms=decision_ms, apply_t_s=ack.get('apply_t_s'),
                   accept_latency_ms=round((time.perf_counter() - t0) * 1000, 1),
                   telemetry_before=obs, input_observed=False, telemetry_after=None)
     time.sleep(wait)
     try:
+        read_start = time.perf_counter()
         after = observe({})
+        result['observation_latency_ms'] = round((time.perf_counter()-read_start)*1000,1)
     except (RuntimeError, ValueError) as error:
         return dict(result, readback='unavailable', detail=str(error))
     if after.get('run_id') != obs['run_id']:
@@ -374,7 +385,8 @@ def command(a):
     if 'control_sequence' not in after or 't_s' not in after:
         return dict(result, readback='unconfirmed')
     if after['control_sequence'] == seq and after['t_s'] > obs['t_s'] and after['t_s'] >= (ack.get('apply_t_s') or 0):
-        return dict(result, readback='input_observed', input_observed=True)
+        return dict(result, readback='input_observed', input_observed=True,
+                    measured_readback_ms=round((after['t_s']-ack['apply_t_s'])*1000,1) if ack.get('apply_t_s') is not None else None)
     return dict(result, readback='pending_or_superseded')
 
 

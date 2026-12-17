@@ -42,6 +42,7 @@ var _scenario: Dictionary
 var _context: Dictionary
 var _family := ""
 var _point := {}
+var placement_access := "free"
 var _place_after_select := false
 var _preset_chosen := false
 var _busy := false
@@ -303,8 +304,6 @@ func _state() -> void:
 		_blocked = "Waiting for the simulator…"
 	elif _family == _confirmed_family and _active and _family != "ricochet":
 		_blocked = "This vehicle is in use. End the run before reloading it."
-	elif _family == "ricochet" and _place_after_select and not chart.on_harbour_water(Vector2(_point.start[0], _point.start[1])):
-		_blocked = "Choose open harbour water for Ricochet."
 	elif _family == "harpie" and _confirmed_family == "harpie" and not _place_after_select and _context.weather == _weather.get_selected_metadata():
 		_blocked = "Right-click to place Harpie or choose a launch site in Mission."
 	elif _profile.visible and _profile.selected <= 0:
@@ -323,7 +322,7 @@ func _state() -> void:
 		_mode.select(0)
 		_mode.disabled = true
 	_heading.editable = not _busy and _heading.visible
-	chart.pick_enabled = not _busy
+	chart.pick_enabled = not _busy and placement_access == "free"
 	chart.departure_shortcut = chart.pick_enabled
 	_align.visible = _choices.visible and _draft.has_method("road_heading") and _draft.has_method("align_to_road")
 	if _align.visible:
@@ -337,10 +336,10 @@ func _state() -> void:
 		elif _active:
 			_notice("Loading ends the current run. Its recording setting still applies.", GOLD)
 		elif _family == "ricochet":
-			_notice("Load checks hull clearance. Reselect the berth to cancel the pick." if _place_after_select else
-				"Right-click open water to place. Without a pick, the hull keeps its current position.", FOG)
+			_notice("Load at this point. Reselect the berth to cancel the pick." if _place_after_select else
+				"Right-click to place. Without a pick, the hull keeps its current position.", FOG)
 		elif _family == "harpie":
-			_notice("Right-click to set a start. Load checks clearance.", FOG)
+			_notice("Right-click to set a start.", FOG)
 		else:
 			_notice("Right-click to place     ·     Drag to pan     ·     Scroll to zoom", FOG)
 	queue_redraw()
