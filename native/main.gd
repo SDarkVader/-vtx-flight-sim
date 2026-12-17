@@ -280,7 +280,7 @@ var help_key_cells: Array[HBoxContainer] = []
 var help_pad_cells: Array[Label] = []
 var _profile_picker: VehicleSteering
 var _binding_titles := {}
-var _reserved_slots := CheckButton.new()
+var _reserved_slots: CheckButton
 var help_key_buttons: Dictionary[String, Button] = {}
 var shortcut_row: HBoxContainer
 var shortcut_identity: Label
@@ -290,7 +290,7 @@ var preset_picker: OptionButton
 var binding_status: Label
 var guide_search: LineEdit
 var guide_sections: Array[Dictionary] = []
-var _vehicle_legend := Label.new()
+var _vehicle_legend: Label
 var capture_action := ""
 var help_device := GUIDE_KEYBOARD
 var expanded_cockpit := false
@@ -1722,6 +1722,7 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 		preset_picker.add_item(preset[0])
 	preset_picker.item_selected.connect(select_binding_preset)
 	preset_row.add_child(preset_picker)
+	_reserved_slots = CheckButton.new()
 	_reserved_slots.text = "Reserved keys"
 	_reserved_slots.tooltip_text = "Show inactive key slots so you can move a reserved binding."
 	_reserved_slots.focus_mode = Control.FOCUS_NONE
@@ -1747,6 +1748,7 @@ func make_controls_panel(hud: CanvasLayer) -> void:
 	help_body.add_child(pad_setup)
 	pad_setup.setup(pilot)
 	pad_setup.bindings_changed.connect(update_control_hints)
+	_vehicle_legend = Label.new()
 	_vehicle_legend.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_vehicle_legend.add_theme_font_size_override("font_size", 15)
 	_vehicle_legend.add_theme_color_override("font_color", DeveloperStudio.INSPECTION_TEXT)

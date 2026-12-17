@@ -6,15 +6,15 @@ var diagnosing := false
 var diagnostic_run := ""
 var syncing := false
 var panel: AcceptDialog
-var inspector := Button.new()
-var mode := Label.new()
+var inspector: Button
+var mode: Label
 var pending := {}
 var picked_z: Variant = null
 var picked_at := Vector2.INF
 var adjusting := false
-var configure := Button.new()
-var confirm := Button.new()
-var last_stop := Button.new()
+var configure: Button
+var confirm: Button
+var last_stop: Button
 
 func allowed(key: String) -> bool:
 	return owner or policy.get(key,false) == true
@@ -27,6 +27,14 @@ func decorate(draft: Dictionary) -> void:
 		draft.surface_z_m = picked_z
 
 func setup(main: Node) -> Button:
+	# Nodes need a parent. Only create widgets in the workspace that mounts them.
+	if is_instance_valid(configure):
+		return configure
+	inspector = Button.new()
+	mode = Label.new()
+	configure = Button.new()
+	confirm = Button.new()
+	last_stop = Button.new()
 	configure.text = "Gameplay permissions"
 	configure.pressed.connect(func() -> void: panel.popup_centered(Vector2i(440,350)))
 	panel = AcceptDialog.new()
@@ -94,6 +102,8 @@ func update(main: Node, view: Dictionary) -> void:
 	if not active:
 		diagnosing = false
 		diagnostic_run = ""
+	if not is_instance_valid(mode):
+		return
 	mode.text = "OWNER   /   FREE" if owner else "PLAYER   /   " + placement().to_upper()
 	if not pending.is_empty():
 		mode.text += "   ·   Start queued"
