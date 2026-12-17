@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 from tempfile import NamedTemporaryFile, TemporaryDirectory
 from typing import NamedTuple
 
@@ -628,7 +629,10 @@ def mark_reviewed(session: Path, run_id: str, recording: bool) -> None:
     try:
         marker.touch(exist_ok=False)
     except FileExistsError:
-        if marker.is_symlink() or marker.is_junction() or not marker.is_file():
+        # Python 3.11 lacks Path.is_junction. Reject all Windows reparse points.
+        info = marker.lstat()
+        if (not stat.S_ISREG(info.st_mode) or
+                getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT):
             raise OSError("Invalid engineering marker")
 
 

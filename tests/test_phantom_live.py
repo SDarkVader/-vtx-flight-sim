@@ -43,6 +43,8 @@ def test_legacy_mission_dump_has_no_phantom_key():
                   landing_requested=False, environment=None)
     assert json.dumps(d) == json.dumps(legacy)
     assert Mission(**DEP).model_dump() == dict(legacy, phantom=None, departure_heading_deg=None,
+                                              placement_id=None, placement_world=None,
+                                              surface_z_m=None, height_offset_m=0.0,
                                               engineering_recording=False)
     assert mission_dump(Mission(**DEP, engineering_recording=False)) == legacy
     assert mission_dump(Mission(**DEP, engineering_recording=True)) == dict(legacy, engineering_recording=True)
