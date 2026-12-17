@@ -1,6 +1,6 @@
 # VTX Meridian for Windows x64
 
-Use the **Meridian** shortcut or **Play Meridian.cmd**. Opening the executable directly bypasses the Meridian settings. Keep a portable copy together on a writable drive. Use one session at a time.
+For [R09 Apex](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r09-apex-713540269b17), use the **VTX Meridian 713540269b17** shortcut or **Play Meridian.cmd**. Opening the executable directly bypasses the Meridian settings. Keep a portable copy together on a writable drive. Use one session at a time.
 
 ## Start a run
 
@@ -14,7 +14,7 @@ For another run in the same vehicle, edit the start in **Mission**. B is an opti
 
 - **Phantom A10-D** uses the collective for powered descent and hover recovery. Release the airbrake before returning to direct lever control.
 - **Argon R6** starts with heading hold on manual Meridian flights. Q and E steer. Release to hold the new heading. Direct fan tilt edits disengage the assist.
-- **JS-Nevaldi R0.1 · NV-001** uses the land presets, map and heading controls. R and F adjust drive. On the road, A and D or Q and E steer, and S brakes. J is the separate brake. L switches between road and hover. T and Y adjust lift. In hover, W and S pitch, A and D roll, and Q and E yaw. K cuts drive. B cuts both drive and lift. Balance and height are manual. The parked bike can tip over without support.
+- **JS-Nevaldi R0.1 · NV-001** uses the land presets, map and heading controls. On the road, hold W for full drive and release it to return to the lever setting. R and F adjust the lever. A and D or Q and E steer, and S brakes. Use 1 and 2 for fine steering. J is the separate brake. L switches between road and hover. T and Y adjust lift. In hover, W and S pitch, A and D roll, and Q and E yaw. K cuts drive. B cuts both drive and lift. Balance and height are manual. The bike has no kickstand. Apply drive as soon as LIVE appears. If a solver fault or survey boundary stops the run, choose End run to return to placement.
 - **JS-Habilis R0.1** starts in deep water. R and F adjust signed power, Q and E turn, W and S pitch, A and D roll, L toggles skim mode and K cuts power. Use C to look forward from inside the vehicle.
 
 Habilis and NV-001 are manual sessions only. Ending either returns to setup. Both lack persistent saves, replays, full telemetry, Colin and tours in this build.

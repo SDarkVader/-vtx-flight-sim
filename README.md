@@ -1,12 +1,42 @@
-# VTX · Vaderland
+# VTX Playground · Meridian
 
-**Meridian R07** &nbsp; / &nbsp; Windows x64 &nbsp; / &nbsp; 15 December 2026 &nbsp; &nbsp; [Pilot guide](native/MERIDIAN.md) · [Gallery](docs/media/meridian/r07/README.md) · [Flight tests](docs/media/meridian/r07/README.md#six-minutes-airborne)
+**R09 Apex** · Windows x64 · 17 December 2026 · [Download the Windows installer](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Meridian-713540269b17-win-x64-Setup.exe) · [Release notes and checksums](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r09-apex-713540269b17) · [Pilot guide](native/MERIDIAN.md)
 
-Follow the Phantom beneath Exchange Boulevard, ride the northern ridge on the NV-001 and dive below the harbour with Habilis.
+Start on the runway, ride through the steel arches into Meridian or take Habilis below Lantern Marina. Meridian is the city inside **VTX Playground**, the mountain and coastal region of Vaderland.
 
-[![A 15-frame tour of Meridian, from the Phantom flying between steel gateways to the Nevaldi mountain circuit and Habilis surfacing off the coast](docs/media/meridian/r07/meridian.gif)](docs/media/meridian/r07/README.md)
+[![A 40-second tour of the six VTX vehicles, the city streets, F01, the high bridge and the harbour above and below water](docs/media/meridian/r09/playground.gif)](docs/media/meridian/r09/README.md)
 
-The slideshow loops every 45 seconds. [Browse the stills at your own pace](docs/media/meridian/r07/README.md) or open `docs/media/meridian/r07/index.html` in a local checkout to pause, skip between chapters, watch the films and explore both route maps.
+[Watch the 66-second world film · 720p](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Playground.mp4) &nbsp; · &nbsp; [Browse the stills and vehicle profiles](docs/media/meridian/r09/README.md) &nbsp; · &nbsp; [Download the offline tour · 39 images and a 480p film](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Pocket.html)
+
+The slideshow combines in-game vehicle portraits and native scene previews. The film uses an independent camera. Download the offline tour and open it in a browser to compare the same eleven streets by day and night.
+
+## Your first run
+
+1. Run the unsigned, per-user [Windows installer](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r09-apex-713540269b17). Keep earlier installations and their saves. Start **VTX Meridian 713540269b17** from the Desktop or Start menu. The shortcut runs **Play Meridian.cmd** with the right profile.
+2. Choose **Mission → Change vehicle** to see the fleet and select a starting point. On the map, right-click to place A. In the parked Playground view, right-click a clear surface to place the vehicle there. Turn off **Right-click to place** in Developer tools to disable the 3D shortcut.
+3. Set the heading, check clearance and press **Go**. Use **C** to switch views. In **Options → Controls**, choose a vehicle to edit its bindings and steering sensitivity.
+
+| Meridian streets | F01 cargo bay | Habilis below the surface |
+| --- | --- | --- |
+| [![Nevaldi looking down Meridian Avenue](docs/media/meridian/r09/nv-city.jpg)](docs/media/meridian/r09/nv-city.jpg) | [![Warm light across the F01 deck](docs/media/meridian/r09/cargo-bay.jpg)](docs/media/meridian/r09/cargo-bay.jpg) | [![The seabed through the forward viewport](docs/media/meridian/r09/habilis-deep.jpg)](docs/media/meridian/r09/habilis-deep.jpg) |
+| Follow the arches into town or take the 11.57 km outer route. | Brake for the tight exit, then follow the four ridge stations around the 15.115 km loop. | Choose deep water. Press **L** for skim or dive and **R/F** for signed thrust. |
+
+### Nevaldi NV-001 · Road and hover
+
+The bike has no kickstand. Start straight at **W1** and apply drive as soon as **LIVE** appears. Hold **W** for full drive. Release it to return to the lever setting. **R/F** adjust the lever, **A/D** steer and **S** brakes. **1/2** give finer steering. **K** cuts drive and **B** cuts drive and lift.
+
+**L** switches to hover. **W/S** now control pitch, **A/D** roll, **Q/E** yaw and **T/Y** lift. Apex updates how the solver handles spinning wheels during a crash and reduces jumps in LIVE time after a slow collision calculation. If the solver stops or the bike leaves the surveyed world, choose **End run** to return to placement.
+
+### Recording and saves
+
+For Phantom and Argon, leave **Record engineering telemetry** off for a **Last safe position** without a replay. Settle on a supported surface and end the run normally. Enable recording before **Go** for detailed logs and replay. Handing over to Colin preserves the recording choice.
+
+**Nevaldi and Habilis are temporary manual sessions.** End returns to setup. These two vehicles have no saved runs, replays, full engineering logs, tours or pilot handover. [See the vehicle controls and recording rules](native/MERIDIAN.md).
+
+<details>
+<summary>R07 archive · Phantom, Nevaldi and Habilis films</summary>
+
+[Earlier gallery and capture notes](docs/media/meridian/r07/README.md) · [Six-minute flight tests](docs/media/meridian/r07/README.md#six-minutes-airborne)
 
 ## Three runs in Meridian
 
@@ -17,22 +47,7 @@ The slideshow loops every 45 seconds. [Browse the stills at your own pace](docs/
 
 The films use scripted controls in the VTX physics models. Godot renders the recorded poses at 50 frames per second with external cameras and the HUD hidden. The sound effects were made for these films. [Read the capture notes](docs/media/meridian/r07/README.md#how-the-films-were-made).
 
-## Start in Meridian
-
-Open **Play Meridian.cmd** in the Windows build. In **Mission**, choose a vehicle, select a preset or click the map for departure A, set the heading and wait for confirmation. Press **Go**. **C** switches cameras. **End** returns to setup.
-
-- **Phantom A10-D** · Follow Meridian Avenue north at dusk. Detailed city adds curved steel frontages, lit shop windows and drifting haze. The airbrake keeps lift powered during descent. Release it before returning to the collective. Monitor battery reserve, coolant and generator boost when hovering.
-- **JS-Nevaldi R0.1 · NV-001** · Start at a supported land point or choose **F01 · Circuit start · brake for exit**. Press **R** for power, **A/D** to steer and **S** to brake. Slow down for the 12 m radius turn inside F01. Pass CP 01 through CP 04 in order and cross F01 again to finish the 15.115 km lap.
-- **JS-Habilis R0.1** · Choose deep water. **R/F** adjust power, **Q/E** turn, **W/S** pitch and **L** toggles skim mode. Use the external view to see the dive.
-- **Argon R6** · Manual heading hold starts enabled. Steer with **Q/E** and release to hold the new heading. Editing individual fan tilt disengages the assist.
-
-### Saves and retries
-
-Manual Phantom and R6 flights save a recovery point about every five simulated seconds and keep a compact replay. **Flight records** opens eligible saves paused. **End** closes that run’s recovery point. Replay frames are for viewing. To keep a full engineering log for one flight, check **Record engineering telemetry** before **Go**. Colin uses full recording.
-
-In the [six-minute Phantom test](docs/media/meridian/r07/README.md#six-minutes-airborne), the first flight added 4.72 MB. Three retries each added 0.83 MB and took 6.84–7.34 seconds from **Go** to control. The simulator still writes checkpoints while you fly.
-
-**NV-001 and Habilis are manual sessions only.** They have no persistent saves, replay history, tours or Colin support in R07. [Controls, power warnings and recording limits](native/MERIDIAN.md)
+</details>
 
 <details>
 <summary>Earlier films, freight locations and the original F01 design</summary>
@@ -77,7 +92,7 @@ The [F01 design study](design/freight-transfer-r01/README.md) puts the crane abo
 
 ### Native Windows
 
-See the [build instructions](native/README.md) and the [R07 Windows guide](native/MERIDIAN.md). Keep the packaged folder together on a writable drive. Use **Play Meridian.cmd** for the isolated player profile. Earlier releases and the browser cockpit may use other revisions.
+See the [build instructions](native/README.md) and the [Meridian Windows guide](native/MERIDIAN.md). Keep the packaged folder together on a writable drive. Use **Play Meridian.cmd** for the isolated player profile. Earlier releases and the browser cockpit may use other revisions.
 
 [Development history](docs/VADERLAND_DEVELOPMENT_LOG.md) · [Vehicle testing](docs/MAIN_VEHICLE_TESTING.md) · [Flight model revisions](inputs/flight_revisions.json)
 
