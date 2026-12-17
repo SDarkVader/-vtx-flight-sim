@@ -68,6 +68,7 @@ func run() -> void:
 				await capture(actor, frame, "pitched")
 				frame.paused = false
 			check_motion(actor, frame)
+			check_independent_rotors(actor)
 			if not recorded and not samples.is_empty():
 				for i in range(60):
 					var sample: Dictionary = samples[mini(floori(i / 2.4), samples.size()-1)]
@@ -136,6 +137,44 @@ func check_motion(actor: Actor, frame: Dictionary) -> void:
 	original = actor._bodies.rotor1.basis
 	actor.update_from_view(frame, .2)
 	check(actor._bodies.rotor1.basis.is_equal_approx(original), "Stale telemetry stops extrapolation")
+
+
+func check_independent_rotors(actor: Actor) -> void:
+	var frame := fixture(actor)
+	var truth: Dictionary = frame.rendering_truth
+	truth.rotor_spin_rad_s = [93., -101., 127., -119.]
+	truth.pitch_deg = [4., 11., 18., 26.]
+	var base := Basis(Vector3.UP, .31)
+	var root_q := base.get_rotation_quaternion()
+	truth.body_poses.airframe.quaternion_wxyz = [root_q.w, root_q.x, root_q.y, root_q.z]
+	for i in 4:
+		var q := Quaternion(Vector3.RIGHT, .13 * (i+1))
+		truth.body_poses["rotor%d" % (i+1)].quaternion_wxyz = [q.w, q.x, q.y, q.z]
+	for rate: float in [.5, 1., 2.]:
+		frame.time_scale = rate
+		frame.run_id = "spin-%s" % rate
+		var steps := [[.01,0.], [.01,.01], [.02,0.], [.01,0.], [.2,.12], [.2,.12], [.01,0.], [.01,.01], [.01,0.]]
+		for idx in steps.size():
+			var step: Array = steps[idx]
+			frame.paused = idx == 2
+			if idx == 6:
+				truth.t_s += .04
+			if idx == 8:
+				frame.run_id += "-new"
+			actor.update_from_view(frame, step[0])
+			check(actor.pose_ready, "Independent spin frame accepted")
+			for i in 4:
+				var measured := base.inverse() * Basis(Vector3.RIGHT, .13 * (i+1))
+				var expected := measured * Basis(Vector3.BACK, truth.rotor_spin_rad_s[i] * step[1] * rate)
+				var actual := actor._bodies["rotor%d" % (i+1)].basis
+				check(actual.x.distance_to(expected.x) < .00001 and actual.y.distance_to(expected.y) < .00001,
+					"Rotor %d signed phase at %sx step %d" % [i+1, rate, idx])
+			for blade in actor._blades:
+				var rotation: Basis = blade.node.basis * blade.rest.basis.inverse()
+				var expected := Basis(blade.axis, deg_to_rad(truth.pitch_deg[blade.fan]))
+				check(rotation.is_equal_approx(expected), "Independent blade pitch")
+				if blade.exposure != null and (frame.paused or step[1] == .12):
+					check(blade.node.visible and not blade.exposure.visible, "Sharp blades at pause or stale cap")
 
 
 func prepare_lighting() -> void:
