@@ -60,11 +60,17 @@ func _run() -> void:
 		_check(world._is_in_water(shore - 40 * side, 5, level), "Open chart mouth incorrectly dry")
 		_check(not world._is_in_water(shore + 40 * side, 5, level), "Offshore backdrop cannot extend physics")
 	_check(actor.setup(data.shots[0]), "Unverified Habilis package")
+	camera.fov = actor.cockpit_fov()
+	camera.near = .1
 	var lens: Array = []
 	for shot: Dictionary in data.shots:
 		actor.update_from_view(shot, 0.0)
 		actor.set_cockpit_cutaway(true)
 		_check(actor.aim_cockpit(camera, 0.0, 0.0), "Missing measured cockpit pose")
+		_check(actor._cabin.is_visible_in_tree() and not actor._model.is_visible_in_tree(),
+			"Exterior geometry visible from the cabin")
+		_check(actor._cabin.global_transform.is_equal_approx(actor._cradle.global_transform),
+			"Interior detached from measured cradle")
 		world._process(0.0)
 		var cradle: Transform3D = Actor._pose(shot.meridian_vehicle.body.cockpit_cradle)
 		var eye := cradle * Vector3(.04, 0., .14)
@@ -127,6 +133,9 @@ func _run() -> void:
 			summary["draw_p95_ms_" + str(idx)] = intervals[75]
 			var image := root.get_texture().get_image()
 			_check(image.save_png(output.path_join("lens-%d.png" % idx)) == OK, "Screenshot")
+	actor.set_cockpit_cutaway(false)
+	_check(actor._model.is_visible_in_tree() and not actor._cabin.is_visible_in_tree(),
+		"Exterior did not return after cockpit view")
 	summary.errors = errors
 	print("WATER ", JSON.stringify(summary))
 	quit(1 if errors else 0)

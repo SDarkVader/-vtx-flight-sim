@@ -17,6 +17,21 @@ for family in SPAWNS:
     vehicle = Vehicle(game, world, family)
     vehicle.place(*SPAWNS[family])
     vehicle.run_id = "offline-inspection"
+    model = vehicle.model
+    joints = {}
+    for jid in range(model.njnt):
+        body = int(model.jnt_bodyid[jid])
+        parent = int(model.body_parentid[body])
+        if parent == 0:
+            continue
+        kind = {int(mj.mjtJoint.mjJNT_HINGE): "hinge",
+                int(mj.mjtJoint.mjJNT_SLIDE): "slide"}[int(model.jnt_type[jid])]
+        key = model.body(body).name
+        if key not in vehicle.ids or model.body(parent).name not in vehicle.ids:
+            raise ValueError(f"Unmapped joint {model.joint(jid).name}")
+        joints[model.joint(jid).name] = (key, body, parent, kind)
+    assert len(joints) == (19 if family == "habilis" else 5)
+    joint_rest = {}
     samples = []
     initial = {}
     for tick in (0, 12, 48, 120, 240):
@@ -40,8 +55,18 @@ for family in SPAWNS:
             start_pos, start_rot = initial.setdefault(name, (pos, rot))
             rotation = rot @ start_rot.T
             changes[name] = np.column_stack((rotation, pos - rotation @ start_pos)).flatten().tolist()
-        samples.append(dict(view=vehicle.snapshot(), changes=changes))
+        relative = {}
+        for name, (key, body, parent, kind) in joints.items():
+            pr = state.xmat[parent].reshape(3, 3)
+            r = pr.T @ state.xmat[body].reshape(3, 3)
+            p = pr.T @ (state.xpos[body] - state.xpos[parent])
+            p0, r0, to_world = joint_rest.setdefault(key, (p, r, axes @ pr))
+            dr = to_world @ (r @ r0.T) @ to_world.T
+            dp = to_world @ (p - p0)
+            relative[name] = dict(body=key, parent=model.body(parent).name,
+                                  kind=kind, name=name, rotation=dr.ravel().tolist(),
+                                  displacement=dp.tolist())
+        samples.append(dict(view=vehicle.snapshot(), changes=changes, relative=relative))
     print(family, list(initial), flush=True)
     cases.append(samples)
 Path(sys.argv[2]).write_text(json.dumps(cases,allow_nan=False))
-

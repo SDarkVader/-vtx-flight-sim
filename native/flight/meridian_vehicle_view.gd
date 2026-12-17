@@ -27,11 +27,8 @@ var _sparks: CPUParticles3D
 var _last_scrape := -1
 var _bindings: Array[Dictionary] = []
 var _eye := Transform3D.IDENTITY
-var _hull: MeshInstance3D
 var _cradle: MeshInstance3D
-var _display_surface := -1
-var _lining: ShaderMaterial
-var _clear: ShaderMaterial
+var _cabin: Node3D
 var _in_cockpit := false
 
 
@@ -125,6 +122,8 @@ func update_from_view(view: Dictionary, _delta: float) -> void:
 		pose.basis = pose.basis * ENU.inverse()
 		bind.part.global_transform = pose * bind.offset
 	var mount: Transform3D = measured.cockpit_cradle if family == "habilis" else global_transform
+	if _in_cockpit:
+		_cabin.global_transform = _cradle.global_transform
 	_eye = mount.translated_local(CRADLE_EYE if family == "habilis" else RIDER_EYE)
 	pose_ready = true
 	visible = true
@@ -206,55 +205,163 @@ func aim_cockpit(camera: Camera3D, yaw: float, pitch: float) -> bool:
 
 
 func _bind_habilis() -> bool:
-	_hull = _model.find_child("hull_outer", true, false) as MeshInstance3D
 	_cradle = _model.find_child("cockpit_cradle", true, false) as MeshInstance3D
-	if not _hull or not _cradle:
+	var hull := _model.find_child("hull_outer", true, false) as MeshInstance3D
+	if not hull or not _cradle:
 		return false
-	# The opaque accent is centred directly across the physical eye site.
-	# Leave the original titanium hoops, suit, seat and rails in place.
-	for surface in _cradle.mesh.get_surface_count():
-		var material := _cradle.get_active_material(surface)
-		if material and material.resource_name == "MAT_Habilis_Cyan_Telemetry":
-			_display_surface = surface
-			break
-	if _display_surface < 0:
-		return false
-	_clear = ShaderMaterial.new()
-	_clear.shader = Shader.new()
-	_clear.shader.code = "shader_type spatial; render_mode unshaded, shadows_disabled; void fragment() { discard; }"
-	_lining = ShaderMaterial.new()
-	_lining.shader = Shader.new()
-	_lining.shader.code = """
-shader_type spatial;
-render_mode cull_front;
-varying float station;
-
-void vertex() {
-	station = VERTEX.x;
-}
-
-void fragment() {
-	// Shade the inside of the original shell around the forward hoop
-	// (x = 1.2975 to 1.3425 m), opening the nose and side sight lines.
-	if (station < 1.20 || station > 1.397) { discard; }
-	float rim = smoothstep(1.29, 1.33, station);
-	vec3 lining = mix(vec3(.008, .035, .048), vec3(.026, .079, .097), rim);
-	float trim = 1.0 - smoothstep(.004, .005, abs(station - 1.25));
-	float seam = 1.0 - smoothstep(.00065, .0013, abs(station - 1.272));
-	NORMAL = -NORMAL;
-	ALBEDO = mix(lining, vec3(.14, .21, .26), trim);
-	ROUGHNESS = .46;
-	METALLIC = .32;
-	EMISSION = vec3(.018, .71, .85) * seam + lining * .22;
-}
-"""
+	hull.add_child(_canopy(hull))
 	return true
 
 
+# The original paint surface has a stair-stepped opening. Use its actual
+# station radii to seat a continuous curved lens and rolled gasket over it.
+static func _canopy(hull: MeshInstance3D) -> MeshInstance3D:
+	var stations := {}
+	for surface in hull.mesh.get_surface_count():
+		if hull.get_active_material(surface).resource_name == "MAT_Habilis_TealBlue_Hero":
+			for p: Vector3 in hull.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+				if p.x > .04 and p.x < 1.64:
+					stations[p.x] = maxf(stations.get(p.x, 0.), Vector2(p.y, p.z).length())
+	var xs := stations.keys()
+	xs.sort()
+	var radius := Curve.new()
+	radius.min_domain = 0.
+	radius.max_domain = 2.
+	for i in xs.size():
+		var a: float = xs[maxi(0, i - 1)]
+		var b: float = xs[mini(xs.size() - 1, i + 1)]
+		var slope: float = (stations[b] - stations[a]) / (b - a)
+		radius.add_point(Vector2(xs[i], stations[xs[i]]), slope, slope)
+
+	var mesh := ArrayMesh.new()
+	var colors := [Color("#102839"), Color("#091621"), Color("#65949e"), Color("#184554")]
+	var bands := []
+	for i in 32:
+		var f := .86 * i / 32.
+		bands.append(Vector3(f, .009 + .031 * (1. - f*f), 0))
+	bands.append_array([Vector3(.86,.01707,1), Vector3(.874,.015,2),
+		Vector3(.884,.017,2), Vector3(.907,.017,3), Vector3(.948,.013,3),
+		Vector3(.978,.008,1), Vector3(.99,.005,1), Vector3(1.,-.006,1)])
+	const SEGMENTS := 160
+	for finish in colors.size():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in bands.size() - 1:
+			if int(bands[j].z) != finish:
+				continue
+			for i in SEGMENTS:
+				var a := TAU * i / SEGMENTS
+				var b := TAU * ((i+1) % SEGMENTS) / SEGMENTS
+				var p := _lens_point(radius, a, bands[j])
+				var q := _lens_point(radius, b, bands[j])
+				var r := _lens_point(radius, a, bands[j+1])
+				var s := _lens_point(radius, b, bands[j+1])
+				if j > 0:
+					for v: Vector3 in [p, r, q]:
+						st.add_vertex(v)
+				for v: Vector3 in [q, r, s]:
+					st.add_vertex(v)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = colors[finish]
+		mat.roughness = .19 if finish == 0 else .39
+		mat.metallic = .28 if finish == 0 else .53
+		mat.clearcoat_enabled = finish == 0
+		mat.clearcoat = .75
+		st.set_material(mat)
+		st.generate_normals()
+		st.index()
+		st.commit(mesh)
+	var lens := MeshInstance3D.new()
+	lens.name = "HabilisCanopy"
+	lens.mesh = mesh
+	return lens
+
+
+static func _lens_point(radius: Curve, angle: float, band: Vector3) -> Vector3:
+	var x := .83 + .726 * band.x * cos(angle)
+	var z := .251 * band.x * sin(angle)
+	var r := radius.sample(x) + band.y
+	return Vector3(x, sqrt(r*r - z*z), z)
+
+
 func set_cockpit_cutaway(enabled: bool) -> void:
-	# The NV-001 skin has no rider geometry. Keep the complete steering rig.
 	if not articulation_ready or family != "habilis" or _in_cockpit == enabled:
 		return
+	# Keep solving every exterior joint while the seat is active. Only the
+	# visible branch changes, including the fins, pilot and old canopy hoops.
+	if enabled and not _cabin:
+		_cabin = _build_cabin()
+		add_child(_cabin)
 	_in_cockpit = enabled
-	_hull.material_override = _lining if enabled else null
-	_cradle.set_surface_override_material(_display_surface, _clear if enabled else null)
+	if enabled:
+		_cabin.global_transform = _cradle.global_transform
+	_cabin.visible = enabled
+	_model.visible = not enabled
+
+
+# GLB cradle axes: X forward, Y up. One continuous open sill sweeps back
+# into the side panels. Adjacent finishes share edges without overlapping.
+static func _build_cabin() -> Node3D:
+	var cabin := Node3D.new()
+	cabin.name = "HabilisInterior"
+	var mesh := ArrayMesh.new()
+	var finishes := [Color("#13202d"), Color("#285365"), Color("#88a4ad"), Color("#43dee6"), Color("#090f18")]
+	# Profile points give outward offset, height and finish of the next strip.
+	var profile := [
+		Vector3(.015,-.023,0), Vector3(.013,-.008,0), Vector3(.008,-.002,1),
+		Vector3(.000,.000,1), Vector3(-.018,-.003,1), Vector3(-.024,-.006,2),
+		Vector3(-.027,-.010,2), Vector3(-.029,-.015,4), Vector3(-.029,-.022,3),
+		Vector3(-.030,-.025,4), Vector3(-.030,-.032,0), Vector3(-.027,-.037,0),
+		Vector3(-.019,-.043,0), Vector3(-.016,-.054,0), Vector3(-.016,-.26,4),
+		Vector3(-.016,-.38,4)]
+	const STEPS := 192
+	for finish in finishes.size():
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for j in profile.size() - 1:
+			if int(profile[j].z) != finish:
+				continue
+			for i in STEPS:
+				var a := float(i) * 2.0 / STEPS - 1.0
+				var b := float(i + 1) * 2.0 / STEPS - 1.0
+				var p := _sill(a, profile[j])
+				var q := _sill(b, profile[j])
+				var r := _sill(a, profile[j+1])
+				var s := _sill(b, profile[j+1])
+				for v: Vector3 in [p, q, r, q, s, r]:
+					st.add_vertex(v)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = finishes[finish]
+		mat.metallic = .62 if finish == 2 else .24
+		mat.roughness = .48 if finish == 2 else .58
+		mat.emission_enabled = true
+		mat.emission = finishes[finish]
+		mat.emission_energy_multiplier = .85 if finish == 3 else .16
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		st.set_material(mat)
+		st.generate_normals()
+		st.index()
+		st.commit(mesh)
+	var lining := MeshInstance3D.new()
+	lining.mesh = mesh
+	lining.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cabin.add_child(lining)
+	# Close the footwell below the side panels without stretching the
+	# curved edge profile across the centreline.
+	var floor_panel := MeshInstance3D.new()
+	var floor_shape := BoxMesh.new()
+	floor_shape.size = Vector3(.91, .03, .72)
+	floor_panel.mesh = floor_shape
+	floor_panel.position = Vector3(.015, -.305, 0.)
+	floor_panel.material_override = mesh.surface_get_material(0)
+	floor_panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cabin.add_child(floor_panel)
+	return cabin
+
+
+static func _sill(t: float, point: Vector3) -> Vector3:
+	var u := t * t
+	var side := sin(t * 1.52)
+	var path := Vector3(.46 - .86 * u * u, -.047 + .089 * side * side, .355 * side)
+	var outward := Vector3(.355 * 1.52 * cos(t * 1.52), 0., 3.44 * t * u).normalized()
+	return path + outward * point.x + Vector3.UP * point.y
