@@ -150,6 +150,15 @@ def test_diagnostics(simulator):
     state["paused"] = False
     rejected(request(app, "POST", "/api/action", body=cmd))
 
+    state["paused"] = True
+    fresh = take_seat(app, state)
+    rejected(request(app, "POST", "/api/action", body=cmd))
+    for endpoint in ("/api/pilot/status", "/api/observe"):
+        assert request(app, "GET", endpoint)[1]["engineering_only"] is True
+    assert request(app, "POST", "/api/action", body=fresh)[1]["engineering_only"] is True
+    state["run_id"] = "run-2"
+    assert "engineering_only" not in request(app, "GET", "/api/pilot/status")[1]
+
 
 def test_reobserve_does_not_reauthorize_action(simulator):
     app, state = simulator

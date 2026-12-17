@@ -186,6 +186,8 @@ def call(path, payload=None):
 
 def telemetry(o):
     packet = {k: o[k] for k in KEYS if k in o}
+    if o.get("engineering_only") is True:
+        packet["engineering_only"] = True
     if (o.get('configuration') or {}).get('airframe_variant') == 'phantom-a10d':
         # Derived solely from the pilot's four measured extension transducers.
         # Contact and load are separate from travel. Never infer a landing here.
@@ -224,11 +226,13 @@ def status(_):
     if native_ready and native_ready.get("pilot_scoped") and before.get("authority") != "colin":
         return dict(active=before.get("active", False), authority=before.get("authority"),
                     run_id=before.get("run_id"), this_pilot=PILOT_ID,
-                    this_pilot_holds_seat=False, this_pilot_pending=False, telemetry=None)
+                    this_pilot_holds_seat=False, this_pilot_pending=False, telemetry=None,
+                    engineering_only=before.get('engineering_only') is True)
     if native_package and not before.get('active'):
         # The inspection model and the ended run can retain old sensor data.
         return dict(active=False, run_id=before.get('run_id'), this_pilot=PILOT_ID,
-                    this_pilot_holds_seat=False, this_pilot_pending=False, telemetry=None)
+                    this_pilot_holds_seat=False, this_pilot_pending=False, telemetry=None,
+                    engineering_only=before.get('engineering_only') is True)
     o = call('/api/observe')
     # The legacy observation omits the epoch, so also check the seat after the sample.
     v = call('/api/pilot/status')
@@ -245,7 +249,7 @@ def status(_):
     instrument_packet = remember(o)
     config = o.get('configuration') or {}
     ident = config.get('identity') or {}
-    return dict(simulator=URL, run_id=v.get('run_id'), active=v.get('active'), paused=v.get('paused'), authority=v.get('authority'),
+    return dict(simulator=URL, engineering_only=v.get("engineering_only") is True, run_id=v.get('run_id'), active=v.get('active'), paused=v.get('paused'), authority=v.get('authority'),
                 pilot_owner=v.get('pilot_owner'), pilot_epoch=v.get('pilot_epoch'), this_pilot=PILOT_ID,
                 this_pilot_holds_seat=bool(current and v.get('pilot_owner') == PILOT_ID),
                 pending_pilot=v.get('pending_pilot'),
@@ -321,7 +325,7 @@ def take_seat(a):
     reviewed_status = expected
     seat.update(run_id=v['run_id'], epoch=epoch)
     return dict(seat='pending' if pending else 'held', pilot_id=PILOT_ID, run_id=v['run_id'],
-                pilot_epoch=epoch, objective=r.get('objective'))
+                pilot_epoch=epoch, objective=r.get('objective'), engineering_only=r.get('engineering_only') is True)
 
 
 def measured_changes(before, after):
@@ -420,6 +424,8 @@ def command(a):
     result = dict(accepted=True, sequence=seq, decision_ms=decision_ms, apply_t_s=ack.get('apply_t_s'),
                   accept_latency_ms=round((time.perf_counter() - t0) * 1000, 1),
                   telemetry_before=obs, input_observed=False, telemetry_after=None)
+    if ack.get("engineering_only") is True or obs.get("engineering_only") is True:
+        result["engineering_only"] = True
     time.sleep(wait)
     try:
         read_start = time.perf_counter()

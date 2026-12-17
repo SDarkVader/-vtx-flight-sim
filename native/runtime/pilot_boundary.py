@@ -104,7 +104,7 @@ class PilotBoundary:
         self.status, self.invalidate = status, invalidate
         self.lock = asyncio.Lock()
         self.diagnosing = False
-        self.reviewed_run = None
+        self.reviewed_runs = set()  # IDs only, including parked sessions revisited in this process.
         self.owner = self.sample = None
         self.receipts = OrderedDict()
         self.parked = {}
@@ -169,6 +169,9 @@ class PilotBoundary:
             if self.last_sample != (run, oid):
                 self.last_sample = (run, oid)
                 self.sample = (oid, time.monotonic())
+        # Inspection revokes the seat. A new epoch cannot certify an isolated pilot context.
+        if run[0] in self.reviewed_runs:
+            result["engineering_only"] = True
         return JSONResponse(result)
 
     async def transition(self, req):
@@ -204,7 +207,7 @@ class PilotBoundary:
             return blocked()
         if body["inspect"]:
             await self.invalidate()
-            self.reviewed_run = state["run_id"]
+            self.reviewed_runs.add(state["run_id"])
             self.owner = self.sample = None
         self.diagnosing = body["inspect"]
         return JSONResponse({"diagnostics": self.diagnosing, "engineering_only": True})
