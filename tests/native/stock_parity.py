@@ -66,6 +66,10 @@ async def test(directory):
                     assert first["pilot_epoch"] < second["pilot_epoch"]
                     await call("operator", dict(run_id=run, paused=False))
                     sample = await call("observe")
+                    if family != "r6":
+                        assert set(sample["attitude_deg"]) == {"roll", "pitch", "yaw"}
+                        assert set(sample["body_rates_deg_s"]) == {"p", "q", "r"}
+                        assert set(sample["wing_state"]) == {"left","right"}
                     action = dict(authority="colin", expected_run_id=run, pilot_run_id=run,
                                   pilot_id="test", pilot_epoch=second["pilot_epoch"],
                                   observation_id=sample["observation_id"], reason="Offline test")

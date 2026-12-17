@@ -196,13 +196,13 @@ func placement_in_progress(family: String) -> bool:
 
 
 func _ended_aircraft(family: String) -> bool:
-	return family in ["phantom", "r6"] and last_view.get("paused") == true and last_view.get("end_summary") is Dictionary and last_view.end_summary.get("run_id") == last_view.get("run_id")
+	return family in ["phantom", "r6"] and last_view.get("run_id") is String and last_view.get("paused") == true and last_view.get("end_summary") is Dictionary and last_view.end_summary.get("run_id") == last_view.get("run_id")
 
 
 func _parked_selection_matches(family: String) -> bool:
 	if not supports_vehicle_selection() or vehicle_family() != family or last_view.get("vehicle_family") != family \
 			or last_view.get("mode") != "inspection" or last_view.get("active") != false \
-			or not last_view.has("run_id") or (last_view.run_id != null and not _ended_aircraft(family)) \
+			or not last_view.has("run_id") or ((last_view.run_id != null or last_view.get("paused") != false) and not _ended_aircraft(family)) \
 			or requires_recovery or startup_status == "busy":
 		return false
 	if family in ["harpie", "ricochet"] or family in MERIDIAN_VEHICLES:

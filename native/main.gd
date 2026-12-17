@@ -767,7 +767,7 @@ func _can_edit_placement() -> bool:
 
 
 func _can_plan_next() -> bool:
-	return bridge.scenario_key == "meridian" and latest.get("active",false) and not verify_only and not _tour_locked() \
+	return bridge.scenario_key == "meridian" and latest.get("active",false) and latest.get("run_id") is String and not verify_only and not _tour_locked() \
 		and not replay_active() and not developer_studio_open() and not closing and freedom.placement() == "free"
 
 
@@ -782,6 +782,8 @@ func _queue_placement(_index := -1) -> void:
 
 
 func _flush_placement() -> void:
+	if not freedom.pending.is_empty() and latest.get("active",false) and latest.get("run_id") != freedom.pending.run:
+		freedom.pending.clear()
 	if not freedom.pending.is_empty() and not latest.get("active",false) and flight_command.is_empty():
 		if freedom.pending.family != live_vehicle_family or freedom.placement() != "free":
 			freedom.pending.clear()
@@ -3387,7 +3389,7 @@ func refresh_flight_controls() -> void:
 	pause_button.text = "Resume" if latest.get("paused", false) else "Pause"
 	var external: bool = latest.get("authority") == "colin"
 	pilot_button.visible = active and (freedom.allowed("ai") or external) and not locked and not verify_only and not bridge.inspection_only() and not replay_active()
-	if external and latest.get("paused", false) and latest.has("pilot_owner") and not latest.get("pilot_owner"):
+	if bridge.scenario_key == "meridian" and external and latest.get("paused", false) and latest.has("pilot_owner") and not latest.get("pilot_owner"):
 		pause_button.text = "Awaiting pilot"
 		pause_button.disabled = true
 	pilot_button.disabled = not can_manage or not bridge.can_change_pilot()

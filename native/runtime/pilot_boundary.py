@@ -31,7 +31,7 @@ front_brake_torque_nm road_wheel_power_kw""".split())
 CONTROLS = set("""engine throttle tilt_deg collective_deg collective pitch roll yaw rudder_deg aileron_deg
 elevator_deg differential_thrust reverse_bucket ski_incidence_deg ski_differential_deg aft_ski_incidence_deg
 ecu_assist posture flap_deg canard_pitch_deg leg_extension_m pod_tilt_deg wing_deg brakes wheel_drive
-canard_fold_deg thrust steering brake power lift mode overboost roll_rate_deg_s wing_sweep_mode
+canard_fold_deg thrust steering brake booster_throttle aileron_trim_deg vertical_speed_m_s stability_mode wing canard_fold airbrake power lift mode overboost roll_rate_deg_s wing_sweep_mode
 wing_collective_deg wing_diff_deg xtail_pitch_deg xtail_yaw_deg xtail_roll_deg cmg_mode cradle_mode
 trim_ballast_l depth_hold_m desaturate_cmg zero_power""".split())
 
@@ -48,6 +48,28 @@ def fields(body, names):
     return {k: v for k, v in body.items() if k in names and safe_value(v)}
 
 
+def project_structured(packet, data):
+    if not isinstance(data, dict):
+        return
+    for field, keys in (
+        ("attitude_deg", ("roll", "pitch", "yaw")),
+        ("body_rates_deg_s", ("p", "q", "r")),
+        ("wing_state", ("left", "right")),
+    ):
+        raw = data.get(field)
+        if not isinstance(raw, dict):
+            continue
+        clean = {}
+        for key in keys:
+            value = raw.get(key)
+            if field == "wing_state":
+                if type(value) is str:
+                    clean[key] = value
+            elif type(value) is int or (type(value) is float and math.isfinite(value)):
+                clean[key] = value
+        packet[field] = clean
+
+
 def project(path, data):
     if path in ("/api/pilot/status", "/api/pilot/handover"):
         allowed = STATUS if path.endswith("/status") else {"run_id", "pilot_id", "pilot_epoch", "epoch", "objective", "pending"}
@@ -58,6 +80,7 @@ def project(path, data):
     if path == "/api/action":
         return fields(data, {"accepted", "sequence", "apply_t_s"})
     packet = fields(data, INSTRUMENTS)
+    project_structured(packet, data)
     for key, keys in (("mission", {"departure", "destination", "departure_heading_deg", "landing_requested"}),
                       ("configuration", {"airframe_variant", "config_sha256"}),
                       ("vehicle_sensors", SENSORS), ("command", CONTROLS),

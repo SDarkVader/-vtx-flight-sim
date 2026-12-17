@@ -64,7 +64,11 @@ class Fixture extends "res://main.gd":
 			operation.call()
 
 	func confirm(point: Array, heading: float, altitude := 1.0) -> void:
-		transport.response.emit({"data": view(point, heading, altitude), "error": ""})
+		var data := view(point, heading, altitude)
+		var body: Dictionary = transport.sent.back().body
+		if body.has("placement_id"):
+			data.placement_receipt = body.duplicate()
+		transport.response.emit({"data": data, "error": ""})
 		update_camera(0.02)
 		update_road_hud()
 
@@ -143,8 +147,14 @@ func playground() -> void:
 	secondary(app,pos,null,true)
 	secondary(app,Vector2(-10,-10))
 	app.latest.active = true
+	app.latest.run_id = "draft-test"
 	secondary(app,pos)
+	check(app.freedom.pending.get("run") == "draft-test" and app.transport.sent.is_empty(), "Next run is a draft only")
+	app.latest.run_id = "different-run"
+	app._flush_placement()
+	check(app.freedom.pending.is_empty(), "A different run invalidates a queued draft")
 	app.latest.active = false
+	app.latest.run_id = null
 	check(app._placement_family.is_empty(),"No placement through UI, after drag, off-screen or during a run")
 	var eye := Vector3(18,30,-44)
 	var ray := Vector3(1,-1,0)
@@ -152,13 +162,15 @@ func playground() -> void:
 		roof.kind = shape
 		roof.planes = [[1,0,0,-5],[-1,0,0,-5],[0,1,0,-5],[0,-1,0,-5],[0,0,1,-10],[0,0,-1,-10]]
 		check(pointer.hit(app.world,app.world_data,eye,ray,200.).distance_to(Vector2(28,44))<.001,shape+" top intercepts an oblique ray before terrain")
-		check(not pointer.hit(app.world,app.world_data,Vector3(10,15,-44),Vector3(1,-.1,0),200.).is_finite(),shape+" wall blocks selection through it")
+		var face := pointer.hit_3d(app.world,app.world_data,Vector3(10,15,-44),Vector3(1,-.1,0),200.)
+		check(face.is_finite() and face.x > 10 and face.x < 28 and face.z > 0,shape+" visible wall intercepts before terrain")
 	roof.landable = false
 	secondary(app,pos)
-	check(app._placement_family.is_empty() and panel._placement_error.visible,"Blocked roof cannot pick ground behind it")
+	check(app._placement_family == "phantom" and absf(app.freedom.picked_z - 20.) < 0.01, "R10 retains actual roof height even without a landing tag")
 	roof.landable = true
 	var b: Array = panel.route().destination.duplicate()
 	panel._ignore.set_pressed_no_signal(true)
+	panel.set_map_point(true, Vector2(31,45))
 	secondary(app,pos)
 	check(app._placement_family == "phantom" and panel.route().start == [28.,44.] and panel.route().destination == b,"Visible roof sets A only")
 	app.dispatch()

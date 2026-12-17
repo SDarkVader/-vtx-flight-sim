@@ -222,3 +222,27 @@ def test_observe_projection_filters_nested_fields():
     assert "hidden" not in limits
     assert limits["rudder_deg"]["rate_deg_s"] == 12
     assert "hidden" not in limits["rudder_deg"]
+
+
+
+def test_structured_allowlist():
+    data = {
+        "attitude_deg": {"roll": 1, "pitch": -2.5, "yaw": 0, "hidden": 99},
+        "body_rates_deg_s": {"p": 1.5, "q": 2, "r": -3, "junk": {"x": 1}},
+        "wing_state": {"left": "up", "right": "down", "secret": "hidden"},
+    }
+    out = pilot_boundary.project("/api/observe", data)
+    assert out["attitude_deg"] == {"roll": 1, "pitch": -2.5, "yaw": 0}
+    assert out["body_rates_deg_s"] == {"p": 1.5, "q": 2, "r": -3}
+    assert out["wing_state"] == {"left": "up", "right": "down"}
+
+
+def test_structured_invalid_scalars():
+    data = {
+        "attitude_deg": {"roll": True, "pitch": float("nan"), "yaw": [1]},
+        "body_rates_deg_s": {"p": float("inf"), "q": {"x": 1}, "r": "3"},
+        "wing_state": {"left": False, "right": ["down"]},
+    }
+    out = pilot_boundary.project("/api/observe", data)
+    for field in data:
+        assert out[field] == {}

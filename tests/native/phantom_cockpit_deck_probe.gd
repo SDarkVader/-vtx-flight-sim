@@ -53,8 +53,7 @@ func run() -> void:
 	root.add_child(surface)
 	surface.add_child(app)
 	var deck := app.road_cockpit_deck
-	var dock := app.road_phantom_panel
-	var side := dock
+	check(not is_instance_valid(app.road_phantom_panel), "No blank aircraft controls before a run")
 	var cmd := {"stability_mode":"attitude", "collective":0.24, "vertical_speed_m_s":0.0, "pitch":0.2, "roll":-0.1, "yaw":0.3,
 		"booster_throttle":[0.35,0.12], "wheel_drive":[0.1,0.2,0.3,0.4], "aileron_trim_deg":[1.0,-2.0], "brake":[0.5,0,0,0],
 		"canard_pitch_deg":[0.0,-2.7], "flap_deg":[0.0,0.0],
@@ -68,6 +67,8 @@ func run() -> void:
 	app.bridge.last_view = view
 	app.bridge.held = cmd.duplicate(true)
 	app.on_view(view)
+	var dock := app.road_phantom_panel
+	var side := dock
 	app.set_camera_mode(app.COCKPIT_CAMERA)
 	for _i in range(4): await process_frame
 	check(deck.is_visible_in_tree() and deck._section.button_pressed and deck._detail.is_visible_in_tree(), "Default cockpit shows Flight inputs and systems")
