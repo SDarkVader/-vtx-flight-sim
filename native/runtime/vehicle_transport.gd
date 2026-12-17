@@ -182,7 +182,23 @@ func place(selected: String, options: Dictionary, permitted: Callable) -> void:
 	_finish("vehicle/place", error)
 
 
+static func _receipt_matches(data: Dictionary, options: Dictionary) -> bool:
+	if not options.has("placement_id"):
+		return true
+	var receipt: Variant = data.get("placement_receipt")
+	if not receipt is Dictionary or receipt.get("placement_id") != options.placement_id or receipt.get("placement_world") != options.placement_world:
+		return false
+	for key in ["surface_z_m", "height_offset_m"]:
+		if options.has(key):
+			var measured: Variant = receipt.get(key)
+			if not (measured is float or measured is int) or not is_finite(measured) or absf(measured - options[key]) > 0.001:
+				return false
+	return true
+
+
 static func _confirmed_departure(data: Dictionary, options: Dictionary) -> bool:
+	if not _receipt_matches(data, options):
+		return false
 	var xy: Variant = data.get("departure")
 	var bearing: Variant = data.get("departure_heading_deg")
 	if not xy is Array or xy.size() != 2 or not (bearing is int or bearing is float) \
@@ -196,6 +212,8 @@ static func _confirmed_departure(data: Dictionary, options: Dictionary) -> bool:
 
 
 static func _matches_placement(view: Dictionary, options: Dictionary) -> bool:
+	if not _receipt_matches(view, options):
+		return false
 	if view.get("mode") != "inspection" or view.get("inspection_selection_known") != true \
 			or view.get("active") != false or view.get("paused") != false or view.get("recovery_blocked") == true \
 			or not view.has("run_id") or view.run_id != null:
@@ -240,6 +258,11 @@ func start(weather: String, authority := "manual", engineering_recording := fals
 		if _state.get("stage") == "ready" and _state.get("harpie", {}).get("weather") != weather:
 			# Changing wind must not silently return a rooftop start to Cirque.
 			var site := {"departure":_state.departure, "departure_heading_deg":_state.departure_heading_deg, "weather":weather}
+			var receipt: Variant = _state.get("placement_receipt")
+			if receipt is Dictionary and receipt.has("placement_world"):
+				site.placement_id = Crypto.new().generate_random_bytes(16).hex_encode()
+				for key in ["placement_world","surface_z_m","height_offset_m"]:
+					site[key] = receipt[key]
 			var placement := await _exchange(HARPIE + "/place", site, 120.0)
 			error = placement.error
 			if error.is_empty():
@@ -639,6 +662,7 @@ func _adopt_boat(fleet: Dictionary, starting := false) -> String:
 		"authority_revision": boat.get("authority_revision", 0),
 		"recording_optional": boat.get("recording_optional", false),
 		"recording_mode": boat.get("recording_mode"),
+		"last_departure": boat.get("last_departure"),
 		"environment": _world, "boat": boat, "harbour": fleet, "boat_model": _model,
 		"observation": {"t_s": fleet.get("t_s"), "configuration": {"airframe_variant": boat.variant}},
 		"rendering_truth": {"variant": boat.variant, "t_s": fleet.get("t_s"), "body_poses": boat.body_poses},

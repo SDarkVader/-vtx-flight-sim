@@ -1,23 +1,44 @@
-# VTX Meridian for Windows x64
+# VTX Meridian R10
 
-For [R09 Apex](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r09-apex-713540269b17), use the **VTX Meridian 713540269b17** shortcut or **Play Meridian.cmd**. Opening the executable directly bypasses the Meridian settings. Keep a portable copy together on a writable drive. Use one session at a time.
+Windows x64 test candidate
+
+## Launch and update
+
+Start `Play Meridian.cmd` from the complete bundle or use its R10 shortcut. Do not launch the raw EXE. Run one session at a time.
+
+Meridian is independent of Apex. Do not remove or overwrite Apex. Keep Meridian and Apex saves separate.
+
+For updates, run `Update Meridian.cmd` with a signed `.vtxpatch` matching your bundle.
+
+## Choose a vehicle and departure
+
+**Mission → Change vehicle** lists Phantom A10-D, Argon R6, Harpie, Ricochet, Nevaldi NV-001 and Habilis.
+
+VTX Playground contains Meridian, four freight stations, the coast and the airport.
+
+Developer Gameplay permissions determine access to preset, free and locked placement, height, the 3D pointer, AI and recording.
+
+- Right-click the map to set A.
+- When parked in free placement, you can also right-click a visible, unobstructed 3D surface.
+- Set the height offset and heading. After a 3D pick, turn the wheel to adjust heading by 5° or hold Shift and turn it for 0.1° steps. **Keep heading** restores wheel zoom.
+
+An unsuitable starting position can cause an immediate fall or crash. You can draft your next departure during a run. Select **End** before relocating.
+
+**Last safe stop** is optional when available. It does not serve as an engineering log.
 
 ## Start a run
 
-Open **Mission → Change vehicle** to compare the six vehicles and their specifications. The map shows VTX Playground, including Meridian, the airport, the freight stations and the coast. Drag to pan and scroll to zoom. Choose a named start or right-click to set A where the vehicle allows it. Adjust the heading manually or choose **Align to road** near a road. Load your selection to confirm. Back cancels the change.
+Choose Manual or Colin pilot before the run. Explicitly choose whether to enable engineering recording for each run. Live instruments remain available with recording off.
 
-With a parked vehicle, right-click an unobstructed surface in the 3D Playground to set A. Dragging and clicks over panels do not move the vehicle. A scene pick uses scenery collisions. Turn off **Right-click to place** in Developer tools to disable the 3D shortcut. The map stays available.
+AI starts paused for the external pilot. The pilot uses the same controls and faces the same physical limits. There is no scripted control.
 
-Harpie can start on exposed roofs or named ledges. Check boot and skid clearance and set the heading. You have control from zero throttle. Use posture and thrust to launch. There is no automatic dive or pullout in pilot mode. Passenger tours remain separate.
+The Controls dock is active only during a run. Use it to monitor AI.
 
-For another run in the same vehicle, edit the start in **Mission**. B is an optional target. Wait for the placement to be confirmed before pressing **Go**. If clearance or support fails, choose a clear, surveyed point. **C** switches between cockpit and orbit. Use **End** to finish a run.
+## Live pilot and diagnostics
 
-- **Phantom A10-D** uses the collective for powered descent and hover recovery. Release the airbrake before returning to direct lever control.
-- **Argon R6** starts with heading hold on manual Meridian flights. Q and E steer. Release to hold the new heading. Direct fan tilt edits disengage the assist.
-- **JS-Nevaldi R0.1 · NV-001** uses the land presets, map and heading controls. On the road, hold W for full drive and release it to return to the lever setting. R and F adjust the lever. A and D or Q and E steer, and S brakes. Use 1 and 2 for fine steering. J is the separate brake. L switches between road and hover. T and Y adjust lift. In hover, W and S pitch, A and D roll, and Q and E yaw. K cuts drive. B cuts both drive and lift. Balance and height are manual. The bike has no kickstand. Apply drive as soon as LIVE appears. If a solver fault or survey boundary stops the run, choose End run to return to placement.
-- **JS-Habilis R0.1** starts in deep water. R and F adjust signed power, Q and E turn, W and S pitch, A and D roll, L toggles skim mode and K cuts power. Use C to look forward from inside the vehicle.
+During live play, the pilot may use only instruments and the objective. Debug information, source, truth data and private inputs are off limits.
 
-Habilis and NV-001 are manual sessions only. Ending either returns to setup. Both lack persistent saves, replays, full telemetry, Colin and tours in this build.
+Pause before selecting **Inspect paused run**. Inspection invalidates the pilot. To continue as an engineering run, select **Leave diagnostics**, re-seat the pilot, explicitly resume and obtain a fresh observation.
 
 ## Drive into Meridian
 
@@ -70,15 +91,3 @@ For a vehicle sound, select the exact vehicle or Ricochet profile. Choose **Appl
 In **Options → Developer tools → Engineering Inspection**, choose **Import revision** at the top of the page. Select the static GLB under **Model geometry** and the matching schema 1 JSON under **Revision / controls manifest**. Leave the identity fields blank to use the manifest. If you see another vehicle's details, reopen the form from the top of the page.
 
 Check the vehicle ID, revision and file hash in **Model & identity**. Inspection stores the model in this build’s local profile. It leaves the flight roster and active vehicle unchanged.
-
-## Choose what to record
-
-For ordinary Phantom A10-D or Argon R6 flights, leave **Record engineering telemetry** unchecked. The player profile keeps one **Last safe position** per aircraft for this world. This applies to manual and Colin flights. Handing over control keeps the recording choice.
-
-Come to rest on supported ground before using **End**, restarting, changing vehicles or closing normally. The game checks the position and heading. If airborne or on unsuitable ground, it looks for a previous safe point or the departure. Choose **Last safe position** in Mission to start there again. A sudden exit can lose the current run. This mode has no flight replay or in-flight recovery checkpoints.
-
-For Harpie and Ricochet, the same checkbox controls recording for one run. Leave it off to use live instruments and switch pilots without writing a flight journal or pilot decisions. Ricochet still saves the fleet at End. For Harpie, press **Prepare another launch** after a run, then choose whether to record before launching. These vehicles do not use the aircraft position preset.
-
-For a detailed Phantom or Argon run with replay, check **Record engineering telemetry** before pressing **Go**. Look for **REC** in flight. The choice clears on start. **Flight records** lists earlier recordings and eligible recoveries. A recovered flight keeps its recording mode. Full recordings can grow quickly.
-
-Installed sessions live under `%LOCALAPPDATA%\VTX\Meridian\<build>\Player Data`. A portable copy uses **Player Data** beside the **VTX Native Flight** folder. Close the game before archiving complete sessions. The launcher also accepts **engineering** for a separate full-recording profile under **Engineering Data**.

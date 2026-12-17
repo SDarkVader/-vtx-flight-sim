@@ -147,6 +147,12 @@ class Helm:
                         recording_mode=("engineering" if run.recording else "off") if run else None,
                         authority_revision=run.authority_revision if run else 0,
                         run_id=run.run_id if run else None, control_sequence=run.sequence if run else -1)
+            root = getattr(self.simulator, "parked_positions", None)
+            if root and not run and boat.get("profile_id") in PROFILES:
+                import last_departure
+                from meridian_grade import PIN
+                variant = boat["profile_id"] + ":" + boat["id"]
+                boat["last_departure"] = last_departure.read(root, "ricochet", variant, PIN)
             if hasattr(self.simulator, "pilot_info"):
                 boat.update(self.simulator.pilot_info(boat))
         return state
@@ -209,8 +215,7 @@ class Helm:
                 if type(requested) is not bool:
                     raise ValueError("Expected an engineering recording choice.")
                 recording = requested or not self.recording_optional
-                if self.recording_optional:
-                    session.set_recording(recording)
+                journal_id = session.set_recording(recording) if self.recording_optional else None
                 try:
                     if authority=="colin":
                         session.worker.request("pause_helm", True)
@@ -222,7 +227,7 @@ class Helm:
                     if self.recording_optional:
                         session.set_recording(False)
                     raise
-                self.run = Run(state["generation"], boat_id, profile, authority, "ricochet-" + uuid4().hex,
+                self.run = Run(state["generation"], boat_id, profile, authority, "ricochet-" + (journal_id or uuid4().hex),
                                recording=recording, paused=authority=="colin")
                 return self.publish(state)
             run = self.run
@@ -264,6 +269,11 @@ class Helm:
             elif action == "end":
                 session.act(world, "command", dict(boatId=boat_id, command=dict(throttle=0.)))
                 state = session.act(world, "save", {})
+                root = getattr(self.simulator, "parked_positions", None)
+                if root and not state.get("error"):
+                    import last_departure
+                    from meridian_grade import PIN
+                    last_departure.parked_boat(root, PIN, world, _selected(state))
                 if self.recording_optional:
                     session.set_recording(False)
                 if run.paused:

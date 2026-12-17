@@ -37,6 +37,7 @@ var _refresh: Button
 var _timeline: VBoxContainer
 var _play: Button
 var _time: Label
+var _channels: RichTextLabel
 var _slider: HSlider
 var _selected_record: Dictionary = {}
 var _requested_record: Dictionary = {}
@@ -85,6 +86,10 @@ func setup(fetch: Callable, can_replay: Callable, restore: Callable, can_restore
 	contents.add_child(_timeline)
 	_time = Label.new()
 	_timeline.add_child(_time)
+	_channels = RichTextLabel.new()
+	_channels.custom_minimum_size = Vector2(330, 188)
+	_channels.hide()
+	_timeline.add_child(_channels)
 	_slider = HSlider.new()
 	_slider.focus_mode = Control.FOCUS_NONE
 	_slider.step = 1
@@ -313,6 +318,9 @@ func advance(delta: float) -> void:
 
 
 func compatibility_notice(message: String) -> void:
+	if context.get("telemetry_only") == true:
+		_status.text = "%s · recorded instruments only" % str(context.family)
+		return
 	var notice := _audit_notice if message.is_empty() else message
 	if _status.text != notice:
 		_status.text = notice
@@ -330,6 +338,16 @@ func _show_frame(index: int) -> void:
 	frame_index = index
 	_slider.set_value_no_signal(index)
 	_time.text = "%.2f s   ·   %d / %d" % [float(frame().t_s), index + 1, frames.size()]
+	_channels.visible = context.get("telemetry_only") == true
+	if _channels.visible:
+		var lines := PackedStringArray()
+		for group in ["instruments", "controls"]:
+			lines.append(group.to_upper())
+			var values: Dictionary = frame().get(group, {})
+			for key in values:
+				var value: Variant = values[key]
+				lines.append("%s    %s" % [str(key).replace("_", " "), "%.4f" % value if _finite(value) else str(value)])
+		_channels.text = "\n".join(lines)
 
 
 func _toggle_play() -> void:

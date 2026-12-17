@@ -19,7 +19,7 @@ const COMMAND_TIMEOUT_SEC := 20.0
 const INPUT_INTERVAL_MSEC := 100
 const CONTROL_FRESHNESS_MSEC := 2000
 var _developer_token := ""
-var _runtime_pin := "bd7691c42b937b60fec68475f68d3f5c34278b005f25a0a4db7c3df07ddccca4"
+var _runtime_pin := ""
 const FlightActions = preload("res://flight/flight_actions.gd")
 const VehicleTransport = preload("res://runtime/vehicle_transport.gd")
 
@@ -99,6 +99,10 @@ func start() -> void:
 	var bundle := OS.get_environment("VTX_NATIVE_BUNDLE_ROOT")
 	if bundle.is_empty():
 		bundle = OS.get_executable_path().get_base_dir()
+	_runtime_pin = _read_json(bundle.path_join("BUILD_MANIFEST.json")).get("physics_source_sha256", "")
+	if not _hex_identity(_runtime_pin,64):
+		_fail("Missing verified runtime identity.")
+		return
 	var python := bundle.path_join("runtime/pythonw.exe")
 	if not FileAccess.file_exists(python):
 		python = bundle.path_join("runtime/python.exe")
@@ -140,10 +144,6 @@ func start() -> void:
 	if scenario_key == "meridian" and not diagnostic_preview:
 		_token = Crypto.new().generate_random_bytes(32).hex_encode()
 		_developer_token = Crypto.new().generate_random_bytes(32).hex_encode()
-		_runtime_pin = _read_json(bundle.path_join("BUILD_MANIFEST.json")).get("physics_source_sha256", "")
-		if not _hex_identity(_runtime_pin,64):
-			_fail("Missing verified runtime identity.")
-			return
 		OS.set_environment("VTX_R10_COCKPIT", _token)
 		OS.set_environment("VTX_R10_DEVELOPER", _developer_token)
 	_pid = OS.create_process(python, arguments, false)
@@ -627,6 +627,8 @@ func _resume_snapshot_polling(now: int) -> bool:
 
 
 func _confirm_started_flight() -> String:
+	if not VehicleTransport._receipt_matches(last_view, _session_command.body):
+		return "The simulator did not confirm the requested departure."
 	if last_view.get("authority") != _session_command.body.authority:
 		return "The active pilot differs from the one requested."
 	if _session_command.has("expected_recording") and last_view.get("recording_mode") != _session_command.expected_recording:

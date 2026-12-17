@@ -111,11 +111,72 @@ def delta(old, new):
     return edits
 
 
+def chunks(data):
+    # Content anchors move with a resource after Godot changes the size of
+    # an earlier scene. Offsets alone would retransmit the rest of the pack.
+    start = 0
+    while start < len(data):
+        pos = data.find(b"\x41\x09", start + 1024)
+        end = len(data) if pos < 0 else pos + 2
+        yield start, end - start, sha256(memoryview(data)[start:end]).digest()
+        start = end
+
+
+def copy_ranges(before, after):
+    blocks = {key: (offset, length) for offset, length, key in chunks(before)}
+    ranges = []
+    for offset, length, key in chunks(after):
+        if key not in blocks:
+            continue
+        source, size = blocks[key]
+        if size != length:
+            continue
+        if ranges and ranges[-1][0] + ranges[-1][2] == offset and ranges[-1][1] + ranges[-1][2] == source:
+            ranges[-1][2] += size
+        else:
+            ranges.append([offset, source, length])
+    return ranges
+
+
+def transfer(src, dst, count):
+    while count:
+        data = src.read(min(count, 1024 * 1024))
+        require(data, "Truncated patch stream")
+        dst.write(data)
+        count -= len(data)
+
+
+def encode_pack(new, dst, ranges):
+    with new.open("rb") as src:
+        for pos, _, length in ranges:
+            transfer(src, dst, pos - src.tell())
+            src.seek(length, 1)
+        shutil.copyfileobj(src, dst)
+
+
+def decode_pack(original, src, dst, ranges):
+    with original.open("rb") as old:
+        size = original.stat().st_size
+        for pos, source, length in ranges:
+            require(pos >= dst.tell() and source >= 0 and length > 0 and source + length <= size,
+                    "Invalid component reuse range")
+            transfer(src, dst, pos - dst.tell())
+            old.seek(source)
+            transfer(old, dst, length)
+        shutil.copyfileobj(src, dst)
+
+
 def create(base, target, output, private):
     first, last = verified(base), verified(target)
     a, b = json.loads(first), json.loads(last)
     edits = delta(a, b)
-    payload = packed(dict(channel="R10", base=a["source_git_commit"], target=b["source_git_commit"],
+    reuse = {}
+    for n, (old, new) in edits.items():
+        if old and new and n.endswith(".pck"):
+            ranges = copy_ranges((base/n).read_bytes(), (target/n).read_bytes())
+            if ranges:
+                reuse[n] = ranges
+    payload = packed(dict(channel="R10", reuse=reuse, base=a["source_git_commit"], target=b["source_git_commit"],
                           old=sha256(first).hexdigest(), new=sha256(last).hexdigest(), changes=edits))
     signature = rsa(private, payload, True)
     rsa(base/PUBLIC, payload, sig=signature)
@@ -124,7 +185,10 @@ def create(base, target, output, private):
         zipfile.writestr("signature.bin", signature)
         zipfile.writestr(MANIFEST, last)
         for n, (_, new) in edits.items():
-            if new:
+            if n in reuse:
+                with zipfile.open("payload/" + n, "w") as dst:
+                    encode_pack(target/n, dst, reuse[n])
+            elif new:
                 zipfile.write(target/n, "payload/" + n)
 
 
@@ -195,6 +259,9 @@ def apply(root, patch, work, yes):
                 and b["source_git_commit"] == info["target"], "Patch manifest disagreement")
         expected = {PATCH, "signature.bin", MANIFEST} | {"payload/" + n for n, (_, new) in edits.items() if new}
         require(sorted(expected) == sorted(z.namelist()), "Unexpected or duplicate payload paths")
+        reuse = info.get("reuse", {})
+        require(all(n.endswith(".pck") and n in edits and all(edits[n]) for n in reuse),
+                "Invalid component reuse target")
         print("Package bytes:", patch.stat().st_size)
         show(a, b, len(edits), yes)
         (tmp/MANIFEST).write_bytes(target)
@@ -203,7 +270,10 @@ def apply(root, patch, work, yes):
             if checksum:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with z.open("payload/" + n) as src, path.open("xb") as dst:
-                    shutil.copyfileobj(src, dst)
+                    if n in reuse:
+                        decode_pack(safe(root, n), src, dst, reuse[n])
+                    else:
+                        shutil.copyfileobj(src, dst)
                 require(digest(path) == checksum, "Corrupt file: " + n)
         journal = work/"pending"
         old = tmp/"backup"

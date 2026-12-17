@@ -223,6 +223,7 @@ def serve(root, session, parent_pid, scenario_key, scenario, diagnostic_preview=
                     harpie_mission.install(simulator)
                     boat_mission.install(simulator)
                     if scenario["environment"] == "vaderland-33-meridian":
+                        simulator.parked_positions = session.parent / "positions"
                         import meridian_vehicles
                         meridian_vehicles.install(simulator, root)
                     mission_authority.install(simulator, session)

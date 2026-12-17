@@ -466,7 +466,7 @@ def _serve_fleet(connection, rate, seed, snapshot, environment, water_workers, p
                         if attaching:
                             current = path
                             last = published = time.monotonic()
-                        result = None
+                        result = journal.run_id if journal else None
                     elif action == "pause_helm":
                         if type(body) is not bool:
                             raise ValueError("Invalid helm pause")
@@ -658,8 +658,9 @@ class HarbourSession:
         with self.lock:
             if self.recording != enabled:
                 if self.worker:
-                    self.worker.request("recording", enabled)
+                    journal_id = self.worker.request("recording", enabled)
                 self.recording = enabled
+                return journal_id if self.worker else None
 
     def set_periodic(self, enabled):
         """Keep water moving during position flights without background recording.

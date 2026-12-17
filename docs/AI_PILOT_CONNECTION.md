@@ -1,5 +1,16 @@
 # Connecting an AI pilot (Claude, ChatGPT/Codex, Gemini, others)
 
+## Meridian R10 pilot access
+
+These rules supersede older instructions for native R10. The external connector receives only a pilot credential. A separate cockpit credential controls mission setup, pause, manual input, takeover and resume. Only the developer credential can change gameplay permissions or enter paused diagnostics. Keep those credentials out of pilot sessions and tools.
+
+Use a separate pilot context without filesystem, debug, screen or solver access. The pilot may use only the current allowed instruments, measured control feedback and the operator's objective. This applies to Steve, Colin, Codex and debugging agents. Never feed privileged observations, a recorded trajectory or automated manoeuvres into live decisions. Report a crash as a crash.
+
+Select Colin and a start. Read status and take the unoccupied seat while paused. After operator resume, read fresh instruments and submit a single command against the same run, epoch, client and observation ID. The pilot cannot change the objective or take over a running aircraft. Readback distinguishes accepted inputs from measurements. The reported sample interval bounds the observation window. A measured change alone cannot establish its cause or its precise onset.
+
+Pause before inspection. Entering diagnostics revokes the seat and invalidates samples. Leave diagnostics before reassignment. Use a fresh isolated context and explicit operator resume, then observe again. Treat any inspected continuation as engineering. Review stored evidence only after the run or in paused diagnostics. Recording off keeps live instruments and may save a separate safe stop. Never represent offline acceptance tests as live flight.
+
+
 VTX runs the MuJoCo simulation. Your assistant supplies the pilot decisions through a local Model Context Protocol (MCP) connection. The connector uses standard input and output. It starts no simulator, chooses no aircraft and supplies no AI model. Your assistant handles conversation and speech.
 
 ## Native Windows game

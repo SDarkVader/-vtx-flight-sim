@@ -585,6 +585,7 @@ class Session:
     def __init__(self, root):
         self.root = root
         self.data_root = None
+        self.positions = None
         self.last_sample = None
         self.log_path = None
         self.vehicle = self.world = None
@@ -636,7 +637,11 @@ class Session:
             fields = {k: body[k] for k in FIELDS if k in body} if "placement_id" in body else None
             staged.place(body.get("departure", xy), body.get("departure_heading_deg", heading), fields)
             self.vehicle, self.world = staged, world
-            return staged.snapshot()
+            view = staged.snapshot()
+            if self.positions:
+                import last_departure
+                view["last_departure"] = last_departure.read(self.positions, family, family, PIN)
+            return view
         if v is None:
             raise ValueError("Select a vehicle first.")
         if self.stop_reason and action in ("poll", "pause", "authority"):
@@ -669,6 +674,9 @@ class Session:
             v.paused = body["paused"]
             self.clock = time.monotonic()
         elif action == "end" and self.active:
+            if self.positions and not self.stop_reason:
+                import last_departure
+                last_departure.parked_road(self.positions, PIN, world, self.last_view, False)
             self.record("end", self.last_view)
             self.log_path = None
             if self.stop_reason:
@@ -708,6 +716,9 @@ class Session:
         else:
             raise ValueError("End the active run before changing the vehicle or departure.")
         self.last_view = v.snapshot()
+        if action == "end" and self.positions:
+            import last_departure
+            self.last_view["last_departure"] = last_departure.read(self.positions, family, family, PIN)
         self.record(action, self.last_view)
         if action == "poll" and not v.hydro and self.active and not v.paused:
             # A slow impact solve can consume several 40 ms control periods.
@@ -726,6 +737,7 @@ def install(simulator, root):
 
     router = APIRouter()
     seat = Session(root)
+    seat.positions = getattr(simulator, "parked_positions", None)
     simulator.meridian_session = seat
 
     @simulator.app.middleware("http")

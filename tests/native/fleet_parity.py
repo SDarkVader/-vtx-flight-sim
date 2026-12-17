@@ -26,9 +26,13 @@ async def test(directory):
                           active=False, recovery_blocked=False)
     simulator = SimpleNamespace(app=FastAPI(), get_lab=lambda:lab, harpie_session=None,
                                 _HARPIE_STOCK_MUTATIONS=set())
+    simulator.parked_positions = directory / "positions"
     app = simulator.app
     fleet.install(simulator, RUNTIME)
     mission_authority.install(simulator, directory)
+    if "--scoped" in sys.argv:
+        from pilot_fixture import secure
+        send = secure(simulator, send)
 
     async def update(action, status=200, **options):
         return await send(app, "/api/native/meridian-vehicle",

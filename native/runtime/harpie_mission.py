@@ -60,6 +60,7 @@ class SurveySession(h.HarpieSession):
 
     def select(self, world, weather, simulator, proof):
         super().select(world, weather, simulator, proof)
+        self.parking_world = world
         self.release_sites = sites(world)
         self.launch = GroundLaunch(simulator)
 
@@ -85,7 +86,11 @@ class SurveySession(h.HarpieSession):
         self.paused = authority == "colin"
         self._log("ground_launch", authority=authority, launch_assist=False,
                   support=self.simulator.contact_summary())
-        return self.view()
+        result = self.view()
+        if self.log_path is not None:
+            self._log("launch_frame", controls=self.controls.model_dump(), observation=result["observation"],
+                      telemetry=result["harpie"], rendering_truth=result["rendering_truth"])
+        return result
 
     def view(self):
         result = instruments_and_flow(super().view(), self.simulator)
@@ -95,6 +100,10 @@ class SurveySession(h.HarpieSession):
                       recording_mode=("engineering" if self.log_path is not None else "off") if self.active else None)
         if hasattr(getattr(self,"native_context",None), "pilot_info"):
             result.update(self.native_context.pilot_info(result))
+        if not self.active and getattr(self, "positions", None):
+            import last_departure
+            from meridian_grade import PIN
+            result["last_departure"] = last_departure.read(self.positions, "harpie", "harpie", PIN)
         if self.launch is not None:
             location = self.proof["launch_site"]
             result.update(placement_receipt=location.get("placement_receipt"))
@@ -166,7 +175,8 @@ class SurveySession(h.HarpieSession):
             if self.log_path is not None and self.frames % 40 == 0:
                 snapshot = self.view()
                 self._log("manual_frame" if self.authority == "manual" else "colin_frame",
-                          controls=self.controls.model_dump(), telemetry=snapshot["harpie"],
+                          controls=self.controls.model_dump(), observation=snapshot["observation"],
+                          telemetry=snapshot["harpie"],
                           rendering_truth=snapshot["rendering_truth"])
 
 
@@ -208,6 +218,7 @@ def install(simulator):
     if current.engaged:
         raise RuntimeError("Cannot replace an engaged Harpie session")
     session = SurveySession(current.data_root)
+    session.positions = getattr(simulator, "parked_positions", None)
     session.native_context = simulator
     router = APIRouter(prefix="/api/harpie")
 
@@ -277,6 +288,10 @@ def install(simulator):
     async def end(request: End):
         session._require_run(request.run_id)
         session.check_revision(request.model_dump(exclude_unset=True))
+        if session.positions:
+            import last_departure
+            from meridian_grade import PIN
+            last_departure.parked_harpie(session.positions, PIN, session.parking_world, session)
         session.end("ended_by_pilot")
         return session.view()
 

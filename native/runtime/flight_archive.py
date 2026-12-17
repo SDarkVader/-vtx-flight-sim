@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from contextlib import contextmanager
 import hashlib
+import math
 import json
 import os
 from pathlib import Path
@@ -502,6 +503,119 @@ def previous_native_records(session: Path) -> list[dict]:
     return result
 
 
+_ADAPTERS = {"nevaldi-nv001": "Nevaldi NV-001", "habilis": "Habilis",
+             "harpie": "Harpie", "ricochet": "Ricochet"}
+
+
+def _adapter_logs(root):
+    """Only named directories and direct regular files. No restored solver or surrogate aircraft."""
+    for relative, family in (("evidence/meridian-flights", None), ("evidence/harpie-flights", "harpie"),
+                             ("worlds/vaderland-33-meridian/pilot/harbour-journal", "ricochet")):
+        folder = child(root, relative)
+        if not folder or not folder.is_dir():
+            continue
+        for item in folder.iterdir():
+            if family == "ricochet":
+                if item.suffix != ".jsonl" or not SESSION_ID.fullmatch(item.stem):
+                    continue
+                uid, kind, log = "ricochet-" + item.stem, family, child(folder, item.name)
+            else:
+                uid = item.name
+                if not RUN_ID.fullmatch(uid) or not item.is_dir() or not child(folder, uid):
+                    continue
+                if family == "harpie":
+                    if not uid.startswith("harpie-"):
+                        continue
+                    kind, log = family, child(item, "events.jsonl")
+                else:
+                    kind, log = load_record(item, "metadata.json").get("family"), child(item, "frames.jsonl")
+                    if kind not in ("nevaldi-nv001", "habilis"):
+                        continue
+            if log and log.is_file() and log.stat().st_nlink == 1 and log.stat().st_size:
+                yield uid, kind, log
+
+
+def adapter_records(session):
+    result = []
+    for folder in [session, *(entry for entry in session.parent.iterdir()
+                               if entry != session and SESSION_ID.fullmatch(entry.name))]:
+        try:
+            if folder != session and (not child(session.parent, folder.name) or not closed_session(folder)):
+                continue
+            for uid, kind, _ in _adapter_logs(folder):
+                result.append(dict(run_id=uid, source="current" if folder == session else folder.name,
+                                   source_label="Recorded telemetry", environment=_ADAPTERS[kind],
+                                   outcome="Read-only instrument timeline", replay_available=True))
+        except OSError:
+            continue
+    return result
+
+
+def _channels(values):
+    # Never return the entire physics record, paths, metadata or embedded text.
+    return {key: value for key, value in values.items()
+            if len(key) < 52 and type(value) in (float, int, bool) and math.isfinite(value)}
+
+
+def adapter_timeline(source, run_id, family, path):
+    samples, total, stride, last = [], 0, 1, None
+    expected = run_id.removeprefix("ricochet-")
+    with path.open("rb") as stream:
+        while raw := stream.readline(MAX_INDEX_DOCUMENT + 1):
+            if len(raw) > MAX_INDEX_DOCUMENT:
+                raise ValueError("Oversize sample")
+            row = json.loads(raw)
+            if row["run_id"] != expected:
+                raise ValueError("Mismatched recording")
+            if family == "ricochet":
+                if row["kind"] != "sample":
+                    continue
+                vessel = next((b for b in row["boats"] if b["id"] == row["selected_id"]), None)
+                if not vessel:
+                    continue
+                metrics = {k: vessel.get(k) for k in ("speed_mps", "fuel_kg", "heading_rad", "capsized", "crashed")}
+                metrics.update(vessel.get("actuator_feedback_deg", {}))
+                controls = vessel.get("command", {})
+            else:
+                if family == "harpie" and row.get("event") not in ("manual_frame", "colin_frame", "launch_frame"):
+                    continue
+                obs = row.get("observation", {})
+                metrics = _channels(row["telemetry"])
+                metrics.update(_channels(obs))
+                xyz = obs.get("gnss_xy_m")
+                if xyz:
+                    metrics.update(east_m=xyz[0], north_m=xyz[1])
+                velocity = obs.get("velocity_world_m_s", obs.get("gnss_velocity_mps"))
+                if velocity:
+                    metrics["speed_mps"] = math.hypot(*velocity)
+                if obs.get("roll_pitch_heading_deg"):
+                    metrics["heading_deg"] = obs["roll_pitch_heading_deg"][2]
+                controls = row.get("controls", row.get("command", {}))
+            t = row["t_s"]
+            if type(t) not in (int, float) or not math.isfinite(t) or (last and t < last["t_s"]):
+                raise ValueError("Invalid telemetry clock")
+            last = dict(t_s=t, instruments=_channels(metrics), controls=_channels(controls))
+            if total % stride == 0:
+                samples.append(last)
+                if len(samples) == 1200:
+                    samples = samples[::2]
+                    stride *= 2
+            total += 1
+    if not samples:
+        raise ValueError("No measured samples")
+    if samples[-1] is not last:
+        samples.append(last)
+    return dict(run_id=run_id, source=source, frames=samples, total_frames=total,
+                downsampled=total > len(samples), mode="POST_FLIGHT_AUDIT_ONLY",
+                recorded_context=dict(telemetry_only=True, family=_ADAPTERS[family]))
+
+
+def _adapter_live(simulator):
+    return bool(getattr(getattr(simulator, "harpie_session", None), "active", False)
+                or getattr(getattr(simulator, "meridian_session", None), "active", False)
+                or getattr(getattr(simulator, "native_helm", None), "run", None))
+
+
 def install_flight_archive(simulator, session: Path) -> None:
     from checkpoint_recovery import install_recovery
     router = APIRouter(prefix="/api/native")
@@ -518,6 +632,8 @@ def install_flight_archive(simulator, session: Path) -> None:
         destination = ImportIdentity.current(simulator, simulator.get_lab())
         saved.extend(await asyncio.to_thread(previous_saved, session, previous, destination))
         records = previous
+        if not _adapter_live(simulator):
+            records.extend(await asyncio.to_thread(adapter_records, session))
         for row in current:
             run_id = row.get("run_id")
             if not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
@@ -565,7 +681,7 @@ def install_flight_archive(simulator, session: Path) -> None:
 
     @router.get("/flight-records/{source}/{run_id}/replay")
     async def recorded_states(source: str, run_id: str):
-        if simulator.get_lab().active:
+        if simulator.get_lab().active or _adapter_live(simulator):
             raise HTTPException(409, "End the active flight before opening recorded states.")
         if not RUN_ID.fullmatch(run_id):
             raise HTTPException(422, "Invalid recorded flight ID.")
@@ -575,6 +691,14 @@ def install_flight_archive(simulator, session: Path) -> None:
             archive = child(session.parent, source)
         else:
             raise HTTPException(404, "Native flight archive unavailable.")
+        if archive is not None and (archive == session or closed_session(archive)):
+            try:
+                found = await asyncio.to_thread(lambda: next(((kind, log) for uid, kind, log in _adapter_logs(archive)
+                                                             if uid == run_id), None))
+                if found:
+                    return await asyncio.to_thread(adapter_timeline, source, run_id, *found)
+            except (OSError, KeyError, IndexError, AttributeError, TypeError, ValueError, OverflowError, RecursionError) as exc:
+                raise HTTPException(409, "The recorded telemetry is incomplete or invalid.") from exc
         flights = flight_directory(archive) if archive is not None else None
         run = child(flights, run_id) if flights is not None else None
         log = replay_path(run) if run is not None else None

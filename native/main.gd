@@ -685,10 +685,6 @@ func setup_road_vehicles() -> void:
 	if not bridge.inspection_only():
 		_pad_arm = make_road_button(cockpit_workspace.systems_content, "Arm controller", handle_action.bind("arm_pad"))
 		_pad_arm.hide()
-		road_phantom_panel = RoadPhantomControlsPanel.new()
-		road_phantom_panel.command_changed.connect(edit_phantom_target)
-		cockpit_workspace.systems_content.add_child(road_phantom_panel)
-		cockpit_workspace.systems_content.move_child(road_phantom_panel, 0)
 		pitch_row.hide()
 	if not bridge.scenario.get("multi_vehicle", false):
 		return
@@ -721,16 +717,27 @@ func setup_road_vehicles() -> void:
 	road_harpie_conditions.add_child(road_weather_picker)
 	road_harpie_conditions.hide()
 	cockpit_workspace.systems_content.add_child(road_harpie_conditions)
-	road_vehicle_panel = RoadVehicleControlsPanel.new()
-	road_vehicle_panel.set_key_names(pilot)
-	road_vehicle_panel.yaw_available = bridge.scenario_key == "meridian"
-	road_vehicle_panel.yaw_changed.connect(_argon_yaw.reset)
-	road_vehicle_panel.fan_input_changed.connect(_change_fan_input)
-	road_vehicle_panel.individual_fan_changed.connect(edit_road_vehicle_target.bind(true))
-	road_vehicle_panel.hide()
-	road_vehicle_panel.target_changed.connect(edit_road_vehicle_target)
-	road_vehicle_panel.pilot_action.connect(handle_action)
-	cockpit_workspace.systems_content.add_child(road_vehicle_panel)
+
+
+func _ensure_systems_panel() -> void:
+	if bridge.inspection_only() or live_vehicle_family == "unselected":
+		return
+	if live_vehicle_family == "phantom" and not is_instance_valid(road_phantom_panel):
+		road_phantom_panel = RoadPhantomControlsPanel.new()
+		road_phantom_panel.command_changed.connect(edit_phantom_target)
+		cockpit_workspace.systems_content.add_child(road_phantom_panel)
+		cockpit_workspace.systems_content.move_child(road_phantom_panel, 0)
+	elif live_vehicle_family != "phantom" and bridge.scenario.get("multi_vehicle", false) and not is_instance_valid(road_vehicle_panel):
+		road_vehicle_panel = RoadVehicleControlsPanel.new()
+		road_vehicle_panel.set_key_names(pilot)
+		road_vehicle_panel.yaw_available = bridge.scenario_key == "meridian"
+		road_vehicle_panel.yaw_changed.connect(_argon_yaw.reset)
+		road_vehicle_panel.fan_input_changed.connect(_change_fan_input)
+		road_vehicle_panel.individual_fan_changed.connect(edit_road_vehicle_target.bind(true))
+		road_vehicle_panel.hide()
+		road_vehicle_panel.target_changed.connect(edit_road_vehicle_target)
+		road_vehicle_panel.pilot_action.connect(handle_action)
+		cockpit_workspace.systems_content.add_child(road_vehicle_panel)
 
 
 func _prepare_next_departure() -> void:
@@ -3340,6 +3347,8 @@ func refresh_flight_controls() -> void:
 		_pad_arm.tooltip_text = pilot.pad_name + " · Centre sticks and release triggers before arming."
 	var active: bool = latest.get("active", false)
 	if is_instance_valid(cockpit_workspace):
+		if active or (replay_active() and live_vehicle_family == "phantom"):
+			_ensure_systems_panel()
 		cockpit_workspace.systems_active(active and not replay_active() and live_vehicle_family != "unselected")
 		if road_page_buttons.has("Controls"):
 			road_page_buttons["Controls"].disabled = not active or replay_active()
@@ -3424,8 +3433,9 @@ func refresh_flight_controls() -> void:
 		road_harpie_conditions.visible = live_vehicle_family == "harpie" and not locked
 		road_weather_picker.disabled = not can_start or verify_only
 		road_weather_picker.select(["calm", "headwind", "crosswind-gust"].find(road_harpie_weather))
-		road_vehicle_panel.yaw_available = bridge.scenario_key == "meridian" and _tour_return.is_empty()
-		road_vehicle_panel.update_view(live_vehicle_family if active else "unselected", latest, _cockpit_held(), can_send_controls() and not verify_only)
+		if is_instance_valid(road_vehicle_panel):
+			road_vehicle_panel.yaw_available = bridge.scenario_key == "meridian" and _tour_return.is_empty()
+			road_vehicle_panel.update_view(live_vehicle_family if active else "unselected", latest, _cockpit_held(), can_send_controls() and not verify_only)
 
 
 func begin_flight_command(path: String) -> void:
@@ -3614,7 +3624,8 @@ func _change_fan_input() -> void:
 
 func edit_road_vehicle_target(field: String, value: Variant, index: Array, individual := false) -> void:
 	if live_vehicle_family == "r6" and field == "tilt_deg" and not index.is_empty() and index[0] >= 0:
-		road_vehicle_panel.release_yaw()
+		if is_instance_valid(road_vehicle_panel):
+			road_vehicle_panel.release_yaw()
 	var keep_other_axis: bool = individual or (is_instance_valid(road_vehicle_panel) and road_vehicle_panel.direct_fans_enabled())
 	submit_flight_controls(RoadVehicleControls.edit_patch(live_vehicle_family, field, value,
 		_cockpit_held(), road_vehicle_limits(), index, keep_other_axis))

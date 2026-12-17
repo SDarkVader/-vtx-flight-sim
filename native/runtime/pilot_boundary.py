@@ -4,6 +4,8 @@ import hmac
 import json
 import math
 import time
+
+import placement_policy
 from collections import OrderedDict
 
 from fastapi.responses import JSONResponse
@@ -29,7 +31,9 @@ front_brake_torque_nm road_wheel_power_kw""".split())
 CONTROLS = set("""engine throttle tilt_deg collective_deg collective pitch roll yaw rudder_deg aileron_deg
 elevator_deg differential_thrust reverse_bucket ski_incidence_deg ski_differential_deg aft_ski_incidence_deg
 ecu_assist posture flap_deg canard_pitch_deg leg_extension_m pod_tilt_deg wing_deg brakes wheel_drive
-canard_fold_deg thrust steering brake""".split())
+canard_fold_deg thrust steering brake power lift mode overboost roll_rate_deg_s wing_sweep_mode
+wing_collective_deg wing_diff_deg xtail_pitch_deg xtail_yaw_deg xtail_roll_deg cmg_mode cradle_mode
+trim_ballast_l depth_hold_m desaturate_cmg zero_power""".split())
 
 
 def safe_value(v):
@@ -45,19 +49,25 @@ def fields(body, names):
 
 
 def project(path, data):
-    if path == "/api/pilot/status":
-        return fields(data, STATUS)
-    if path == "/api/pilot/handover":
-        return fields(data, {"run_id", "pilot_id", "pilot_epoch", "epoch", "objective", "pending"})
+    if path in ("/api/pilot/status", "/api/pilot/handover"):
+        allowed = STATUS if path.endswith("/status") else {"run_id", "pilot_id", "pilot_epoch", "epoch", "objective", "pending"}
+        result = fields(data, allowed)
+        if isinstance(data.get("objective"), dict):
+            result["objective"] = fields(data["objective"], {"id", "run_id", "text", "status"})
+        return result
     if path == "/api/action":
         return fields(data, {"accepted", "sequence", "apply_t_s"})
     packet = fields(data, INSTRUMENTS)
     for key, keys in (("mission", {"departure", "destination", "departure_heading_deg", "landing_requested"}),
                       ("configuration", {"airframe_variant", "config_sha256"}),
                       ("vehicle_sensors", SENSORS), ("command", CONTROLS),
-                      ("surface_limits", CONTROLS), ("actuator_feedback_deg", CONTROLS)):
+                      ("actuator_feedback_deg", {"rudder","aileron","elevator","aft_ski","port_ski","stbd_ski"})):
         if key in data:
             packet[key] = fields(data[key], keys)
+    limits = data.get("surface_limits")
+    if isinstance(limits, dict):
+        packet["surface_limits"] = {key: fields(entry, {"min","max","unit","rate_per_s","rate_deg_s","max_deg"})
+                                    for key,entry in limits.items() if key in CONTROLS and isinstance(entry,dict)}
     return packet
 
 
@@ -74,8 +84,11 @@ class PilotBoundary:
         self.reviewed_run = None
         self.owner = self.sample = None
         self.receipts = OrderedDict()
+        self.parked = {}
         self.policy = dict(placement="free", altitude=True, pointer=True, ai=True, recording=True)
         self.owner_mode = True
+        self.starts, self.locked = (), None
+        self.last_sample = None
 
     def authorized(self, req, token):
         return token and hmac.compare_digest(req.headers.get("authorization","").encode(), ("Bearer "+token).encode())
@@ -100,7 +113,7 @@ class PilotBoundary:
                 return blocked()
             if path == "/api/pilot/handover":
                 if state.get("pilot_owner") or state.get("pending_pilot") or not state.get("paused"):
-                    return blocked("Pause and release the occupied seat before reassignment")
+                    return blocked("Pause and release the occupied seat before reassignment", 409)
                 if body.get("run_id") != run[0] or body.get("expected_epoch") != run[1]:
                     return blocked()
             else:
@@ -110,7 +123,6 @@ class PilotBoundary:
                         or not self.sample or self.sample[0] != body.get("observation_id")
                         or time.monotonic() - self.sample[1] > 5.0):
                     return blocked("Fresh instruments and the current pilot seat are required", 409)
-                self.sample = None
         # Authenticate only the allowlisted operation to the existing inner application.
         req.scope["headers"] = [(k,v) for k,v in req.scope["headers"] if k.lower() not in
                                 (b"authorization", b"cookie", b"x-vtx-pilot-client")]
@@ -120,25 +132,46 @@ class PilotBoundary:
             return blocked("Pilot operation refused. Review the current seat and instruments.", response.status_code)
         raw = json.loads(b"".join([chunk async for chunk in response.body_iterator]))
         result = project(path, raw)
-        if path == "/api/pilot/handover":
+        if path == "/api/action":
+            self.sample = None
+        elif path == "/api/pilot/handover":
             self.owner = (client, (run[0], result.get("pilot_epoch", result.get("epoch"))))
             self.sample = None
         elif path == "/api/observe" and self.owner == (client, run) and not state.get("paused"):
             if result.get("run_id") != run[0] or result.get("pilot_epoch") != run[1]:
                 return blocked("Pilot changed during observation", 409)
-            self.sample = (result.get("observation_id"), time.monotonic())
+            oid = result.get("observation_id")
+            if oid is None or type(oid) not in (str, int):
+                return blocked("No observation identifier", 409)
+            if self.last_sample != (run, oid):
+                self.last_sample = (run, oid)
+                self.sample = (oid, time.monotonic())
         return JSONResponse(result)
 
     async def transition(self, req):
         if req.method != "POST" or not self.authorized(req, self.developer):
             return blocked()
-        body = await req.json()
+        try:
+            body = await req.json()
+        except ValueError:
+            return blocked("Invalid request", 400)
+        if not isinstance(body,dict):
+            return blocked()
         if req.url.path == "/api/native/permissions":
             policy = body.get("policy", {})
-            if (set(policy) != set(self.policy) or policy["placement"] not in ("free", "presets", "locked")
+            if (not isinstance(policy,dict) or set(policy) != set(self.policy) or policy["placement"] not in ("free", "presets", "locked")
                     or any(type(policy[k]) is not bool for k in policy if k != "placement")
                     or type(body.get("owner")) is not bool):
                 return blocked("Invalid permission set", 422)
+            try:
+                starts = placement_policy.parse_starts(body.get("starts", []))
+                locked = placement_policy.parse_starts([body["locked_start"]])[0] if body.get("locked_start") else None
+            except ValueError:
+                return blocked("Invalid approved start", 422)
+            if not body["owner"] and ((policy["placement"] == "locked" and not locked)
+                                      or (policy["placement"] == "presets" and not starts)):
+                return blocked("Select an approved start first", 422)
+            self.starts, self.locked = starts, locked
             self.policy, self.owner_mode = policy, body["owner"]
             return JSONResponse(body)
         state = await self.status()
@@ -163,6 +196,13 @@ class PilotBoundary:
                 return await self.transition(req)
         if not self.authorized(req, self.cockpit):
             return blocked()
+        if req.method == "POST" or path.startswith(("/api/experiment", "/api/runs", "/api/data", "/api/native/flight-records")):
+            async with self.lock:
+                return await self.cockpit_request(req, next_call)
+        return await self.cockpit_request(req, next_call)
+
+    async def cockpit_request(self, req, next_call):
+        path = req.url.path
         if path in ("/api/pilot/handover", "/api/objective", "/api/complete-objective"):
             return blocked()
         if path.startswith(("/api/experiment", "/api/runs", "/api/data", "/api/native/flight-records")):
@@ -179,47 +219,74 @@ class PilotBoundary:
             return blocked()
         if path == "/api/action" and body.get("authority") == "colin":
             return blocked()
-        if self.diagnosing and not (body.get("action") == "poll" and "command" not in body):
+        action = body.get("action")
+        adapter = path in ("/api/native/meridian-vehicle", "/api/native/harbour/action")
+        slot = "harpie" if path.startswith("/api/harpie/") else path
+        beginning = (adapter and action == "start") or path == "/api/harpie/start"
+        if self.diagnosing and not (adapter and action == "poll" and "command" not in body):
             return blocked("Leave diagnostics first", 409)
         if not self.owner_mode:
             policy = self.policy
-            if (body.get("authority") == "colin" and not policy["ai"] and
-                    (path in ("/api/operator", "/api/mission", "/api/harpie/start") or body.get("action") in ("start","authority"))):
+            if body.get("authority") == "colin" and not policy["ai"]:
                 return blocked()
             if body.get("engineering_recording") and not policy["recording"]:
                 return blocked()
-            if body.get("height_offset_m",0) and not policy["altitude"]:
-                return blocked()
-            if body.get("placement_id") and policy["placement"] != "free":
-                return blocked()
+            if beginning and (policy["placement"] != "free" or not policy["altitude"]):
+                parked = self.parked.get(slot)
+                if parked is None or not placement_policy.allows(self.starts, self.locked, policy["placement"],
+                        parked, altitude=policy["altitude"], pointer=policy["pointer"]):
+                    return blocked("Confirm an approved departure before starting")
+            if "placement_id" in body:
+                value = body["placement_id"]
+                if not isinstance(value, str) or len(value) != 32 or any(c not in "0123456789abcdef" for c in value):
+                    return blocked("Invalid placement request")
+            if ("departure" in body or path in ("/api/mission", "/api/harpie/place")
+                    or body.get("action") == "place" or "placement_id" in body):
+                candidate = dict(body, start=body.get("departure"), heading_deg=body.get("departure_heading_deg"))
+                if "surface_z_m" in body and not policy["pointer"] and policy["placement"] == "free":
+                    return blocked()
+                if not placement_policy.allows(self.starts, self.locked, policy["placement"], candidate,
+                                               altitude=policy["altitude"], pointer=policy["pointer"]):
+                    return blocked("This departure is not approved")
+            if policy["placement"] != "free" and path in ("/api/retry", "/api/restart-flight"):
+                return blocked("Use an approved start")
         key = body.get("placement_id")
         if not key or path == "/api/mission":
-            return await next_call(req)
+            response = await next_call(req)
+            if response.status_code == 200:
+                if beginning or path == "/api/mission":
+                    self.receipts.clear()
+                if path in ("/api/harpie/select","/api/harpie/leave") or (adapter and action in ("select","activate","restart","end")):
+                    self.parked.pop(slot,None)
+                if path == "/api/harpie/place" or (adapter and action == "place"):
+                    self.parked[slot] = dict(body, start=body.get("departure"), heading_deg=body.get("departure_heading_deg"))
+            return response
         if not isinstance(key, str) or len(key)>128:
             return blocked()
         # Coalesce Retries without re-running any plant reset or replaying superseded views.
-        async with self.lock:
-            fingerprint = (path,json.dumps(body, sort_keys=True))
-            if key in self.receipts:
-                prior, data = self.receipts[key]
-                if prior != fingerprint or data is None:
-                    return blocked("Placement superseded",409)
-                return JSONResponse(data)
-            response = await next_call(req)
-            if response.status_code != 200:
-                return response
-            data = json.loads(b"".join([chunk async for chunk in response.body_iterator]))
-            if self.receipts:
-                last = next(reversed(self.receipts))
-                self.receipts[last] = (self.receipts[last][0], None)
-            self.receipts[key] = (fingerprint,data)
-            if len(self.receipts)>128:
-                self.receipts.popitem(last=False)
+        fingerprint = (path,json.dumps(body, sort_keys=True))
+        if key in self.receipts:
+            prior, data = self.receipts[key]
+            if prior != fingerprint or data is None:
+                return blocked("Placement superseded",409)
             return JSONResponse(data)
+        response = await next_call(req)
+        if response.status_code != 200:
+            return response
+        data = json.loads(b"".join([chunk async for chunk in response.body_iterator]))
+        if self.receipts:
+            last = next(reversed(self.receipts))
+            self.receipts[last] = (self.receipts[last][0], None)
+        self.receipts[key] = (fingerprint,data)
+        if adapter or path == "/api/harpie/place":
+            self.parked[slot] = dict(body, start=body.get("departure"), heading_deg=body.get("departure_heading_deg"))
+        if len(self.receipts)>128:
+            self.receipts.popitem(last=False)
+        return JSONResponse(data)
 
 
 def install(simulator, cockpit, pilot, developer):
-    status = next(route.endpoint for route in simulator.app.routes if route.path == "/api/pilot/status")
+    status = next(route.endpoint for route in simulator.app.routes if getattr(route, "path", None) == "/api/pilot/status")
     boundary = PilotBoundary(cockpit, pilot, developer, status, simulator.invalidate_pilot)
     simulator.app.middleware("http")(boundary.dispatch)
     return boundary

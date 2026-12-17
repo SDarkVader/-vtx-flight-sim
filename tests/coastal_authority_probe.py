@@ -16,10 +16,12 @@ import sys
 from uuid import uuid4
 
 
-async def send(app, path, body=None, status=200):
+async def send(app, path, body=None, status=200, *, token=None, client=None):
     """Exercise the actual ASGI middleware and handlers without a network client."""
-    headers = [(b"authorization", b"Bearer " + os.environ["VTX_CLOUD_ACCESS_TOKEN"].encode()),
+    headers = [(b"authorization", b"Bearer " + (token or os.environ["VTX_CLOUD_ACCESS_TOKEN"]).encode()),
                (b"content-type", b"application/json")]
+    if client:
+        headers.append((b"x-vtx-pilot-client", client.encode()))
     scope = dict(type="http", asgi={"version": "3.0", "spec_version": "2.4"}, http_version="1.1",
                  method="GET" if body is None else "POST", path=path, scheme="http",
                  query_string=b"", headers=headers, server=("qa.invalid", 80))
@@ -96,25 +98,33 @@ class Trial:
         assert result["accepted"] and result["sequence"] == observed["control_sequence"] + 1
         return body
 
-    async def transfers(self, change, resume):
+    async def transfers(self, change, resume, revision=0):
+        await self.take_seat("pre-diagnostics")
+        await self.simulator.invalidate_pilot()
+        after = await self.call("/api/pilot/status")
+        assert after["paused"] and after["pilot_owner"] is None and after["pilot_epoch"] > self.seat["pilot_epoch"]
         await self.take_seat("offline-a")
-        await resume(0)
+        await resume(revision)
         earlier = await self.sample()
         first = await self.sample()
         stale = self.decision(earlier, throttle=.1)
         await self.call("/api/action", dict(stale, expected_run_id="other"), 409)
         await self.call("/api/action", dict(stale, observation_id=-1), 409)
-        await self.call("/api/action", dict(stale, position_enu_m=[0, 0, 0]), 422)
+        await self.call("/api/action", dict(self.decision(first, throttle=.1), position_enu_m=[0, 0, 0]), 422)
         for bad in (float("nan"), float("inf"), -float("inf")):
-            await self.call("/api/action", dict(stale, throttle=bad), 422)
+            await self.call("/api/action", self.decision(first, throttle=bad), 422)
         applied = await self.command(first, throttle=first["command"]["throttle"])
         await self.call("/api/action", applied, 409)
         await self.call("/api/action", stale, 409)
         pending = await self.sample()
         old_seat = self.decision(pending, throttle=.1)
-        await self.take_seat("offline-b")
-        await self.call("/api/action", old_seat, 409)
-        await self.call("/api/action", self.decision(pending, throttle=.1), 409)
+        if getattr(self.simulator, "scoped_probe", False):
+            await self.call("/api/pilot/handover", dict(run_id=self.uid, pilot_id="offline-b",
+                            expected_epoch=self.seat["pilot_epoch"]), 409)
+        else:
+            await self.take_seat("offline-b")
+            await self.call("/api/action", old_seat, 409)
+            await self.call("/api/action", self.decision(pending, throttle=.1), 409)
         renewed = await self.sample()
         assert renewed["command"] == pending["command"]
         delayed = self.decision(renewed, throttle=.1)
@@ -250,7 +260,7 @@ async def harpie_orbit(trial, session, tower, initial, frames):
     raise AssertionError("Fuel reserve was never reached")
 
 
-async def harpie(simulator, orbit=False, *, handoff_only=False, options=None):
+async def harpie(simulator, orbit=False, *, handoff_only=False, options=None, authority="colin"):
     async def operator(path, *args):
         return await send(simulator.app, "/api/harpie/" + path, *args)
 
@@ -258,14 +268,17 @@ async def harpie(simulator, orbit=False, *, handoff_only=False, options=None):
     choice = await operator("select", {})
     tower = next(site for site in choice["release_sites"] if site["id"] == "tower")
     await operator("place", dict(departure=tower["departure"], departure_heading_deg=tower["departure_heading_deg"]))
-    v = await operator("start", dict(authority="colin", **(options or {})))
+    v = await operator("start", dict(authority=authority, **(options or {})))
     if options is not None:
         check_mode(v, options)
     uid = v["run_id"]
     trial = Trial(simulator, "harpie", uid)
     assert v["harpie"]["contact"]["grounded"] and not v["harpie"]["launch_assist"]
-    assert v["paused"]
-    await operator("pause", dict(run_id=uid, paused=False, authority_revision=0), 409)
+    assert v["paused"] == (authority == "colin")
+    if authority == "manual":
+        session.advance_wall(.02)
+        v = await operator("pause", dict(run_id=uid, paused=True, authority="colin", authority_revision=0))
+    await operator("pause", dict(run_id=uid, paused=False, authority_revision=v["authority_revision"]), 409)
 
     async def transfer(revision):
         pose = session.view()["rendering_truth"]
@@ -286,7 +299,7 @@ async def harpie(simulator, orbit=False, *, handoff_only=False, options=None):
         if not revision:
             check_idle(session)
 
-    await trial.transfers(transfer, resume)
+    await trial.transfers(transfer, resume, v["authority_revision"])
     start = await trial.sample()
     if handoff_only:
         assert start["command"]["throttle"] == 0. and not start["launch_assist"]
@@ -339,7 +352,7 @@ async def harpie(simulator, orbit=False, *, handoff_only=False, options=None):
     await operator("leave", dict(run_id=uid))
 
 
-async def ricochet(simulator, *, options=None):
+async def ricochet(simulator, *, options=None, authority="colin"):
     import boat_mission as helm
     lab = simulator.get_lab()
     path = "/api/native/harbour/action"
@@ -353,11 +366,14 @@ async def ricochet(simulator, *, options=None):
     if state["profile_id"] != hull["profile"]:
         await operator("set_profile")
     await operator("place", departure=lab.world.harbour["timeTrial"]["position"], departure_heading_deg=90.)
-    started = await operator("start", authority="colin", **(options or {}))
+    started = await operator("start", authority=authority, **(options or {}))
     if options is not None:
         check_mode(started, options)
     hull["run_id"] = started["run_id"]
     trial = Trial(simulator, "ricochet", hull["run_id"])
+    assert started["paused"] == (authority == "colin")
+    if authority == "manual":
+        started = await operator("authority", authority="colin", authority_revision=0)
     await trial.call("/api/harbour/action", dict(action="command", command=dict(throttle=1.), **hull), 409)
 
     async def transfer(revision):
@@ -371,7 +387,7 @@ async def ricochet(simulator, *, options=None):
         assert not resumed["paused"]
 
     assert started["paused"]
-    await trial.transfers(transfer, resume)
+    await trial.transfers(transfer, resume, started["authority_revision"])
     lab.harbour_session.set_rate(1.)
     initial = await trial.sample()
     await trial.command(initial, throttle=.15, rudder_deg=8.)
@@ -417,12 +433,13 @@ async def recording_cycle(simulator, profile):
     lab.harbour_session.set_recording(False)
     decisions = profile / "pilot-decisions.jsonl"
     for family in ("harpie", "ricochet"):
-        for options in ({}, {"engineering_recording": True}, {"engineering_recording": False}):
+        for options, authority in [({}, "colin")] + [(dict(engineering_recording=record), who)
+                                     for record in (True, False) for who in ("manual", "colin")]:
             before = recording_files(profile)
             if family == "harpie":
-                uid = await harpie(simulator, handoff_only=True, options=options)
+                uid = await harpie(simulator, handoff_only=True, options=options, authority=authority)
             else:
-                uid = await ricochet(simulator, options=options)
+                uid = await ricochet(simulator, options=options, authority=authority)
                 assert not lab.harbour_session.recording and lab.harbour_session.saved.is_file()
             after = recording_files(profile)
             changed = [p for p in after if after[p] != before.get(p)]
@@ -440,7 +457,7 @@ async def recording_cycle(simulator, profile):
                     assert events[0] == "start" and events[-1] == "end" and "helm" in events, events
             else:
                 assert before == after, (uid, changed)
-            print("PASS recording", family, options, uid, [p.name for p in changed], flush=True)
+            print("PASS recording", family, authority, options, uid, [p.name for p in changed], flush=True)
 
 
 async def run(args, profile):
@@ -456,7 +473,13 @@ async def run(args, profile):
     simulator._UNIFIED_WORLD = meridian_grade.ENVIRONMENT
     harpie_mission.install(simulator)
     boat_mission.install(simulator)
+    simulator.parked_positions = profile / "positions"
     mission_authority.install(simulator, profile)
+    if args.scoped:
+        global send
+        from pilot_fixture import secure
+        simulator.scoped_probe = True
+        send = secure(simulator, send)
     lab = simulator.get_lab()
     try:
         assert lab.data_root == profile and not lab.active and world_fingerprint(lab.world) == meridian_grade.PIN
@@ -485,6 +508,7 @@ if __name__ in ("__main__", "__mp_main__"):
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("game", "runtime", "output"):
         parser.add_argument("--" + key, type=Path, required=True)
+    parser.add_argument("--scoped", action="store_true")
     parser.add_argument("--only", choices=("harpie", "harpie-orbit", "ricochet", "idle", "harpie-handoff", "recording"))
     args = parser.parse_args()
     if __name__ == "__main__":

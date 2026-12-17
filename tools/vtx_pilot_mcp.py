@@ -221,6 +221,10 @@ def status(_):
     global reviewed_status, last_instruments
     reviewed_status = last_instruments = None
     before = call('/api/pilot/status')
+    if native_ready and native_ready.get("pilot_scoped") and before.get("authority") != "colin":
+        return dict(active=before.get("active", False), authority=before.get("authority"),
+                    run_id=before.get("run_id"), this_pilot=PILOT_ID,
+                    this_pilot_holds_seat=False, this_pilot_pending=False, telemetry=None)
     if native_package and not before.get('active'):
         # The inspection model and the ended run can retain old sensor data.
         return dict(active=False, run_id=before.get('run_id'), this_pilot=PILOT_ID,
@@ -320,6 +324,57 @@ def take_seat(a):
                 pilot_epoch=epoch, objective=r.get('objective'))
 
 
+def measured_changes(before, after):
+    import math
+
+    paths = {
+        "": (
+            "rotor_rpm", "fan_rpm", "pod_tilt_deg", "collective_feedback_deg",
+            "tilt_feedback_deg", "cabin_feedback_deg", "leg_extension_m",
+            "flap_deg", "aileron_deg", "canard_pitch_deg", "canard_fold_deg",
+        ),
+        "actuator_feedback_deg": (
+            "rudder", "aileron", "elevator", "port_ski", "stbd_ski", "aft_ski",
+        ),
+        "vehicle_sensors": (
+            "rotor_rpm", "steer_deg", "wing_sweep_deg",
+            "rear_drive_torque_nm", "front_brake_torque_nm",
+        ),
+    }
+    changes = {}
+    if not isinstance(before, dict) or not isinstance(after, dict):
+        return changes
+
+    def finite(value):
+        return type(value) is int or (type(value) is float and math.isfinite(value))
+
+    def compare(path, old, new, ancestors):
+        if type(old) is list and type(new) is list:
+            pair = (id(old), id(new))
+            if pair in ancestors:
+                return
+            for i, (a, b) in enumerate(zip(old, new)):
+                compare(f"{path}[{i}]", a, b, ancestors | {pair})
+        elif finite(old) and finite(new):
+            try:
+                delta = new - old
+                if finite(delta) and delta != 0:
+                    changes[path] = delta
+            except OverflowError:
+                pass
+
+    for group, keys in paths.items():
+        a = before.get(group) if group else before
+        b = after.get(group) if group else after
+        if isinstance(a, dict) and isinstance(b, dict):
+            for key in keys:
+                try:
+                    compare(f"{group}.{key}" if group else key, a.get(key), b.get(key), set())
+                except RecursionError:
+                    continue
+    return changes
+
+
 def command(a):
     """One current-vehicle action through /api/action, then telemetry read back after it is applied."""
     global last_instruments
@@ -386,6 +441,8 @@ def command(a):
         return dict(result, readback='unconfirmed')
     if after['control_sequence'] == seq and after['t_s'] > obs['t_s'] and after['t_s'] >= (ack.get('apply_t_s') or 0):
         return dict(result, readback='input_observed', input_observed=True,
+                    actuator_changes=measured_changes(obs, after),
+                    sample_window_ms=round((after["t_s"] - obs["t_s"]) * 1000, 1),
                     measured_readback_ms=round((after['t_s']-ack['apply_t_s'])*1000,1) if ack.get('apply_t_s') is not None else None)
     return dict(result, readback='pending_or_superseded')
 
@@ -470,10 +527,13 @@ def handle(msg):
         return dict(protocolVersion=p.get('protocolVersion', '2025-03-26'), capabilities=dict(tools={}), serverInfo=dict(name='vtx-pilot', version='1.0'), instructions=INSTRUCTIONS)
     if m == 'ping':
         return {}
+    available = TOOLS
+    if native_ready and native_ready.get("pilot_scoped"):
+        available = {name: tool for name, tool in TOOLS.items() if name != "vtx_set_objective"}
     if m == 'tools/list':
-        return dict(tools=[dict(name=n, description=d, inputSchema=s) for n, (_, d, s) in TOOLS.items()])
+        return dict(tools=[dict(name=n, description=d, inputSchema=s) for n, (_, d, s) in available.items()])
     if m == 'tools/call':
-        fn = TOOLS.get(p.get('name'))
+        fn = available.get(p.get('name'))
         if not fn:
             raise KeyError(p.get('name'))
         try:

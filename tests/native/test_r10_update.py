@@ -26,7 +26,7 @@ def stage(root, key, commit):
         "runtime/python314.dll": "lib",
         "devtools/editor": "tools",
         "VTX Native Flight.exe": "stub",
-        "VTX Native Flight.pck": "interface" + commit,
+        "VTX Native Flight.pck": "x" * 2500 + "A\t" + commit + "A\t" + "y" * 2500,
         "vehicles.pck": "vehicles",
         "audio.pck": "audio",
         "environment.pck": "world",
@@ -75,6 +75,8 @@ class UpdateTests(unittest.TestCase):
 
     def test_signed_patch_and_rollback(self):
         with ZipFile(self.package) as z:
+            self.assertTrue(json.loads(z.read(update.PATCH))["reuse"]["VTX Native Flight.pck"])
+            self.assertLess(len(z.read("payload/VTX Native Flight.pck")), 3000)
             self.assertEqual(sorted(n for n in z.namelist() if n.startswith("payload/")),
                              ["payload/VTX Native Flight.pck", "payload/game/BUILD_COMMIT", "payload/game/bbb.py"])
         with update.maintenance(self.live) as work:
@@ -89,7 +91,7 @@ class UpdateTests(unittest.TestCase):
         self.assertEqual(update.verified(self.live), self.prev)
 
     def test_tamper(self):
-        for item in ("signature.bin", "payload/game/bbb.py", update.MANIFEST):
+        for item in ("signature.bin", "payload/game/bbb.py", "payload/VTX Native Flight.pck", update.MANIFEST):
             bad = self.root/"forged.vtxpatch"
             with ZipFile(self.package) as src, ZipFile(bad, "w") as dst:
                 for name in src.namelist():
