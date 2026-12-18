@@ -65,13 +65,22 @@ Follow the steel arches into the centre, then head out along the 11.57 km perime
 
 Open **Developer tools** and inspect a model in the vehicle inspector. Bring in a GLB exported from Blender with its revision manifest. Check the vehicle ID, moving parts and axes before testing. A visual import alone does not supply mass, propulsion or control behaviour.
 
-## Fly with an AI pilot
+## VTX Meridian Mobile
 
-Choose a departure and select an external pilot before **Go**, or hand over during a run. Colin gets live instruments, control feedback and mission objectives. He has to make the turn with the same physical limits you have.
+**Fly with an AI pilot, watch from the cockpit or chase camera, or explore Meridian on a phone or tablet.**
 
-Pausing for diagnostics revokes pilot authority. A fresh pilot context needs authorisation and a new observation before taking control. [Read the pilot contract](docs/LIVE_FLY_BY_WIRE_PILOT_CONTRACT.md) · [Connect a pilot](docs/AI_PILOT_CONNECTION.md)
+The browser draws the world and streams live instruments. The separate MuJoCo solver runs the physics at **400 Hz**, without needing Steve’s PC. That’s the physics step rate, not the refresh rate on the device. The mobile preview runs alongside the native Windows game; it doesn’t replace it.
 
-**On mobile:** Meridian Mobile draws the cockpit, instruments and chase camera on Android while the remote solver runs the vehicle. Steve can watch on the tablet and call manoeuvres from his phone while the AI holds the pilot seat. [Mobile flight screenshots and test results](#vtx-meridian-mobile).
+<table>
+<tr><td><a href="docs/media/meridian/mobile/01-phantom-takeoff-roll.jpg"><img src="docs/media/meridian/mobile/01-phantom-takeoff-roll.jpg" width="480" alt="Takeoff roll · live cockpit"></a><br>Takeoff roll · live cockpit</td><td><a href="docs/media/meridian/mobile/02-phantom-climb.jpg"><img src="docs/media/meridian/mobile/02-phantom-climb.jpg" width="480" alt="Liftoff and climb · live chase view"></a><br>Liftoff and climb · live chase view</td></tr>
+<tr><td><a href="docs/media/meridian/mobile/03-phantom-bank.jpg"><img src="docs/media/meridian/mobile/03-phantom-bank.jpg" width="480" alt="Bank beside the runway · live chase view"></a><br>Bank beside the runway · live chase view</td><td><a href="docs/media/meridian/mobile/04-meridian-tablet-dusk.jpg"><img src="docs/media/meridian/mobile/04-meridian-tablet-dusk.jpg" width="480" alt="Meridian at dusk · tablet free-roam"></a><br>Meridian at dusk · tablet free-roam</td></tr>
+</table>
+
+**What the tests showed:** In the earlier Phantom session, the AI took off, climbed and banked under Steve’s voice guidance while the phone showed the live aircraft. In the later Android tablet test, the player called the turns by voice while the AI pilot reversed and steered Ricochet through Lantern Marina. The hosting window ended before the full-throttle open-water run. The dusk image is a separate free-roam scenery capture, not another flight frame.
+
+**What’s still in progress:** the compact spectator controls and rendering performance in dense parts of the city. Pilot-only sessions are intended to expose own-vehicle telemetry and explicitly assigned waypoints, not operator or world data.
+
+[VTX Meridian Mobile repo](https://github.com/SDarkVader/VTX-Meridian-Mobile) · [Full Android gallery and Windows comparisons](https://github.com/SDarkVader/VTX-Meridian-Mobile/blob/main/docs/ANDROID-TABLET-GALLERY.md) · [Ricochet pilot debrief](https://github.com/SDarkVader/VTX-Meridian-Mobile/blob/main/docs/training/001-ricochet-tablet-helm.md)
 
 ## Into the mountains
 
@@ -215,20 +224,3 @@ The launcher opens the cockpit and reports its port and save directory. Pass `--
 ## License
 
 VTX and Vaderland are proprietary works in development. Copyright © 2026 Steven Dark. All rights reserved. Third-party dependencies remain under their respective licenses. [Project license](LICENSE) · [SDarkVader on GitHub](https://github.com/SDarkVader)
-
-## VTX Meridian Mobile
-
-**Fly with an AI pilot, watch from the cockpit or chase camera, or explore Meridian on a phone or tablet.**
-
-The browser draws the world and streams live instruments. The separate MuJoCo solver runs the physics at **400 Hz**, without needing Steve’s PC. That’s the physics step rate, not the refresh rate on the device. The mobile preview runs alongside the native Windows game; it doesn’t replace it.
-
-<table>
-<tr><td><a href="docs/media/meridian/mobile/01-phantom-takeoff-roll.jpg"><img src="docs/media/meridian/mobile/01-phantom-takeoff-roll.jpg" width="480" alt="Takeoff roll · live cockpit"></a><br>Takeoff roll · live cockpit</td><td><a href="docs/media/meridian/mobile/02-phantom-climb.jpg"><img src="docs/media/meridian/mobile/02-phantom-climb.jpg" width="480" alt="Liftoff and climb · live chase view"></a><br>Liftoff and climb · live chase view</td></tr>
-<tr><td><a href="docs/media/meridian/mobile/03-phantom-bank.jpg"><img src="docs/media/meridian/mobile/03-phantom-bank.jpg" width="480" alt="Bank beside the runway · live chase view"></a><br>Bank beside the runway · live chase view</td><td><a href="docs/media/meridian/mobile/04-meridian-tablet-dusk.jpg"><img src="docs/media/meridian/mobile/04-meridian-tablet-dusk.jpg" width="480" alt="Meridian at dusk · tablet free-roam"></a><br>Meridian at dusk · tablet free-roam</td></tr>
-</table>
-
-**What the tests showed:** In the earlier Phantom session, the AI took off, climbed and banked under Steve’s voice guidance while the phone showed the live aircraft. In the later Android tablet test, Steve called the turns and Reggie reversed and steered Ricochet through Lantern Marina. The hosting window ended before the full-throttle open-water run. The dusk image is a separate free-roam scenery capture, not another flight frame.
-
-**What’s still in progress:** the compact spectator controls and rendering performance in dense parts of the city. Pilot-only sessions are intended to expose own-vehicle telemetry and explicitly assigned waypoints, not operator or world data.
-
-[VTX Meridian Mobile repo](https://github.com/SDarkVader/VTX-Meridian-Mobile) · [Full Android gallery and Windows comparisons](https://github.com/SDarkVader/VTX-Meridian-Mobile/blob/main/docs/ANDROID-TABLET-GALLERY.md) · [Ricochet pilot debrief](https://github.com/SDarkVader/VTX-Meridian-Mobile/blob/main/docs/training/001-ricochet-tablet-helm.md)
