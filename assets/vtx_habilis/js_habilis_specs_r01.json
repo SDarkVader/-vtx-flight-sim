@@ -1,0 +1,928 @@
+{
+  "schema": "vtx.asset.specs.habilis.r01",
+  "revision": "R0.1",
+  "status": "PROPOSAL_R01",
+  "vehicle_id": "js_habilis_r01",
+  "display_name": "VTX JS - Habilis (R0.1)",
+  "flank_signature": {
+    "text": "JS - Habilis",
+    "marque_prefix": "VTX",
+    "mirroring": "non-mirrored left-to-right readable on both port (+Y) and starboard (-Y) flanks",
+    "station_s_m": [0.70, 1.35],
+    "material": "MAT_Habilis_Branding_Decal"
+  },
+  "coordinate_basis": "VTX/MuJoCo Z-up (+X forward, +Y port/left, +Z up, metres); GLB exported Y-up via Rx(-90 deg) -> (X, Z, -Y)",
+  "origin_datum": {
+    "description": "Mid-length on hull axis of revolution; longitudinal station s = 2.400 - X (s=0 nose tip, s=4.800 nozzle exit)",
+    "ground_pivot_enu_m": [0.0, 0.0, 0.0],
+    "nose_tip_x_m": 2.4,
+    "nozzle_exit_x_m": -2.4
+  },
+  "physics": {
+    "sim_freq_hz": 400,
+    "timestep_s": 0.0025,
+    "fcc_freq_hz": 100,
+    "gravity_z_mps2": -9.80665,
+    "integrator": "implicitfast",
+    "cone": "elliptic",
+    "impratio": 5,
+    "iterations": 60,
+    "tolerance": 1e-8,
+    "mjcf_option_density": 0.0,
+    "mjcf_option_viscosity": 0.0,
+    "fluid_force_mode": "explicit_mj_applyFT_external_plugin"
+  },
+  "pipeline_contract": {
+    "catalogue_schema": "vtx.ovb.catalogue.v1",
+    "gitattributes": [
+      "*.glb binary",
+      "*.xml -text whitespace=cr-at-eol",
+      "*.json -text whitespace=cr-at-eol"
+    ],
+    "standalone_python_package": "src/habilis",
+    "vtx_runtime_untouched": true,
+    "finish_skin_pivot_tolerance_m": 0.0001,
+    "catalogue_origin_tolerance_m": 0.00001,
+    "bounds_tolerance_m": 0.000001,
+    "fragment_prefix": "js_habilis_r01__",
+    "placements": []
+  },
+  "hull_profile_myring": {
+    "length_m": 4.8,
+    "max_diameter_m": 0.8,
+    "fineness_ratio": 6.0,
+    "nose_length_a_m": 1.632,
+    "nose_exponent_n": 1.45,
+    "midbody_length_b_m": 0.48,
+    "tail_length_c_m": 2.688,
+    "tail_half_angle_deg": 10.0,
+    "outer_volume_m3": 1.3569,
+    "sealed_displaced_volume_m3": 1.2961,
+    "frontal_area_m2": 0.5027,
+    "bare_wetted_area_m2": 8.366,
+    "form_factor_1_plus_k": 1.1345
+  },
+  "mass_and_buoyancy": {
+    "occupied_wet_mass_kg": 1282.0,
+    "unoccupied_wet_mass_kg": 1197.0,
+    "reference_pilot_mass_kg": 85.0,
+    "cg_occupied_m": [0.3219, 0.0, -0.0742],
+    "cb_sealed_m": [0.3219, 0.0, 0.0],
+    "metacentric_bg_m": 0.07419,
+    "inertia_cg_kg_m2": {
+      "Ixx": 76.57,
+      "Iyy": 1775.46,
+      "Izz": 1776.01,
+      "Ixz": 43.21
+    },
+    "cockpit_cradle_roll_inertia_kg_m2": 8.28,
+    "reserve_buoyancy_pct_wet_basis": {
+      "coastal_seawater_1025": 3.63,
+      "vtx_default_freshwater_999_1": 1.01,
+      "emergency_hp_air_blow_seawater": 6.97
+    },
+    "trim_ballast_capacity_l": 90.0
+  },
+  "cmg_gyro_system": {
+    "configuration": "twin_scissored_dual_gimbal_zero_yaw_coupling",
+    "flywheel_count": 2,
+    "stations_x_m": [-0.15, -0.6],
+    "outer_diameter_m": 0.44,
+    "mass_each_kg": 29.0,
+    "spin_inertia_each_kg_m2": 0.9501,
+    "operating_rpm": 10000.0,
+    "angular_momentum_each_nms": 994.96,
+    "pair_angular_momentum_nms": 1989.91,
+    "gimbal_limit_deg": 60.0,
+    "gimbal_slew_limit_rad_s": 3.0,
+    "peak_precession_torque_nm": 5969.7,
+    "active_wave_slam_roll_deg": 8.2,
+    "passive_wave_slam_roll_deg": 40.02,
+    "roll_snap_arrest_s": 0.11
+  },
+  "propulsion_and_energy": {
+    "pack_energy_kwh": 100.0,
+    "usable_energy_kwh": 85.0,
+    "bus_voltage_v": 800.0,
+    "pack_mass_kg": 416.0,
+    "continuous_shaft_power_kw": 320.0,
+    "overboost_15s_shaft_power_kw": 450.0,
+    "shroud_diameter_m": 0.48,
+    "rotor_diameter_m": 0.41,
+    "blade_counts_fore_cw_aft_ccw": [7, 5],
+    "differential_roll_kick_nm": 1200.0,
+    "target_speeds_mps": {
+      "submerged_continuous_seawater": 25.0,
+      "submerged_overboost_seawater": 28.0,
+      "surface_skim_continuous": 38.5,
+      "surface_skim_overboost_ventilation_limited": 43.0
+    }
+  },
+  "appendages": {
+    "main_wings": {
+      "airfoil": "NACA_0010_Ti_LE",
+      "root_x_m": 0.1,
+      "root_y_m": 0.38,
+      "root_chord_m": 0.44,
+      "tip_chord_m": 0.18,
+      "deployed_span_m": 2.1,
+      "deployed_sweep_deg": 20.0,
+      "sprint_span_m": 1.26,
+      "sprint_sweep_deg": 58.0,
+      "cam_retract_per_side_m": 0.255,
+      "pitch_range_deg": [-18.0, 18.0]
+    },
+    "xtail_fins": {
+      "count": 4,
+      "hub_x_m": -1.68,
+      "dihedral_deg": [45.0, 135.0, -135.0, -45.0],
+      "diagonal_span_m": 1.04,
+      "projected_box_m": 0.735,
+      "chord_m": 0.22,
+      "deflection_deg": [-25.0, 25.0]
+    }
+  },
+  "materials": {
+    "MAT_Habilis_TealBlue_Hero": {"srgb_hex": "#0E7C8E", "metallic": 0.42, "roughness": 0.28, "clearcoat": 0.65, "clearcoat_roughness": 0.14, "emissive_strength": 0.0},
+    "MAT_Habilis_TealBlue_Deep": {"srgb_hex": "#094E5C", "metallic": 0.28, "roughness": 0.38, "clearcoat": 0.25, "clearcoat_roughness": 0.28, "emissive_strength": 0.0},
+    "MAT_Habilis_Forged_Carbon": {"srgb_hex": "#16222A", "metallic": 0.18, "roughness": 0.34, "clearcoat": 0.40, "clearcoat_roughness": 0.22, "emissive_strength": 0.0},
+    "MAT_Habilis_Brushed_Ti": {"srgb_hex": "#7D94A1", "metallic": 0.92, "roughness": 0.26, "clearcoat": 0.0, "emissive_strength": 0.0},
+    "MAT_Habilis_Dark_Anodized": {"srgb_hex": "#1E2A32", "metallic": 0.86, "roughness": 0.24, "clearcoat": 0.0, "emissive_strength": 0.0},
+    "MAT_Habilis_Canopy_Glass": {"srgb_hex": "#0C1D26", "metallic": 0.05, "roughness": 0.04, "clearcoat": 1.0, "clearcoat_roughness": 0.02, "alpha": 0.38, "ior": 1.58, "alpha_mode": "BLEND"},
+    "MAT_Habilis_Cyan_Telemetry": {"srgb_hex": "#00E5FF", "metallic": 0.0, "roughness": 0.08, "clearcoat": 0.50, "emissive_strength": 5.0},
+    "MAT_Habilis_Amber_Status": {"srgb_hex": "#FF6B1A", "metallic": 0.0, "roughness": 0.08, "clearcoat": 0.50, "emissive_strength": 6.0},
+    "MAT_Habilis_Cockpit_Trim": {"srgb_hex": "#1A252C", "metallic": 0.0, "roughness": 0.84, "clearcoat": 0.0, "emissive_strength": 0.0},
+    "MAT_Habilis_Branding_Decal": {"srgb_hex": "#DCE8EE", "metallic": 0.72, "roughness": 0.20, "emissive_strength": 0.35, "alpha_mode": "BLEND"},
+    "MAT_Habilis_CMG_Rotor_Steel": {"srgb_hex": "#9BA8B0", "metallic": 0.95, "roughness": 0.18, "clearcoat": 0.0, "emissive_strength": 0.0},
+    "MAT_Habilis_Pilot_Suit": {"srgb_hex": "#172A33", "metallic": 0.12, "roughness": 0.52, "clearcoat": 0.15, "emissive_strength": 0.0}
+  },
+  "rigid_bodies_18": [
+    {"id": "hull_outer", "parent": "world", "joint": "j_root_free", "joint_type": "free", "pos_m": [0.0, 0.0, 0.0]},
+    {"id": "cockpit_cradle", "parent": "hull_outer", "joint": "j_cockpit_roll", "joint_type": "hinge_x", "pos_m": [0.88, 0.0, 0.0]},
+    {"id": "wing_port_root", "parent": "hull_outer", "joint": ["j_sweep_l", "j_retract_l"], "joint_type": "cam_coupled_hinge_z_slide_y", "pos_m": [0.1, 0.38, 0.0]},
+    {"id": "wing_port_blade", "parent": "wing_port_root", "joint": "j_wing_pitch_l", "joint_type": "hinge_y", "pos_m": [0.0, 0.0, 0.0]},
+    {"id": "wing_stbd_root", "parent": "hull_outer", "joint": ["j_sweep_r", "j_retract_r"], "joint_type": "cam_coupled_hinge_z_slide_y", "pos_m": [0.1, -0.38, 0.0]},
+    {"id": "wing_stbd_blade", "parent": "wing_stbd_root", "joint": "j_wing_pitch_r", "joint_type": "hinge_y", "pos_m": [0.0, 0.0, 0.0]},
+    {"id": "xtail_ul", "parent": "hull_outer", "joint": "j_xtail_ul", "joint_type": "hinge_dihedral", "pos_m": [-1.68, 0.1, 0.1]},
+    {"id": "xtail_ur", "parent": "hull_outer", "joint": "j_xtail_ur", "joint_type": "hinge_dihedral", "pos_m": [-1.68, -0.1, 0.1]},
+    {"id": "xtail_ll", "parent": "hull_outer", "joint": "j_xtail_ll", "joint_type": "hinge_dihedral", "pos_m": [-1.68, 0.1, -0.1]},
+    {"id": "xtail_lr", "parent": "hull_outer", "joint": "j_xtail_lr", "joint_type": "hinge_dihedral", "pos_m": [-1.68, -0.1, -0.1]},
+    {"id": "rotor_fore", "parent": "hull_outer", "joint": "j_rotor_fore", "joint_type": "hinge_x_cw", "pos_m": [-2.08, 0.0, 0.0]},
+    {"id": "rotor_aft", "parent": "hull_outer", "joint": "j_rotor_aft", "joint_type": "hinge_x_ccw", "pos_m": [-2.22, 0.0, 0.0]},
+    {"id": "cmg1_gim_x", "parent": "hull_outer", "joint": "j_cmg1_gx", "joint_type": "hinge_x", "pos_m": [-0.15, 0.0, 0.0]},
+    {"id": "cmg1_gim_y", "parent": "cmg1_gim_x", "joint": "j_cmg1_gy", "joint_type": "hinge_y", "pos_m": [0.0, 0.0, 0.0]},
+    {"id": "cmg1_rotor", "parent": "cmg1_gim_y", "joint": "j_cmg1_spin", "joint_type": "hinge_z_plus", "pos_m": [0.0, 0.0, 0.0]},
+    {"id": "cmg2_gim_x", "parent": "hull_outer", "joint": "j_cmg2_gx", "joint_type": "hinge_x", "pos_m": [-0.6, 0.0, 0.0]},
+    {"id": "cmg2_gim_y", "parent": "cmg2_gim_x", "joint": "j_cmg2_gy", "joint_type": "hinge_y", "pos_m": [0.0, 0.0, 0.0]},
+    {"id": "cmg2_rotor", "parent": "cmg2_gim_y", "joint": "j_cmg2_spin", "joint_type": "hinge_z_minus", "pos_m": [0.0, 0.0, 0.0]}
+  ],
+  "bodies": [
+    {
+      "id": "hull_outer",
+      "parent": "world",
+      "pos_m": [0.0, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 1000.5,
+        "pos_m": [0.344399, 0.0, -0.094727],
+        "fullinertia": [48.1645, 1550.7497, 1536.793, 0.0, 40.8775, 0.0]
+      },
+      "joints": [
+        {"name": "j_root_free", "type": "free"}
+      ],
+      "visual_parts": [
+        {
+          "type": "myring_hull",
+          "params": {
+            "n_s": 80,
+            "n_phi": 64,
+            "hero_material": "MAT_Habilis_TealBlue_Hero",
+            "belly_material": "MAT_Habilis_TealBlue_Deep",
+            "nose_tip_material": "MAT_Habilis_Brushed_Ti",
+            "nose_ring_material": "MAT_Habilis_Cyan_Telemetry",
+            "collar_recess_material": "MAT_Habilis_Forged_Carbon",
+            "tail_cone_material": "MAT_Habilis_Dark_Anodized",
+            "canopy_cutout": [0.95, 2.20, 0.44],
+            "collar_s_range": [2.40, 2.95],
+            "ventral_chines": true
+          }
+        },
+        {
+          "type": "flush_canopy",
+          "params": {
+            "s_min": 0.95,
+            "s_max": 2.20,
+            "max_width_m": 0.44,
+            "bezel_fraction": 0.14,
+            "glass_material": "MAT_Habilis_Canopy_Glass",
+            "bezel_material": "MAT_Habilis_Brushed_Ti",
+            "n_s": 28,
+            "n_u": 24
+          }
+        },
+        {
+          "type": "gyro_collar",
+          "params": {
+            "s_start": 2.40,
+            "s_end": 2.95,
+            "collar_material": "MAT_Habilis_Forged_Carbon",
+            "clamp_material": "MAT_Habilis_Brushed_Ti",
+            "cyan_material": "MAT_Habilis_Cyan_Telemetry",
+            "amber_material": "MAT_Habilis_Amber_Status",
+            "n_phi": 64
+          }
+        },
+        {
+          "type": "flank_decal_patch",
+          "params": {
+            "s_min": 0.70,
+            "s_max": 1.35,
+            "phi_half_span_rad": 0.22,
+            "phi_center_offset_rad": 0.02,
+            "radial_offset_m": 0.0015,
+            "material": "MAT_Habilis_Branding_Decal",
+            "n_s": 16,
+            "n_phi": 8
+          }
+        },
+        {
+          "type": "shroud_duct",
+          "params": {
+            "center_x_m": -2.14,
+            "length_m": 0.48,
+            "outer_diameter_m": 0.48,
+            "inner_diameter_m": 0.422,
+            "outer_material": "MAT_Habilis_TealBlue_Hero",
+            "inner_material": "MAT_Habilis_Forged_Carbon",
+            "lip_material": "MAT_Habilis_Cyan_Telemetry",
+            "strut_material": "MAT_Habilis_Brushed_Ti",
+            "strut_count": 4,
+            "n_phi": 48
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "hull_col_nose_tip", "type": "sphere", "pos_m": [2.36, 0.0, 0.0], "size": [0.04], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_Brushed_Ti"},
+        {"name": "hull_col_nose_fwd", "type": "capsule", "fromto": [1.85, 0.0, 0.0, 2.15, 0.0, 0.0], "size": [0.165], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"},
+        {"name": "hull_col_nose_mid", "type": "capsule", "fromto": [1.30, 0.0, 0.0, 1.72, 0.0, 0.0], "size": [0.295], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"},
+        {"name": "hull_col_midbody", "type": "capsule", "fromto": [0.288, 0.0, 0.0, 0.768, 0.0, 0.0], "size": [0.4], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"},
+        {"name": "hull_col_cmg_taper", "type": "capsule", "fromto": [-0.55, 0.0, 0.0, 0.15, 0.0, 0.0], "size": [0.34], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_Forged_Carbon"},
+        {"name": "hull_col_aft_taper", "type": "capsule", "fromto": [-1.32, 0.0, 0.0, -0.75, 0.0, 0.0], "size": [0.205], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"},
+        {"name": "hull_col_tail_cone", "type": "capsule", "fromto": [-1.85, 0.0, 0.0, -1.45, 0.0, 0.0], "size": [0.105], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_Dark_Anodized"},
+        {"name": "hull_col_shroud", "type": "cylinder", "pos_m": [-2.16, 0.0, 0.0], "quat": [0.70710678, 0.0, 0.70710678, 0.0], "size": [0.24, 0.24], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"}
+      ],
+      "sites": [
+        {"name": "imu_site", "pos_m": [0.3219, 0.0, -0.0742], "size": [0.025], "rgba": [0.0, 0.9, 1.0, 0.8]},
+        {"name": "cg_ref_site", "pos_m": [0.3219, 0.0, -0.0742], "size": [0.03], "rgba": [1.0, 0.42, 0.1, 0.8]},
+        {"name": "cob_ref_site", "pos_m": [0.3219, 0.0, 0.0], "size": [0.03], "rgba": [0.1, 0.9, 0.4, 0.8]},
+        {"name": "nose_sonar_site", "pos_m": [2.35, 0.0, 0.0], "zaxis": [1.0, 0.0, 0.0], "size": [0.02], "rgba": [0.0, 0.9, 1.0, 0.8]},
+        {"name": "belly_sonar_site", "pos_m": [1.2, 0.0, -0.37], "zaxis": [0.0, 0.0, -1.0], "size": [0.02], "rgba": [0.0, 0.9, 1.0, 0.8]},
+        {"name": "jet_thrust_site", "pos_m": [-2.38, 0.0, 0.0], "zaxis": [-1.0, 0.0, 0.0], "size": [0.03], "rgba": [0.0, 0.9, 1.0, 0.8]}
+      ]
+    },
+    {
+      "id": "cockpit_cradle",
+      "parent": "hull_outer",
+      "pos_m": [0.88, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 150.0,
+        "pos_m": [0.014, 0.0, -0.002333],
+        "diaginertia": [8.28, 24.5, 24.5]
+      },
+      "joints": [
+        {"name": "j_cockpit_roll", "type": "hinge", "axis": [1.0, 0.0, 0.0], "damping": 0.4, "armature": 0.05}
+      ],
+      "visual_parts": [
+        {
+          "type": "cockpit_cradle",
+          "params": {
+            "length_m": 1.18,
+            "outer_radius_m": 0.34,
+            "frame_material": "MAT_Habilis_Forged_Carbon",
+            "ring_material": "MAT_Habilis_Brushed_Ti",
+            "seat_material": "MAT_Habilis_Cockpit_Trim",
+            "pilot_material": "MAT_Habilis_Pilot_Suit",
+            "hud_material": "MAT_Habilis_Cyan_Telemetry"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "cockpit_cradle_geom", "type": "cylinder", "pos_m": [0.0, 0.0, 0.0], "quat": [0.70710678, 0.0, 0.70710678, 0.0], "size": [0.33, 0.55], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Cockpit_Trim"}
+      ],
+      "sites": [
+        {"name": "cockpit_eye_site", "pos_m": [0.04, 0.0, 0.14], "size": [0.02], "rgba": [0.0, 0.9, 1.0, 0.8]}
+      ]
+    },
+    {
+      "id": "wing_port_root",
+      "parent": "hull_outer",
+      "pos_m": [0.1, 0.38, 0.0],
+      "inertial": {
+        "mass_kg": 4.5,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.04, 0.06, 0.06]
+      },
+      "joints": [
+        {"name": "j_sweep_l", "type": "hinge", "axis": [0.0, 0.0, 1.0], "ref": 0.34906585, "range": [0.34906585, 1.01229097], "damping": 15.0, "armature": 0.2},
+        {"name": "j_retract_l", "type": "slide", "axis": [0.34202014, -0.93969262, 0.0], "ref": 0.0, "range": [0.0, 0.255], "damping": 25.0, "armature": 0.1}
+      ],
+      "visual_parts": [
+        {
+          "type": "cylinder",
+          "params": {
+            "radius_m": 0.044,
+            "length_m": 0.095,
+            "axis": "z",
+            "material": "MAT_Habilis_Dark_Anodized",
+            "n_seg": 24
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "wing_port_root_geom", "type": "cylinder", "pos_m": [0.0, 0.0, 0.0], "size": [0.044, 0.0475], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Dark_Anodized"}
+      ]
+    },
+    {
+      "id": "wing_port_blade",
+      "parent": "wing_port_root",
+      "pos_m": [0.0, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 14.0,
+        "pos_m": [-0.08, 0.30, 0.0],
+        "diaginertia": [0.45, 0.14, 0.58]
+      },
+      "joints": [
+        {"name": "j_wing_pitch_l", "type": "hinge", "axis": [0.0, 1.0, 0.0], "range": [-0.31415927, 0.31415927], "damping": 8.0, "armature": 0.05}
+      ],
+      "visual_parts": [
+        {
+          "type": "tapered_airfoil_wing",
+          "params": {
+            "span_dir": [-0.34202014, 0.93969262, 0.0],
+            "span_m": 0.713,
+            "root_chord_m": 0.44,
+            "tip_chord_m": 0.18,
+            "thickness_ratio": 0.10,
+            "hinge_chord_frac": 0.25,
+            "le_split_frac": 0.18,
+            "skin_material": "MAT_Habilis_TealBlue_Hero",
+            "le_material": "MAT_Habilis_Brushed_Ti",
+            "tip_cap_material": "MAT_Habilis_Brushed_Ti",
+            "nav_material": "MAT_Habilis_Cyan_Telemetry"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "wing_port_blade_col", "type": "box", "pos_m": [-0.165, 0.333, 0.0], "quat": [0.98480775, 0.0, 0.0, 0.17364818], "size": [0.11, 0.318, 0.015], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"}
+      ],
+      "sites": [
+        {"name": "wing_port_tip_site", "pos_m": [-0.24386, 0.67, 0.0], "size": [0.015], "rgba": [0.0, 0.9, 1.0, 0.8]}
+      ]
+    },
+    {
+      "id": "wing_stbd_root",
+      "parent": "hull_outer",
+      "pos_m": [0.1, -0.38, 0.0],
+      "inertial": {
+        "mass_kg": 4.5,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.04, 0.06, 0.06]
+      },
+      "joints": [
+        {"name": "j_sweep_r", "type": "hinge", "axis": [0.0, 0.0, -1.0], "ref": 0.34906585, "range": [0.34906585, 1.01229097], "damping": 15.0, "armature": 0.2},
+        {"name": "j_retract_r", "type": "slide", "axis": [0.34202014, 0.93969262, 0.0], "ref": 0.0, "range": [0.0, 0.255], "damping": 25.0, "armature": 0.1}
+      ],
+      "visual_parts": [
+        {
+          "type": "cylinder",
+          "params": {
+            "radius_m": 0.044,
+            "length_m": 0.095,
+            "axis": "z",
+            "material": "MAT_Habilis_Dark_Anodized",
+            "n_seg": 24
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "wing_stbd_root_geom", "type": "cylinder", "pos_m": [0.0, 0.0, 0.0], "size": [0.044, 0.0475], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Dark_Anodized"}
+      ]
+    },
+    {
+      "id": "wing_stbd_blade",
+      "parent": "wing_stbd_root",
+      "pos_m": [0.0, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 14.0,
+        "pos_m": [-0.08, -0.30, 0.0],
+        "diaginertia": [0.45, 0.14, 0.58]
+      },
+      "joints": [
+        {"name": "j_wing_pitch_r", "type": "hinge", "axis": [0.0, 1.0, 0.0], "range": [-0.31415927, 0.31415927], "damping": 8.0, "armature": 0.05}
+      ],
+      "visual_parts": [
+        {
+          "type": "tapered_airfoil_wing",
+          "params": {
+            "span_dir": [-0.34202014, -0.93969262, 0.0],
+            "span_m": 0.713,
+            "root_chord_m": 0.44,
+            "tip_chord_m": 0.18,
+            "thickness_ratio": 0.10,
+            "hinge_chord_frac": 0.25,
+            "le_split_frac": 0.18,
+            "skin_material": "MAT_Habilis_TealBlue_Hero",
+            "le_material": "MAT_Habilis_Brushed_Ti",
+            "tip_cap_material": "MAT_Habilis_Brushed_Ti",
+            "nav_material": "MAT_Habilis_Cyan_Telemetry"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "wing_stbd_blade_col", "type": "box", "pos_m": [-0.165, -0.333, 0.0], "quat": [0.98480775, 0.0, 0.0, -0.17364818], "size": [0.11, 0.318, 0.015], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"}
+      ],
+      "sites": [
+        {"name": "wing_stbd_tip_site", "pos_m": [-0.24386, -0.67, 0.0], "size": [0.015], "rgba": [0.0, 0.9, 1.0, 0.8]}
+      ]
+    },
+    {
+      "id": "xtail_ul",
+      "parent": "hull_outer",
+      "pos_m": [-1.68, 0.1, 0.1],
+      "inertial": {
+        "mass_kg": 3.25,
+        "pos_m": [0.0, 0.12, 0.12],
+        "diaginertia": [0.04, 0.03, 0.03]
+      },
+      "joints": [
+        {"name": "j_xtail_ul", "type": "hinge", "axis": [0.0, 0.70710678, 0.70710678], "range": [-0.43633231, 0.43633231], "damping": 2.0, "armature": 0.01}
+      ],
+      "visual_parts": [
+        {
+          "type": "tapered_airfoil_wing",
+          "params": {
+            "span_dir": [0.0, 0.70710678, 0.70710678],
+            "span_m": 0.3786,
+            "root_chord_m": 0.25,
+            "tip_chord_m": 0.19,
+            "thickness_ratio": 0.10,
+            "hinge_chord_frac": 0.25,
+            "le_split_frac": 0.20,
+            "skin_material": "MAT_Habilis_TealBlue_Hero",
+            "le_material": "MAT_Habilis_Brushed_Ti",
+            "tip_cap_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "xtail_ul_col", "type": "box", "pos_m": [-0.04, 0.1338, 0.1338], "quat": [0.92387953, 0.38268343, 0.0, 0.0], "size": [0.1, 0.185, 0.011], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"}
+      ]
+    },
+    {
+      "id": "xtail_ur",
+      "parent": "hull_outer",
+      "pos_m": [-1.68, -0.1, 0.1],
+      "inertial": {
+        "mass_kg": 3.25,
+        "pos_m": [0.0, -0.12, 0.12],
+        "diaginertia": [0.04, 0.03, 0.03]
+      },
+      "joints": [
+        {"name": "j_xtail_ur", "type": "hinge", "axis": [0.0, -0.70710678, 0.70710678], "range": [-0.43633231, 0.43633231], "damping": 2.0, "armature": 0.01}
+      ],
+      "visual_parts": [
+        {
+          "type": "tapered_airfoil_wing",
+          "params": {
+            "span_dir": [0.0, -0.70710678, 0.70710678],
+            "span_m": 0.3786,
+            "root_chord_m": 0.25,
+            "tip_chord_m": 0.19,
+            "thickness_ratio": 0.10,
+            "hinge_chord_frac": 0.25,
+            "le_split_frac": 0.20,
+            "skin_material": "MAT_Habilis_TealBlue_Hero",
+            "le_material": "MAT_Habilis_Brushed_Ti",
+            "tip_cap_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "xtail_ur_col", "type": "box", "pos_m": [-0.04, -0.1338, 0.1338], "quat": [0.38268343, 0.92387953, 0.0, 0.0], "size": [0.1, 0.185, 0.011], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"}
+      ]
+    },
+    {
+      "id": "xtail_ll",
+      "parent": "hull_outer",
+      "pos_m": [-1.68, 0.1, -0.1],
+      "inertial": {
+        "mass_kg": 3.25,
+        "pos_m": [0.0, 0.12, -0.12],
+        "diaginertia": [0.04, 0.03, 0.03]
+      },
+      "joints": [
+        {"name": "j_xtail_ll", "type": "hinge", "axis": [0.0, 0.70710678, -0.70710678], "range": [-0.43633231, 0.43633231], "damping": 2.0, "armature": 0.01}
+      ],
+      "visual_parts": [
+        {
+          "type": "tapered_airfoil_wing",
+          "params": {
+            "span_dir": [0.0, 0.70710678, -0.70710678],
+            "span_m": 0.3786,
+            "root_chord_m": 0.25,
+            "tip_chord_m": 0.19,
+            "thickness_ratio": 0.10,
+            "hinge_chord_frac": 0.25,
+            "le_split_frac": 0.20,
+            "skin_material": "MAT_Habilis_TealBlue_Hero",
+            "le_material": "MAT_Habilis_Brushed_Ti",
+            "tip_cap_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "xtail_ll_col", "type": "box", "pos_m": [-0.04, 0.1338, -0.1338], "quat": [0.92387953, -0.38268343, 0.0, 0.0], "size": [0.1, 0.185, 0.011], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"}
+      ]
+    },
+    {
+      "id": "xtail_lr",
+      "parent": "hull_outer",
+      "pos_m": [-1.68, -0.1, -0.1],
+      "inertial": {
+        "mass_kg": 3.25,
+        "pos_m": [0.0, -0.12, -0.12],
+        "diaginertia": [0.04, 0.03, 0.03]
+      },
+      "joints": [
+        {"name": "j_xtail_lr", "type": "hinge", "axis": [0.0, -0.70710678, -0.70710678], "range": [-0.43633231, 0.43633231], "damping": 2.0, "armature": 0.01}
+      ],
+      "visual_parts": [
+        {
+          "type": "tapered_airfoil_wing",
+          "params": {
+            "span_dir": [0.0, -0.70710678, -0.70710678],
+            "span_m": 0.3786,
+            "root_chord_m": 0.25,
+            "tip_chord_m": 0.19,
+            "thickness_ratio": 0.10,
+            "hinge_chord_frac": 0.25,
+            "le_split_frac": 0.20,
+            "skin_material": "MAT_Habilis_TealBlue_Hero",
+            "le_material": "MAT_Habilis_Brushed_Ti",
+            "tip_cap_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "xtail_lr_col", "type": "box", "pos_m": [-0.04, -0.1338, -0.1338], "quat": [0.38268343, -0.92387953, 0.0, 0.0], "size": [0.1, 0.185, 0.011], "contype": 1, "conaffinity": 1, "material": "MAT_Habilis_TealBlue_Hero"}
+      ]
+    },
+    {
+      "id": "rotor_fore",
+      "parent": "hull_outer",
+      "pos_m": [-2.08, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 4.5,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.085, 0.048, 0.048]
+      },
+      "joints": [
+        {"name": "j_rotor_fore", "type": "hinge", "axis": [1.0, 0.0, 0.0], "damping": 0.05, "armature": 0.005}
+      ],
+      "visual_parts": [
+        {
+          "type": "prop_rotor",
+          "params": {
+            "blade_count": 7,
+            "rotor_diameter_m": 0.41,
+            "hub_diameter_m": 0.15,
+            "hub_length_m": 0.095,
+            "handedness": 1,
+            "blade_material": "MAT_Habilis_Dark_Anodized",
+            "hub_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "rotor_fore_geom", "type": "cylinder", "pos_m": [0.0, 0.0, 0.0], "quat": [0.70710678, 0.0, 0.70710678, 0.0], "size": [0.205, 0.04], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Dark_Anodized"}
+      ]
+    },
+    {
+      "id": "rotor_aft",
+      "parent": "hull_outer",
+      "pos_m": [-2.22, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 4.0,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.075, 0.042, 0.042]
+      },
+      "joints": [
+        {"name": "j_rotor_aft", "type": "hinge", "axis": [1.0, 0.0, 0.0], "damping": 0.05, "armature": 0.005}
+      ],
+      "visual_parts": [
+        {
+          "type": "prop_rotor",
+          "params": {
+            "blade_count": 5,
+            "rotor_diameter_m": 0.41,
+            "hub_diameter_m": 0.15,
+            "hub_length_m": 0.095,
+            "handedness": -1,
+            "blade_material": "MAT_Habilis_Dark_Anodized",
+            "hub_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "rotor_aft_geom", "type": "cylinder", "pos_m": [0.0, 0.0, 0.0], "quat": [0.70710678, 0.0, 0.70710678, 0.0], "size": [0.205, 0.04], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Dark_Anodized"}
+      ]
+    },
+    {
+      "id": "cmg1_gim_x",
+      "parent": "hull_outer",
+      "pos_m": [-0.15, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 4.0,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.12, 0.12, 0.22]
+      },
+      "joints": [
+        {"name": "j_cmg1_gx", "type": "hinge", "axis": [1.0, 0.0, 0.0], "range": [-1.04719755, 1.04719755], "damping": 2.0, "armature": 0.02}
+      ],
+      "visual_parts": [
+        {
+          "type": "gimbal_ring",
+          "params": {
+            "outer_radius_m": 0.262,
+            "inner_radius_m": 0.242,
+            "height_m": 0.032,
+            "plane": "xz",
+            "material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "cmg1_gim_x_geom", "type": "sphere", "pos_m": [0.0, 0.0, 0.0], "size": [0.04], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Brushed_Ti"}
+      ]
+    },
+    {
+      "id": "cmg1_gim_y",
+      "parent": "cmg1_gim_x",
+      "pos_m": [0.0, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 3.5,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.10, 0.10, 0.18]
+      },
+      "joints": [
+        {"name": "j_cmg1_gy", "type": "hinge", "axis": [0.0, 1.0, 0.0], "range": [-1.04719755, 1.04719755], "damping": 2.0, "armature": 0.02}
+      ],
+      "visual_parts": [
+        {
+          "type": "gimbal_ring",
+          "params": {
+            "outer_radius_m": 0.240,
+            "inner_radius_m": 0.224,
+            "height_m": 0.028,
+            "plane": "xy",
+            "material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "cmg1_gim_y_geom", "type": "sphere", "pos_m": [0.0, 0.0, 0.0], "size": [0.035], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Brushed_Ti"}
+      ]
+    },
+    {
+      "id": "cmg1_rotor",
+      "parent": "cmg1_gim_y",
+      "pos_m": [0.0, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 29.0,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.48, 0.48, 0.9501]
+      },
+      "joints": [
+        {"name": "j_cmg1_spin", "type": "hinge", "axis": [0.0, 0.0, 1.0], "damping": 0.0001, "armature": 0.001}
+      ],
+      "visual_parts": [
+        {
+          "type": "cmg_flywheel",
+          "params": {
+            "outer_diameter_m": 0.44,
+            "rim_inner_diameter_m": 0.33,
+            "rim_height_m": 0.0441,
+            "web_thickness_m": 0.012,
+            "hub_radius_m": 0.04,
+            "rim_material": "MAT_Habilis_CMG_Rotor_Steel",
+            "web_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "cmg1_rotor_geom", "type": "cylinder", "pos_m": [0.0, 0.0, 0.0], "size": [0.22, 0.022], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_CMG_Rotor_Steel"}
+      ]
+    },
+    {
+      "id": "cmg2_gim_x",
+      "parent": "hull_outer",
+      "pos_m": [-0.6, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 4.0,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.12, 0.12, 0.22]
+      },
+      "joints": [
+        {"name": "j_cmg2_gx", "type": "hinge", "axis": [1.0, 0.0, 0.0], "range": [-1.04719755, 1.04719755], "damping": 2.0, "armature": 0.02}
+      ],
+      "visual_parts": [
+        {
+          "type": "gimbal_ring",
+          "params": {
+            "outer_radius_m": 0.262,
+            "inner_radius_m": 0.242,
+            "height_m": 0.032,
+            "plane": "xz",
+            "material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "cmg2_gim_x_geom", "type": "sphere", "pos_m": [0.0, 0.0, 0.0], "size": [0.04], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Brushed_Ti"}
+      ]
+    },
+    {
+      "id": "cmg2_gim_y",
+      "parent": "cmg2_gim_x",
+      "pos_m": [0.0, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 3.5,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.10, 0.10, 0.18]
+      },
+      "joints": [
+        {"name": "j_cmg2_gy", "type": "hinge", "axis": [0.0, 1.0, 0.0], "range": [-1.04719755, 1.04719755], "damping": 2.0, "armature": 0.02}
+      ],
+      "visual_parts": [
+        {
+          "type": "gimbal_ring",
+          "params": {
+            "outer_radius_m": 0.240,
+            "inner_radius_m": 0.224,
+            "height_m": 0.028,
+            "plane": "xy",
+            "material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "cmg2_gim_y_geom", "type": "sphere", "pos_m": [0.0, 0.0, 0.0], "size": [0.035], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_Brushed_Ti"}
+      ]
+    },
+    {
+      "id": "cmg2_rotor",
+      "parent": "cmg2_gim_y",
+      "pos_m": [0.0, 0.0, 0.0],
+      "inertial": {
+        "mass_kg": 29.0,
+        "pos_m": [0.0, 0.0, 0.0],
+        "diaginertia": [0.48, 0.48, 0.9501]
+      },
+      "joints": [
+        {"name": "j_cmg2_spin", "type": "hinge", "axis": [0.0, 0.0, 1.0], "damping": 0.0001, "armature": 0.001}
+      ],
+      "visual_parts": [
+        {
+          "type": "cmg_flywheel",
+          "params": {
+            "outer_diameter_m": 0.44,
+            "rim_inner_diameter_m": 0.33,
+            "rim_height_m": 0.0441,
+            "web_thickness_m": 0.012,
+            "hub_radius_m": 0.04,
+            "rim_material": "MAT_Habilis_CMG_Rotor_Steel",
+            "web_material": "MAT_Habilis_Brushed_Ti"
+          }
+        }
+      ],
+      "collision_geoms": [
+        {"name": "cmg2_rotor_geom", "type": "cylinder", "pos_m": [0.0, 0.0, 0.0], "size": [0.22, 0.022], "contype": 0, "conaffinity": 0, "group": 2, "material": "MAT_Habilis_CMG_Rotor_Steel"}
+      ]
+    }
+  ],
+  "equalities": [
+    {
+      "name": "eq_wing_cam_l",
+      "type": "joint",
+      "joint1": "j_retract_l",
+      "joint2": "j_sweep_l",
+      "polycoef": [0.0, 0.38448483, 0.0, 0.0, 0.0],
+      "solref": [0.005, 1.0],
+      "solimp": [0.95, 0.99, 0.001]
+    },
+    {
+      "name": "eq_wing_cam_r",
+      "type": "joint",
+      "joint1": "j_retract_r",
+      "joint2": "j_sweep_r",
+      "polycoef": [0.0, 0.38448483, 0.0, 0.0, 0.0],
+      "solref": [0.005, 1.0],
+      "solimp": [0.95, 0.99, 0.001]
+    }
+  ],
+  "contact_excludes": [
+    ["hull_outer", "cockpit_cradle"],
+    ["hull_outer", "wing_port_root"],
+    ["hull_outer", "wing_port_blade"],
+    ["hull_outer", "wing_stbd_root"],
+    ["hull_outer", "wing_stbd_blade"],
+    ["hull_outer", "xtail_ul"],
+    ["hull_outer", "xtail_ur"],
+    ["hull_outer", "xtail_ll"],
+    ["hull_outer", "xtail_lr"],
+    ["hull_outer", "rotor_fore"],
+    ["hull_outer", "rotor_aft"],
+    ["hull_outer", "cmg1_gim_x"],
+    ["hull_outer", "cmg1_gim_y"],
+    ["hull_outer", "cmg1_rotor"],
+    ["hull_outer", "cmg2_gim_x"],
+    ["hull_outer", "cmg2_gim_y"],
+    ["hull_outer", "cmg2_rotor"],
+    ["wing_port_root", "wing_port_blade"],
+    ["wing_stbd_root", "wing_stbd_blade"],
+    ["wing_port_blade", "wing_stbd_blade"],
+    ["xtail_ul", "xtail_ur"],
+    ["xtail_ul", "xtail_ll"],
+    ["xtail_ur", "xtail_lr"],
+    ["xtail_ll", "xtail_lr"],
+    ["rotor_fore", "rotor_aft"],
+    ["cmg1_gim_x", "cmg1_gim_y"],
+    ["cmg1_gim_y", "cmg1_rotor"],
+    ["cmg2_gim_x", "cmg2_gim_y"],
+    ["cmg2_gim_y", "cmg2_rotor"]
+  ],
+  "actuators": [
+    {"name": "act_cockpit_roll", "type": "motor", "joint": "j_cockpit_roll", "ctrlrange": [-180.0, 180.0]},
+    {"name": "act_wing_sweep_l", "type": "position", "joint": "j_sweep_l", "ctrlrange": [0.34906585, 1.01229097], "forcerange": [-800.0, 800.0], "kp": 1200.0, "kv": 120.0},
+    {"name": "act_wing_sweep_r", "type": "position", "joint": "j_sweep_r", "ctrlrange": [0.34906585, 1.01229097], "forcerange": [-800.0, 800.0], "kp": 1200.0, "kv": 120.0},
+    {"name": "act_wing_pitch_l", "type": "position", "joint": "j_wing_pitch_l", "ctrlrange": [-0.31415927, 0.31415927], "forcerange": [-600.0, 600.0], "kp": 800.0, "kv": 60.0},
+    {"name": "act_wing_pitch_r", "type": "position", "joint": "j_wing_pitch_r", "ctrlrange": [-0.31415927, 0.31415927], "forcerange": [-600.0, 600.0], "kp": 800.0, "kv": 60.0},
+    {"name": "act_xtail_ul", "type": "position", "joint": "j_xtail_ul", "ctrlrange": [-0.43633231, 0.43633231], "forcerange": [-250.0, 250.0], "kp": 300.0, "kv": 20.0},
+    {"name": "act_xtail_ur", "type": "position", "joint": "j_xtail_ur", "ctrlrange": [-0.43633231, 0.43633231], "forcerange": [-250.0, 250.0], "kp": 300.0, "kv": 20.0},
+    {"name": "act_xtail_ll", "type": "position", "joint": "j_xtail_ll", "ctrlrange": [-0.43633231, 0.43633231], "forcerange": [-250.0, 250.0], "kp": 300.0, "kv": 20.0},
+    {"name": "act_xtail_lr", "type": "position", "joint": "j_xtail_lr", "ctrlrange": [-0.43633231, 0.43633231], "forcerange": [-250.0, 250.0], "kp": 300.0, "kv": 20.0},
+    {"name": "act_rotor_fore", "type": "motor", "joint": "j_rotor_fore", "ctrlrange": [-1200.0, 1200.0]},
+    {"name": "act_rotor_aft", "type": "motor", "joint": "j_rotor_aft", "ctrlrange": [-1200.0, 1200.0]},
+    {"name": "act_cmg1_gx", "type": "motor", "joint": "j_cmg1_gx", "ctrlrange": [-2000.0, 2000.0]},
+    {"name": "act_cmg1_gy", "type": "motor", "joint": "j_cmg1_gy", "ctrlrange": [-6500.0, 6500.0]},
+    {"name": "act_cmg1_spin", "type": "motor", "joint": "j_cmg1_spin", "ctrlrange": [-50.0, 50.0]},
+    {"name": "act_cmg2_gx", "type": "motor", "joint": "j_cmg2_gx", "ctrlrange": [-2000.0, 2000.0]},
+    {"name": "act_cmg2_gy", "type": "motor", "joint": "j_cmg2_gy", "ctrlrange": [-6500.0, 6500.0]},
+    {"name": "act_cmg2_spin", "type": "motor", "joint": "j_cmg2_spin", "ctrlrange": [-50.0, 50.0]}
+  ],
+  "sensors": [
+    {"name": "sens_imu_pos", "type": "framepos", "objtype": "site", "objname": "imu_site"},
+    {"name": "sens_imu_quat", "type": "framequat", "objtype": "site", "objname": "imu_site"},
+    {"name": "sens_imu_linvel", "type": "framelinvel", "objtype": "site", "objname": "imu_site"},
+    {"name": "sens_imu_angvel", "type": "frameangvel", "objtype": "site", "objname": "imu_site"},
+    {"name": "sens_imu_accel", "type": "accelerometer", "site": "imu_site"},
+    {"name": "sens_imu_gyro", "type": "gyro", "site": "imu_site"},
+    {"name": "sens_cockpit_quat", "type": "framequat", "objtype": "site", "objname": "cockpit_eye_site"},
+    {"name": "sens_nose_sonar", "type": "rangefinder", "site": "nose_sonar_site"},
+    {"name": "sens_belly_sonar", "type": "rangefinder", "site": "belly_sonar_site"},
+    {"name": "sens_q_cockpit_roll", "type": "jointpos", "joint": "j_cockpit_roll"},
+    {"name": "sens_q_sweep_l", "type": "jointpos", "joint": "j_sweep_l"},
+    {"name": "sens_q_retract_l", "type": "jointpos", "joint": "j_retract_l"},
+    {"name": "sens_q_wing_pitch_l", "type": "jointpos", "joint": "j_wing_pitch_l"},
+    {"name": "sens_q_sweep_r", "type": "jointpos", "joint": "j_sweep_r"},
+    {"name": "sens_q_retract_r", "type": "jointpos", "joint": "j_retract_r"},
+    {"name": "sens_q_wing_pitch_r", "type": "jointpos", "joint": "j_wing_pitch_r"},
+    {"name": "sens_q_xtail_ul", "type": "jointpos", "joint": "j_xtail_ul"},
+    {"name": "sens_q_xtail_ur", "type": "jointpos", "joint": "j_xtail_ur"},
+    {"name": "sens_q_xtail_ll", "type": "jointpos", "joint": "j_xtail_ll"},
+    {"name": "sens_q_xtail_lr", "type": "jointpos", "joint": "j_xtail_lr"},
+    {"name": "sens_q_rotor_fore", "type": "jointpos", "joint": "j_rotor_fore"},
+    {"name": "sens_q_rotor_aft", "type": "jointpos", "joint": "j_rotor_aft"},
+    {"name": "sens_q_cmg1_gx", "type": "jointpos", "joint": "j_cmg1_gx"},
+    {"name": "sens_q_cmg1_gy", "type": "jointpos", "joint": "j_cmg1_gy"},
+    {"name": "sens_q_cmg1_spin", "type": "jointpos", "joint": "j_cmg1_spin"},
+    {"name": "sens_q_cmg2_gx", "type": "jointpos", "joint": "j_cmg2_gx"},
+    {"name": "sens_q_cmg2_gy", "type": "jointpos", "joint": "j_cmg2_gy"},
+    {"name": "sens_q_cmg2_spin", "type": "jointpos", "joint": "j_cmg2_spin"},
+    {"name": "sens_v_cockpit_roll", "type": "jointvel", "joint": "j_cockpit_roll"},
+    {"name": "sens_v_rotor_fore", "type": "jointvel", "joint": "j_rotor_fore"},
+    {"name": "sens_v_rotor_aft", "type": "jointvel", "joint": "j_rotor_aft"},
+    {"name": "sens_v_cmg1_gx", "type": "jointvel", "joint": "j_cmg1_gx"},
+    {"name": "sens_v_cmg1_gy", "type": "jointvel", "joint": "j_cmg1_gy"},
+    {"name": "sens_v_cmg1_spin", "type": "jointvel", "joint": "j_cmg1_spin"},
+    {"name": "sens_v_cmg2_gx", "type": "jointvel", "joint": "j_cmg2_gx"},
+    {"name": "sens_v_cmg2_gy", "type": "jointvel", "joint": "j_cmg2_gy"},
+    {"name": "sens_v_cmg2_spin", "type": "jointvel", "joint": "j_cmg2_spin"}
+  ],
+  "gates": [
+    "H01_static_buoyancy_parity",
+    "H02_zero_power_surface",
+    "H03_skim_slam_breach",
+    "H04_submerged_sprint_slalom",
+    "H05_360_roll_arrest_energy"
+  ]
+}
