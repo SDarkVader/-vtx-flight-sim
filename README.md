@@ -6,6 +6,8 @@ Fly a loop over Meridian, ride the mountain circuit or dive beneath Lantern Mari
 
 **[R10 · Windows x64 · Installer and patches](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r10-21a5d683df68)** · [First run](#your-first-run) · [Watch the 66-second world film](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Playground.mp4) · [Offline tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Pocket.html) · [Pilot guide](native/MERIDIAN.md)
 
+**Phone & tablet:** [VTX Meridian Mobile](#vtx-meridian-mobile) · [Full Android gallery](https://github.com/SDarkVader/VTX-Meridian-Mobile/blob/main/docs/ANDROID-TABLET-GALLERY.md)
+
 ## Phantom A10-D over Meridian
 
 **Two passes through the hoop. One rooftop landing.** Steve flew both runs manually in R10.
@@ -211,3 +213,23 @@ The launcher opens the cockpit and reports its port and save directory. Pass `--
 ## License
 
 VTX and Vaderland are proprietary works in development. Copyright © 2026 Steven Dark. All rights reserved. Third-party dependencies remain under their respective licenses. [Project license](LICENSE) · [SDarkVader on GitHub](https://github.com/SDarkVader)
+
+## VTX Meridian Mobile
+
+**The Meridian world in a phone or tablet browser. The Windows game stays native.**
+
+VTX Meridian Mobile is a private browser preview of Meridian. The device draws the scenery, camera and vehicle instruments; the remote MuJoCo solver steps the vehicle physics at **400 Hz**. That is the physics rate, not the phone’s frame rate. A separately authorised AI pilot can operate a vehicle while the player watches, gives directions or takes over.
+
+<table>
+<tr><td><a href="docs/media/meridian/mobile/phantom-climb-phone.png"><img src="docs/media/meridian/mobile/phantom-climb-phone.png" width="320" alt="Phantom A10-D climbing, Android phone"></a><br>Phantom A10-D climbing, Android phone</td><td><a href="docs/media/meridian/mobile/phantom-bank-phone.png"><img src="docs/media/meridian/mobile/phantom-bank-phone.png" width="320" alt="Wider chase view of the live bank"></a><br>Wider chase view of the live bank</td></tr>
+</table>
+
+**What’s working:** an earlier Phantom runway takeoff and bank streamed to Android. In the later tablet session, Steve navigated by voice while Reggie drove Ricochet out through Lantern Marina. The run demonstrated forward thrust, reverse and steering; the hosting limit ended it before the full-throttle open-water test.
+
+<table>
+<tr><td><a href="docs/media/meridian/mobile/ricochet-helm-inspection.png"><img src="docs/media/meridian/mobile/ricochet-helm-inspection.png" width="480" alt="Ricochet helm in a separate, moored mobile inspection"></a><br>Ricochet helm in a separate, moored mobile inspection</td></tr>
+</table>
+
+[See the tablet gallery: daylight, dusk, night, terminal and engineering interiors, and the expanded map](https://github.com/SDarkVader/VTX-Meridian-Mobile/blob/main/docs/ANDROID-TABLET-GALLERY.md) · [Ricochet pilot debrief](https://github.com/SDarkVader/VTX-Meridian-Mobile/blob/main/docs/training/001-ricochet-tablet-helm.md)
+
+Dense-city performance and smaller spectator panels are still being tuned. The gallery’s later tablet shots show scenery exploration after the live solver expired, not a live or smoothness benchmark.
