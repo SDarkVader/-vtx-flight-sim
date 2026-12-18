@@ -1,0 +1,88 @@
+﻿# VTX JS–NEVALDI | Engineering concept R0.1
+**13 December 2026 — simulation design proposal, not a validated vehicle**
+
+
+Selected visual reference: VTX Hover Bike, Option 1 (black/gunmetal, cyan lighting, exposed wheel rings, low seat). Signature on both side fairings: `JS - Nevaldi`. Retain both wheels; no alteration to the VTX environment or existing vehicles. The artwork is a concept, not calibrated orthographic CAD. The separate engineering drawing defines the proposed envelope.
+
+
+## 1. Repository evidence and scale
+The connected GitHub repository SDarkVader/-vtx-flight-sim, default branch main, was read successfully. Returned tree SHA: `f1b315236dea1125d3dee55f9a0ab7dc315fb853`. This is a tree SHA, not an installed-build identifier. Source dimensions below are from the repository, not a new runtime survey.
+
+
+| Evidence | Value | Source |
+|---|---:|---|
+| Vaderland base map | 16 × 16 km | [vaderland.py](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/src/vtx/vaderland.py) lines 28, 196–202 |
+| Lantern Gallery lane | 4.5 m | same |
+| Main Airport runway | 7,800 × 30 m | [world.py](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/src/vtx/world.py#L40-L53) |
+| Lantern Shore Link | 1.28 km long, 14 m wide, 8.57% max grade | [Vaderland 32](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/docs/VADERLAND_V32.md) |
+| Speedway oval | 30 m wide, nominal generator bend radius 218 m (final coordinates adjusted) | [speedway layout](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/src/vtx/cathedral_speedway_layout.py#L45-L128) |
+| Flat handling circuit | 15 m wide | same |
+| Full/compact vertical loops | 11.5/6.7 m overall deck widths, not guaranteed flat clearance | [vertical loop generator](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/tools/vaderland/vertical-loops.py) |
+| Proving Apron | 14 m wide; 850 m feed, 80 m/s design gate, 550 m braking length | [proving loop generator](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/tools/vaderland/proving-loop.py#L23-L35) |
+| Phantom A10-B comparison (historical documented variant) | 4.89 m length, 2.50 m width, 3.13 m wheelbase, 1,933 kg | [A10-B model specification](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/docs/phantom/PHANTOM_A10B_MODEL.md) |
+| Harpie reference | 3.6 m span, body X forward/Y left/Z up, 400 Hz MuJoCo | [native Harpie](https://github.com/SDarkVader/-vtx-flight-sim/blob/main/docs/harpy/NATIVE_HARPIE.md) |
+
+
+## 2. Design envelope (proposed, all mm unless stated)
+| Parameter | Nominal |
+|---|---:|
+| Length × width × height (unoccupied) | 3400 × 920 × 920 |
+| Wheelbase | 2480 |
+| Front/rear tyre OD | 840 / 840 |
+| Front/rear tyre width | 180 / 260 |
+| Seat reference height | 630 |
+| Handlebar height, maximum | 920 |
+| Ground clearance at static sag | 140 |
+| Steering lock (low speed) | ±24° |
+| Hover tyre-to-surface clearance, nominal | 300 |
+| Vehicle mass | 235 kg |
+| Reference rider mass | 85 kg |
+| Loaded mass | 320 kg |
+| Loaded CG station, height | 1770, 580 |
+
+
+Datum: s increases from nose aft; y left; z up from nominal road plane. Body-frame X forward: X = 1.700 - s (m); Y = y; Z = z relative to ground datum. Asset root datum at midpoint of axles projected on road; establish physics root-to-CG transform explicitly. No import scale compensation. 1 game unit = 1 m. Units in CAD export metres.
+
+
+| Hardpoint | s (mm) | y (mm) | z (mm) |
+|---|---:|---:|---:|
+| Nose extreme | 0 | 0 | envelope-dependent |
+| Front axle | 460 | 0 | 420 |
+| Rear axle | 2940 | 0 | 420 |
+| Tail extreme | 3400 | 0 | envelope-dependent |
+| Seat reference | 2180 | 0 | 630 |
+| Hand grips | 1360 | ±390 | 900 |
+| Footrests | 1850 | ±360 | 280 |
+| Loaded CG target | 1770 | 0 | 580 |
+| Front lift stations | 1120 | ±280 | 480 |
+| Rear lift stations | 2320 | ±280 | 480 |
+
+
+Rider envelope: 1.85 m reference stature; use articulated fit model; provisional occupied width ≤1.10 m; measure actual helmet height and steering reach in CAD. Lift station disk diameter 300 mm each, preliminary packaging only. Taper lower fairing; enforce at least 35° lean without hard contact on level road at nominal loaded sag, including pegs and duct outlets, and verify suspension/steering swept volumes. At low speed use force/torque-limited balancing control. Do not lock roll or yaw in physics.
+
+
+## 3. Simulation architecture and calculated checks
+Road: separate front steering joint, wheel-spin joints, individual suspension, brake/drive torques, measured slip, finite power and tyre contact. Rear electric traction initially; front drive optional after baseline. Speed-dependent steering authority. Hover: four independent provisional force actuators representing lift stations, with measured force, spool response, shaft power and torque. No wheel propulsion in flight. If lift modules are implemented as ducted fans, calibrate induced flow and power. Add separate horizontal thrust actuator only if necessary; it must consume energy and have a finite thrust curve. Avoid adding invisible constraints or pose resets in normal operation. At launch, tyre support transitions continuously to lift, then wheel torque is inhibited off ground. Reverse on touchdown; match wheel speed to surface speed and monitor slip. Nominal hover clearance 0.30 m under tyres, not altitude of centre of mass. No unrestricted aerial flight or hardware claims in this revision.
+
+
+Wolfram Language calculations (g=9.81 m/s² approximation, rho=1.225 kg/m³, 4 × 0.30 m ideal circular actuator disks):
+- Loaded weight 3139.2 N. Static axle loads front 1481.0 N, rear 1658.2 N.
+- Hover pitch trim front pair 1438.8 N, rear pair 1700.4 N; each front 719.4 N, each rear 850.2 N. Maximum design thrust 4 × 1050 = 4200 N; T/W 1.338; rear pair limits combined trim authority. Thrust must be mixed about actual measured loaded CG.
+- Total disk area 0.282743 m². Ideal momentum-theory power ~211.3 kW in out-of-ground-effect hover and ~327.0 kW at 4200 N; real fan/duct losses increase power, ground effect may reduce it. Packaging, thermal and power limits are unvalidated. 65% assumed overall ideal-to-bus ratio would imply ~325 kW hover and ~503 kW at peak; not a verified efficiency or powerplant rating.
+- Kinematic rear-wheel-centre turning radius 5.57 m at 24°; actual motorcycle steering geometry, lean and slip change path/envelope.
+- 218 m nominal planar curve at 0.8g lateral: 41.36 m/s, not the banked course limit. Evaluate sampled 3D curvature and banking.
+- At 100 m/s: 2274 rpm for 0.42 m radius tyre; kinetic energy 1.60 MJ. Ideal constant 0.8g braking distance 637.1 m (excludes delays/grade/drag); exceeds 550 m Proving Apron runout. At 80 m/s: ~407.75 m under same assumptions. Follow the existing 80 m/s gate and verify braking in telemetry; use runway for higher speed tests.
+- Target initial road validation ladder 10/25/40/60/80/100 m/s, stretch 120 m/s subject to vehicle and course evidence. No top-speed claim. At 100 m/s with assumed CdA 0.30 m² and Crr 0.015, flat-road sea-level wheel power alone ~188.5 kW; at 120 m/s ~323.2 kW. Both depend on unmeasured aerodynamics and rolling resistance. Do not set power from speed target alone.
+
+
+## 4. Build and acceptance gates
+1. CAD/GLB and MuJoCo envelopes: correct units, axis mapping, hardpoints ±5 mm for authoring targets; visually register wheels and steer/suspension pivots. Independent collision geometry; match wheel radius and swept clearance; separate visual neon materials. Signature `JS - Nevaldi` as mirrored-side readable decal, not mirrored glyphs. No edit to original art claimed.
+2. Fit check in occupied and unoccupied configurations: rider, steering/lean/suspension clearance, contact stability; compare actual CG and inertia to target, derive inertia from mass-bearing geometry instead of arbitrary diagonal values.
+3. Native candidate isolated from live build. Use existing 400 Hz / 0.0025 s physics convention where supported; confirm actual vehicle runner. Verify no renderer-driven impulses. Preserve existing vehicles, road collision mesh, environment fingerprints, installer baseline and original telemetry.
+4. Road tests: stationary, creep, turning, braking, straight speed ladder on airport; record wheel torque, rpm, slip, normal loads, suspension and roll. Move to Meridian/Lantern and Cathedral handling only when stable; compare geometric road fit and surveyed slopes.
+5. Hover tests: stationary lift-off, 0.30 m clearance hold for 30 s, proposed RMS clearance error ≤0.05 m, no contact in steady segment, no sustained actuator saturation, measured energy ledger and pitch/roll control; repeat with rider mass variation and wind. Test controlled touchdown and rolling mode transition both ways, no nonphysical impulse or wheel overspeed.
+6. Proving Apron: use measured route profile and speed gate, then verify tyre contact, normal acceleration, steering, stall/overspeed and stopping before runout. Loop clearance is not established by width alone. Do not modify world to make the bike pass. Do not mark success without recorded native run.
+
+
+## 5. Unresolved and scope
+R0.1 geometry and mass are decisions proposed for owner approval, not retrieved existing bike parameters. Lift installation/duct geometry, rider fit, actual inertia, road tyres, motor rating, drag, energy storage, aero stability, native integration, loop performance and exact current installed environment remain untested. No CAD, physics code, repository changes, or deployment performed. Original concept image not edited; the standalone diagram carries the requested name. All equations are preliminary simulation estimates, not a real-world motorcycle/aircraft certification.

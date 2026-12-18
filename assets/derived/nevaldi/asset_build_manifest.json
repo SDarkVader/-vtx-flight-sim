@@ -1,0 +1,2995 @@
+{
+  "schema": "vtx.nevaldi.asset_build_manifest.v1",
+  "livery_palette": {
+    "primary_shell": "Deep Metallic Petrol-Teal 2x2 Twill Carbon (#0B4B58 - #1E8294)",
+    "secondary_structure": "Darker Stealth-Teal Matte Carbon (#05222A - #0E4250)",
+    "metal_trim": "Brushed Slate-Teal Ti-6Al-4V Gunmetal (#3D5C66 - #78A6B2)",
+    "emissive_teal": "Electric Teal LED (#00E5CC, strength 4.8)",
+    "emissive_burnt_orange": "Vivid Burnt-Orange Glow (#FF5A14, strength 6.2)"
+  },
+  "blender_version": "4.0.2",
+  "coordinate_convention": {
+    "blend_and_mujoco_obj": "+X forward, +Y left (port), +Z up, road Z=0, units=m (SI)",
+    "gltf_glb": "glTF 2.0 Y-up via export_yup=True: (x, y, z)_VTX -> (x, z, -y)_glTF, road Y_glTF=0"
+  },
+  "textures": [
+    {
+      "file": "assets/derived/nevaldi/textures/alcantara_seat_albedo.png",
+      "bytes": 956099,
+      "sha256": "63456f061e96ba5d5610e5778aadb1e847933ff7d4343ad49816edf904300062"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/alcantara_seat_bump.png",
+      "bytes": 965532,
+      "sha256": "23b8191c5e19e6d845db58bc03590bcb5491856799ccd0e8e5fec6d8ff69e52b"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/branding_decal_vtx_nevaldi.png",
+      "bytes": 141326,
+      "sha256": "9d791a79fcc797d6b51cecf68f716b92e2e5efd2bdaa54810335794cf6df9fae"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/gunmetal_teal_albedo.png",
+      "bytes": 244460,
+      "sha256": "3280b8794c8fefe04034b4751e75806bef28aa49551bb6610a05c0c3f2fb2350"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/gunmetal_teal_bump.png",
+      "bytes": 95460,
+      "sha256": "ca1894d160185b302ba72dc21e4743de614e76a288d07240bef677961948a8f1"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/gunmetal_teal_roughness.png",
+      "bytes": 66010,
+      "sha256": "da61f5e8a4f81e2426322419e3310358ac013f8aee57404efc84e9d02aef8dc1"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/teal_carbon_albedo.png",
+      "bytes": 1164358,
+      "sha256": "deb4f830f314737b4edea38a63074c8631895e164c685f32d8ddae06af52e44d"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/teal_carbon_bump.png",
+      "bytes": 8596,
+      "sha256": "a559845d702d41964ded44a1aad1b3c38810d0966f3f797c859317e6b3079442"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/teal_carbon_matte_albedo.png",
+      "bytes": 936972,
+      "sha256": "97b266f1513438e6fbfd325db4a7129a4d8de94e57801cb1ba044551bc086266"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/teal_carbon_roughness.png",
+      "bytes": 175565,
+      "sha256": "e307a65c0faac2b3b64ddfbf8e72c7146ea830b0a8347d8980406e865187bf41"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/tyre_rubber_albedo.png",
+      "bytes": 826490,
+      "sha256": "d6e8bf2a89f6b58b2138d0756eba5c2f9c99636a2400f38995fec0311a37d828"
+    },
+    {
+      "file": "assets/derived/nevaldi/textures/tyre_rubber_bump.png",
+      "bytes": 608369,
+      "sha256": "38bc64c9caa8c50cc7168f1cfc0a9ff9d1b8501daf96380e9c4232269c49a666"
+    }
+  ],
+  "profiles": {
+    "nv001": {
+      "profile_id": "nv001",
+      "document_ref": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)",
+      "livery": "Distinct Deep Petrol-Teal Carbon + Brushed Slate-Teal Titanium + Electric-Teal & Burnt-Orange Emissive Glows",
+      "blend_master": {
+        "file": "assets/derived/nevaldi/nevaldi-nv001-master.blend",
+        "bytes": 15040944,
+        "sha256": "fa9d41581200ff56d1e48dffb453576fa4171810da1f3c7ac6155cb71476cb6c",
+        "packed_textures": true,
+        "collections": [
+          "01_Visual_Vehicle",
+          "02_Reference_Rider",
+          "03_Physics_Colliders",
+          "04_Mass_Packaging_And_Sites",
+          "05_Studio_Lighting_And_Cameras"
+        ],
+        "animations_embedded": true,
+        "default_timeline_action": "01_Full_Controls_And_DualMode_Showcase",
+        "fps": 30
+      },
+      "glbs": {
+        "visual_glb": {
+          "file": "public/assets/nevaldi-nv001-visual.glb",
+          "bytes": 8069300,
+          "sha256": "c9de779c7b319071bb6561f7874cebe194fd6b09914a3f9eff5e06118a783821",
+          "animations": [
+            {
+              "name": "01_Full_Controls_And_DualMode_Showcase",
+              "channels": 11,
+              "duration_s": 12.0
+            },
+            {
+              "name": "03_Suspension_Travel",
+              "channels": 3,
+              "duration_s": 4.0
+            },
+            {
+              "name": "04_Road_Drive_And_Lean",
+              "channels": 7,
+              "duration_s": 4.0
+            },
+            {
+              "name": "05_Hover_Liftoff_And_Touchdown",
+              "channels": 10,
+              "duration_s": 6.0
+            },
+            {
+              "name": "06_MuJoCo_400Hz_Physics_DualMode",
+              "channels": 11,
+              "duration_s": 12.0
+            },
+            {
+              "name": "02_Steering_Sweep",
+              "channels": 1,
+              "duration_s": 4.0
+            }
+          ]
+        },
+        "inspection_physics_glb": {
+          "file": "assets/derived/nevaldi/nevaldi-nv001-inspection-physics.glb",
+          "bytes": 8457020,
+          "sha256": "4cf80a4a0ebd3564ba9af97055c008d08245b12da0ed04eb6f6f166752c38478",
+          "animations": [
+            {
+              "name": "01_Full_Controls_And_DualMode_Showcase",
+              "channels": 11,
+              "duration_s": 12.0
+            },
+            {
+              "name": "03_Suspension_Travel",
+              "channels": 3,
+              "duration_s": 4.0
+            },
+            {
+              "name": "04_Road_Drive_And_Lean",
+              "channels": 7,
+              "duration_s": 4.0
+            },
+            {
+              "name": "05_Hover_Liftoff_And_Touchdown",
+              "channels": 10,
+              "duration_s": 6.0
+            },
+            {
+              "name": "06_MuJoCo_400Hz_Physics_DualMode",
+              "channels": 11,
+              "duration_s": 12.0
+            },
+            {
+              "name": "02_Steering_Sweep",
+              "channels": 1,
+              "duration_s": 4.0
+            }
+          ]
+        }
+      },
+      "visual_metrics": {
+        "mesh_objects": 108,
+        "vertices": 21170,
+        "triangles": 41584,
+        "bbox_vtx_zup_min_m": [
+          -1.67,
+          -0.42969,
+          -0.0
+        ],
+        "bbox_vtx_zup_max_m": [
+          1.73,
+          0.42969,
+          0.89849
+        ],
+        "extents_vtx_zup_m": [
+          3.4,
+          0.85939,
+          0.89849
+        ],
+        "expected_bbox_gltf_yup_min_m": [
+          -1.67,
+          -0.0,
+          -0.42969
+        ],
+        "expected_bbox_gltf_yup_max_m": [
+          1.73,
+          0.89849,
+          0.42969
+        ]
+      },
+      "hardpoint_audit": {
+        "front_axle_world_m": [
+          1.21,
+          0.0,
+          0.38
+        ],
+        "front_axle_error_mm": 0.0001,
+        "rear_axle_world_m": [
+          -1.21,
+          0.0,
+          0.41
+        ],
+        "rear_axle_error_mm": 0.0,
+        "front_steer_pivot_world_m": [
+          1.00486,
+          0.0,
+          0.78
+        ],
+        "front_steer_pivot_error_mm": 0.0,
+        "front_fork_lower_world_m": [
+          1.21,
+          0.0,
+          0.38
+        ],
+        "rear_swingarm_world_m": [
+          -1.21,
+          0.0,
+          0.41
+        ],
+        "wheelbase_measured_m": 2.42,
+        "wheelbase_error_mm": 0.0001,
+        "front_tyre_bottom_z_m": -0.0,
+        "rear_tyre_bottom_z_m": 0.0,
+        "front_tyre_width_measured_m": 0.22,
+        "rear_tyre_width_measured_m": 0.3,
+        "belly_clearance_measured_m": 0.17919,
+        "belly_clearance_error_mm": 0.815,
+        "seat_height_measured_m": 0.64322,
+        "seat_height_error_mm": 3.222,
+        "overall_length_measured_m": 3.4,
+        "overall_length_error_mm": 0.0,
+        "nose_x_measured_m": 1.73,
+        "tail_x_measured_m": -1.67,
+        "overall_width_measured_m": 0.85939,
+        "overall_width_delta_mm": -0.61,
+        "overall_height_measured_m": 0.89849,
+        "overall_height_delta_mm": -1.51
+      },
+      "kinematic_hierarchy": {
+        "name": "VTX_NEVALDI_ROOT",
+        "type": "EMPTY",
+        "local_pos_vtx_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "world_pos_vtx_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "extras": {
+          "profile_id": "nv001",
+          "document_ref": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)",
+          "livery": "petrol_teal_carbon_burnt_orange_glow",
+          "units": "m",
+          "coordinate_basis": "VTX_Z_UP_X_FWD_Y_LEFT_EXPORTED_GLTF_Y_UP",
+          "sim_rate_hz": 400,
+          "visual_only": true,
+          "wheelbase_m": 2.42,
+          "length_m": 3.4,
+          "width_m": 0.86,
+          "height_m": 0.9
+        },
+        "kinematic_children": [
+          {
+            "name": "chassis",
+            "type": "EMPTY",
+            "local_pos_vtx_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "world_pos_vtx_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "extras": {
+              "mujoco_body": "chassis",
+              "mujoco_joint": "root_free",
+              "joint_type": "free"
+            },
+            "mesh_children": [
+              "vis_aero_shoulder_l",
+              "vis_aero_shoulder_r",
+              "vis_belly_pan_matte",
+              "vis_branding_decal_left",
+              "vis_branding_decal_right",
+              "vis_chin_vent_orange_l_0",
+              "vis_chin_vent_orange_l_1",
+              "vis_chin_vent_orange_r_0",
+              "vis_chin_vent_orange_r_1",
+              "vis_cockpit_lumbar_arc_orange",
+              "vis_cockpit_tank_rail_teal_l",
+              "vis_cockpit_tank_rail_teal_r",
+              "vis_duct_cowling_fl",
+              "vis_duct_cowling_fr",
+              "vis_duct_cowling_rl",
+              "vis_duct_cowling_rr",
+              "vis_duct_hub_orange_fl",
+              "vis_duct_hub_orange_fr",
+              "vis_duct_hub_orange_rl",
+              "vis_duct_hub_orange_rr",
+              "vis_duct_orange_core_fl",
+              "vis_duct_orange_core_fr",
+              "vis_duct_orange_core_rl",
+              "vis_duct_orange_core_rr",
+              "vis_duct_rotor_fl",
+              "vis_duct_rotor_fr",
+              "vis_duct_rotor_rl",
+              "vis_duct_rotor_rr",
+              "vis_duct_shroud_fl",
+              "vis_duct_shroud_fr",
+              "vis_duct_shroud_rl",
+              "vis_duct_shroud_rr",
+              "vis_duct_stator_fl",
+              "vis_duct_stator_fr",
+              "vis_duct_stator_rl",
+              "vis_duct_stator_rr",
+              "vis_duct_teal_lip_fl",
+              "vis_duct_teal_lip_fr",
+              "vis_duct_teal_lip_rl",
+              "vis_duct_teal_lip_rr",
+              "vis_footrest_bracket_l",
+              "vis_footrest_bracket_r",
+              "vis_footrest_peg_l",
+              "vis_footrest_peg_r",
+              "vis_gunmetal_brow_trim_l",
+              "vis_gunmetal_brow_trim_r",
+              "vis_gunmetal_chevron_l",
+              "vis_gunmetal_chevron_r",
+              "vis_headlight_amber_accent_l",
+              "vis_headlight_amber_accent_r",
+              "vis_headlight_blade_l",
+              "vis_headlight_blade_r",
+              "vis_monocoque_hull_carbon",
+              "vis_nose_canopy_carbon",
+              "vis_nose_liner_l",
+              "vis_nose_liner_r",
+              "vis_saddle_alcantara",
+              "vis_sill_light_teal_l",
+              "vis_sill_light_teal_r",
+              "vis_tail_cowl_carbon",
+              "vis_tail_light_blade_orange"
+            ],
+            "kinematic_children": [
+              {
+                "name": "front_steer",
+                "type": "EMPTY",
+                "local_pos_vtx_m": [
+                  1.00486,
+                  0.0,
+                  0.78
+                ],
+                "world_pos_vtx_m": [
+                  1.00486,
+                  0.0,
+                  0.78
+                ],
+                "extras": {
+                  "mujoco_body": "front_steer",
+                  "mujoco_joint": "j_steer",
+                  "joint_type": "hinge",
+                  "axis_parent": [
+                    -0.374606593415912,
+                    0.0,
+                    0.9271838545667874
+                  ],
+                  "range_deg": [
+                    -28.0,
+                    28.0
+                  ],
+                  "rake_deg": 22.0,
+                  "trail_m": 0.11
+                },
+                "mesh_children": [
+                  "vis_bar_end_cap_l",
+                  "vis_bar_end_cap_r",
+                  "vis_hand_lever_l",
+                  "vis_hand_lever_r",
+                  "vis_handlebar_arm_l",
+                  "vis_handlebar_arm_r",
+                  "vis_handlebar_grip_l",
+                  "vis_handlebar_grip_r",
+                  "vis_hud_accent_teal",
+                  "vis_hud_glass",
+                  "vis_hud_housing",
+                  "vis_hud_telemetry_orange",
+                  "vis_steering_stem_nut",
+                  "vis_triple_clamp_lower",
+                  "vis_triple_clamp_upper",
+                  "vis_upper_fork_shroud_l",
+                  "vis_upper_fork_shroud_r"
+                ],
+                "kinematic_children": [
+                  {
+                    "name": "front_fork_lower",
+                    "type": "EMPTY",
+                    "local_pos_vtx_m": [
+                      0.20514,
+                      0.0,
+                      -0.4
+                    ],
+                    "world_pos_vtx_m": [
+                      1.21,
+                      0.0,
+                      0.38
+                    ],
+                    "extras": {
+                      "mujoco_body": "front_fork_lower",
+                      "mujoco_joint": "j_susp_front",
+                      "joint_type": "slide",
+                      "axis_parent": [
+                        -0.374606593415912,
+                        0.0,
+                        0.9271838545667874
+                      ],
+                      "range_m": [
+                        -0.055,
+                        0.095
+                      ]
+                    },
+                    "mesh_children": [
+                      "vis_front_caliper_l",
+                      "vis_front_caliper_r",
+                      "vis_front_fork_arch_l",
+                      "vis_front_fork_arch_r",
+                      "vis_front_fork_led_l",
+                      "vis_front_fork_led_r",
+                      "vis_front_slider_l",
+                      "vis_front_slider_r"
+                    ],
+                    "kinematic_children": [
+                      {
+                        "name": "front_wheel",
+                        "type": "EMPTY",
+                        "local_pos_vtx_m": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "world_pos_vtx_m": [
+                          1.21,
+                          0.0,
+                          0.38
+                        ],
+                        "extras": {
+                          "mujoco_body": "front_wheel",
+                          "mujoco_joint": "j_front_wheel",
+                          "joint_type": "hinge",
+                          "axis_parent": [
+                            0.0,
+                            1.0,
+                            0.0
+                          ],
+                          "tyre_radius_m": 0.38,
+                          "tyre_width_m": 0.22
+                        },
+                        "mesh_children": [
+                          "vis_fw_inner_orange_core_l",
+                          "vis_fw_inner_orange_core_r",
+                          "vis_fw_orbital_rim",
+                          "vis_fw_outer_teal_ring_l",
+                          "vis_fw_outer_teal_ring_r",
+                          "vis_fw_spin_lugs",
+                          "vis_fw_tyre"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "rear_swingarm",
+                "type": "EMPTY",
+                "local_pos_vtx_m": [
+                  -1.21,
+                  0.0,
+                  0.41
+                ],
+                "world_pos_vtx_m": [
+                  -1.21,
+                  0.0,
+                  0.41
+                ],
+                "extras": {
+                  "mujoco_body": "rear_swingarm",
+                  "mujoco_joint": "j_susp_rear",
+                  "joint_type": "slide",
+                  "axis_parent": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "range_m": [
+                    -0.055,
+                    0.095
+                  ]
+                },
+                "mesh_children": [
+                  "vis_rear_stator_carrier_l",
+                  "vis_rear_stator_carrier_r",
+                  "vis_rear_swingarm_blade_l",
+                  "vis_rear_swingarm_blade_r",
+                  "vis_rear_swingarm_lower_l",
+                  "vis_rear_swingarm_lower_r",
+                  "vis_rear_swingarm_orange_l",
+                  "vis_rear_swingarm_orange_r"
+                ],
+                "kinematic_children": [
+                  {
+                    "name": "rear_wheel",
+                    "type": "EMPTY",
+                    "local_pos_vtx_m": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "world_pos_vtx_m": [
+                      -1.21,
+                      0.0,
+                      0.41
+                    ],
+                    "extras": {
+                      "mujoco_body": "rear_wheel",
+                      "mujoco_joint": "j_rear_wheel",
+                      "joint_type": "hinge",
+                      "axis_parent": [
+                        0.0,
+                        1.0,
+                        0.0
+                      ],
+                      "tyre_radius_m": 0.41,
+                      "tyre_width_m": 0.3
+                    },
+                    "mesh_children": [
+                      "vis_rw_inner_orange_core_l",
+                      "vis_rw_inner_orange_core_r",
+                      "vis_rw_orbital_rim",
+                      "vis_rw_outer_teal_ring_l",
+                      "vis_rw_outer_teal_ring_r",
+                      "vis_rw_spin_lugs",
+                      "vis_rw_tyre"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "lift_ducts": [
+        {
+          "tag": "fl",
+          "site_xyz_m": [
+            0.98,
+            0.25,
+            0.25
+          ],
+          "nacelle_center_xyz_m": [
+            0.98,
+            0.25,
+            0.628
+          ],
+          "throat_diam_m": 0.3
+        },
+        {
+          "tag": "fr",
+          "site_xyz_m": [
+            0.98,
+            -0.25,
+            0.25
+          ],
+          "nacelle_center_xyz_m": [
+            0.98,
+            -0.25,
+            0.628
+          ],
+          "throat_diam_m": 0.3
+        },
+        {
+          "tag": "rl",
+          "site_xyz_m": [
+            -1.0,
+            0.25,
+            0.25
+          ],
+          "nacelle_center_xyz_m": [
+            -1.0,
+            0.25,
+            0.668
+          ],
+          "throat_diam_m": 0.3
+        },
+        {
+          "tag": "rr",
+          "site_xyz_m": [
+            -1.0,
+            -0.25,
+            0.25
+          ],
+          "nacelle_center_xyz_m": [
+            -1.0,
+            -0.25,
+            0.668
+          ],
+          "throat_diam_m": 0.3
+        }
+      ],
+      "materials": [
+        {
+          "name": "MAT_Nevaldi_Alcantara_Seat",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "alcantara_seat_albedo.png",
+            "alcantara_seat_bump.png"
+          ],
+          "metallic": 0.0,
+          "roughness": 0.86,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Branding_Decal",
+          "blend_method": "BLEND",
+          "textures": [
+            "branding_decal_vtx_nevaldi.png"
+          ],
+          "metallic": 0.65,
+          "roughness": 0.22,
+          "alpha": 1.0,
+          "emission_strength": 0.42,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Brushed_Gunmetal_Teal",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "gunmetal_teal_albedo.png",
+            "gunmetal_teal_bump.png",
+            "gunmetal_teal_roughness.png"
+          ],
+          "metallic": 0.9,
+          "roughness": 0.5,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Burnt_Orange_Glow",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.1,
+          "alpha": 1.0,
+          "emission_strength": 6.2,
+          "emission_color_rgb": [
+            1.0,
+            0.14,
+            0.015
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Collider_Orange",
+          "blend_method": "BLEND",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.35,
+          "alpha": 0.25,
+          "emission_strength": 0.45,
+          "emission_color_rgb": [
+            1.0,
+            0.38,
+            0.04
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Dark_Anodized",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.84,
+          "roughness": 0.26,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Electric_Teal_LED",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.1,
+          "alpha": 1.0,
+          "emission_strength": 4.8,
+          "emission_color_rgb": [
+            0.0,
+            0.84,
+            0.72
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_HUD_Glass",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.15,
+          "roughness": 0.05,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Mass_Green",
+          "blend_method": "BLEND",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.4,
+          "alpha": 0.22,
+          "emission_strength": 0.35,
+          "emission_color_rgb": [
+            0.12,
+            0.88,
+            0.32
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Rider_Suit",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.1,
+          "roughness": 0.6,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Teal_Carbon_Matte",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "teal_carbon_bump.png",
+            "teal_carbon_matte_albedo.png"
+          ],
+          "metallic": 0.16,
+          "roughness": 0.42,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Teal_Carbon_Satin",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "teal_carbon_albedo.png",
+            "teal_carbon_bump.png",
+            "teal_carbon_roughness.png"
+          ],
+          "metallic": 0.3,
+          "roughness": 0.5,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Tyre_Rubber",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "tyre_rubber_albedo.png",
+            "tyre_rubber_bump.png"
+          ],
+          "metallic": 0.0,
+          "roughness": 0.58,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Vector_Cyan",
+          "blend_method": "BLEND",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.2,
+          "alpha": 0.72,
+          "emission_strength": 2.2,
+          "emission_color_rgb": [
+            0.02,
+            0.92,
+            0.84
+          ]
+        }
+      ],
+      "mujoco_visual_meshes": [
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_badge.obj",
+          "mesh_name": "mesh_chassis_badge",
+          "mujoco_body": "chassis",
+          "material_group": "badge",
+          "mujoco_class": "vis_badge",
+          "mujoco_material": "mat_badge",
+          "vertices": 238,
+          "triangles": 384,
+          "local_bbox_min_m": [
+            -0.04,
+            -0.32892,
+            0.468
+          ],
+          "local_bbox_max_m": [
+            0.44,
+            0.32892,
+            0.588
+          ],
+          "sha256": "1257e90a1070cc2100d398556cbd435c15063489bcf11d1c02b557e9233c5c52"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_carbon.obj",
+          "mesh_name": "mesh_chassis_carbon",
+          "mujoco_body": "chassis",
+          "material_group": "carbon",
+          "mujoco_class": "vis_teal_carbon",
+          "mujoco_material": "mat_teal_carbon",
+          "vertices": 1560,
+          "triangles": 3092,
+          "local_bbox_min_m": [
+            -1.67,
+            -0.416,
+            0.17937
+          ],
+          "local_bbox_max_m": [
+            1.73,
+            0.416,
+            0.89126
+          ],
+          "sha256": "988e9e2ed40fecc4fafe3afd4c1b74ad8be106d53089e7ae077a9a23ee629baf"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_carbon_matte.obj",
+          "mesh_name": "mesh_chassis_carbon_matte",
+          "mujoco_body": "chassis",
+          "material_group": "carbon_matte",
+          "mujoco_class": "vis_teal_matte",
+          "mujoco_material": "mat_teal_matte",
+          "vertices": 1518,
+          "triangles": 3024,
+          "local_bbox_min_m": [
+            -1.166,
+            -0.416,
+            0.17919
+          ],
+          "local_bbox_max_m": [
+            1.686,
+            0.416,
+            0.71
+          ],
+          "sha256": "cbb5d3f4d1c94f6fa5867b1f27c233f64ca69d8c0de83116374f96688f56808b"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_dark.obj",
+          "mesh_name": "mesh_chassis_dark",
+          "mujoco_body": "chassis",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 548,
+          "triangles": 992,
+          "local_bbox_min_m": [
+            -1.1421,
+            -0.38424,
+            0.28428
+          ],
+          "local_bbox_max_m": [
+            1.12974,
+            0.40206,
+            0.696
+          ],
+          "sha256": "9c352e3c2b369f64c1c889b8cdac3546ef6e3fb715a66053dd0de0d981463482"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_gunmetal.obj",
+          "mesh_name": "mesh_chassis_gunmetal",
+          "mujoco_body": "chassis",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 1244,
+          "triangles": 2352,
+          "local_bbox_min_m": [
+            -1.137,
+            -0.39411,
+            0.21589
+          ],
+          "local_bbox_max_m": [
+            1.22194,
+            0.39411,
+            0.68543
+          ],
+          "sha256": "e75a5ae51791a612c71b720cbde571c5fbb517a5c6e5728ac5a0752f2b1950e4"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_orange.obj",
+          "mesh_name": "mesh_chassis_orange",
+          "mujoco_body": "chassis",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 2034,
+          "triangles": 4036,
+          "local_bbox_min_m": [
+            -1.66694,
+            -0.401,
+            0.21814
+          ],
+          "local_bbox_max_m": [
+            1.232,
+            0.401,
+            0.87578
+          ],
+          "sha256": "7e162e311d25cdcffc2aabb06bce8451a5b47b59eed732566f8f46505f37ba40"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_seat.obj",
+          "mesh_name": "mesh_chassis_seat",
+          "mujoco_body": "chassis",
+          "material_group": "seat",
+          "mujoco_class": "vis_seat",
+          "mujoco_material": "mat_seat",
+          "vertices": 130,
+          "triangles": 256,
+          "local_bbox_min_m": [
+            -0.84,
+            -0.1723,
+            0.60744
+          ],
+          "local_bbox_max_m": [
+            -0.02,
+            0.1723,
+            0.848
+          ],
+          "sha256": "658ff2df328eb5ee2f55275be9b337fe9076269c5225bfe8ee1aa589d572f591"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/chassis_teal_led.obj",
+          "mesh_name": "mesh_chassis_teal_led",
+          "mujoco_body": "chassis",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 1658,
+          "triangles": 3292,
+          "local_bbox_min_m": [
+            -1.161,
+            -0.411,
+            0.23027
+          ],
+          "local_bbox_max_m": [
+            1.71539,
+            0.411,
+            0.71098
+          ],
+          "sha256": "1b100b35dbd7042cde2a7829c1af64cbda8c594695717e411f16ba7372e57749"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_steer_carbon_matte.obj",
+          "mesh_name": "mesh_front_steer_carbon_matte",
+          "mujoco_body": "front_steer",
+          "material_group": "carbon_matte",
+          "mujoco_class": "vis_teal_matte",
+          "mujoco_material": "mat_teal_matte",
+          "vertices": 260,
+          "triangles": 512,
+          "local_bbox_min_m": [
+            -0.02598,
+            -0.178,
+            -0.24998
+          ],
+          "local_bbox_max_m": [
+            0.14086,
+            0.178,
+            0.05098
+          ],
+          "sha256": "f19f2896a628e76b5c77c69ead5e2c174c47e8c5360edc96b358faae6505744d"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_steer_dark.obj",
+          "mesh_name": "mesh_front_steer_dark",
+          "mujoco_body": "front_steer",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 480,
+          "triangles": 932,
+          "local_bbox_min_m": [
+            -0.2615,
+            -0.41949,
+            -0.17142
+          ],
+          "local_bbox_max_m": [
+            0.12561,
+            0.41949,
+            0.11849
+          ],
+          "sha256": "a2a9e48147af87b604fb87549bb61043ba297e1732344054de1200ce0c9ab50c"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_steer_gunmetal.obj",
+          "mesh_name": "mesh_front_steer_gunmetal",
+          "mujoco_body": "front_steer",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 576,
+          "triangles": 1128,
+          "local_bbox_min_m": [
+            -0.26161,
+            -0.42969,
+            -0.01491
+          ],
+          "local_bbox_max_m": [
+            0.03754,
+            0.42969,
+            0.11759
+          ],
+          "sha256": "d1c74e24582bfc2a465ee9b2b520a5109e0d14acfd94ebdb38a2f4d8e1b2000e"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_steer_orange.obj",
+          "mesh_name": "mesh_front_steer_orange",
+          "mujoco_body": "front_steer",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 32,
+          "triangles": 60,
+          "local_bbox_min_m": [
+            -0.08415,
+            -0.048,
+            0.08442
+          ],
+          "local_bbox_max_m": [
+            -0.05985,
+            0.048,
+            0.09958
+          ],
+          "sha256": "e8703a0a0b599ddbbd584f74c1ea0c0e5d99a76c1c70b363e7840a13fefe83d5"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_steer_teal_led.obj",
+          "mesh_name": "mesh_front_steer_teal_led",
+          "mujoco_body": "front_steer",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 32,
+          "triangles": 60,
+          "local_bbox_min_m": [
+            -0.05003,
+            -0.066,
+            0.08176
+          ],
+          "local_bbox_max_m": [
+            -0.02197,
+            0.066,
+            0.09824
+          ],
+          "sha256": "faeb5fa1e5868259f24cc8ea4004505541885e6cd2aa8ab4325619a9c370f0d1"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_fork_lower_carbon_matte.obj",
+          "mesh_name": "mesh_front_fork_lower_carbon_matte",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "carbon_matte",
+          "mujoco_class": "vis_teal_matte",
+          "mujoco_material": "mat_teal_matte",
+          "vertices": 420,
+          "triangles": 832,
+          "local_bbox_min_m": [
+            -0.12208,
+            -0.17228,
+            -0.22399
+          ],
+          "local_bbox_max_m": [
+            0.37063,
+            0.17228,
+            0.30791
+          ],
+          "sha256": "f89e66ce60a9e678a86564ccade93b16b9b3f50cf765a3a4d17e429312fbe406"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_fork_lower_dark.obj",
+          "mesh_name": "mesh_front_fork_lower_dark",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 148,
+          "triangles": 288,
+          "local_bbox_min_m": [
+            -0.25738,
+            -0.137,
+            0.05832
+          ],
+          "local_bbox_max_m": [
+            -0.04356,
+            0.137,
+            0.26518
+          ],
+          "sha256": "1063e42e0a20c0dc5ec2e796fbcf4289bb5ce594773ed129b0d4685001a9a257"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_fork_lower_gunmetal.obj",
+          "mesh_name": "mesh_front_fork_lower_gunmetal",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 172,
+          "triangles": 336,
+          "local_bbox_min_m": [
+            -0.12548,
+            -0.17052,
+            0.18919
+          ],
+          "local_bbox_max_m": [
+            -0.01919,
+            0.17052,
+            0.25441
+          ],
+          "sha256": "49145139c2a90ffcb7c213fdb2c3da4901562383e21a956748774ef4dab98688"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_fork_lower_teal_led.obj",
+          "mesh_name": "mesh_front_fork_lower_teal_led",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 212,
+          "triangles": 416,
+          "local_bbox_min_m": [
+            0.17091,
+            -0.1675,
+            -0.20049
+          ],
+          "local_bbox_max_m": [
+            0.32805,
+            0.1675,
+            0.20909
+          ],
+          "sha256": "59999519926083d0835afb06c26204de695a8c0bdabcc2cb67951e24a508dac2"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_wheel_dark.obj",
+          "mesh_name": "mesh_front_wheel_dark",
+          "mujoco_body": "front_wheel",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 1008,
+          "triangles": 2016,
+          "local_bbox_min_m": [
+            -0.2985,
+            -0.0913,
+            -0.2985
+          ],
+          "local_bbox_max_m": [
+            0.2985,
+            0.0913,
+            0.2985
+          ],
+          "sha256": "c02f4592a76b94e1704abbf52833d1915569a099e2e233dfbf67ae4ed41617c1"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_wheel_gunmetal.obj",
+          "mesh_name": "mesh_front_wheel_gunmetal",
+          "mujoco_body": "front_wheel",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 192,
+          "triangles": 288,
+          "local_bbox_min_m": [
+            -0.3019,
+            -0.09365,
+            -0.3019
+          ],
+          "local_bbox_max_m": [
+            0.3019,
+            0.09365,
+            0.3019
+          ],
+          "sha256": "367bb50c940dc448bc508f7a059db9370fb79aa7ef19535495c36e2d9293eb64"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_wheel_orange.obj",
+          "mesh_name": "mesh_front_wheel_orange",
+          "mujoco_body": "front_wheel",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 720,
+          "triangles": 1440,
+          "local_bbox_min_m": [
+            -0.24352,
+            -0.08152,
+            -0.24352
+          ],
+          "local_bbox_max_m": [
+            0.24352,
+            0.08152,
+            0.24352
+          ],
+          "sha256": "8c4e26210a5eca4ac51efb35ddf21f811f6f84034da012999aa36cd495f58d6f"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_wheel_teal_led.obj",
+          "mesh_name": "mesh_front_wheel_teal_led",
+          "mujoco_body": "front_wheel",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 576,
+          "triangles": 1152,
+          "local_bbox_min_m": [
+            -0.27795,
+            -0.0928,
+            -0.27795
+          ],
+          "local_bbox_max_m": [
+            0.27795,
+            0.0928,
+            0.27795
+          ],
+          "sha256": "3e57715a7424a35253d67baa5dd2e9afe1c16b93eba3976de04803c0102192d4"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/front_wheel_tyre.obj",
+          "mesh_name": "mesh_front_wheel_tyre",
+          "mujoco_body": "front_wheel",
+          "material_group": "tyre",
+          "mujoco_class": "vis_tyre",
+          "mujoco_material": "mat_tyre",
+          "vertices": 1944,
+          "triangles": 3888,
+          "local_bbox_min_m": [
+            -0.38,
+            -0.11,
+            -0.38
+          ],
+          "local_bbox_max_m": [
+            0.38,
+            0.11,
+            0.38
+          ],
+          "sha256": "16c9dcb62633b2039b4b7324e5f9eae68cd3d6ea49c13d2cdc7f5d168253fdc8"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_swingarm_dark.obj",
+          "mesh_name": "mesh_rear_swingarm_dark",
+          "mujoco_body": "rear_swingarm",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 424,
+          "triangles": 832,
+          "local_bbox_min_m": [
+            -0.02537,
+            -0.22653,
+            -0.30364
+          ],
+          "local_bbox_max_m": [
+            0.55486,
+            0.22653,
+            0.24933
+          ],
+          "sha256": "d9f43edff4db9b8408ed1c1b67a4ca699afc46e2585aa271691526589536e8df"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_swingarm_gunmetal.obj",
+          "mesh_name": "mesh_rear_swingarm_gunmetal",
+          "mujoco_body": "rear_swingarm",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 340,
+          "triangles": 672,
+          "local_bbox_min_m": [
+            -0.05986,
+            -0.25572,
+            -0.12463
+          ],
+          "local_bbox_max_m": [
+            0.57984,
+            0.25572,
+            0.47265
+          ],
+          "sha256": "d4b28e2fb450fba6458dbbea7448f778373b38f7f148450b8bf2c8d28b28ff5c"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_swingarm_orange.obj",
+          "mesh_name": "mesh_rear_swingarm_orange",
+          "mujoco_body": "rear_swingarm",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 264,
+          "triangles": 520,
+          "local_bbox_min_m": [
+            0.03573,
+            -0.2345,
+            -0.27763
+          ],
+          "local_bbox_max_m": [
+            0.49358,
+            0.2345,
+            -0.02274
+          ],
+          "sha256": "dd4875462a3d6d16ed58a0c579a95e6c3fc452906f7fcd8b7142272182b502e5"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_wheel_dark.obj",
+          "mesh_name": "mesh_rear_wheel_dark",
+          "mujoco_body": "rear_wheel",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 1008,
+          "triangles": 2016,
+          "local_bbox_min_m": [
+            -0.32175,
+            -0.1245,
+            -0.32175
+          ],
+          "local_bbox_max_m": [
+            0.32175,
+            0.1245,
+            0.32175
+          ],
+          "sha256": "c30966fd2c4e751bd9380a00ed9d7c732c99a76a5c2c970d9d7353c60e8d8337"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_wheel_gunmetal.obj",
+          "mesh_name": "mesh_rear_wheel_gunmetal",
+          "mujoco_body": "rear_wheel",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 192,
+          "triangles": 288,
+          "local_bbox_min_m": [
+            -0.32455,
+            -0.12552,
+            -0.32455
+          ],
+          "local_bbox_max_m": [
+            0.32455,
+            0.12552,
+            0.32455
+          ],
+          "sha256": "0e2a74836fcba09ab5b23f7e6d5816428dfe8df2d6735f78f882608f235a6cff"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_wheel_orange.obj",
+          "mesh_name": "mesh_rear_wheel_orange",
+          "mujoco_body": "rear_wheel",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 720,
+          "triangles": 1440,
+          "local_bbox_min_m": [
+            -0.26314,
+            -0.10934,
+            -0.26314
+          ],
+          "local_bbox_max_m": [
+            0.26314,
+            0.10934,
+            0.26314
+          ],
+          "sha256": "0569e489fa5f00b23ea7d15615ee7b203caf42c3c90a3b46b06d80081a3add92"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_wheel_teal_led.obj",
+          "mesh_name": "mesh_rear_wheel_teal_led",
+          "mujoco_body": "rear_wheel",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 576,
+          "triangles": 1152,
+          "local_bbox_min_m": [
+            -0.2999,
+            -0.12,
+            -0.2999
+          ],
+          "local_bbox_max_m": [
+            0.2999,
+            0.12,
+            0.2999
+          ],
+          "sha256": "afd22f78e8204efea2c95b70325aa8241f234edb9782504a16eb68467ea6997a"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/nv001/rear_wheel_tyre.obj",
+          "mesh_name": "mesh_rear_wheel_tyre",
+          "mujoco_body": "rear_wheel",
+          "material_group": "tyre",
+          "mujoco_class": "vis_tyre",
+          "mujoco_material": "mat_tyre",
+          "vertices": 1944,
+          "triangles": 3888,
+          "local_bbox_min_m": [
+            -0.41,
+            -0.15,
+            -0.41
+          ],
+          "local_bbox_max_m": [
+            0.41,
+            0.15,
+            0.41
+          ],
+          "sha256": "3189d24fa28b1214d82bf7125e37b3cf3426a098f624b36ba47bf965c4b4c80c"
+        }
+      ],
+      "renders": [
+        {
+          "file": "docs/nevaldi/images/render_hero_34_front.png",
+          "camera": "CAM_Hero_34_Front",
+          "resolution": [
+            1600,
+            900
+          ],
+          "samples": 36,
+          "overlays_enabled": false,
+          "bytes": 2553525,
+          "sha256": "d6603c09f67193b552655535e87ffec1dbcec3b544be1b258eabc2db94c14a92"
+        },
+        {
+          "file": "docs/nevaldi/images/render_profile_left.png",
+          "camera": "CAM_Profile_Left",
+          "resolution": [
+            1600,
+            900
+          ],
+          "samples": 36,
+          "overlays_enabled": false,
+          "bytes": 2601032,
+          "sha256": "62cd225159e832684e82e00e593f5f66bf4796395a0a2cb0f00e187c1de7af8d"
+        },
+        {
+          "file": "docs/nevaldi/images/render_profile_right.png",
+          "camera": "CAM_Profile_Right",
+          "resolution": [
+            1600,
+            900
+          ],
+          "samples": 36,
+          "overlays_enabled": false,
+          "bytes": 2606833,
+          "sha256": "29bab12cb4b2b6361f01b3efb6fb0b7f5ae65291b0dffbae49c009015555bc25"
+        },
+        {
+          "file": "docs/nevaldi/images/render_rear_34.png",
+          "camera": "CAM_Rear_34",
+          "resolution": [
+            1280,
+            720
+          ],
+          "samples": 36,
+          "overlays_enabled": false,
+          "bytes": 1595980,
+          "sha256": "6b51ddf9324459e1f3fca88bbbf9f2f4e178086d0cfb040a32a04e43c919fe80"
+        },
+        {
+          "file": "docs/nevaldi/images/render_top_plan.png",
+          "camera": "CAM_Top_Plan",
+          "resolution": [
+            1280,
+            720
+          ],
+          "samples": 32,
+          "overlays_enabled": false,
+          "bytes": 1777809,
+          "sha256": "512639ce98f1d98f3680bf82987bad389769dad41750a62f7fa1c3f46d91f5c9"
+        },
+        {
+          "file": "docs/nevaldi/images/render_front_ortho.png",
+          "camera": "CAM_Front_Ortho",
+          "resolution": [
+            1280,
+            720
+          ],
+          "samples": 32,
+          "overlays_enabled": false,
+          "bytes": 1437523,
+          "sha256": "9694a3839f4b44d306dbc86aa8be66c848e2bd8c0101721f1e5c95a2ff7c2283"
+        },
+        {
+          "file": "docs/nevaldi/images/render_underbody_ducts.png",
+          "camera": "CAM_Underbody_Ducts",
+          "resolution": [
+            1280,
+            720
+          ],
+          "samples": 32,
+          "overlays_enabled": false,
+          "bytes": 1364730,
+          "sha256": "d0c14956a8e87b4b09319745da21417cdf2041de4f8e9dcf6f9b157218481211"
+        },
+        {
+          "file": "docs/nevaldi/images/render_physics_overlay.png",
+          "camera": "CAM_Physics_Overlay",
+          "resolution": [
+            1280,
+            720
+          ],
+          "samples": 24,
+          "overlays_enabled": true,
+          "bytes": 1693888,
+          "sha256": "b0cb57d063b9c4c838d99ec4f57a42334651171b34bf9e3f212d5f321c0bca42"
+        }
+      ],
+      "animations": [
+        {
+          "name": "01_Full_Controls_And_DualMode_Showcase",
+          "channels": 11,
+          "duration_s": 12.0
+        },
+        {
+          "name": "03_Suspension_Travel",
+          "channels": 3,
+          "duration_s": 4.0
+        },
+        {
+          "name": "04_Road_Drive_And_Lean",
+          "channels": 7,
+          "duration_s": 4.0
+        },
+        {
+          "name": "05_Hover_Liftoff_And_Touchdown",
+          "channels": 10,
+          "duration_s": 6.0
+        },
+        {
+          "name": "06_MuJoCo_400Hz_Physics_DualMode",
+          "channels": 11,
+          "duration_s": 12.0
+        },
+        {
+          "name": "02_Steering_Sweep",
+          "channels": 1,
+          "duration_s": 4.0
+        }
+      ]
+    },
+    "drawing_r01": {
+      "profile_id": "drawing_r01",
+      "document_ref": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)",
+      "livery": "Distinct Deep Petrol-Teal Carbon + Brushed Slate-Teal Titanium + Electric-Teal & Burnt-Orange Emissive Glows",
+      "blend_master": {
+        "file": "assets/derived/nevaldi/nevaldi-drawing-r01-master.blend",
+        "bytes": 14815580,
+        "sha256": "6ae946ad40ae38eba8dd1904ee69d7906fd21babe01db291c416116ae558a7cf",
+        "packed_textures": true,
+        "collections": [
+          "01_Visual_Vehicle",
+          "02_Reference_Rider",
+          "03_Physics_Colliders",
+          "04_Mass_Packaging_And_Sites",
+          "05_Studio_Lighting_And_Cameras"
+        ],
+        "animations_embedded": true,
+        "default_timeline_action": "01_Full_Controls_And_DualMode_Showcase",
+        "fps": 30
+      },
+      "glbs": {
+        "visual_glb": {
+          "file": "assets/derived/nevaldi/nevaldi-drawing-r01-visual.glb",
+          "bytes": 8025760,
+          "sha256": "43b11b3b204509865a1aad64970ac3657d2b16a131e1c9da591abe45bfb439d0",
+          "animations": [
+            {
+              "name": "01_Full_Controls_And_DualMode_Showcase",
+              "channels": 11,
+              "duration_s": 12.0
+            },
+            {
+              "name": "03_Suspension_Travel",
+              "channels": 3,
+              "duration_s": 4.0
+            },
+            {
+              "name": "04_Road_Drive_And_Lean",
+              "channels": 7,
+              "duration_s": 4.0
+            },
+            {
+              "name": "05_Hover_Liftoff_And_Touchdown",
+              "channels": 10,
+              "duration_s": 6.0
+            },
+            {
+              "name": "06_MuJoCo_400Hz_Physics_DualMode",
+              "channels": 11,
+              "duration_s": 12.0
+            },
+            {
+              "name": "02_Steering_Sweep",
+              "channels": 1,
+              "duration_s": 4.0
+            }
+          ]
+        }
+      },
+      "visual_metrics": {
+        "mesh_objects": 106,
+        "vertices": 20802,
+        "triangles": 40848,
+        "bbox_vtx_zup_min_m": [
+          -1.7,
+          -0.45988,
+          -0.0
+        ],
+        "bbox_vtx_zup_max_m": [
+          1.7,
+          0.45988,
+          0.91866
+        ],
+        "extents_vtx_zup_m": [
+          3.4,
+          0.91977,
+          0.91866
+        ],
+        "expected_bbox_gltf_yup_min_m": [
+          -1.7,
+          -0.0,
+          -0.45988
+        ],
+        "expected_bbox_gltf_yup_max_m": [
+          1.7,
+          0.91866,
+          0.45988
+        ]
+      },
+      "hardpoint_audit": {
+        "front_axle_world_m": [
+          1.24,
+          0.0,
+          0.42
+        ],
+        "front_axle_error_mm": 0.0,
+        "rear_axle_world_m": [
+          -1.24,
+          0.0,
+          0.42
+        ],
+        "rear_axle_error_mm": 0.0,
+        "front_steer_pivot_world_m": [
+          1.03986,
+          0.0,
+          0.78
+        ],
+        "front_steer_pivot_error_mm": 0.0,
+        "front_fork_lower_world_m": [
+          1.24,
+          0.0,
+          0.42
+        ],
+        "rear_swingarm_world_m": [
+          -1.24,
+          0.0,
+          0.42
+        ],
+        "wheelbase_measured_m": 2.48,
+        "wheelbase_error_mm": 0.0,
+        "front_tyre_bottom_z_m": -0.0,
+        "rear_tyre_bottom_z_m": 0.0,
+        "front_tyre_width_measured_m": 0.18,
+        "rear_tyre_width_measured_m": 0.26,
+        "belly_clearance_measured_m": 0.13919,
+        "belly_clearance_error_mm": 0.815,
+        "seat_height_measured_m": 0.63322,
+        "seat_height_error_mm": 3.222,
+        "overall_length_measured_m": 3.4,
+        "overall_length_error_mm": 0.0,
+        "nose_x_measured_m": 1.7,
+        "tail_x_measured_m": -1.7,
+        "overall_width_measured_m": 0.91977,
+        "overall_width_delta_mm": -0.23,
+        "overall_height_measured_m": 0.91866,
+        "overall_height_delta_mm": -1.34
+      },
+      "kinematic_hierarchy": {
+        "name": "VTX_NEVALDI_ROOT",
+        "type": "EMPTY",
+        "local_pos_vtx_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "world_pos_vtx_m": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "extras": {
+          "profile_id": "drawing_r01",
+          "document_ref": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)",
+          "livery": "petrol_teal_carbon_burnt_orange_glow",
+          "units": "m",
+          "coordinate_basis": "VTX_Z_UP_X_FWD_Y_LEFT_EXPORTED_GLTF_Y_UP",
+          "sim_rate_hz": 400,
+          "visual_only": true,
+          "wheelbase_m": 2.48,
+          "length_m": 3.4,
+          "width_m": 0.92,
+          "height_m": 0.92
+        },
+        "kinematic_children": [
+          {
+            "name": "chassis",
+            "type": "EMPTY",
+            "local_pos_vtx_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "world_pos_vtx_m": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "extras": {
+              "mujoco_body": "chassis",
+              "mujoco_joint": "root_free",
+              "joint_type": "free"
+            },
+            "mesh_children": [
+              "vis_aero_shoulder_l",
+              "vis_aero_shoulder_r",
+              "vis_belly_pan_matte",
+              "vis_branding_decal_left",
+              "vis_branding_decal_right",
+              "vis_chin_vent_orange_l_0",
+              "vis_chin_vent_orange_l_1",
+              "vis_chin_vent_orange_r_0",
+              "vis_chin_vent_orange_r_1",
+              "vis_cockpit_lumbar_arc_orange",
+              "vis_cockpit_tank_rail_teal_l",
+              "vis_cockpit_tank_rail_teal_r",
+              "vis_duct_hub_orange_fl",
+              "vis_duct_hub_orange_fr",
+              "vis_duct_hub_orange_rl",
+              "vis_duct_hub_orange_rr",
+              "vis_duct_orange_core_fl",
+              "vis_duct_orange_core_fr",
+              "vis_duct_orange_core_rl",
+              "vis_duct_orange_core_rr",
+              "vis_duct_rotor_fl",
+              "vis_duct_rotor_fr",
+              "vis_duct_rotor_rl",
+              "vis_duct_rotor_rr",
+              "vis_duct_shroud_fl",
+              "vis_duct_shroud_fr",
+              "vis_duct_shroud_rl",
+              "vis_duct_shroud_rr",
+              "vis_duct_sponson_l",
+              "vis_duct_sponson_r",
+              "vis_duct_stator_fl",
+              "vis_duct_stator_fr",
+              "vis_duct_stator_rl",
+              "vis_duct_stator_rr",
+              "vis_duct_teal_lip_fl",
+              "vis_duct_teal_lip_fr",
+              "vis_duct_teal_lip_rl",
+              "vis_duct_teal_lip_rr",
+              "vis_footrest_bracket_l",
+              "vis_footrest_bracket_r",
+              "vis_footrest_peg_l",
+              "vis_footrest_peg_r",
+              "vis_gunmetal_brow_trim_l",
+              "vis_gunmetal_brow_trim_r",
+              "vis_gunmetal_chevron_l",
+              "vis_gunmetal_chevron_r",
+              "vis_headlight_amber_accent_l",
+              "vis_headlight_amber_accent_r",
+              "vis_headlight_blade_l",
+              "vis_headlight_blade_r",
+              "vis_monocoque_hull_carbon",
+              "vis_nose_canopy_carbon",
+              "vis_nose_liner_l",
+              "vis_nose_liner_r",
+              "vis_saddle_alcantara",
+              "vis_sill_light_teal_l",
+              "vis_sill_light_teal_r",
+              "vis_tail_cowl_carbon",
+              "vis_tail_light_blade_orange"
+            ],
+            "kinematic_children": [
+              {
+                "name": "front_steer",
+                "type": "EMPTY",
+                "local_pos_vtx_m": [
+                  1.03986,
+                  0.0,
+                  0.78
+                ],
+                "world_pos_vtx_m": [
+                  1.03986,
+                  0.0,
+                  0.78
+                ],
+                "extras": {
+                  "mujoco_body": "front_steer",
+                  "mujoco_joint": "j_steer",
+                  "joint_type": "hinge",
+                  "axis_parent": [
+                    -0.374606593415912,
+                    0.0,
+                    0.9271838545667874
+                  ],
+                  "range_deg": [
+                    -24.0,
+                    24.0
+                  ],
+                  "rake_deg": 22.0,
+                  "trail_m": 0.115
+                },
+                "mesh_children": [
+                  "vis_bar_end_cap_l",
+                  "vis_bar_end_cap_r",
+                  "vis_hand_lever_l",
+                  "vis_hand_lever_r",
+                  "vis_handlebar_arm_l",
+                  "vis_handlebar_arm_r",
+                  "vis_handlebar_grip_l",
+                  "vis_handlebar_grip_r",
+                  "vis_hud_accent_teal",
+                  "vis_hud_glass",
+                  "vis_hud_housing",
+                  "vis_hud_telemetry_orange",
+                  "vis_steering_stem_nut",
+                  "vis_triple_clamp_lower",
+                  "vis_triple_clamp_upper",
+                  "vis_upper_fork_shroud_l",
+                  "vis_upper_fork_shroud_r"
+                ],
+                "kinematic_children": [
+                  {
+                    "name": "front_fork_lower",
+                    "type": "EMPTY",
+                    "local_pos_vtx_m": [
+                      0.20014,
+                      0.0,
+                      -0.36
+                    ],
+                    "world_pos_vtx_m": [
+                      1.24,
+                      0.0,
+                      0.42
+                    ],
+                    "extras": {
+                      "mujoco_body": "front_fork_lower",
+                      "mujoco_joint": "j_susp_front",
+                      "joint_type": "slide",
+                      "axis_parent": [
+                        -0.374606593415912,
+                        0.0,
+                        0.9271838545667874
+                      ],
+                      "range_m": [
+                        -0.055,
+                        0.095
+                      ]
+                    },
+                    "mesh_children": [
+                      "vis_front_caliper_l",
+                      "vis_front_caliper_r",
+                      "vis_front_fork_arch_l",
+                      "vis_front_fork_arch_r",
+                      "vis_front_fork_led_l",
+                      "vis_front_fork_led_r",
+                      "vis_front_slider_l",
+                      "vis_front_slider_r"
+                    ],
+                    "kinematic_children": [
+                      {
+                        "name": "front_wheel",
+                        "type": "EMPTY",
+                        "local_pos_vtx_m": [
+                          0.0,
+                          0.0,
+                          0.0
+                        ],
+                        "world_pos_vtx_m": [
+                          1.24,
+                          0.0,
+                          0.42
+                        ],
+                        "extras": {
+                          "mujoco_body": "front_wheel",
+                          "mujoco_joint": "j_front_wheel",
+                          "joint_type": "hinge",
+                          "axis_parent": [
+                            0.0,
+                            1.0,
+                            0.0
+                          ],
+                          "tyre_radius_m": 0.42,
+                          "tyre_width_m": 0.18
+                        },
+                        "mesh_children": [
+                          "vis_fw_inner_orange_core_l",
+                          "vis_fw_inner_orange_core_r",
+                          "vis_fw_orbital_rim",
+                          "vis_fw_outer_teal_ring_l",
+                          "vis_fw_outer_teal_ring_r",
+                          "vis_fw_spin_lugs",
+                          "vis_fw_tyre"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "name": "rear_swingarm",
+                "type": "EMPTY",
+                "local_pos_vtx_m": [
+                  -1.24,
+                  0.0,
+                  0.42
+                ],
+                "world_pos_vtx_m": [
+                  -1.24,
+                  0.0,
+                  0.42
+                ],
+                "extras": {
+                  "mujoco_body": "rear_swingarm",
+                  "mujoco_joint": "j_susp_rear",
+                  "joint_type": "slide",
+                  "axis_parent": [
+                    0.0,
+                    0.0,
+                    1.0
+                  ],
+                  "range_m": [
+                    -0.055,
+                    0.095
+                  ]
+                },
+                "mesh_children": [
+                  "vis_rear_stator_carrier_l",
+                  "vis_rear_stator_carrier_r",
+                  "vis_rear_swingarm_blade_l",
+                  "vis_rear_swingarm_blade_r",
+                  "vis_rear_swingarm_lower_l",
+                  "vis_rear_swingarm_lower_r",
+                  "vis_rear_swingarm_orange_l",
+                  "vis_rear_swingarm_orange_r"
+                ],
+                "kinematic_children": [
+                  {
+                    "name": "rear_wheel",
+                    "type": "EMPTY",
+                    "local_pos_vtx_m": [
+                      0.0,
+                      0.0,
+                      0.0
+                    ],
+                    "world_pos_vtx_m": [
+                      -1.24,
+                      0.0,
+                      0.42
+                    ],
+                    "extras": {
+                      "mujoco_body": "rear_wheel",
+                      "mujoco_joint": "j_rear_wheel",
+                      "joint_type": "hinge",
+                      "axis_parent": [
+                        0.0,
+                        1.0,
+                        0.0
+                      ],
+                      "tyre_radius_m": 0.42,
+                      "tyre_width_m": 0.26
+                    },
+                    "mesh_children": [
+                      "vis_rw_inner_orange_core_l",
+                      "vis_rw_inner_orange_core_r",
+                      "vis_rw_orbital_rim",
+                      "vis_rw_outer_teal_ring_l",
+                      "vis_rw_outer_teal_ring_r",
+                      "vis_rw_spin_lugs",
+                      "vis_rw_tyre"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "lift_ducts": [
+        {
+          "tag": "fl",
+          "site_xyz_m": [
+            0.58,
+            0.28,
+            0.48
+          ],
+          "nacelle_center_xyz_m": [
+            0.58,
+            0.28,
+            0.48
+          ],
+          "throat_diam_m": 0.3
+        },
+        {
+          "tag": "fr",
+          "site_xyz_m": [
+            0.58,
+            -0.28,
+            0.48
+          ],
+          "nacelle_center_xyz_m": [
+            0.58,
+            -0.28,
+            0.48
+          ],
+          "throat_diam_m": 0.3
+        },
+        {
+          "tag": "rl",
+          "site_xyz_m": [
+            -0.62,
+            0.28,
+            0.48
+          ],
+          "nacelle_center_xyz_m": [
+            -0.62,
+            0.28,
+            0.48
+          ],
+          "throat_diam_m": 0.3
+        },
+        {
+          "tag": "rr",
+          "site_xyz_m": [
+            -0.62,
+            -0.28,
+            0.48
+          ],
+          "nacelle_center_xyz_m": [
+            -0.62,
+            -0.28,
+            0.48
+          ],
+          "throat_diam_m": 0.3
+        }
+      ],
+      "materials": [
+        {
+          "name": "MAT_Nevaldi_Alcantara_Seat",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "alcantara_seat_albedo.png",
+            "alcantara_seat_bump.png"
+          ],
+          "metallic": 0.0,
+          "roughness": 0.86,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Branding_Decal",
+          "blend_method": "BLEND",
+          "textures": [
+            "branding_decal_vtx_nevaldi.png"
+          ],
+          "metallic": 0.65,
+          "roughness": 0.22,
+          "alpha": 1.0,
+          "emission_strength": 0.42,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Brushed_Gunmetal_Teal",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "gunmetal_teal_albedo.png",
+            "gunmetal_teal_bump.png",
+            "gunmetal_teal_roughness.png"
+          ],
+          "metallic": 0.9,
+          "roughness": 0.5,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Burnt_Orange_Glow",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.1,
+          "alpha": 1.0,
+          "emission_strength": 6.2,
+          "emission_color_rgb": [
+            1.0,
+            0.14,
+            0.015
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Collider_Orange",
+          "blend_method": "BLEND",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.35,
+          "alpha": 0.25,
+          "emission_strength": 0.45,
+          "emission_color_rgb": [
+            1.0,
+            0.38,
+            0.04
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Dark_Anodized",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.84,
+          "roughness": 0.26,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Electric_Teal_LED",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.1,
+          "alpha": 1.0,
+          "emission_strength": 4.8,
+          "emission_color_rgb": [
+            0.0,
+            0.84,
+            0.72
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_HUD_Glass",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.15,
+          "roughness": 0.05,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Mass_Green",
+          "blend_method": "BLEND",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.4,
+          "alpha": 0.22,
+          "emission_strength": 0.35,
+          "emission_color_rgb": [
+            0.12,
+            0.88,
+            0.32
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Rider_Suit",
+          "blend_method": "OPAQUE",
+          "textures": [],
+          "metallic": 0.1,
+          "roughness": 0.6,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Teal_Carbon_Matte",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "teal_carbon_bump.png",
+            "teal_carbon_matte_albedo.png"
+          ],
+          "metallic": 0.16,
+          "roughness": 0.42,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Teal_Carbon_Satin",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "teal_carbon_albedo.png",
+            "teal_carbon_bump.png",
+            "teal_carbon_roughness.png"
+          ],
+          "metallic": 0.3,
+          "roughness": 0.5,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Tyre_Rubber",
+          "blend_method": "OPAQUE",
+          "textures": [
+            "tyre_rubber_albedo.png",
+            "tyre_rubber_bump.png"
+          ],
+          "metallic": 0.0,
+          "roughness": 0.58,
+          "alpha": 1.0,
+          "emission_strength": 0.0,
+          "emission_color_rgb": [
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        {
+          "name": "MAT_Nevaldi_Vector_Cyan",
+          "blend_method": "BLEND",
+          "textures": [],
+          "metallic": 0.0,
+          "roughness": 0.2,
+          "alpha": 0.72,
+          "emission_strength": 2.2,
+          "emission_color_rgb": [
+            0.02,
+            0.92,
+            0.84
+          ]
+        }
+      ],
+      "mujoco_visual_meshes": [
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_badge.obj",
+          "mesh_name": "mesh_chassis_badge",
+          "mujoco_body": "chassis",
+          "material_group": "badge",
+          "mujoco_class": "vis_badge",
+          "mujoco_material": "mat_badge",
+          "vertices": 238,
+          "triangles": 384,
+          "local_bbox_min_m": [
+            -0.04,
+            -0.35816,
+            0.468
+          ],
+          "local_bbox_max_m": [
+            0.44,
+            0.35816,
+            0.588
+          ],
+          "sha256": "9d3a76bb733212d32e30a7ff02cc4e1dbdba7e1ec142bf1ec0f0269f927d35da"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_carbon.obj",
+          "mesh_name": "mesh_chassis_carbon",
+          "mujoco_body": "chassis",
+          "material_group": "carbon",
+          "mujoco_class": "vis_teal_carbon",
+          "mujoco_material": "mat_teal_carbon",
+          "vertices": 1192,
+          "triangles": 2356,
+          "local_bbox_min_m": [
+            -1.7,
+            -0.45988,
+            0.13937
+          ],
+          "local_bbox_max_m": [
+            1.7,
+            0.45988,
+            0.91126
+          ],
+          "sha256": "33a3f0117d27b6e1730303bac96b43d6bdb7b0c0edbece5b3edf39973c7bf32e"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_carbon_matte.obj",
+          "mesh_name": "mesh_chassis_carbon_matte",
+          "mujoco_body": "chassis",
+          "material_group": "carbon_matte",
+          "mujoco_class": "vis_teal_matte",
+          "mujoco_material": "mat_teal_matte",
+          "vertices": 1518,
+          "triangles": 3024,
+          "local_bbox_min_m": [
+            -0.786,
+            -0.446,
+            0.13919
+          ],
+          "local_bbox_max_m": [
+            1.65973,
+            0.446,
+            0.70538
+          ],
+          "sha256": "064f3b2b695db441f19981e10937628ed034608a3acb924ed8a5908cf9cc8c35"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_dark.obj",
+          "mesh_name": "mesh_chassis_dark",
+          "mujoco_body": "chassis",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 548,
+          "triangles": 992,
+          "local_bbox_min_m": [
+            -0.7621,
+            -0.41424,
+            0.26928
+          ],
+          "local_bbox_max_m": [
+            0.72974,
+            0.43206,
+            0.508
+          ],
+          "sha256": "f67735966649ac703daec9fe910af891e2f4404620ec5a25928159fdf7ea34a3"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_gunmetal.obj",
+          "mesh_name": "mesh_chassis_gunmetal",
+          "mujoco_body": "chassis",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 1244,
+          "triangles": 2352,
+          "local_bbox_min_m": [
+            -0.757,
+            -0.42411,
+            0.17832
+          ],
+          "local_bbox_max_m": [
+            1.22198,
+            0.42411,
+            0.68407
+          ],
+          "sha256": "d3cc1e995e9a60aa47a2f0b2f76d056f735169daeba302ec03606fa7e4a232e1"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_orange.obj",
+          "mesh_name": "mesh_chassis_orange",
+          "mujoco_body": "chassis",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 2034,
+          "triangles": 4036,
+          "local_bbox_min_m": [
+            -1.69693,
+            -0.431,
+            0.17814
+          ],
+          "local_bbox_max_m": [
+            1.26199,
+            0.431,
+            0.88016
+          ],
+          "sha256": "dd22d57107924d0a3c456d79eb062885ed1ccb78c8b38c056571021a4047ed6d"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_seat.obj",
+          "mesh_name": "mesh_chassis_seat",
+          "mujoco_body": "chassis",
+          "material_group": "seat",
+          "mujoco_class": "vis_seat",
+          "mujoco_material": "mat_seat",
+          "vertices": 130,
+          "triangles": 256,
+          "local_bbox_min_m": [
+            -0.96,
+            -0.1723,
+            0.59744
+          ],
+          "local_bbox_max_m": [
+            -0.14,
+            0.1723,
+            0.838
+          ],
+          "sha256": "a05633c3d9a9e18b49251c429950d56078ed07fc06e99a22eca9e5b0848023c7"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/chassis_teal_led.obj",
+          "mesh_name": "mesh_chassis_teal_led",
+          "mujoco_body": "chassis",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 1658,
+          "triangles": 3292,
+          "local_bbox_min_m": [
+            -0.781,
+            -0.441,
+            0.19105
+          ],
+          "local_bbox_max_m": [
+            1.68525,
+            0.441,
+            0.71101
+          ],
+          "sha256": "f45ab6492b47cfbac2a01fcea225c4e3a3378a9aebec13546dcd5534f50a4ec7"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_steer_carbon_matte.obj",
+          "mesh_name": "mesh_front_steer_carbon_matte",
+          "mujoco_body": "front_steer",
+          "material_group": "carbon_matte",
+          "mujoco_class": "vis_teal_matte",
+          "mujoco_material": "mat_teal_matte",
+          "vertices": 260,
+          "triangles": 512,
+          "local_bbox_min_m": [
+            -0.02594,
+            -0.158,
+            -0.22754
+          ],
+          "local_bbox_max_m": [
+            0.13802,
+            0.158,
+            0.05094
+          ],
+          "sha256": "6ce041989bb6f4f99f1bf6937fa29b0c39c34de1ee18733bf8ddffa21b05b34b"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_steer_dark.obj",
+          "mesh_name": "mesh_front_steer_dark",
+          "mujoco_body": "front_steer",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 480,
+          "triangles": 932,
+          "local_bbox_min_m": [
+            -0.2615,
+            -0.38949,
+            -0.15782
+          ],
+          "local_bbox_max_m": [
+            0.12391,
+            0.38949,
+            0.13849
+          ],
+          "sha256": "068de1b6d2161d5839564255d87f4768c8258c3d5587b6d10f0305ca9b39b627"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_steer_gunmetal.obj",
+          "mesh_name": "mesh_front_steer_gunmetal",
+          "mujoco_body": "front_steer",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 576,
+          "triangles": 1128,
+          "local_bbox_min_m": [
+            -0.26161,
+            -0.39969,
+            -0.01491
+          ],
+          "local_bbox_max_m": [
+            0.03754,
+            0.39969,
+            0.13866
+          ],
+          "sha256": "87a23fde0becd59ea40ec1bb9b0fe5afa554e648eed697724ea4c38725a0edb1"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_steer_orange.obj",
+          "mesh_name": "mesh_front_steer_orange",
+          "mujoco_body": "front_steer",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 32,
+          "triangles": 60,
+          "local_bbox_min_m": [
+            -0.08415,
+            -0.048,
+            0.10442
+          ],
+          "local_bbox_max_m": [
+            -0.05985,
+            0.048,
+            0.11958
+          ],
+          "sha256": "98aa31e7fab5be17b28ad75212059d080976488c8a0b8bf88ce14075fc1f70ec"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_steer_teal_led.obj",
+          "mesh_name": "mesh_front_steer_teal_led",
+          "mujoco_body": "front_steer",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 32,
+          "triangles": 60,
+          "local_bbox_min_m": [
+            -0.05003,
+            -0.066,
+            0.10176
+          ],
+          "local_bbox_max_m": [
+            -0.02197,
+            0.066,
+            0.11824
+          ],
+          "sha256": "19afd1a56fa422a3eea89baeb4627c6ee55e4906d5f0454fc8628b0b405f8f05"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_fork_lower_carbon_matte.obj",
+          "mesh_name": "mesh_front_fork_lower_carbon_matte",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "carbon_matte",
+          "mujoco_class": "vis_teal_matte",
+          "mujoco_material": "mat_teal_matte",
+          "vertices": 420,
+          "triangles": 832,
+          "local_bbox_min_m": [
+            -0.12429,
+            -0.15227,
+            -0.24637
+          ],
+          "local_bbox_max_m": [
+            0.40575,
+            0.15227,
+            0.33667
+          ],
+          "sha256": "178954bedab2571be472e05c9a6ccddab8671d8a5772c6c3b6bda2dd3e4ec6ba"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_fork_lower_dark.obj",
+          "mesh_name": "mesh_front_fork_lower_dark",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 148,
+          "triangles": 288,
+          "local_bbox_min_m": [
+            -0.28218,
+            -0.117,
+            0.06552
+          ],
+          "local_bbox_max_m": [
+            -0.04916,
+            0.117,
+            0.29078
+          ],
+          "sha256": "b7c7f3b976fbcfd55932007753b00e0b2a54efd85cc0d10468e8c6922c54142e"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_fork_lower_gunmetal.obj",
+          "mesh_name": "mesh_front_fork_lower_gunmetal",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 172,
+          "triangles": 336,
+          "local_bbox_min_m": [
+            -0.12277,
+            -0.15052,
+            0.16851
+          ],
+          "local_bbox_max_m": [
+            -0.02331,
+            0.15052,
+            0.27909
+          ],
+          "sha256": "da4cabc41425b9aaca03720d49832867afad8faa043a3584e8b198f178ed050a"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_fork_lower_teal_led.obj",
+          "mesh_name": "mesh_front_fork_lower_teal_led",
+          "mujoco_body": "front_fork_lower",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 212,
+          "triangles": 416,
+          "local_bbox_min_m": [
+            0.18931,
+            -0.1475,
+            -0.22129
+          ],
+          "local_bbox_max_m": [
+            0.362,
+            0.1475,
+            0.23069
+          ],
+          "sha256": "15304c87a64a3a1922e6e30a9cb8dada1a856a83336520b4091395f9110ba992"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_wheel_dark.obj",
+          "mesh_name": "mesh_front_wheel_dark",
+          "mujoco_body": "front_wheel",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 1008,
+          "triangles": 2016,
+          "local_bbox_min_m": [
+            -0.3295,
+            -0.0747,
+            -0.3295
+          ],
+          "local_bbox_max_m": [
+            0.3295,
+            0.0747,
+            0.3295
+          ],
+          "sha256": "1b25823fc9628c4debf2e373f8c6cf44891d8fc1d5c369ab5199063a96ce5d03"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_wheel_gunmetal.obj",
+          "mesh_name": "mesh_front_wheel_gunmetal",
+          "mujoco_body": "front_wheel",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 192,
+          "triangles": 288,
+          "local_bbox_min_m": [
+            -0.3321,
+            -0.07771,
+            -0.3321
+          ],
+          "local_bbox_max_m": [
+            0.3321,
+            0.07771,
+            0.3321
+          ],
+          "sha256": "f036542876f6c5d376907a4d9730e3780e046b69432bce299029ab36f3b6f026"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_wheel_orange.obj",
+          "mesh_name": "mesh_front_wheel_orange",
+          "mujoco_body": "front_wheel",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 720,
+          "triangles": 1440,
+          "local_bbox_min_m": [
+            -0.26968,
+            -0.0676,
+            -0.26968
+          ],
+          "local_bbox_max_m": [
+            0.26968,
+            0.0676,
+            0.26968
+          ],
+          "sha256": "7aee53896bc8ffdc458a9131e7539cf20c8135b86574a5b60d54291235b81b6c"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_wheel_teal_led.obj",
+          "mesh_name": "mesh_front_wheel_teal_led",
+          "mujoco_body": "front_wheel",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 576,
+          "triangles": 1152,
+          "local_bbox_min_m": [
+            -0.30721,
+            -0.0792,
+            -0.30721
+          ],
+          "local_bbox_max_m": [
+            0.30721,
+            0.0792,
+            0.30721
+          ],
+          "sha256": "ea2d9690572fc15acb008e7951d45d63b42159c6d8999efc3f3d8121d2aaa7dc"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/front_wheel_tyre.obj",
+          "mesh_name": "mesh_front_wheel_tyre",
+          "mujoco_body": "front_wheel",
+          "material_group": "tyre",
+          "mujoco_class": "vis_tyre",
+          "mujoco_material": "mat_tyre",
+          "vertices": 1944,
+          "triangles": 3888,
+          "local_bbox_min_m": [
+            -0.42,
+            -0.09,
+            -0.42
+          ],
+          "local_bbox_max_m": [
+            0.42,
+            0.09,
+            0.42
+          ],
+          "sha256": "4c6e527cbffcb24259bc655904a43a2649e8b9b0b7157233a110b5462f0b938d"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_swingarm_dark.obj",
+          "mesh_name": "mesh_rear_swingarm_dark",
+          "mujoco_body": "rear_swingarm",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 424,
+          "triangles": 832,
+          "local_bbox_min_m": [
+            -0.02537,
+            -0.20653,
+            -0.30364
+          ],
+          "local_bbox_max_m": [
+            0.55486,
+            0.20653,
+            0.25492
+          ],
+          "sha256": "26d54d9fce40b86263a8110407eff5a51fb69760540fe38711540a9470d194b1"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_swingarm_gunmetal.obj",
+          "mesh_name": "mesh_rear_swingarm_gunmetal",
+          "mujoco_body": "rear_swingarm",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 340,
+          "triangles": 672,
+          "local_bbox_min_m": [
+            -0.06195,
+            -0.23781,
+            -0.12467
+          ],
+          "local_bbox_max_m": [
+            0.58004,
+            0.23781,
+            0.48174
+          ],
+          "sha256": "5e3ddf6c83c4a13a69960602766e1f5eb1a2cf935078c0667fb86582d5bc6c97"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_swingarm_orange.obj",
+          "mesh_name": "mesh_rear_swingarm_orange",
+          "mujoco_body": "rear_swingarm",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 264,
+          "triangles": 520,
+          "local_bbox_min_m": [
+            0.03573,
+            -0.2145,
+            -0.27763
+          ],
+          "local_bbox_max_m": [
+            0.49358,
+            0.2145,
+            -0.02274
+          ],
+          "sha256": "ccafcfb8a7c077e9a637d56ada168397d2f6cd8c45a4dff91829e3cc71d30fc2"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_wheel_dark.obj",
+          "mesh_name": "mesh_rear_wheel_dark",
+          "mujoco_body": "rear_wheel",
+          "material_group": "dark",
+          "mujoco_class": "vis_dark_metal",
+          "mujoco_material": "mat_dark_metal",
+          "vertices": 1008,
+          "triangles": 2016,
+          "local_bbox_min_m": [
+            -0.3295,
+            -0.1079,
+            -0.3295
+          ],
+          "local_bbox_max_m": [
+            0.3295,
+            0.1079,
+            0.3295
+          ],
+          "sha256": "06947c1211e1fad4b7c5e8bc5ac951244064e7f30d270123ed74ec8803a1a9ce"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_wheel_gunmetal.obj",
+          "mesh_name": "mesh_rear_wheel_gunmetal",
+          "mujoco_body": "rear_wheel",
+          "material_group": "gunmetal",
+          "mujoco_class": "vis_gunmetal_teal",
+          "mujoco_material": "mat_gunmetal_teal",
+          "vertices": 192,
+          "triangles": 288,
+          "local_bbox_min_m": [
+            -0.3321,
+            -0.10958,
+            -0.3321
+          ],
+          "local_bbox_max_m": [
+            0.3321,
+            0.10958,
+            0.3321
+          ],
+          "sha256": "ea06cadd3deb2d152a42fbc72094d6d4f3d7c64f57a9be652cd59e5991147e9f"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_wheel_orange.obj",
+          "mesh_name": "mesh_rear_wheel_orange",
+          "mujoco_body": "rear_wheel",
+          "material_group": "orange",
+          "mujoco_class": "vis_burnt_orange_glow",
+          "mujoco_material": "mat_burnt_orange_glow",
+          "vertices": 720,
+          "triangles": 1440,
+          "local_bbox_min_m": [
+            -0.26968,
+            -0.09543,
+            -0.26968
+          ],
+          "local_bbox_max_m": [
+            0.26968,
+            0.09543,
+            0.26968
+          ],
+          "sha256": "1945d94b9b5abaccf876a1594852389dc865dc8054547e262feea6c0a6f79161"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_wheel_teal_led.obj",
+          "mesh_name": "mesh_rear_wheel_teal_led",
+          "mujoco_body": "rear_wheel",
+          "material_group": "teal_led",
+          "mujoco_class": "vis_teal_glow",
+          "mujoco_material": "mat_teal_glow",
+          "vertices": 576,
+          "triangles": 1152,
+          "local_bbox_min_m": [
+            -0.30721,
+            -0.1064,
+            -0.30721
+          ],
+          "local_bbox_max_m": [
+            0.30721,
+            0.1064,
+            0.30721
+          ],
+          "sha256": "14789a93ade56c0a273bea105efc2be876bc425ce2057406a5a916643d4c04ae"
+        },
+        {
+          "file": "assets/derived/nevaldi/mujoco_meshes/drawing_r01/rear_wheel_tyre.obj",
+          "mesh_name": "mesh_rear_wheel_tyre",
+          "mujoco_body": "rear_wheel",
+          "material_group": "tyre",
+          "mujoco_class": "vis_tyre",
+          "mujoco_material": "mat_tyre",
+          "vertices": 1944,
+          "triangles": 3888,
+          "local_bbox_min_m": [
+            -0.42,
+            -0.13,
+            -0.42
+          ],
+          "local_bbox_max_m": [
+            0.42,
+            0.13,
+            0.42
+          ],
+          "sha256": "9781f5d38cb29c2afc9814bf70976c5336527e5da31c56d1d4432ac86cd15534"
+        }
+      ],
+      "renders": [],
+      "animations": [
+        {
+          "name": "01_Full_Controls_And_DualMode_Showcase",
+          "channels": 11,
+          "duration_s": 12.0
+        },
+        {
+          "name": "03_Suspension_Travel",
+          "channels": 3,
+          "duration_s": 4.0
+        },
+        {
+          "name": "04_Road_Drive_And_Lean",
+          "channels": 7,
+          "duration_s": 4.0
+        },
+        {
+          "name": "05_Hover_Liftoff_And_Touchdown",
+          "channels": 10,
+          "duration_s": 6.0
+        },
+        {
+          "name": "06_MuJoCo_400Hz_Physics_DualMode",
+          "channels": 11,
+          "duration_s": 12.0
+        },
+        {
+          "name": "02_Steering_Sweep",
+          "channels": 1,
+          "duration_s": 4.0
+        }
+      ]
+    }
+  }
+}

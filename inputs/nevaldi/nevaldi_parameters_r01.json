@@ -1,0 +1,906 @@
+{
+  "schema": "nevaldi-parameters-r01-1",
+  "vehicle": "VTX JS - Nevaldi (R0.1)",
+  "coordinate_basis": {
+    "frame": "VTX / MuJoCo right-handed Z-up (X forward, Y left/port, Z up)",
+    "units": "SI (m, kg, rad, s, N)",
+    "datum_origin": "Road plane midway between front and rear axle projections (0, 0, 0)"
+  },
+  "provenance_legend": {
+    "PROPOSAL_R01": "Proposed R0.1 design envelope/mass parameter from engineering concept spec (not validated hardware)",
+    "DERIVED": "Mathematically derived from labelled inputs or compiled MuJoCo geometry",
+    "SYNTHETIC_UNVALIDATED": "Declared engineering assumption for provisional simulation",
+    "REGULATORY_REFERENCE": "Standard physical/ISA atmospheric constant",
+    "VTX_CONVENTION": "Repository-wide VTX simulation architecture standard"
+  },
+  "profiles": {
+    "nv001": {
+      "document_ref": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)",
+      "envelope": {
+        "length": {
+          "v": 3.4,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "width": {
+          "v": 0.86,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "height": {
+          "v": 0.9,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "wheelbase": {
+          "v": 2.42,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "nose_x": {
+          "v": 1.73,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "tail_x": {
+          "v": -1.67,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "belly_clearance": {
+          "v": 0.18,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        }
+      },
+      "chassis_and_tyres": {
+        "front_axle_x": {
+          "v": 1.21,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "rear_axle_x": {
+          "v": -1.21,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "front_wheel_radius": {
+          "v": 0.38,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "rear_wheel_radius": {
+          "v": 0.41,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "front_tyre_width": {
+          "v": 0.22,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "rear_tyre_width": {
+          "v": 0.3,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "steering_limit": {
+          "v": 28.0,
+          "u": "deg",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "rake": {
+          "v": 22.0,
+          "u": "deg",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "trail": {
+          "v": 0.11,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "seat_height": {
+          "v": 0.64,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "bar_span": {
+          "v": 0.84,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "bar_height": {
+          "v": 0.88,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "target_lean": {
+          "v": 38.66,
+          "u": "deg",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        }
+      },
+      "hover_system": {
+        "hover_tyre_gap_nominal": {
+          "v": 0.35,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "hover_gap_min": {
+          "v": 0.15,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "hover_gap_max": {
+          "v": 0.7,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "lift_stations_xyz": {
+          "v": [
+            [
+              0.98,
+              0.25,
+              0.25
+            ],
+            [
+              0.98,
+              -0.25,
+              0.25
+            ],
+            [
+              -1.0,
+              0.25,
+              0.25
+            ],
+            [
+              -1.0,
+              -0.25,
+              0.25
+            ]
+          ],
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "lift_disk_diameter": {
+          "v": 0.3,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "peak_vertical_lift": {
+          "v": 3971.69325,
+          "u": "N",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "max_station_thrust": {
+          "v": 1000.0,
+          "u": "N",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "spool_time_constant": {
+          "v": 0.06,
+          "u": "s",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "provisional first-order filterexact spool model"
+        },
+        "hover_bus_efficiency_assumed": {
+          "v": 0.65,
+          "u": "1",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "preliminary ideal-to-bus estimate; not a validated powerplant efficiency"
+        }
+      },
+      "mass_allocation": {
+        "vehicle_mass": {
+          "v": 215.0,
+          "u": "kg",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "rider_mass": {
+          "v": 85.0,
+          "u": "kg",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "loaded_mass": {
+          "v": 300.0,
+          "u": "kg",
+          "l": "DERIVED",
+          "s": "vehicle_mass + rider_mass"
+        },
+        "assumed_loaded_cg_xyz": {
+          "v": [
+            0.0,
+            0.0,
+            0.72
+          ],
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "component_budget_kg": {
+          "mass_monocoque": {
+            "v": 37.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_battery_pack": {
+            "v": 44.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rear_drivetrain": {
+            "v": 22.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_fl": {
+            "v": 11.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_fr": {
+            "v": 11.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_rl": {
+            "v": 11.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_rr": {
+            "v": 11.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_front_steer": {
+            "v": 12.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_front_fork_lower": {
+            "v": 7.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "col_front_tyre": {
+            "v": 17.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rear_swingarm": {
+            "v": 9.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "col_rear_tyre": {
+            "v": 23.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_pelvis": {
+            "v": 26.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_torso": {
+            "v": 34.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_helmet": {
+            "v": 7.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_leg_l": {
+            "v": 6.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_leg_r": {
+            "v": 6.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_arm_l": {
+            "v": 3.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_arm_r": {
+            "v": 3.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          }
+        }
+      },
+      "propulsion_and_aero": {
+        "gravity": {
+          "v": 9.80665,
+          "u": "m/s^2",
+          "l": "REGULATORY_REFERENCE",
+          "s": "standard/spec gravity"
+        },
+        "air_density": {
+          "v": 1.225,
+          "u": "kg/m^3",
+          "l": "REGULATORY_REFERENCE",
+          "s": "ISA sea level"
+        },
+        "air_viscosity": {
+          "v": 1.8e-05,
+          "u": "Pa*s",
+          "l": "REGULATORY_REFERENCE",
+          "s": "ISA sea level dynamic viscosity"
+        },
+        "cda": {
+          "v": 0.35,
+          "u": "m^2",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "crr": {
+          "v": 0.015,
+          "u": "1",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "rear_motor_peak_torque": {
+          "v": 980.0,
+          "u": "N*m",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "hubless rim-motor class (Verge TS Ultra 1200 Nm reference) calibrated to clear 850 m Proving Apron feed within 260/280 kW envelope"
+        },
+        "rear_motor_peak_power": {
+          "v": 260000.0,
+          "u": "W",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "front_brake_max_torque": {
+          "v": 900.0,
+          "u": "N*m",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "rear_brake_max_torque": {
+          "v": 550.0,
+          "u": "N*m",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        }
+      },
+      "simulation_and_gates": {
+        "sim_rate": {
+          "v": 400,
+          "u": "Hz",
+          "l": "VTX_CONVENTION",
+          "s": "400 Hz exact VTX physics rate"
+        },
+        "timestep": {
+          "v": 0.0025,
+          "u": "s",
+          "l": "DERIVED",
+          "s": "1 / sim_rate_hz"
+        },
+        "hover_hold_duration": {
+          "v": 20.0,
+          "u": "s",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "hover_rms_limit": {
+          "v": 0.05,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "road_stage1_target": {
+          "v": 90.0,
+          "u": "m/s",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        },
+        "hover_stage1_target": {
+          "v": 60.0,
+          "u": "m/s",
+          "l": "PROPOSAL_R01",
+          "s": "NV-001 / VTX_JS_Nevaldi_Parameters_R0.1.json (13 Dec 2026)"
+        }
+      }
+    },
+    "drawing_r01": {
+      "document_ref": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)",
+      "envelope": {
+        "length": {
+          "v": 3.4,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "width": {
+          "v": 0.92,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "height": {
+          "v": 0.92,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "wheelbase": {
+          "v": 2.48,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "nose_x": {
+          "v": 1.7,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "tail_x": {
+          "v": -1.7,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "belly_clearance": {
+          "v": 0.14,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        }
+      },
+      "chassis_and_tyres": {
+        "front_axle_x": {
+          "v": 1.24,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "rear_axle_x": {
+          "v": -1.24,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "front_wheel_radius": {
+          "v": 0.42,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "rear_wheel_radius": {
+          "v": 0.42,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "front_tyre_width": {
+          "v": 0.18,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "rear_tyre_width": {
+          "v": 0.26,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "steering_limit": {
+          "v": 24.0,
+          "u": "deg",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "rake": {
+          "v": 22.0,
+          "u": "deg",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "trail": {
+          "v": 0.115,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "seat_height": {
+          "v": 0.63,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "bar_span": {
+          "v": 0.78,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "bar_height": {
+          "v": 0.9,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "target_lean": {
+          "v": 35.0,
+          "u": "deg",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        }
+      },
+      "hover_system": {
+        "hover_tyre_gap_nominal": {
+          "v": 0.3,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "hover_gap_min": {
+          "v": 0.15,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "hover_gap_max": {
+          "v": 0.7,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "lift_stations_xyz": {
+          "v": [
+            [
+              0.58,
+              0.28,
+              0.48
+            ],
+            [
+              0.58,
+              -0.28,
+              0.48
+            ],
+            [
+              -0.62,
+              0.28,
+              0.48
+            ],
+            [
+              -0.62,
+              -0.28,
+              0.48
+            ]
+          ],
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "lift_disk_diameter": {
+          "v": 0.3,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "peak_vertical_lift": {
+          "v": 4200.0,
+          "u": "N",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "max_station_thrust": {
+          "v": 1050.0,
+          "u": "N",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "spool_time_constant": {
+          "v": 0.06,
+          "u": "s",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "provisional first-order filterexact spool model"
+        },
+        "hover_bus_efficiency_assumed": {
+          "v": 0.65,
+          "u": "1",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "preliminary ideal-to-bus estimate; not a validated powerplant efficiency"
+        }
+      },
+      "mass_allocation": {
+        "vehicle_mass": {
+          "v": 235.0,
+          "u": "kg",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "rider_mass": {
+          "v": 85.0,
+          "u": "kg",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "loaded_mass": {
+          "v": 320.0,
+          "u": "kg",
+          "l": "DERIVED",
+          "s": "vehicle_mass + rider_mass"
+        },
+        "assumed_loaded_cg_xyz": {
+          "v": [
+            -0.07,
+            0.0,
+            0.58
+          ],
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "component_budget_kg": {
+          "mass_monocoque": {
+            "v": 40.443,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_battery_pack": {
+            "v": 48.093,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rear_drivetrain": {
+            "v": 24.047,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_fl": {
+            "v": 12.023,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_fr": {
+            "v": 12.023,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_rl": {
+            "v": 12.023,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_lift_rr": {
+            "v": 12.023,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_front_steer": {
+            "v": 13.116,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_front_fork_lower": {
+            "v": 7.651,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "col_front_tyre": {
+            "v": 18.581,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rear_swingarm": {
+            "v": 9.837,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "col_rear_tyre": {
+            "v": 25.14,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_pelvis": {
+            "v": 26.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_torso": {
+            "v": 34.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_helmet": {
+            "v": 7.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_leg_l": {
+            "v": 6.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_leg_r": {
+            "v": 6.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_arm_l": {
+            "v": 3.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          },
+          "mass_rider_arm_r": {
+            "v": 3.0,
+            "u": "kg",
+            "l": "SYNTHETIC_UNVALIDATED",
+            "s": "parametric mass-bearing packaging budget summing strictly to target mass"
+          }
+        }
+      },
+      "propulsion_and_aero": {
+        "gravity": {
+          "v": 9.81,
+          "u": "m/s^2",
+          "l": "REGULATORY_REFERENCE",
+          "s": "standard/spec gravity"
+        },
+        "air_density": {
+          "v": 1.225,
+          "u": "kg/m^3",
+          "l": "REGULATORY_REFERENCE",
+          "s": "ISA sea level"
+        },
+        "air_viscosity": {
+          "v": 1.8e-05,
+          "u": "Pa*s",
+          "l": "REGULATORY_REFERENCE",
+          "s": "ISA sea level dynamic viscosity"
+        },
+        "cda": {
+          "v": 0.3,
+          "u": "m^2",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "crr": {
+          "v": 0.015,
+          "u": "1",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "rear_motor_peak_torque": {
+          "v": 1080.0,
+          "u": "N*m",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "hubless rim-motor class (Verge TS Ultra 1200 Nm reference) calibrated to clear 850 m Proving Apron feed within 260/280 kW envelope"
+        },
+        "rear_motor_peak_power": {
+          "v": 280000.0,
+          "u": "W",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "front_brake_max_torque": {
+          "v": 960.0,
+          "u": "N*m",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "rear_brake_max_torque": {
+          "v": 600.0,
+          "u": "N*m",
+          "l": "SYNTHETIC_UNVALIDATED",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        }
+      },
+      "simulation_and_gates": {
+        "sim_rate": {
+          "v": 400,
+          "u": "Hz",
+          "l": "VTX_CONVENTION",
+          "s": "400 Hz exact VTX physics rate"
+        },
+        "timestep": {
+          "v": 0.0025,
+          "u": "s",
+          "l": "DERIVED",
+          "s": "1 / sim_rate_hz"
+        },
+        "hover_hold_duration": {
+          "v": 30.0,
+          "u": "s",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "hover_rms_limit": {
+          "v": 0.05,
+          "u": "m",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "road_stage1_target": {
+          "v": 100.0,
+          "u": "m/s",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        },
+        "hover_stage1_target": {
+          "v": 60.0,
+          "u": "m/s",
+          "l": "PROPOSAL_R01",
+          "s": "VTX_JS-Nevaldi_R01_Engineering_Spec.txt / GA Drawing (13 Dec 2026)"
+        }
+      }
+    }
+  }
+}
