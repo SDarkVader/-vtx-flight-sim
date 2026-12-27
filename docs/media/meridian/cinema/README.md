@@ -64,7 +64,7 @@ Can the Phantom drop through the freight hatch? Three runs land on the lower car
 These are real-time replays from Meridian R10. An offline controller steered from simulator feedback at 20 Hz. Each individual file includes the complete run and a two-second closing hold, with flight effects and no music. The first column gives the chapter start in the phone reel. The individual copies are 1024 × 576 at 24 fps.
 
 | Reel | Full replay | Finish |
-| --- | --- |
+| --- | --- | --- |
 | 0:00 | [A01 · First landing](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A01.mp4) · 4:07<br>[Frame](posters/a1.jpg) | Four feet on the cargo lane below the hatch. |
 | 4:06 | [A02 · Terrain strike](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A02.mp4) · 2:45<br>[Frame](posters/a2.jpg) | Left wing strikes terrain before the braking point. |
 | 6:51 | [A03 · Second descent](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A03.mp4) · 2:45<br>[Frame](posters/a3.jpg) | Hull and left canard strike terrain before braking. |
@@ -80,7 +80,7 @@ These are real-time replays from Meridian R10. An offline controller steered fro
 The ten-film programme and the earlier cut of 001. R05 follows the fleet. R06 follows the Nevaldi pair.
 
 | Cover | Edition and file | Scene |
-| --- | --- |
+| --- | --- | --- |
 | [<img src="posters/c12-1.jpg" width="210" alt="The Universe Doesn’t Negotiate">](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-001-r06.mp4) | **001 R06**<br>[The Universe Doesn’t Negotiate](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-001-r06.mp4)<br>2:57 · 720p | Twin Nevaldis take on the Grand Loop. One run ends in the grass. The second leads to a rooftop launch. |
 | [<img src="posters/c12-2.jpg" width="210" alt="Give Me Some Torque">](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-002-r08.mp4) | **002 R08**<br>[Give Me Some Torque](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-002-r08.mp4)<br>3:00 · 720p | Raymond and Arthur Finch try the moonwalk in the Cathedral. The Phantom drops in at Freight 01. |
 | [<img src="posters/c12-3.jpg" width="210" alt="No Fourth Law">](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-003-r05.mp4) | **003 R05**<br>[No Fourth Law](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-003-r05.mp4)<br>2:57 · 720p | The belly catches the ramp on the first run. Watch both tyres on the second trip upside down. |
@@ -98,7 +98,7 @@ The ten-film programme and the earlier cut of 001. R05 follows the fleet. R06 fo
 The earlier numbers belong to their own programme. **Studio 010** is *Slipstream*. **Cinema 12 010** is *Beyond the Green Light*. The archive preserves alternate edits, animation, restages and two short camera tests of the same lift.
 
 | Cover | Edition and file | Scene |
-| --- | --- |
+| --- | --- | --- |
 | [<img src="posters/studio-1.jpg" width="210" alt="Give Me Some Torque">](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-002-r04-Torque.mp4) | **002 R04**<br>[Give Me Some Torque](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-002-r04-Torque.mp4)<br>3:00 · 392p | Raymond counts in the original tower routine before the pair move to the arrival boards. |
 | [<img src="posters/studio-2.jpg" width="210" alt="No Fourth Law">](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-003-r03-No-Fourth-Law.mp4) | **003 R03**<br>[No Fourth Law](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-003-r03-No-Fourth-Law.mp4)<br>2:57 · 392p | Nevaldi races through the pines and the Iris at sunset. |
 | [<img src="posters/studio-3.jpg" width="210" alt="Gravity Doesn’t Care">](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-004-r02-Gravity.mp4) | **004 R02**<br>[Gravity Doesn’t Care](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-004-r02-Gravity.mp4)<br>2:56 · 392p | Kelp, underwater gates and a look at the counter-rotating gyros inside Habilis. |
