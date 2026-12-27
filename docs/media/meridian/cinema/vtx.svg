@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 464 130" role="img" aria-label="VTX">
+<title>VTX</title>
+<defs>
+ <linearGradient id="alloy" x1=".1" y1="0" x2=".22" y2="1">
+  <stop stop-color="#ffffff"/><stop offset=".18" stop-color="#e2e6f2"/><stop offset=".55" stop-color="#f6f9fb"/><stop offset=".83" stop-color="#9196a6"/><stop offset="1" stop-color="#d5dbea"/>
+ </linearGradient>
+ <linearGradient id="knifed"><stop stop-color="#a44304"/><stop offset=".28" stop-color="#ffb226"/><stop offset=".69" stop-color="#feeb9d"/><stop offset=".85" stop-color="#a44a04"/><stop offset="1" stop-color="#ffcf40"/></linearGradient>
+ <linearGradient id="polish" x1="0" y1="0" x2="1" y2=".3"><stop stop-color="#fffef5" stop-opacity=".86"/><stop offset=".45" stop-color="#ccccd7" stop-opacity=".05"/><stop offset=".95" stop-color="#fffff9" stop-opacity=".6"/></linearGradient>
+ <path id="nose" d="M4 12 56 17 74 67 140 8 194 5 82 114 44 120 31 96Z"/>
+ <path id="foil" d="M204 5 323 5 293 34 260 38 218 107 167 112 210 40 165 44Z"/>
+ <path id="tail" d="M297 36 327 6 355 44 407 13 461 8 383 64 423 111 364 105 338 78 293 106 234 111 312 56Z"/>
+ <g id="body"><use href="#nose"/><use href="#foil"/><use href="#tail"/></g>
+</defs>
+<use href="#body" transform="translate(0 6)" fill="#271c11" stroke="#100e0e" stroke-width="3"/>
+<use href="#body" transform="translate(0 3)" fill="url(#knifed)" stroke="#6f3208" stroke-width="1.6"/>
+<use href="#body" fill="url(#alloy)" stroke="#fff6d9" stroke-width="1.2"/>
+<path fill="#373a43" d="M4 12 44 120 53 105 33 43Z M44 120 82 114 194 5 75 103 53 105Z M167 112 218 107 260 38 210 99Z M234 111 293 106 338 78 288 98Z M364 105 423 111 383 64 405 100Z"/>
+<path fill="url(#polish)" d="M4 12 56 17 73 64 48 25Z M75 78 140 8 194 5 143 15Z M204 5 323 5 303 15 201 16 165 44Z M297 36 327 6 355 44 326 18Z M357 48 407 13 461 8 407 22Z"/>
+<path d="M26 40 61 91 157 24 64 103 53 104Z" fill="#171b21"/>
+<path d="M39 64 60 94 133 44 62 100Z" fill="#ffab05"/>
+<path d="M167 44 201 29 246 27 214 40Z M273 34 304 15 291 33Z M371 59 423 30 385 59 409 94Z" fill="#201e21"/>
+<path d="M7 13 54 18 M141 9 190 6 M205 6 319 6 M407 14 456 9" fill="none" stroke="#fff8ce" stroke-width="2.3"/>
+</svg>

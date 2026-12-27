@@ -1,5 +1,9 @@
 # VTX continuity
 
+## 27 December 2026 · Meridian media
+
+The [media catalogue](media/meridian/cinema/README.md) pairs Cinema 16 with the Phantom specials, all nine F01 replays, both earlier film collections and 41 Radio recordings. The [media release](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/vtx-cinema-20261227) holds the audio, video and portable copies separately from the R10 installer. Keep original language and distinguish simulator replays, restages and manual gameplay. Raw telemetry stays separate. This update changes no simulator files, live state or public sites.
+
 ## 11 December 2026 Vaderland native handoff
 
 Native Windows build `3e44a23` is the reviewed implementation baseline. Road Recovery `c3f6364` remains the authored reference. PR #74 integrated the baseline at `de17c40`. Resume isolated Phantom exhaust and Meridian environment work from the [native environment handoff](VADERLAND_NATIVE_ENVIRONMENT_HANDOFF.md). It records the Astra findings, the installer identity, the verification results and the open checks.

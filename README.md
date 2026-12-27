@@ -4,15 +4,31 @@
 
 Fly a loop over Meridian, ride the mountain circuit or dive beneath Lantern Marina. The city, airfield, freight stations and open water share one world in VTX Playground. Take the controls yourself or watch a pilot work from live telemetry.
 
-**[R10 · Windows x64 · Installer and patches](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r10-21a5d683df68)** · [First run](#your-first-run) · [Watch the 66-second world film](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Playground.mp4) · [Offline tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Pocket.html) · [Pilot guide](native/MERIDIAN.md)
+**[R10 · Windows x64 · Installer and patches](https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/meridian-r10-21a5d683df68)** · [First run](#your-first-run) · [Cinema & Radio](docs/media/meridian/cinema/README.md) · [R09 world film · 66 s](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Playground.mp4) · [R09 offline tour](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/meridian-r09-apex-713540269b17/VTX-Pocket.html) · [Pilot guide](native/MERIDIAN.md)
 
 **Phone & tablet:** [VTX Meridian Mobile repo](https://github.com/SDarkVader/VTX-Meridian-Mobile) · [Live flight and tablet screenshots](#vtx-meridian-mobile). Watch a live AI pilot or explore Meridian on Android; the Windows game stays native.
 
+## VTX Cinema & Radio
+
+**[The World Is Yours · 90 seconds](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-01-The-World-Is-Yours-720p.mp4)** · [Full media catalogue](docs/media/meridian/cinema/README.md) · [Offline player](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-Meridian-Offline.zip) · [VTX Radio](docs/media/meridian/cinema/README.md#vtx-radio)
+
+The private collection keeps the original lyrics. Some films contain strong language, rapid cuts and flashing lights.
+
+[![VTX Meridian · Silent 12-second preview of the current five films](docs/media/meridian/cinema/meridian.webp)](docs/media/meridian/cinema/README.md)
+
+| [The Flying Car](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-02-The-Flying-Car-720p.mp4) | [Speed and Freedom](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-03-Speed-and-Freedom-720p.mp4) | [Above and Below](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-04-Above-and-Below-720p.mp4) | [Laws of Motion](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-05-Laws-of-Motion-720p.mp4) |
+| --- | --- | --- | --- |
+| [![Phantom glass roof](docs/media/meridian/cinema/posters/cinema-2.jpg)](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-02-The-Flying-Car-720p.mp4) | [![Nevaldi at night](docs/media/meridian/cinema/posters/cinema-3.jpg)](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-03-Speed-and-Freedom-720p.mp4) | [![Habilis leaving the water](docs/media/meridian/cinema/posters/cinema-4.jpg)](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-04-Above-and-Below-720p.mp4) | [![Habilis gyro cutaway](docs/media/meridian/cinema/posters/cinema-5.jpg)](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-05-Laws-of-Motion-720p.mp4) |
+
+**At Freight 01** · [Airbrake and both landing films](docs/media/meridian/cinema/README.md#phantom-a10-d) · [All nine attempts, including the misses](docs/media/meridian/cinema/README.md#f01-attempts)
+
+[Cinema 12](docs/media/meridian/cinema/README.md#cinema-12) · [Studio archive](docs/media/meridian/cinema/README.md#studio-archive) · [Stills and posters](docs/media/meridian/cinema/README.md#stills) · [Earlier tours](docs/VADERLAND_MEDIA.md)
+
 ## Phantom A10-D over Meridian
 
-**Two passes through the hoop. One rooftop landing.** Steve flew both runs manually in R10.
+**Two passes through the hoop. One rooftop landing.** A human pilot flew both runs in R10.
 
-On the second run, Steve took off vertically, added a little boost and pitched the Phantom through the hoop. With one eye on battery load and coolant temperature, he used the belly camera to line up over the rooftop, eased down to half a metre per second and landed. The systems cooled on the pad, ready for another takeoff.
+On the second run, the pilot took off vertically, added a little boost and pitched the Phantom through the hoop. With one eye on battery load and coolant temperature, he used the belly camera to line up over the rooftop, eased down to half a metre per second and landed. The systems cooled on the pad, ready for another takeoff.
 
 [![Cockpit view of the illuminated hoop above Meridian Avenue](docs/media/meridian/r10/phantom-hoop.jpg)](docs/media/meridian/r10/phantom-hoop.jpg)
 
@@ -111,6 +127,8 @@ From F01, cross the four timing lines in sequence. The first bend inside the car
 | ![Shoreline through the R10 canopy](docs/media/meridian/r10/habilis-skim.png) | ![Seabed visible below the surface](docs/media/meridian/r10/habilis-deep.png) |
 
 ## Sound is part of the world
+
+[Browse the 41 Radio recordings](docs/media/meridian/cinema/README.md#vtx-radio) or [download the full playlist](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-Radio-41.zip).
 
 Open **Radio** in flight or choose your own music folder. Switch between the cockpit and chase camera to hear the mechanisms from outside. Use Producer Studio to work on vehicle sounds and recordings.
 

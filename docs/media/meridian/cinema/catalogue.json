@@ -1,0 +1,2518 @@
+{
+  "collection": "VTX Meridian · Cinema and Radio",
+  "date": "2026-12-27",
+  "release": "https://github.com/SDarkVader/-vtx-flight-sim/releases/tag/vtx-cinema-20261227",
+  "notice": "Private media. Original language. Some films feature rapid cuts and flashing lights.",
+  "sections": [
+    "Cinema 16",
+    "Phantom A10-D",
+    "F01 attempts",
+    "Cinema 12",
+    "Studio archive",
+    "VTX Radio"
+  ],
+  "items": [
+    {
+      "id": "cinema-1",
+      "section": "Cinema 16",
+      "number": "01",
+      "title": "The World Is Yours",
+      "description": "The runway ends at the city. See the Phantom above the towers and on the rooftop in two manual gameplay stills, then ride with Reggie, the AI pilot, on Flight 002.",
+      "format": "Gameplay, stills, replays and simulation",
+      "duration": "1:30",
+      "files": [
+        "VTX-01-The-World-Is-Yours-1080p.mp4",
+        "VTX-01-The-World-Is-Yours-720p.mp4"
+      ],
+      "poster": "posters/cinema-1.jpg",
+      "music": "We Just Learn to Fly",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Meridian"
+        },
+        {
+          "start": 11.5,
+          "title": "Manual flight stills"
+        },
+        {
+          "start": 37.5,
+          "title": "Reggie · Flight 002"
+        },
+        {
+          "start": 54.75,
+          "title": "Harpie"
+        }
+      ]
+    },
+    {
+      "id": "cinema-2",
+      "section": "Cinema 16",
+      "number": "02",
+      "title": "The Flying Car",
+      "description": "Watch the canards, wings and thrusters move with the brakes held. The glass roof catches the light as the Phantom takes off. A night landing and a short four-wheel-drive sprint come from separate runs.",
+      "format": "Three recorded runs",
+      "duration": "3:00",
+      "files": [
+        "VTX-02-The-Flying-Car-1080p.mp4",
+        "VTX-02-The-Flying-Car-720p.mp4"
+      ],
+      "poster": "posters/cinema-2.jpg",
+      "music": "The Universe Doesn’t Negotiate / The Shape of Silence / The Ground Gets Closer",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Runway setup"
+        },
+        {
+          "start": 30.0,
+          "title": "Brake release"
+        },
+        {
+          "start": 40.0,
+          "title": "Glass roof"
+        },
+        {
+          "start": 74.545,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 140.0,
+          "title": "Night landing"
+        },
+        {
+          "start": 163.0,
+          "title": "Runway sprint"
+        }
+      ]
+    },
+    {
+      "id": "cinema-3",
+      "section": "Cinema 16",
+      "number": "03",
+      "title": "Speed and Freedom",
+      "description": "Follow Nevaldi into the Grand Loop. Cross the viaduct with Argon, then look down over the lights from inside Harpie’s flight suit.",
+      "format": "Vehicle simulations",
+      "duration": "3:19",
+      "files": [
+        "VTX-03-Speed-and-Freedom-1080p.mp4",
+        "VTX-03-Speed-and-Freedom-720p.mp4"
+      ],
+      "poster": "posters/cinema-3.jpg",
+      "music": "Give Me Some Torque",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Nevaldi"
+        },
+        {
+          "start": 36.0,
+          "title": "Grand Loop"
+        },
+        {
+          "start": 73.0,
+          "title": "Argon R6"
+        },
+        {
+          "start": 146.0,
+          "title": "Harpie"
+        }
+      ]
+    },
+    {
+      "id": "cinema-4",
+      "section": "Cinema 16",
+      "number": "04",
+      "title": "Above and Below",
+      "description": "Habilis breaks the surface, dives and launches again. At the jetty, Ricochet backs out for a tight turn. The 30.68 m/s pass comes from a separate run.",
+      "format": "Recorded runs and an isolated boost test",
+      "duration": "3:03",
+      "files": [
+        "VTX-04-Above-and-Below-1080p.mp4",
+        "VTX-04-Above-and-Below-720p.mp4"
+      ],
+      "poster": "posters/cinema-4.jpg",
+      "music": "The Geometry of Consequence",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Habilis"
+        },
+        {
+          "start": 33.6,
+          "title": "Full boost test"
+        },
+        {
+          "start": 38.8,
+          "title": "Second dive"
+        },
+        {
+          "start": 103.3,
+          "title": "Ricochet"
+        },
+        {
+          "start": 140.3,
+          "title": "Lantern Race"
+        },
+        {
+          "start": 158.3,
+          "title": "Speed run"
+        }
+      ]
+    },
+    {
+      "id": "cinema-5",
+      "section": "Cinema 16",
+      "number": "05",
+      "title": "Laws of Motion",
+      "description": "Look inside the pods, follow the lift fans and watch the gyros turn as Habilis dives. The cutaways use the VTX mechanisms and MuJoCo motion.",
+      "format": "Stylised cutaways, simulation and recorded runs",
+      "duration": "2:53",
+      "files": [
+        "VTX-05-Laws-of-Motion-1080p.mp4",
+        "VTX-05-Laws-of-Motion-720p.mp4"
+      ],
+      "poster": "posters/cinema-5.jpg",
+      "music": "Laws of Motion · 173.479 s",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Phantom pods"
+        },
+        {
+          "start": 24.1,
+          "title": "Turbines"
+        },
+        {
+          "start": 77.33,
+          "title": "Rooftop ring"
+        },
+        {
+          "start": 104.3,
+          "title": "Gyros"
+        },
+        {
+          "start": 134.1,
+          "title": "Test flight"
+        }
+      ]
+    },
+    {
+      "id": "airbrake",
+      "section": "Phantom A10-D",
+      "number": "ECU",
+      "title": "Airbrake",
+      "description": "The cockpit command drops the pods and cuts boost. Compare the cruise start with the pods-down reference. The reference reaches 47.8 m/s forward at six seconds. The last shot holds a separate F01 touchdown.",
+      "format": "Edited flight, two ECU tests and a separate landing",
+      "duration": "2:57",
+      "files": [
+        "VTX-06-Airbrake-1080p.mp4",
+        "VTX-06-Airbrake-720p.mp4"
+      ],
+      "poster": "posters/airbrake.jpg",
+      "music": "The Universe Doesn’t Negotiate",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Runway"
+        },
+        {
+          "start": 29.18,
+          "title": "Air-brake"
+        },
+        {
+          "start": 47.37,
+          "title": "Cruise test"
+        },
+        {
+          "start": 87.37,
+          "title": "Reference test"
+        },
+        {
+          "start": 129.77,
+          "title": "Freight 01"
+        },
+        {
+          "start": 163.73,
+          "title": "Touchdown"
+        }
+      ]
+    },
+    {
+      "id": "hatch",
+      "section": "Phantom A10-D",
+      "number": "A05",
+      "title": "Under the Hatch",
+      "description": "The Phantom comes through the south portal and drops onto the cargo lane directly below the opening. The front feet touch first. Watch A05 for the entire approach.",
+      "format": "A05 · cinematic replay",
+      "duration": "2:59",
+      "files": [
+        "VTX-07-Under-the-Hatch-A05-1080p.mp4",
+        "VTX-07-Under-the-Hatch-A05-compact.mp4"
+      ],
+      "poster": "posters/hatch.jpg",
+      "music": "Velocity at Altitude",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Runway"
+        },
+        {
+          "start": 142.65,
+          "title": "South portal"
+        },
+        {
+          "start": 163.887,
+          "title": "Descent"
+        },
+        {
+          "start": 169.433,
+          "title": "Touchdown"
+        }
+      ]
+    },
+    {
+      "id": "rim",
+      "section": "Phantom A10-D",
+      "number": "A09",
+      "title": "On the Rim",
+      "description": "The legs extend into the opening. The car meets the stability test for 6.45 seconds and ends with all four tyres supported on the upper rim.",
+      "format": "A09 · cinematic replay",
+      "duration": "2:59",
+      "files": [
+        "VTX-08-On-the-Rim-A09-1080p.mp4",
+        "VTX-08-On-the-Rim-A09-compact.mp4"
+      ],
+      "poster": "posters/rim.jpg",
+      "music": "Velocity at Altitude",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Runway"
+        },
+        {
+          "start": 100.82,
+          "title": "Air-brake"
+        },
+        {
+          "start": 127.47,
+          "title": "90° turn"
+        },
+        {
+          "start": 157.52,
+          "title": "Descent"
+        },
+        {
+          "start": 169.43,
+          "title": "Contact"
+        }
+      ]
+    },
+    {
+      "id": "all-nine",
+      "section": "F01 attempts",
+      "number": "A01–09",
+      "title": "Nine attempts at F01",
+      "description": "From the first floor landing to the last rim attempt. All nine full flights in order, including every terrain and hatch strike.",
+      "format": "Chaptered phone edition · flight effects",
+      "duration": "34:46",
+      "files": [
+        "F01-all-nine-phone.mp4"
+      ],
+      "poster": "posters/all-nine.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "A01 · First landing"
+        },
+        {
+          "start": 246.5833,
+          "title": "A02 · Terrain strike"
+        },
+        {
+          "start": 411.75,
+          "title": "A03 · Second descent"
+        },
+        {
+          "start": 576.3333,
+          "title": "A04 · Height hold"
+        },
+        {
+          "start": 825.4167,
+          "title": "A05 · South portal"
+        },
+        {
+          "start": 1076.7917,
+          "title": "A06 · Hatch at 45 degrees"
+        },
+        {
+          "start": 1327.9167,
+          "title": "A07 · Wheel transfer"
+        },
+        {
+          "start": 1576.2917,
+          "title": "A08 · Four tyres"
+        },
+        {
+          "start": 1827.5833,
+          "title": "A09 · The ninth flight"
+        }
+      ]
+    },
+    {
+      "id": "a1",
+      "section": "F01 attempts",
+      "number": "A01",
+      "title": "First landing",
+      "description": "Four feet on the cargo lane below the hatch.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "4:07",
+      "files": [
+        "F01-A01.mp4"
+      ],
+      "poster": "posters/a1.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 179.75,
+          "title": "Air-brake"
+        },
+        {
+          "start": 234.49,
+          "title": "Final approach"
+        }
+      ]
+    },
+    {
+      "id": "a2",
+      "section": "F01 attempts",
+      "number": "A02",
+      "title": "Terrain strike",
+      "description": "Left wing strikes terrain before the braking point.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "2:45",
+      "files": [
+        "F01-A02.mp4"
+      ],
+      "poster": "posters/a2.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 160.14,
+          "title": "Terrain"
+        }
+      ]
+    },
+    {
+      "id": "a3",
+      "section": "F01 attempts",
+      "number": "A03",
+      "title": "Second descent",
+      "description": "Hull and left canard strike terrain before braking.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "2:45",
+      "files": [
+        "F01-A03.mp4"
+      ],
+      "poster": "posters/a3.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 159.55,
+          "title": "Terrain"
+        }
+      ]
+    },
+    {
+      "id": "a4",
+      "section": "F01 attempts",
+      "number": "A04",
+      "title": "Height hold",
+      "description": "Front feet first, then all four settle below the hatch.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "4:09",
+      "files": [
+        "F01-A04.mp4"
+      ],
+      "poster": "posters/a4.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 180.7,
+          "title": "Air-brake"
+        },
+        {
+          "start": 236.98,
+          "title": "Final approach"
+        }
+      ]
+    },
+    {
+      "id": "a5",
+      "section": "F01 attempts",
+      "number": "A05",
+      "title": "South portal",
+      "description": "South portal approach. All four feet settle on the lower lane.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "4:11",
+      "files": [
+        "F01-A05.mp4"
+      ],
+      "poster": "posters/a5.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 181.85,
+          "title": "Air-brake"
+        },
+        {
+          "start": 239.28,
+          "title": "Final approach"
+        }
+      ]
+    },
+    {
+      "id": "a6",
+      "section": "F01 attempts",
+      "number": "A06",
+      "title": "Hatch at 45 degrees",
+      "description": "Hull brushes the lip before tyre contact. The back edge ends the attempt.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "4:11",
+      "files": [
+        "F01-A06.mp4"
+      ],
+      "poster": "posters/a6.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 181.55,
+          "title": "Air-brake"
+        },
+        {
+          "start": 245.97,
+          "title": "Final approach"
+        }
+      ]
+    },
+    {
+      "id": "a7",
+      "section": "F01 attempts",
+      "number": "A07",
+      "title": "Wheel transfer",
+      "description": "One tyre touches. The hull and a second tyre make contact one solver step later.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "4:08",
+      "files": [
+        "F01-A07.mp4"
+      ],
+      "poster": "posters/a7.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 180.2,
+          "title": "Air-brake"
+        },
+        {
+          "start": 243.37,
+          "title": "Final approach"
+        }
+      ]
+    },
+    {
+      "id": "a8",
+      "section": "F01 attempts",
+      "number": "A08",
+      "title": "Four tyres",
+      "description": "Four tyres take load. The hull strikes the flank 0.0775 seconds later.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "4:11",
+      "files": [
+        "F01-A08.mp4"
+      ],
+      "poster": "posters/a8.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 180.2,
+          "title": "Air-brake"
+        },
+        {
+          "start": 246.13,
+          "title": "Final approach"
+        }
+      ]
+    },
+    {
+      "id": "a9",
+      "section": "F01 attempts",
+      "number": "A09",
+      "title": "The ninth flight",
+      "description": "The Phantom passes the 6.45-second stability check and finishes on four tyres with its legs inside the opening.",
+      "format": "Full simulator replay · flight effects",
+      "duration": "4:18",
+      "files": [
+        "F01-A09.mp4"
+      ],
+      "poster": "posters/a9.jpg",
+      "chapters": [
+        {
+          "start": 0.0,
+          "title": "Setup"
+        },
+        {
+          "start": 54.37,
+          "title": "Wheels clear"
+        },
+        {
+          "start": 180.2,
+          "title": "Air-brake"
+        },
+        {
+          "start": 246.08,
+          "title": "Final approach"
+        }
+      ]
+    },
+    {
+      "id": "c12-1",
+      "section": "Cinema 12",
+      "number": "001 R06",
+      "title": "The Universe Doesn’t Negotiate",
+      "description": "Twin Nevaldis take on the Grand Loop. One run ends in the grass. The second leads to a rooftop launch.",
+      "format": "Cinema 12 · music film",
+      "duration": "2:57",
+      "files": [
+        "C12-001-r06.mp4"
+      ],
+      "poster": "posters/c12-1.jpg",
+      "music": "The Universe Doesn’t Negotiate"
+    },
+    {
+      "id": "c12-2",
+      "section": "Cinema 12",
+      "number": "002 R08",
+      "title": "Give Me Some Torque",
+      "description": "Raymond and Arthur Finch try the moonwalk in the Cathedral. The Phantom drops in at Freight 01.",
+      "format": "Cinema 12 · music film",
+      "duration": "3:00",
+      "files": [
+        "C12-002-r08.mp4"
+      ],
+      "poster": "posters/c12-2.jpg",
+      "music": "Give Me Some Torque"
+    },
+    {
+      "id": "c12-3",
+      "section": "Cinema 12",
+      "number": "003 R05",
+      "title": "No Fourth Law",
+      "description": "The belly catches the ramp on the first run. Watch both tyres on the second trip upside down.",
+      "format": "Cinema 12 · music film",
+      "duration": "2:57",
+      "files": [
+        "C12-003-r05.mp4"
+      ],
+      "poster": "posters/c12-3.jpg",
+      "music": "No Fourth Law"
+    },
+    {
+      "id": "c12-4",
+      "section": "Cinema 12",
+      "number": "004 R04",
+      "title": "Gravity Doesn’t Care",
+      "description": "Watch Habilis roll from the stern, then follow the chicane through the cockpit glass.",
+      "format": "Cinema 12 · music film",
+      "duration": "2:56",
+      "files": [
+        "C12-004-r04.mp4"
+      ],
+      "poster": "posters/c12-4.jpg",
+      "music": "Gravity Doesn’t Care"
+    },
+    {
+      "id": "c12-5",
+      "section": "Cinema 12",
+      "number": "005 R04",
+      "title": "The Ground Gets Closer",
+      "description": "A Harpie roll over Northwest Cirque leads into a 214° hairpin. A separate city attempt ends at a tower.",
+      "format": "Cinema 12 · music film",
+      "duration": "3:02",
+      "files": [
+        "C12-005-r04.mp4"
+      ],
+      "poster": "posters/c12-5.jpg",
+      "music": "The Ground Gets Closer"
+    },
+    {
+      "id": "c12-6",
+      "section": "Cinema 12",
+      "number": "006 R04",
+      "title": "Weight of the Sky",
+      "description": "Argon’s four fans tilt together. The belly camera follows the descent to a patch of grass at dusk.",
+      "format": "Cinema 12 · music film",
+      "duration": "2:54",
+      "files": [
+        "C12-006-r04.mp4"
+      ],
+      "poster": "posters/c12-6.jpg",
+      "music": "Weight of the Sky"
+    },
+    {
+      "id": "c12-7",
+      "section": "Cinema 12",
+      "number": "007 R04",
+      "title": "Hands Upon the Wheel",
+      "description": "A manual harbour recording opens the film. Twin Ricochets take the turns and lift their skis at Sound Crossing.",
+      "format": "Cinema 12 · music film",
+      "duration": "3:03",
+      "files": [
+        "C12-007-r04.mp4"
+      ],
+      "poster": "posters/c12-7.jpg",
+      "music": "Hands Upon the Wheel"
+    },
+    {
+      "id": "c12-8",
+      "section": "Cinema 12",
+      "number": "008 R04",
+      "title": "We Just Learn to Fly",
+      "description": "From the Phantom to the water and back to the workshop by way of Harpie’s loop.",
+      "format": "Cinema 12 · music film",
+      "duration": "2:35",
+      "files": [
+        "C12-008-r04.mp4"
+      ],
+      "poster": "posters/c12-8.jpg",
+      "music": "We Just Learn to Fly"
+    },
+    {
+      "id": "c12-9",
+      "section": "Cinema 12",
+      "number": "009 R06",
+      "title": "One Sixty and Climbing",
+      "description": "A westbound strike, a city instrument run and a belly-camera view of Freight 01. The second song is More of a Suggestion.",
+      "format": "Cinema 12 · music film",
+      "duration": "3:20",
+      "files": [
+        "C12-009-r06.mp4"
+      ],
+      "poster": "posters/c12-9.jpg",
+      "music": "One Sixty and Climbing / More of a Suggestion"
+    },
+    {
+      "id": "c12-10",
+      "section": "Cinema 12",
+      "number": "010 R01",
+      "title": "Beyond the Green Light",
+      "description": "Paired bikes, flight suits and hydrofoils race. Phantom gets six seconds on Nevaldi in the last heat.",
+      "format": "Cinema 12 · music film",
+      "duration": "3:02",
+      "files": [
+        "C12-010-r01.mp4"
+      ],
+      "poster": "posters/c12-10.jpg",
+      "music": "Beyond the Green Light"
+    },
+    {
+      "id": "c12-first",
+      "section": "Cinema 12",
+      "number": "001 R05",
+      "title": "The Universe Doesn’t Negotiate",
+      "description": "The earlier fleet cut follows Phantom into Meridian, Nevaldi into the tunnel and Habilis underwater.",
+      "format": "Original alternate cut",
+      "duration": "2:57",
+      "files": [
+        "C12-001-r05.mp4"
+      ],
+      "poster": "posters/c12-first.jpg",
+      "music": "The Universe Doesn’t Negotiate"
+    },
+    {
+      "id": "studio-1",
+      "section": "Studio archive",
+      "number": "002 R04",
+      "title": "Give Me Some Torque",
+      "description": "Raymond counts in the original tower routine before the pair move to the arrival boards.",
+      "format": "Studio animation",
+      "duration": "3:00",
+      "files": [
+        "Studio-002-r04-Torque.mp4"
+      ],
+      "poster": "posters/studio-1.jpg",
+      "music": "Give Me Some Torque"
+    },
+    {
+      "id": "studio-2",
+      "section": "Studio archive",
+      "number": "003 R03",
+      "title": "No Fourth Law",
+      "description": "Nevaldi races through the pines and the Iris at sunset.",
+      "format": "Simulator and animation",
+      "duration": "2:57",
+      "files": [
+        "Studio-003-r03-No-Fourth-Law.mp4"
+      ],
+      "poster": "posters/studio-2.jpg",
+      "music": "No Fourth Law"
+    },
+    {
+      "id": "studio-3",
+      "section": "Studio archive",
+      "number": "004 R02",
+      "title": "Gravity Doesn’t Care",
+      "description": "Kelp, underwater gates and a look at the counter-rotating gyros inside Habilis.",
+      "format": "Studio cut with simulator footage",
+      "duration": "2:56",
+      "files": [
+        "Studio-004-r02-Gravity.mp4"
+      ],
+      "poster": "posters/studio-3.jpg",
+      "music": "Gravity Doesn’t Care"
+    },
+    {
+      "id": "studio-4",
+      "section": "Studio archive",
+      "number": "005 R02",
+      "title": "The Ground Gets Closer",
+      "description": "Harpie dives from the cliff launch and skims the underside of the bridges.",
+      "format": "HV-R1 animation",
+      "duration": "3:02",
+      "files": [
+        "Studio-005-r02-Ground.mp4"
+      ],
+      "poster": "posters/studio-4.jpg",
+      "music": "The Ground Gets Closer"
+    },
+    {
+      "id": "studio-5",
+      "section": "Studio archive",
+      "number": "006 R02",
+      "title": "Argon · Four Shafts",
+      "description": "Argon climbs over F01, follows the elevated traffic and returns to the pad.",
+      "format": "R6 animation",
+      "duration": "1:04",
+      "files": [
+        "Studio-006-r02-Four-Shafts.mp4"
+      ],
+      "poster": "posters/studio-5.jpg",
+      "music": "Four Shafts"
+    },
+    {
+      "id": "studio-6",
+      "section": "Studio archive",
+      "number": "007 R02",
+      "title": "Ricochet · Crosswater",
+      "description": "Follow the hydrofoils past the cranes and into the lit tunnel from the helm and the waterline.",
+      "format": "RC01 animation",
+      "duration": "1:04",
+      "files": [
+        "Studio-007-r02-Crosswater.mp4"
+      ],
+      "poster": "posters/studio-6.jpg",
+      "music": "Crosswater"
+    },
+    {
+      "id": "studio-7",
+      "section": "Studio archive",
+      "number": "008 R02",
+      "title": "Fleet · Six Vehicles",
+      "description": "The original six vehicles share a minute on screen. Both Phantom departures make the cut.",
+      "format": "Fleet animation",
+      "duration": "1:04",
+      "files": [
+        "Studio-008-r02-Six-Vehicles.mp4"
+      ],
+      "poster": "posters/studio-7.jpg",
+      "music": "Six Vehicles"
+    },
+    {
+      "id": "studio-8",
+      "section": "Studio archive",
+      "number": "009 R02",
+      "title": "Phantom · Two Departures",
+      "description": "Vertical lift and a wing transition, then a runway roll and climb with the same airframe.",
+      "format": "A10-D animation",
+      "duration": "1:04",
+      "files": [
+        "Studio-009-r02-Two-Departures.mp4"
+      ],
+      "poster": "posters/studio-8.jpg",
+      "music": "Two Departures"
+    },
+    {
+      "id": "studio-9",
+      "section": "Studio archive",
+      "number": "010 R01",
+      "title": "Slipstream",
+      "description": "Sixteen seconds of the harbour run open this Ricochet film. Three separate offline tests follow.",
+      "format": "R10 replay and simulation",
+      "duration": "1:04",
+      "files": [
+        "Studio-Slipstream.mp4"
+      ],
+      "poster": "posters/studio-9.jpg",
+      "music": "Crosswater"
+    },
+    {
+      "id": "studio-10",
+      "section": "Studio archive",
+      "number": "011 R01",
+      "title": "Wide Open",
+      "description": "One Nevaldi runway run placed in nine parts of Meridian, from the avenue to the Cathedral.",
+      "format": "R10 restage",
+      "duration": "1:04",
+      "files": [
+        "Studio-Wide-Open.mp4"
+      ],
+      "poster": "posters/studio-10.jpg",
+      "music": "Six Vehicles"
+    },
+    {
+      "id": "studio-11",
+      "section": "Studio archive",
+      "number": "Studio",
+      "title": "Skybreak",
+      "description": "Phantom pitches up over the launch plaza and crosses the ridgeline into fading light.",
+      "format": "Studio film",
+      "duration": "2:57",
+      "files": [
+        "Studio-Skybreak.mp4"
+      ],
+      "poster": "posters/studio-11.jpg",
+      "music": "The Universe Doesn’t Negotiate"
+    },
+    {
+      "id": "studio-12",
+      "section": "Studio archive",
+      "number": "Studio",
+      "title": "Out of Place",
+      "description": "A night flight over Meridian. Watch where the Phantom appears beside the rooftop beacon.",
+      "format": "Studio short",
+      "duration": "1:04",
+      "files": [
+        "Studio-Out-of-Place.mp4"
+      ],
+      "poster": "posters/studio-12.jpg",
+      "music": "Two Departures"
+    },
+    {
+      "id": "studio-13",
+      "section": "Studio archive",
+      "number": "T01",
+      "title": "Phantom lift · Plaza",
+      "description": "The camera rises to reveal the crest beneath the Phantom. This runway departure is restaged in the plaza.",
+      "format": "Private camera study",
+      "duration": "0:08",
+      "files": [
+        "Studio-Lift-T01.mp4"
+      ],
+      "poster": "posters/studio-13.jpg"
+    },
+    {
+      "id": "studio-14",
+      "section": "Studio archive",
+      "number": "T02",
+      "title": "Phantom lift · Pitch",
+      "description": "A fixed low camera follows the nose up. This is the same restaged runway departure as T01.",
+      "format": "Private camera study",
+      "duration": "0:08",
+      "files": [
+        "Studio-Lift-T02.mp4"
+      ],
+      "poster": "posters/studio-14.jpg"
+    },
+    {
+      "id": "track-1",
+      "section": "VTX Radio",
+      "number": "01",
+      "title": "All Our Made Up Friends",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:18",
+      "files": [
+        "Radio-all-our-made-up-friends.mp3"
+      ]
+    },
+    {
+      "id": "track-2",
+      "section": "VTX Radio",
+      "number": "02",
+      "title": "All That’s Worth",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:42",
+      "files": [
+        "Radio-all-thats-worth.mp3"
+      ]
+    },
+    {
+      "id": "track-3",
+      "section": "VTX Radio",
+      "number": "03",
+      "title": "Architecture of a Sudden Stop",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:59",
+      "files": [
+        "Radio-architecture-of-a-sudden-stop.mp3"
+      ]
+    },
+    {
+      "id": "track-4",
+      "section": "VTX Radio",
+      "number": "04",
+      "title": "Beyond the Green Light",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:02",
+      "files": [
+        "Radio-beyond-the-green-light.mp3"
+      ]
+    },
+    {
+      "id": "track-5",
+      "section": "VTX Radio",
+      "number": "05",
+      "title": "Concrete Horizon",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:59",
+      "files": [
+        "Radio-concrete-horizon.mp3"
+      ]
+    },
+    {
+      "id": "track-6",
+      "section": "VTX Radio",
+      "number": "06",
+      "title": "Crosswater",
+      "description": "Ricochet · Crosswater / Slipstream",
+      "format": "Original MP3",
+      "duration": "1:04",
+      "files": [
+        "Radio-crosswater.mp3"
+      ]
+    },
+    {
+      "id": "track-7",
+      "section": "VTX Radio",
+      "number": "07",
+      "title": "For Nothing We Could Keep",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:01",
+      "files": [
+        "Radio-for-nothing-we-could-keep.mp3"
+      ]
+    },
+    {
+      "id": "track-8",
+      "section": "VTX Radio",
+      "number": "08",
+      "title": "Four Shafts",
+      "description": "Argon · Four Shafts",
+      "format": "Original MP3",
+      "duration": "1:04",
+      "files": [
+        "Radio-four-shafts.mp3"
+      ]
+    },
+    {
+      "id": "track-9",
+      "section": "VTX Radio",
+      "number": "09",
+      "title": "Give Me Some Torque",
+      "description": "Speed and Freedom",
+      "format": "Original MP3",
+      "duration": "3:00",
+      "files": [
+        "Radio-give-me-some-torque.mp3"
+      ]
+    },
+    {
+      "id": "track-10",
+      "section": "VTX Radio",
+      "number": "10",
+      "title": "Gravity Doesn’t Care",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:56",
+      "files": [
+        "Radio-gravity-doesnt-care.mp3"
+      ]
+    },
+    {
+      "id": "track-11",
+      "section": "VTX Radio",
+      "number": "11",
+      "title": "Hands Upon the Wheel",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:03",
+      "files": [
+        "Radio-hands-upon-the-wheel.mp3"
+      ]
+    },
+    {
+      "id": "track-12",
+      "section": "VTX Radio",
+      "number": "12",
+      "title": "He Was Still Knocking",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:57",
+      "files": [
+        "Radio-he-was-still-knocking.mp3"
+      ]
+    },
+    {
+      "id": "track-13",
+      "section": "VTX Radio",
+      "number": "13",
+      "title": "I Looked Away for a Moment",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:28",
+      "files": [
+        "Radio-i-looked-away-for-a-moment.mp3"
+      ]
+    },
+    {
+      "id": "track-14",
+      "section": "VTX Radio",
+      "number": "14",
+      "title": "In Other Voices",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:01",
+      "files": [
+        "Radio-in-other-voices.mp3"
+      ]
+    },
+    {
+      "id": "track-15",
+      "section": "VTX Radio",
+      "number": "15",
+      "title": "Laws of Motion",
+      "description": "Cinema 16 · Film 05 · 4.17 MB original",
+      "format": "Original MP3",
+      "duration": "2:53",
+      "files": [
+        "Radio-laws-of-motion-173s.mp3"
+      ]
+    },
+    {
+      "id": "track-16",
+      "section": "VTX Radio",
+      "number": "16",
+      "title": "Laws of Motion",
+      "description": "Alternate recording",
+      "format": "Original MP3",
+      "duration": "2:56",
+      "files": [
+        "Radio-laws-of-motion-176s.mp3"
+      ]
+    },
+    {
+      "id": "track-17",
+      "section": "VTX Radio",
+      "number": "17",
+      "title": "Laws of Motion",
+      "description": "Long recording",
+      "format": "Original MP3",
+      "duration": "3:00",
+      "files": [
+        "Radio-laws-of-motion-180s.mp3"
+      ]
+    },
+    {
+      "id": "track-18",
+      "section": "VTX Radio",
+      "number": "18",
+      "title": "More of a Suggestion",
+      "description": "Cinema 12 · 009 R06, second song",
+      "format": "Original MP3",
+      "duration": "3:00",
+      "files": [
+        "Radio-more-of-a-suggestion.mp3"
+      ]
+    },
+    {
+      "id": "track-19",
+      "section": "VTX Radio",
+      "number": "19",
+      "title": "More Than You Knew",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:01",
+      "files": [
+        "Radio-more-than-you-knew.mp3"
+      ]
+    },
+    {
+      "id": "track-20",
+      "section": "VTX Radio",
+      "number": "20",
+      "title": "No Fourth Law",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:57",
+      "files": [
+        "Radio-no-fourth-law.mp3"
+      ]
+    },
+    {
+      "id": "track-21",
+      "section": "VTX Radio",
+      "number": "21",
+      "title": "Nothing Has Changed Since Morning",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:16",
+      "files": [
+        "Radio-nothing-has-changed-since-morning.mp3"
+      ]
+    },
+    {
+      "id": "track-22",
+      "section": "VTX Radio",
+      "number": "22",
+      "title": "Nothing We Could Keep",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:00",
+      "files": [
+        "Radio-nothing-we-could-keep.mp3"
+      ]
+    },
+    {
+      "id": "track-23",
+      "section": "VTX Radio",
+      "number": "23",
+      "title": "One Sixty and Climbing",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:42",
+      "files": [
+        "Radio-one-sixty-and-climbing.mp3"
+      ]
+    },
+    {
+      "id": "track-24",
+      "section": "VTX Radio",
+      "number": "24",
+      "title": "Raymond, Put the Keys Down",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:23",
+      "files": [
+        "Radio-raymond-put-the-keys-down.mp3"
+      ]
+    },
+    {
+      "id": "track-25",
+      "section": "VTX Radio",
+      "number": "25",
+      "title": "Searching For Purchase",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:28",
+      "files": [
+        "Radio-searching-for-purchase.mp3"
+      ]
+    },
+    {
+      "id": "track-26",
+      "section": "VTX Radio",
+      "number": "26",
+      "title": "Six Vehicles",
+      "description": "Fleet · Six Vehicles / Wide Open",
+      "format": "Original MP3",
+      "duration": "1:04",
+      "files": [
+        "Radio-six-vehicles.mp3"
+      ]
+    },
+    {
+      "id": "track-27",
+      "section": "VTX Radio",
+      "number": "27",
+      "title": "The Center Holds",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:41",
+      "files": [
+        "Radio-the-center-holds.mp3"
+      ]
+    },
+    {
+      "id": "track-28",
+      "section": "VTX Radio",
+      "number": "28",
+      "title": "The Final Peak",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:01",
+      "files": [
+        "Radio-the-final-peak.mp3"
+      ]
+    },
+    {
+      "id": "track-29",
+      "section": "VTX Radio",
+      "number": "29",
+      "title": "The Geometry of Consequence",
+      "description": "Above and Below",
+      "format": "Original MP3",
+      "duration": "2:57",
+      "files": [
+        "Radio-the-geometry-of-consequence.mp3"
+      ]
+    },
+    {
+      "id": "track-30",
+      "section": "VTX Radio",
+      "number": "30",
+      "title": "The Ground Gets Closer",
+      "description": "The Flying Car",
+      "format": "Original MP3",
+      "duration": "3:02",
+      "files": [
+        "Radio-the-ground-gets-closer.mp3"
+      ]
+    },
+    {
+      "id": "track-31",
+      "section": "VTX Radio",
+      "number": "31",
+      "title": "The Shape of Silence",
+      "description": "The Flying Car",
+      "format": "Original MP3",
+      "duration": "2:39",
+      "files": [
+        "Radio-the-shape-of-silence.mp3"
+      ]
+    },
+    {
+      "id": "track-32",
+      "section": "VTX Radio",
+      "number": "32",
+      "title": "The Story by the Stone",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:59",
+      "files": [
+        "Radio-the-story-by-the-stone.mp3"
+      ]
+    },
+    {
+      "id": "track-33",
+      "section": "VTX Radio",
+      "number": "33",
+      "title": "The Universe Doesn’t Negotiate",
+      "description": "Cinema 12 · 001 R06, The Flying Car and Skybreak",
+      "format": "Original MP3",
+      "duration": "2:57",
+      "files": [
+        "Radio-the-universe-doesnt-negotiate-177s.mp3"
+      ]
+    },
+    {
+      "id": "track-34",
+      "section": "VTX Radio",
+      "number": "34",
+      "title": "The Universe Doesn’t Negotiate",
+      "description": "Long recording",
+      "format": "Original MP3",
+      "duration": "3:03",
+      "files": [
+        "Radio-the-universe-doesnt-negotiate-183s.mp3"
+      ]
+    },
+    {
+      "id": "track-35",
+      "section": "VTX Radio",
+      "number": "35",
+      "title": "The Weight of Stillness",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:37",
+      "files": [
+        "Radio-the-weight-of-stillness.mp3"
+      ]
+    },
+    {
+      "id": "track-36",
+      "section": "VTX Radio",
+      "number": "36",
+      "title": "Two Departures",
+      "description": "Phantom · Two Departures / Out of Place",
+      "format": "Original MP3",
+      "duration": "1:04",
+      "files": [
+        "Radio-two-departures.mp3"
+      ]
+    },
+    {
+      "id": "track-37",
+      "section": "VTX Radio",
+      "number": "37",
+      "title": "Velocity at Altitude",
+      "description": "Under the Hatch and On the Rim",
+      "format": "Original MP3",
+      "duration": "2:59",
+      "files": [
+        "Radio-velocity-at-altitude.mp3"
+      ]
+    },
+    {
+      "id": "track-38",
+      "section": "VTX Radio",
+      "number": "38",
+      "title": "We Just Learn to Fly",
+      "description": "The World Is Yours",
+      "format": "Original MP3",
+      "duration": "2:35",
+      "files": [
+        "Radio-we-just-learn-to-fly.mp3"
+      ]
+    },
+    {
+      "id": "track-39",
+      "section": "VTX Radio",
+      "number": "39",
+      "title": "Weight of the Sky",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:54",
+      "files": [
+        "Radio-weight-of-the-sky.mp3"
+      ]
+    },
+    {
+      "id": "track-40",
+      "section": "VTX Radio",
+      "number": "40",
+      "title": "Where Iron Ends",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "2:56",
+      "files": [
+        "Radio-where-iron-ends.mp3"
+      ]
+    },
+    {
+      "id": "track-41",
+      "section": "VTX Radio",
+      "number": "41",
+      "title": "You Weren’t Theirs to Waste",
+      "description": "VTX Radio",
+      "format": "Original MP3",
+      "duration": "3:01",
+      "files": [
+        "Radio-you-werent-theirs-to-waste.mp3"
+      ]
+    }
+  ],
+  "assets": {
+    "C12-001-r05.mp4": {
+      "file": "C12-001-r05.mp4",
+      "bytes": 24675086,
+      "sha256": "3bd3651aae4a9bc4ce9d7ca6ba3f9cf2a81de2b46790137b332a2eb5d028cf62",
+      "seconds": 176.9167,
+      "size": [
+        960,
+        540
+      ],
+      "fps": 60.0,
+      "frames": 10615,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-001-r05.mp4"
+    },
+    "C12-001-r06.mp4": {
+      "file": "C12-001-r06.mp4",
+      "bytes": 17540690,
+      "sha256": "3ffbb9054b74ea5dee5d45223052c632403998458f6be18d4c0305be3aa074c8",
+      "seconds": 176.9333,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5308,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-001-r06.mp4"
+    },
+    "C12-002-r08.mp4": {
+      "file": "C12-002-r08.mp4",
+      "bytes": 18615962,
+      "sha256": "2eb42bc79bf97f9feb6b135e55e8c9da6c2f371097c87377031875f68be66508",
+      "seconds": 180.1,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5403,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-002-r08.mp4"
+    },
+    "C12-003-r05.mp4": {
+      "file": "C12-003-r05.mp4",
+      "bytes": 18176924,
+      "sha256": "d9d6a7cfcfed25692599e7f7638bb1aac0540273a8fe28cd232a5b3acb6b9b04",
+      "seconds": 177.4,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5322,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-003-r05.mp4"
+    },
+    "C12-004-r04.mp4": {
+      "file": "C12-004-r04.mp4",
+      "bytes": 18482828,
+      "sha256": "9d5fc574e609c49b661e807586eb4cb3430ccd2dc5c26f4e81042bcae2b6b2ef",
+      "seconds": 175.9333,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5278,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-004-r04.mp4"
+    },
+    "C12-005-r04.mp4": {
+      "file": "C12-005-r04.mp4",
+      "bytes": 18434973,
+      "sha256": "ebfb97bdbc3115952b9bde6bbff7d1d9b8d4653938eff1450fb84fbb737f959a",
+      "seconds": 181.8,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5454,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-005-r04.mp4"
+    },
+    "C12-006-r04.mp4": {
+      "file": "C12-006-r04.mp4",
+      "bytes": 18456035,
+      "sha256": "392372220d273db970fdafee35b8df7530009feecd67d7b4f936bfe4765963ab",
+      "seconds": 173.6667,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5210,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-006-r04.mp4"
+    },
+    "C12-007-r04.mp4": {
+      "file": "C12-007-r04.mp4",
+      "bytes": 18537626,
+      "sha256": "15d9ac3f7b305501116fd9e2aeab384a9c83ed537fd3ae576a04de8feed168c8",
+      "seconds": 182.8667,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5486,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-007-r04.mp4"
+    },
+    "C12-008-r04.mp4": {
+      "file": "C12-008-r04.mp4",
+      "bytes": 18414939,
+      "sha256": "d898fc400be42c5a9049978a025166d603fc820f8fef94bebeada21e6fbaf62e",
+      "seconds": 155.3,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 4659,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-008-r04.mp4"
+    },
+    "C12-009-r06.mp4": {
+      "file": "C12-009-r06.mp4",
+      "bytes": 25791065,
+      "sha256": "3335e77f391c32c5c613ba2c60904c72c30597d0948a1bbecb2c506d3d0dda38",
+      "seconds": 200.2,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 6006,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-009-r06.mp4"
+    },
+    "C12-010-r01.mp4": {
+      "file": "C12-010-r01.mp4",
+      "bytes": 18370337,
+      "sha256": "8a531e923d5a65fddf52fd91129649fc362d7ff631d4df5d38609996ad0feaa6",
+      "seconds": 181.8,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 30.0,
+      "frames": 5454,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/C12-010-r01.mp4"
+    },
+    "F01-A01.mp4": {
+      "file": "F01-A01.mp4",
+      "bytes": 86231853,
+      "sha256": "f398b0cf3e46d1f035953c549a0fc286400ce30281ff17e5835be2874d7c4765",
+      "seconds": 246.5833,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 5918,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A01.mp4"
+    },
+    "F01-A02.mp4": {
+      "file": "F01-A02.mp4",
+      "bytes": 57782794,
+      "sha256": "759af8c868ff4223ceaf36a5d022061ad046a67a45dad6da87fcf989aa8c9a4c",
+      "seconds": 165.1667,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 3964,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A02.mp4"
+    },
+    "F01-A03.mp4": {
+      "file": "F01-A03.mp4",
+      "bytes": 57909908,
+      "sha256": "cdabd975ca83004426c22c965ffdf5d40025a0d494632e4b56ef9cac9874fddb",
+      "seconds": 164.5833,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 3950,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A03.mp4"
+    },
+    "F01-A04.mp4": {
+      "file": "F01-A04.mp4",
+      "bytes": 87193429,
+      "sha256": "5f749e8c02cf26a5859fabd6cc1272485b5c9d7f5ef18b522c4732feceff3c81",
+      "seconds": 249.0833,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 5978,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A04.mp4"
+    },
+    "F01-A05.mp4": {
+      "file": "F01-A05.mp4",
+      "bytes": 87584845,
+      "sha256": "f0e0fc61b4658e93bdf408bc19cad10db9070103615415133a2894f010d6ddb5",
+      "seconds": 251.375,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 6033,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A05.mp4"
+    },
+    "F01-A06.mp4": {
+      "file": "F01-A06.mp4",
+      "bytes": 87584481,
+      "sha256": "feaa0a524d4167164bbdb899f0bca0382fbed4b4c59438ae94a0cc6836d1e514",
+      "seconds": 251.125,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 6027,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A06.mp4"
+    },
+    "F01-A07.mp4": {
+      "file": "F01-A07.mp4",
+      "bytes": 86835582,
+      "sha256": "47c65f1ab69b489494a06cb9d3a15931ca693dc6be9e8eeec8548dbdcb1942e4",
+      "seconds": 248.375,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 5961,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A07.mp4"
+    },
+    "F01-A08.mp4": {
+      "file": "F01-A08.mp4",
+      "bytes": 87823081,
+      "sha256": "c41da4df3c89e8cb62b112bf0ddb7863ae0317a3c996f37f5c1342e8205f4cab",
+      "seconds": 251.2917,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 6031,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A08.mp4"
+    },
+    "F01-A09.mp4": {
+      "file": "F01-A09.mp4",
+      "bytes": 90067616,
+      "sha256": "173617c56b57c3064b51109ef6c0abe495fae9b8746e0a2cf1a92dff488bf70e",
+      "seconds": 258.125,
+      "size": [
+        1024,
+        576
+      ],
+      "fps": 24.0,
+      "frames": 6195,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-A09.mp4"
+    },
+    "F01-all-nine-phone.mp4": {
+      "file": "F01-all-nine-phone.mp4",
+      "bytes": 99560905,
+      "sha256": "d299c47439f656585e14d0a76606e19371dd5d599cc942e8db8e04d228f6fd6f",
+      "seconds": 2085.7083,
+      "size": [
+        576,
+        324
+      ],
+      "fps": 24.0,
+      "frames": 50057,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/F01-all-nine-phone.mp4"
+    },
+    "Radio-all-our-made-up-friends.mp3": {
+      "file": "Radio-all-our-made-up-friends.mp3",
+      "bytes": 3325477,
+      "sha256": "5f4ab3722eda03987651985da871817014861ac3415496fede6457d4c08d1473",
+      "seconds": 138.24,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-all-our-made-up-friends.mp3"
+    },
+    "Radio-all-thats-worth.mp3": {
+      "file": "Radio-all-thats-worth.mp3",
+      "bytes": 3889722,
+      "sha256": "bdc6ad5323cb45833269deecb0c8f0940849b2c2d913b5a4b84d4d5c806a4d55",
+      "seconds": 161.7502,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-all-thats-worth.mp3"
+    },
+    "Radio-architecture-of-a-sudden-stop.mp3": {
+      "file": "Radio-architecture-of-a-sudden-stop.mp3",
+      "bytes": 4308383,
+      "sha256": "330d61d516d5e62d57e669b77b767403b1945bbcb96a8b305a409b2bbe1bdcf9",
+      "seconds": 179.0432,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-architecture-of-a-sudden-stop.mp3"
+    },
+    "Radio-beyond-the-green-light.mp3": {
+      "file": "Radio-beyond-the-green-light.mp3",
+      "bytes": 4370584,
+      "sha256": "81c2222e46175bf5ddc4cf8d3fa188e043979b0cc0a13edfc585f7bee546e575",
+      "seconds": 181.7861,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-beyond-the-green-light.mp3"
+    },
+    "Radio-concrete-horizon.mp3": {
+      "file": "Radio-concrete-horizon.mp3",
+      "bytes": 4301155,
+      "sha256": "240332b1e30f744b7bf5957ed3e055c06f6a7960667513b368e659352a399ac9",
+      "seconds": 178.7559,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-concrete-horizon.mp3"
+    },
+    "Radio-crosswater.mp3": {
+      "file": "Radio-crosswater.mp3",
+      "bytes": 1537296,
+      "sha256": "068430c598975eaae0bad95a230d17c7788b001419e8c1df554b6ba1b3d9f66e",
+      "seconds": 64.0,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-crosswater.mp3"
+    },
+    "Radio-for-nothing-we-could-keep.mp3": {
+      "file": "Radio-for-nothing-we-could-keep.mp3",
+      "bytes": 4348641,
+      "sha256": "b2bf4691144e81c4fb3effec26dbb7ccd640bb2ee233c775b616a1ba296990b8",
+      "seconds": 180.8718,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-for-nothing-we-could-keep.mp3"
+    },
+    "Radio-four-shafts.mp3": {
+      "file": "Radio-four-shafts.mp3",
+      "bytes": 1537296,
+      "sha256": "4c71e4325821708669c7268bca506c215b790c90342f3a53a96249968d68a245",
+      "seconds": 64.0,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-four-shafts.mp3"
+    },
+    "Radio-give-me-some-torque.mp3": {
+      "file": "Radio-give-me-some-torque.mp3",
+      "bytes": 4329833,
+      "sha256": "2da1e4ebbefe64401a79002583bf504135bde35d93afd0a5c3c4730a86d9dfbd",
+      "seconds": 180.0881,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-give-me-some-torque.mp3"
+    },
+    "Radio-gravity-doesnt-care.mp3": {
+      "file": "Radio-gravity-doesnt-care.mp3",
+      "bytes": 4229522,
+      "sha256": "8b110bb901827a36e26b5469a507e373230ea1931e22380395ce8fec4dde05a0",
+      "seconds": 175.9085,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-gravity-doesnt-care.mp3"
+    },
+    "Radio-hands-upon-the-wheel.mp3": {
+      "file": "Radio-hands-upon-the-wheel.mp3",
+      "bytes": 4396288,
+      "sha256": "9848eff859aa68f76634d81913286b3e6b82757210540e9720e064e9c57d673c",
+      "seconds": 182.8571,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-hands-upon-the-wheel.mp3"
+    },
+    "Radio-he-was-still-knocking.mp3": {
+      "file": "Radio-he-was-still-knocking.mp3",
+      "bytes": 4270435,
+      "sha256": "f1d69501f2377853234fc674c4fe2e04773bd431e50565fb6c5607743d2ed233",
+      "seconds": 177.4759,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-he-was-still-knocking.mp3"
+    },
+    "Radio-i-looked-away-for-a-moment.mp3": {
+      "file": "Radio-i-looked-away-for-a-moment.mp3",
+      "bytes": 3548667,
+      "sha256": "9f249d390a4da29c54d99a1fa8cc4e903d3a466219627e47c5cdf8d40225af0f",
+      "seconds": 147.5395,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-i-looked-away-for-a-moment.mp3"
+    },
+    "Radio-in-other-voices.mp3": {
+      "file": "Radio-in-other-voices.mp3",
+      "bytes": 4351775,
+      "sha256": "249850b1079fafb0f48ff76b3ccb690267c5941c964bc43da17ba7f7734ef7db",
+      "seconds": 181.0024,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-in-other-voices.mp3"
+    },
+    "Radio-laws-of-motion-173s.mp3": {
+      "file": "Radio-laws-of-motion-173s.mp3",
+      "bytes": 4171217,
+      "sha256": "ffeb40428195d6d97f8df4556bffecf38504c413632451522d8f3327929097ed",
+      "seconds": 173.4791,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-laws-of-motion-173s.mp3"
+    },
+    "Radio-laws-of-motion-176s.mp3": {
+      "file": "Radio-laws-of-motion-176s.mp3",
+      "bytes": 4233905,
+      "sha256": "aeb1be9ad552225cbd2eb58a3157129c38741b62dff78c84b01a0ef4a6bb1c5d",
+      "seconds": 175.6995,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-laws-of-motion-176s.mp3"
+    },
+    "Radio-laws-of-motion-180s.mp3": {
+      "file": "Radio-laws-of-motion-180s.mp3",
+      "bytes": 4332340,
+      "sha256": "083dc0666c5653ef2b95589b3971fd9987ef8a129187680cbdf3ad8bd597f1c1",
+      "seconds": 180.1926,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-laws-of-motion-180s.mp3"
+    },
+    "Radio-more-of-a-suggestion.mp3": {
+      "file": "Radio-more-of-a-suggestion.mp3",
+      "bytes": 4330511,
+      "sha256": "d6302045be0b7a4e4dc762191e08cade542fc01443dde46a2af17d0e24f6125a",
+      "seconds": 180.1142,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-more-of-a-suggestion.mp3"
+    },
+    "Radio-more-than-you-knew.mp3": {
+      "file": "Radio-more-than-you-knew.mp3",
+      "bytes": 4359299,
+      "sha256": "18f84ae2b78c0631e7d001ddef5917325f5230300a857b5b0563349a3a4747bc",
+      "seconds": 181.3159,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-more-than-you-knew.mp3"
+    },
+    "Radio-no-fourth-law.mp3": {
+      "file": "Radio-no-fourth-law.mp3",
+      "bytes": 4274029,
+      "sha256": "bcb8b253247c664635b976855cde8d815d5ee7d5f5915d0f34ef5954f9f530f7",
+      "seconds": 177.3714,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-no-fourth-law.mp3"
+    },
+    "Radio-nothing-has-changed-since-morning.mp3": {
+      "file": "Radio-nothing-has-changed-since-morning.mp3",
+      "bytes": 3277829,
+      "sha256": "53a38dcc5a794f9e0f43871a5e09d56c71cfc814b18f6a6688e995fbf019735d",
+      "seconds": 136.2546,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-nothing-has-changed-since-morning.mp3"
+    },
+    "Radio-nothing-we-could-keep.mp3": {
+      "file": "Radio-nothing-we-could-keep.mp3",
+      "bytes": 4320428,
+      "sha256": "281880fd18af5a8c9207b3ce07defb820a8260fdec9e5b8d037ced24bed7f28b",
+      "seconds": 179.6962,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-nothing-we-could-keep.mp3"
+    },
+    "Radio-one-sixty-and-climbing.mp3": {
+      "file": "Radio-one-sixty-and-climbing.mp3",
+      "bytes": 3889095,
+      "sha256": "c488b43d24dccecfcb7346f77d697e777f9a6d07f708a8a4c25356e35b40f68e",
+      "seconds": 161.724,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-one-sixty-and-climbing.mp3"
+    },
+    "Radio-raymond-put-the-keys-down.mp3": {
+      "file": "Radio-raymond-put-the-keys-down.mp3",
+      "bytes": 3440206,
+      "sha256": "9b4b1514f8ffb282913385925c56926c959ab45051d64500ddec76f5474d515f",
+      "seconds": 143.0203,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-raymond-put-the-keys-down.mp3"
+    },
+    "Radio-searching-for-purchase.mp3": {
+      "file": "Radio-searching-for-purchase.mp3",
+      "bytes": 3566848,
+      "sha256": "a49b52c70347ee72dddb3884c9a536b6603138269b7d28b975a395159cf433ab",
+      "seconds": 148.2971,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-searching-for-purchase.mp3"
+    },
+    "Radio-six-vehicles.mp3": {
+      "file": "Radio-six-vehicles.mp3",
+      "bytes": 1537296,
+      "sha256": "db8d80e47f2c1d0250e41104c2eb0d301b0c6bd6b6f11e1537e7bc66e30c873b",
+      "seconds": 64.0,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-six-vehicles.mp3"
+    },
+    "Radio-the-center-holds.mp3": {
+      "file": "Radio-the-center-holds.mp3",
+      "bytes": 3870907,
+      "sha256": "1b08c27e043143d06f6b46f64894a314c4605597a66441446928030bddd162d4",
+      "seconds": 160.5746,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-center-holds.mp3"
+    },
+    "Radio-the-final-peak.mp3": {
+      "file": "Radio-the-final-peak.mp3",
+      "bytes": 4346921,
+      "sha256": "1108980ded8d81a448f811901843aa5b34cbaa503172746525f563d27b03b69b",
+      "seconds": 180.6628,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-final-peak.mp3"
+    },
+    "Radio-the-geometry-of-consequence.mp3": {
+      "file": "Radio-the-geometry-of-consequence.mp3",
+      "bytes": 4257108,
+      "sha256": "d0a371dab821c7dd8548c7efd13c03ec4226de9515c998eb4105e9d0c8c179ad",
+      "seconds": 177.0579,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-geometry-of-consequence.mp3"
+    },
+    "Radio-the-ground-gets-closer.mp3": {
+      "file": "Radio-the-ground-gets-closer.mp3",
+      "bytes": 4370584,
+      "sha256": "eb08be713494597bd3b5a924144db6857155b508f431db73d96779c4c0dec342",
+      "seconds": 181.7861,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-ground-gets-closer.mp3"
+    },
+    "Radio-the-shape-of-silence.mp3": {
+      "file": "Radio-the-shape-of-silence.mp3",
+      "bytes": 3842068,
+      "sha256": "f253b55a72808973023e1c930002fa8f18a1dd4481fa9b20493ba07eed77f337",
+      "seconds": 159.373,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-shape-of-silence.mp3"
+    },
+    "Radio-the-story-by-the-stone.mp3": {
+      "file": "Radio-the-story-by-the-stone.mp3",
+      "bytes": 4297859,
+      "sha256": "8c6003eaac6b15e71e9b367945be72e2a66457db7146c9fe5364a3ff10fa64a1",
+      "seconds": 178.7559,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-story-by-the-stone.mp3"
+    },
+    "Radio-the-universe-doesnt-negotiate-177s.mp3": {
+      "file": "Radio-the-universe-doesnt-negotiate-177s.mp3",
+      "bytes": 4253973,
+      "sha256": "dbdc61337454269277f0bdfa3daf0e0a0f1badabd728efb49b1722ebc34fbb92",
+      "seconds": 176.9273,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-universe-doesnt-negotiate-177s.mp3"
+    },
+    "Radio-the-universe-doesnt-negotiate-183s.mp3": {
+      "file": "Radio-the-universe-doesnt-negotiate-183s.mp3",
+      "bytes": 4391273,
+      "sha256": "7f165e665780d4e06cbb6f7c747b8a9876d99be2a2c02a33bbd03178898b3d50",
+      "seconds": 182.6481,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-universe-doesnt-negotiate-183s.mp3"
+    },
+    "Radio-the-weight-of-stillness.mp3": {
+      "file": "Radio-the-weight-of-stillness.mp3",
+      "bytes": 3774858,
+      "sha256": "6b22445005d60afce3626e53d16e0fe5a0c54d436d15252a0756904e4da53723",
+      "seconds": 156.813,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-the-weight-of-stillness.mp3"
+    },
+    "Radio-two-departures.mp3": {
+      "file": "Radio-two-departures.mp3",
+      "bytes": 1537296,
+      "sha256": "d57df3d8e2094259f12a29e71a2336f43e2d83639ef7d26a9f143b0df6aae6b6",
+      "seconds": 64.0,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-two-departures.mp3"
+    },
+    "Radio-velocity-at-altitude.mp3": {
+      "file": "Radio-velocity-at-altitude.mp3",
+      "bytes": 4306170,
+      "sha256": "f191f20883d10e8a34e9da25467bc49cc77fd853dfd8d55b4faf543a4071f244",
+      "seconds": 178.9648,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-velocity-at-altitude.mp3"
+    },
+    "Radio-we-just-learn-to-fly.mp3": {
+      "file": "Radio-we-just-learn-to-fly.mp3",
+      "bytes": 3734868,
+      "sha256": "03c63607c82ca58701abb118c66e2527716a374df4ae4a2592987d6076e3c9fa",
+      "seconds": 155.2979,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-we-just-learn-to-fly.mp3"
+    },
+    "Radio-weight-of-the-sky.mp3": {
+      "file": "Radio-weight-of-the-sky.mp3",
+      "bytes": 4185004,
+      "sha256": "25d9ec388286693b616c6e0d6b28b102b19c75a8c9e7c28c774d95f6d3e67900",
+      "seconds": 173.662,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-weight-of-the-sky.mp3"
+    },
+    "Radio-where-iron-ends.mp3": {
+      "file": "Radio-where-iron-ends.mp3",
+      "bytes": 4237666,
+      "sha256": "9ac328e05701128fdcb3b7993a9e7d827a527259c635ad43da1a32f563d6d4c4",
+      "seconds": 175.8562,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-where-iron-ends.mp3"
+    },
+    "Radio-you-werent-theirs-to-waste.mp3": {
+      "file": "Radio-you-werent-theirs-to-waste.mp3",
+      "bytes": 4348014,
+      "sha256": "7100b7c6cb1ea7d686edeb7b71b0ccd4d30e3d954b3a47e27ac91bfffb50ad5e",
+      "seconds": 180.8457,
+      "codec": "MP3",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Radio-you-werent-theirs-to-waste.mp3"
+    },
+    "Studio-002-r04-Torque.mp4": {
+      "file": "Studio-002-r04-Torque.mp4",
+      "bytes": 24277556,
+      "sha256": "50e9b0529727eda3a2b939c322f390e6e94cceed81b3e6ea2538d5b03f91ec68",
+      "seconds": 180.0833,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 10805,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-002-r04-Torque.mp4"
+    },
+    "Studio-003-r03-No-Fourth-Law.mp4": {
+      "file": "Studio-003-r03-No-Fourth-Law.mp4",
+      "bytes": 23972116,
+      "sha256": "ce115e17484c159e8bb2aab9ca36a5aa03d721f34c90d283559a27e74ecb850c",
+      "seconds": 177.3833,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 10643,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-003-r03-No-Fourth-Law.mp4"
+    },
+    "Studio-004-r02-Gravity.mp4": {
+      "file": "Studio-004-r02-Gravity.mp4",
+      "bytes": 23081676,
+      "sha256": "9575535120aef88032ef6ecac4a5d2714e62ad1a2f643419d02097fd41fe6ec0",
+      "seconds": 175.9167,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 10555,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-004-r02-Gravity.mp4"
+    },
+    "Studio-005-r02-Ground.mp4": {
+      "file": "Studio-005-r02-Ground.mp4",
+      "bytes": 24568575,
+      "sha256": "c2085fa22fe26fc21c15b0325b827e4370d58be67feb678dd058a095e88f18d4",
+      "seconds": 181.7833,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 10907,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-005-r02-Ground.mp4"
+    },
+    "Studio-006-r02-Four-Shafts.mp4": {
+      "file": "Studio-006-r02-Four-Shafts.mp4",
+      "bytes": 22279797,
+      "sha256": "e759b164ec1d97ddd3f1c27b199bbee7fd9a7b81f761dcbf4a39cdc4b2422df0",
+      "seconds": 64.0,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 3840,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-006-r02-Four-Shafts.mp4"
+    },
+    "Studio-007-r02-Crosswater.mp4": {
+      "file": "Studio-007-r02-Crosswater.mp4",
+      "bytes": 23450570,
+      "sha256": "817446239c09c4382f21f27a68f8e6a75ac16edad4055c25ff76b0c11e073eaf",
+      "seconds": 64.0,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 3840,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-007-r02-Crosswater.mp4"
+    },
+    "Studio-008-r02-Six-Vehicles.mp4": {
+      "file": "Studio-008-r02-Six-Vehicles.mp4",
+      "bytes": 22626600,
+      "sha256": "46a2088944481697547266320e22e4ed5fc8041593ad75cf98716131c4e13de3",
+      "seconds": 64.0,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 3840,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-008-r02-Six-Vehicles.mp4"
+    },
+    "Studio-009-r02-Two-Departures.mp4": {
+      "file": "Studio-009-r02-Two-Departures.mp4",
+      "bytes": 23371407,
+      "sha256": "96b88318c07e1b7c50e26073493bbbe661d048711a8527c5924a32d1ddc3032b",
+      "seconds": 64.0,
+      "size": [
+        896,
+        392
+      ],
+      "fps": 60.0,
+      "frames": 3840,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-009-r02-Two-Departures.mp4"
+    },
+    "Studio-Lift-T01.mp4": {
+      "file": "Studio-Lift-T01.mp4",
+      "bytes": 28229164,
+      "sha256": "1b5e028e54ea2cf62339f99a26b602d9819493757f0109b5921b12f5378df283",
+      "seconds": 8.0,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 30.0,
+      "frames": 240,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-Lift-T01.mp4"
+    },
+    "Studio-Lift-T02.mp4": {
+      "file": "Studio-Lift-T02.mp4",
+      "bytes": 24969652,
+      "sha256": "d5044bc8624a76edc685551f0d61b86013540695063d26d3754a2648160d800c",
+      "seconds": 8.0,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 30.0,
+      "frames": 240,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-Lift-T02.mp4"
+    },
+    "Studio-Out-of-Place.mp4": {
+      "file": "Studio-Out-of-Place.mp4",
+      "bytes": 144878561,
+      "sha256": "a122089010636e4018aa34f5274a0c334e0b467b41faf42c1770a108cc83c776",
+      "seconds": 64.0,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 30.0,
+      "frames": 1920,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-Out-of-Place.mp4"
+    },
+    "Studio-Skybreak.mp4": {
+      "file": "Studio-Skybreak.mp4",
+      "bytes": 405763514,
+      "sha256": "0cfec3962ee039c6040cdc0fdc6da1200d76bfc498c0b01b1ab9ac403ec6709e",
+      "seconds": 176.9333,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 30.0,
+      "frames": 5308,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-Skybreak.mp4"
+    },
+    "Studio-Slipstream.mp4": {
+      "file": "Studio-Slipstream.mp4",
+      "bytes": 147300293,
+      "sha256": "c431c49d7110200f8280cef26aa263117dfa4cd4703d2cd56527240fa97e85d2",
+      "seconds": 64.0,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 30.0,
+      "frames": 1920,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-Slipstream.mp4"
+    },
+    "Studio-Wide-Open.mp4": {
+      "file": "Studio-Wide-Open.mp4",
+      "bytes": 180203028,
+      "sha256": "6a2bdc0b259b40732265fb05cb81cabb4fd5cd59a3cfd33ae46d0420b3b22325",
+      "seconds": 64.0,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 30.0,
+      "frames": 1920,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/Studio-Wide-Open.mp4"
+    },
+    "VTX-01-The-World-Is-Yours-1080p.mp4": {
+      "file": "VTX-01-The-World-Is-Yours-1080p.mp4",
+      "bytes": 505295205,
+      "sha256": "13a8d63a54d8b0d071ea95bc68927c3091477214afa6863da1f86f2526a5c532",
+      "seconds": 90.0,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 5400,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-01-The-World-Is-Yours-1080p.mp4"
+    },
+    "VTX-01-The-World-Is-Yours-720p.mp4": {
+      "file": "VTX-01-The-World-Is-Yours-720p.mp4",
+      "bytes": 23902248,
+      "sha256": "99a93452a13b0ecd004e06bd5a2cea5dd61fc1f1a30738e5ec6efcf672cb9c77",
+      "seconds": 90.0,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 60.0,
+      "frames": 5400,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-01-The-World-Is-Yours-720p.mp4"
+    },
+    "VTX-02-The-Flying-Car-1080p.mp4": {
+      "file": "VTX-02-The-Flying-Car-1080p.mp4",
+      "bytes": 1027374124,
+      "sha256": "70d14e71f13d967ad3bd9ec009c89f400604cab76bba899293ea38dd7683c6b7",
+      "seconds": 180.0,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10800,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-02-The-Flying-Car-1080p.mp4"
+    },
+    "VTX-02-The-Flying-Car-720p.mp4": {
+      "file": "VTX-02-The-Flying-Car-720p.mp4",
+      "bytes": 48492632,
+      "sha256": "e26970cfbe8c5fb7e9b0d04e8dd725d63e9cbeac2654ce87ce55d68292a3e281",
+      "seconds": 180.0,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 60.0,
+      "frames": 10800,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-02-The-Flying-Car-720p.mp4"
+    },
+    "VTX-03-Speed-and-Freedom-1080p.mp4": {
+      "file": "VTX-03-Speed-and-Freedom-1080p.mp4",
+      "bytes": 1127798440,
+      "sha256": "a2a74cc0528dcc861e323530c6c20bc7a7c0ad45287d49c2a420b1937352e598",
+      "seconds": 198.9,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 11934,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-03-Speed-and-Freedom-1080p.mp4"
+    },
+    "VTX-03-Speed-and-Freedom-720p.mp4": {
+      "file": "VTX-03-Speed-and-Freedom-720p.mp4",
+      "bytes": 51985379,
+      "sha256": "b7a363b1b0b24e9fed0e0d0f4ed5f5ab2b67093b71ea597cc584a42d184430a6",
+      "seconds": 198.9,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 60.0,
+      "frames": 11934,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-03-Speed-and-Freedom-720p.mp4"
+    },
+    "VTX-04-Above-and-Below-1080p.mp4": {
+      "file": "VTX-04-Above-and-Below-1080p.mp4",
+      "bytes": 1031153257,
+      "sha256": "73d90452bbb04b432bb5f3f3b039c99fab13f002c89a912c4960f38dda5679aa",
+      "seconds": 183.1,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10986,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-04-Above-and-Below-1080p.mp4"
+    },
+    "VTX-04-Above-and-Below-720p.mp4": {
+      "file": "VTX-04-Above-and-Below-720p.mp4",
+      "bytes": 47998896,
+      "sha256": "540a73ad6b364edb95ceceb044583942fb0c1240b89e7308a5d14de9586302ad",
+      "seconds": 183.1,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 60.0,
+      "frames": 10986,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-04-Above-and-Below-720p.mp4"
+    },
+    "VTX-05-Laws-of-Motion-1080p.mp4": {
+      "file": "VTX-05-Laws-of-Motion-1080p.mp4",
+      "bytes": 891362338,
+      "sha256": "dfc871eed2bda6cf30787a6c9e85e3760e83708ddaabfc280bb42b456e00c5f8",
+      "seconds": 173.4833,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10409,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-05-Laws-of-Motion-1080p.mp4"
+    },
+    "VTX-05-Laws-of-Motion-720p.mp4": {
+      "file": "VTX-05-Laws-of-Motion-720p.mp4",
+      "bytes": 44827626,
+      "sha256": "2ff091d20b58a8a41adcbc53923e3079eb0b2d58a38b554bda576e4c4d54a759",
+      "seconds": 173.4833,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 60.0,
+      "frames": 10409,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-05-Laws-of-Motion-720p.mp4"
+    },
+    "VTX-06-Airbrake-1080p.mp4": {
+      "file": "VTX-06-Airbrake-1080p.mp4",
+      "bytes": 979273438,
+      "sha256": "34330c7c94ff487b1a2f9b85b168ef9348cb4ae7aeb19e36e4300091563fbad5",
+      "seconds": 176.9333,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10616,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-06-Airbrake-1080p.mp4"
+    },
+    "VTX-06-Airbrake-720p.mp4": {
+      "file": "VTX-06-Airbrake-720p.mp4",
+      "bytes": 48162094,
+      "sha256": "b4db15197aed10a2afbc338b3bffb6e0c6c8d9781579d6bb6c26f49b256bccbe",
+      "seconds": 176.9333,
+      "size": [
+        1280,
+        720
+      ],
+      "fps": 60.0,
+      "frames": 10616,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-06-Airbrake-720p.mp4"
+    },
+    "VTX-07-Under-the-Hatch-A05-1080p.mp4": {
+      "file": "VTX-07-Under-the-Hatch-A05-1080p.mp4",
+      "bytes": 767565856,
+      "sha256": "8349d582713db830a6c15eede473cacee25697e82c696c9dc7f7397f806d2a8d",
+      "seconds": 178.9667,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10738,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-07-Under-the-Hatch-A05-1080p.mp4"
+    },
+    "VTX-07-Under-the-Hatch-A05-compact.mp4": {
+      "file": "VTX-07-Under-the-Hatch-A05-compact.mp4",
+      "bytes": 101061973,
+      "sha256": "14f4134a3cc6c17a046bb49b45b762f0eb166e8e0b4a9104e82838f25d14667e",
+      "seconds": 178.9667,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10738,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-07-Under-the-Hatch-A05-compact.mp4"
+    },
+    "VTX-08-On-the-Rim-A09-1080p.mp4": {
+      "file": "VTX-08-On-the-Rim-A09-1080p.mp4",
+      "bytes": 767739732,
+      "sha256": "1629a2bab24e515d4f1777f78a88f7211e4754eb5fa5a75d8dac6a3a3a8c07ac",
+      "seconds": 178.9667,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10738,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-08-On-the-Rim-A09-1080p.mp4"
+    },
+    "VTX-08-On-the-Rim-A09-compact.mp4": {
+      "file": "VTX-08-On-the-Rim-A09-compact.mp4",
+      "bytes": 101212881,
+      "sha256": "c367abf547f91dfac3f7bc9fa53976377985587dbe49a8113c0fd666e0141f28",
+      "seconds": 178.9667,
+      "size": [
+        1920,
+        1080
+      ],
+      "fps": 60.0,
+      "frames": 10738,
+      "codec": "H.264 / AAC",
+      "url": "https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-08-On-the-Rim-A09-compact.mp4"
+    }
+  }
+}

@@ -2,6 +2,14 @@
 
 [Windows cockpit](../native/README.md) · [Freight locations](VADERLAND_CITY_AND_FREIGHT.md) · [Project home](../README.md)
 
+## Meridian Cinema · 27 December 2026
+
+[**Cinema & Radio catalogue**](media/meridian/cinema/README.md) · [Five films](media/meridian/cinema/README.md#cinema-16) · [Phantom A10-D](media/meridian/cinema/README.md#phantom-a10-d) · [F01 attempts](media/meridian/cinema/README.md#f01-attempts) · [Radio](media/meridian/cinema/README.md#vtx-radio)
+
+[![The Phantom lifts off at Meridian](media/meridian/cinema/stills/boost.jpg)](media/meridian/cinema/README.md)
+
+[Offline player](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-Meridian-Offline.zip) · [Posters and stills](https://github.com/SDarkVader/-vtx-flight-sim/releases/download/vtx-cinema-20261227/VTX-Stills-and-Posters.zip) · [Cinema 12](media/meridian/cinema/README.md#cinema-12) · [Earlier Studio films](media/meridian/cinema/README.md#studio-archive) · [R09](media/meridian/r09/README.md) · [R07](media/meridian/r07/README.md)
+
 ## Meridian · December 2026
 
 ![Meridian towers at dusk](media/meridian/skyline.jpg)
