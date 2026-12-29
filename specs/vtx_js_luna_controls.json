@@ -1,0 +1,121 @@
+{
+  "aircraft": "VTX JS - Luna",
+  "units": "rad",
+  "frame": "+X forward, +Y left, +Z up",
+  "note": "Every aerodynamic and ground moving surface has its own independent MuJoCo actuator and binding (plus coupled primary flight controls).",
+  "actuators": {
+    "aileron_l_act": {
+      "joint": "aileron_l",
+      "type": "position",
+      "range_rad": [-0.384, 0.384],
+      "kp": 4500.0,
+      "kv": 140.0,
+      "keys_coupled": "A / D (roll)",
+      "keys_independent": "Q / 1 (left aileron / flaperon trim)",
+      "sign": "negative = trailing edge DOWN (roll right); positive = trailing edge UP (roll left)"
+    },
+    "aileron_r_act": {
+      "joint": "aileron_r",
+      "type": "position",
+      "range_rad": [-0.384, 0.384],
+      "kp": 4500.0,
+      "kv": 140.0,
+      "keys_coupled": "A / D (roll, opposite aileron_l)",
+      "keys_independent": "E / 2 (right aileron / flaperon trim)",
+      "sign": "positive = trailing edge UP (roll right); negative = trailing edge DOWN (roll left)"
+    },
+    "flap_l_act": {
+      "joint": "flap_l",
+      "type": "position",
+      "range_rad": [-0.5236, 0.0],
+      "kp": 4500.0,
+      "kv": 140.0,
+      "keys_coupled": "F / V (flaps down/up)",
+      "keys_independent": "3 / 4 (left flap independent)",
+      "sign": "negative = trailing edge DOWN (positive lift, 0 to 30 deg)"
+    },
+    "flap_r_act": {
+      "joint": "flap_r",
+      "type": "position",
+      "range_rad": [-0.5236, 0.0],
+      "kp": 4500.0,
+      "kv": 140.0,
+      "keys_coupled": "F / V (flaps down/up)",
+      "keys_independent": "5 / 6 (right flap independent)",
+      "sign": "negative = trailing edge DOWN (positive lift, 0 to 30 deg)"
+    },
+    "elevator_act": {
+      "joint": "elevator",
+      "type": "position",
+      "range_rad": [-0.4363, 0.4363],
+      "kp": 4500.0,
+      "kv": 140.0,
+      "keys_coupled": "W / S (pitch down / up)",
+      "keys_independent": "Up / Down",
+      "sign": "positive = trailing edge UP (pitch nose UP, q < 0)"
+    },
+    "rudder_act": {
+      "joint": "rudder",
+      "type": "position",
+      "range_rad": [-0.4363, 0.4363],
+      "kp": 4500.0,
+      "kv": 140.0,
+      "keys_coupled": "Z / C (yaw left / right)",
+      "keys_independent": "Z / C",
+      "sign": "positive = trailing edge RIGHT (yaw nose RIGHT, r < 0)"
+    },
+    "nose_steer_act": {
+      "joint": "nose_steer",
+      "type": "position",
+      "range_rad": [-0.4363, 0.4363],
+      "kp": 600.0,
+      "kv": 30.0,
+      "keys_coupled": "J / L (ground tiller steer left / right)",
+      "keys_independent": "J / L",
+      "sign": "positive = steer nose LEFT (+Z CCW); negative = steer nose RIGHT"
+    },
+    "prop_act": {
+      "joint": "propeller",
+      "type": "velocity",
+      "range_rad_s": [0.0, 320.0],
+      "kv": 45.0,
+      "keys_coupled": "Shift / Ctrl (throttle up / down)",
+      "keys_independent": "Shift / Ctrl",
+      "sign": "positive = forward thrust (290 rad/s = 2769 RPM full power)"
+    },
+    "throttle_lever_act": {
+      "joint": "throttle_lever_jnt",
+      "type": "position",
+      "range_rad": [-0.45, 0.45],
+      "kp": 20.0,
+      "kv": 2.0,
+      "keys_coupled": "Linked to throttle command",
+      "sign": "cockpit throttle quadrant lever angle"
+    },
+    "brake_l_act": {
+      "joint": "main_wheel_l",
+      "type": "motor",
+      "range_Nm": [-220.0, 0.0],
+      "keys_coupled": "B (both main wheel brakes)",
+      "keys_independent": ", (left differential toe brake)",
+      "sign": "negative torque opposes forward wheel rotation (+Y omega > 0)"
+    },
+    "brake_r_act": {
+      "joint": "main_wheel_r",
+      "type": "motor",
+      "range_Nm": [-220.0, 0.0],
+      "keys_coupled": "B (both main wheel brakes)",
+      "keys_independent": ". (right differential toe brake)",
+      "sign": "negative torque opposes forward wheel rotation (+Y omega > 0)"
+    }
+  },
+  "kinematic_cockpit_linkages": [
+    "yoke_pilot_pitch -> elevator",
+    "yoke_pilot_roll -> aileron_l",
+    "yoke_copilot_pitch -> elevator",
+    "yoke_copilot_roll -> aileron_l",
+    "rudder_pedal_l_jnt -> rudder",
+    "rudder_pedal_r_jnt -> rudder",
+    "flap_lever_jnt -> flap_l"
+  ]
+}

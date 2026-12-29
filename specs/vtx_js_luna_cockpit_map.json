@@ -1,0 +1,102 @@
+{
+  "aircraft": "VTX JS - Luna",
+  "cabin_bounds_m": {
+    "x": [
+      -0.3,
+      1.35
+    ],
+    "y": [
+      -0.55,
+      0.55
+    ],
+    "z": [
+      -0.42,
+      0.58
+    ]
+  },
+  "avionics_screens": [
+    {
+      "name": "unified_vtx_glass_avionics",
+      "layout": "recessed_3d_binnacle_single_oled",
+      "zones": [
+        "PFD (left)",
+        "Engine EIS + Meridian Tactical Map (right)"
+      ],
+      "physical_3d_hardware": [
+        "deep_carbon_binnacle_shroud (5.5 cm recess)",
+        "7_dual_concentric_rotary_encoders",
+        "3_machined_3d_cylindrical_standby_gauges",
+        "6_angled_3d_toggle_switches_with_led_indicators"
+      ],
+      "texture": "assets/luna/textures/vtx_unified_avionics.png",
+      "pos": [
+        1.066,
+        0.07,
+        0.11
+      ],
+      "size": [
+        0.262,
+        0.066,
+        0.004
+      ]
+    }
+  ],
+  "animated_controls": {
+    "yoke_pilot": {
+      "mesh": "yoke_wheel.obj",
+      "pos": [
+        0.8,
+        0.25,
+        -0.02
+      ],
+      "pitch_joint": "elevator",
+      "roll_joint": "aileron_l"
+    },
+    "yoke_copilot": {
+      "mesh": "yoke_wheel.obj",
+      "pos": [
+        0.8,
+        -0.25,
+        -0.02
+      ],
+      "pitch_joint": "elevator",
+      "roll_joint": "aileron_l"
+    },
+    "rudder_pedal_l": {
+      "mesh": "rudder_pedal.obj",
+      "pos": [
+        1.05,
+        0.3,
+        -0.26
+      ],
+      "joint": "rudder"
+    },
+    "rudder_pedal_r": {
+      "mesh": "rudder_pedal.obj",
+      "pos": [
+        1.05,
+        0.18,
+        -0.26
+      ],
+      "joint": "rudder"
+    },
+    "throttle_lever": {
+      "mesh": "throttle_lever.obj",
+      "pos": [
+        0.86,
+        0.035,
+        -0.09
+      ],
+      "actuator": "throttle_lever_act"
+    },
+    "flap_lever": {
+      "mesh": "flap_lever.obj",
+      "pos": [
+        0.86,
+        -0.055,
+        -0.1
+      ],
+      "joint": "flap_l"
+    }
+  }
+}
