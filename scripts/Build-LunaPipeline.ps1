@@ -56,7 +56,7 @@ Invoke-Checked "build_luna_mjcf.py" { & $Python (Join-Path $RepoRoot "tools/luna
 Write-Host "[5/8] Exporting editable .blend & PBR glTF 2.0 (.glb) -> assets/luna/vtx_js_luna.{blend,glb}..." -ForegroundColor Yellow
 $BlenderCmd = Get-Command blender -ErrorAction SilentlyContinue
 if ($BlenderCmd) {
-    Invoke-Checked "build_luna_blender.py" { & $BlenderCmd.Source --background --factory-startup --python (Join-Path $RepoRoot "tools/luna/build_luna_blender.py") -- --no-render }
+    Invoke-Checked "build_luna_blender.py" { & $BlenderCmd.Source --background --factory-startup --python-exit-code 1 --python (Join-Path $RepoRoot "tools/luna/build_luna_blender.py") -- --no-render }
 } else {
     Write-Host "  (Blender not on PATH; using pure-Python GLB exporter fallback)" -ForegroundColor DarkYellow
     Invoke-Checked "export_luna_glb.py" { & $Python (Join-Path $RepoRoot "tools/luna/export_luna_glb.py") }

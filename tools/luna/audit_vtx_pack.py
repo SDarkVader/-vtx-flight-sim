@@ -163,8 +163,17 @@ def audit_zip(zip_path: Path) -> dict:
             nodes_dict = st.get("gltf_local_nodes") or {}
             emitted_nodes = list(nodes_dict.keys())
             missing_emitted = [n for n in exp_nodes if n not in emitted_nodes]
-            all_finite = all(
-                np.all(np.isfinite(np.asarray(v.get("pos_gltf", []) + v.get("quat_xyzw_gltf", []), dtype=float)))
+            all_finite = bool(nodes_dict) and all(
+                np.asarray(v.get("pos_gltf", []), dtype=float).shape == (3,)
+                and np.asarray(v.get("quat_xyzw_gltf", []), dtype=float).shape == (4,)
+                and np.all(
+                    np.isfinite(
+                        np.concatenate([
+                            np.asarray(v["pos_gltf"], dtype=float),
+                            np.asarray(v["quat_xyzw_gltf"], dtype=float),
+                        ])
+                    )
+                )
                 for v in nodes_dict.values()
             )
             report["checks"]["physics_bridge_runtime"] = {
@@ -177,10 +186,10 @@ def audit_zip(zip_path: Path) -> dict:
             }
         finally:
             sys.path.pop(0)
-            root_prefix = str(root.resolve())
+            root_resolved = root.resolve()
             for mod_name in [
                 k for k, v in list(sys.modules.items())
-                if str(getattr(v, "__file__", "") or "").startswith(root_prefix)
+                if getattr(v, "__file__", None) and Path(v.__file__).resolve().is_relative_to(root_resolved)
             ]:
                 del sys.modules[mod_name]
 
