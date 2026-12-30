@@ -17,7 +17,7 @@ import json
 import math
 import sys
 import xml.etree.ElementTree as ET
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 from typing import Any
 
 import bpy
@@ -586,7 +586,8 @@ def build_blender_scene(xml_path: Path = XML_PATH) -> dict[str, Any]:
     for img in bpy.data.images:
         if img.filepath:
             src_path = Path(bpy.path.abspath(img.filepath))
-            rel = f"//textures/{PureWindowsPath(img.filepath).name}"
+            fname = img.filepath.replace("\\", "/").rsplit("/", 1)[-1]
+            rel = f"//textures/{fname}"
             if src_path.is_file():
                 raw = src_path.read_bytes()
                 if img.packed_files:

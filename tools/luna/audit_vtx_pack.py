@@ -187,11 +187,15 @@ def audit_zip(zip_path: Path) -> dict:
         finally:
             sys.path.pop(0)
             root_resolved = root.resolve()
-            for mod_name in [
-                k for k, v in list(sys.modules.items())
-                if getattr(v, "__file__", None) and Path(v.__file__).resolve().is_relative_to(root_resolved)
-            ]:
-                del sys.modules[mod_name]
+            for mod_name, mod_obj in list(sys.modules.items()):
+                mod_file = getattr(mod_obj, "__file__", None)
+                if not isinstance(mod_file, (str, os.PathLike)):
+                    continue
+                try:
+                    if Path(mod_file).resolve().is_relative_to(root_resolved):
+                        del sys.modules[mod_name]
+                except (OSError, ValueError, RuntimeError):
+                    continue
 
         # 7. GLB node, animation & camera validation
         glb_path = root / req["aircraft_glb"]

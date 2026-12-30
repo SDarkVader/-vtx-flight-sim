@@ -29,7 +29,7 @@ import math
 import os
 import sys
 from collections import defaultdict
-from pathlib import Path, PureWindowsPath
+from pathlib import Path
 
 import bmesh
 import bpy
@@ -737,14 +737,15 @@ def main() -> None:
     for img in bpy.data.images:
         if img.packed_files and img.packed_file is not None:
             raw = bytes(img.packed_file.data)
-            fname = PureWindowsPath(img.filepath).name if img.filepath else f"{img.name}.png"
+            fname = img.filepath.replace("\\", "/").rsplit("/", 1)[-1] if img.filepath else f"{img.name}.png"
             rel = f"//textures/{fname}"
             img.unpack(method="REMOVE")
             img.filepath = rel
             img.filepath_raw = rel
             img.pack(data=raw, data_len=len(raw))
         elif img.filepath:
-            rel = f"//textures/{PureWindowsPath(img.filepath).name}"
+            fname = img.filepath.replace("\\", "/").rsplit("/", 1)[-1]
+            rel = f"//textures/{fname}"
             img.filepath = rel
             img.filepath_raw = rel
     scene.render.filepath = "//renders/"
