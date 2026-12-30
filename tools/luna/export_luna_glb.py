@@ -176,7 +176,8 @@ def load_obj(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.
         if tag == "v" and len(parts) >= 4:
             vs.append([float(parts[1]), float(parts[2]), float(parts[3])])
         elif tag == "vt" and len(parts) >= 3:
-            vts.append([float(parts[1]), float(parts[2])])
+            # Convert OpenGL/MuJoCo bottom-up .obj UV to Khronos glTF 2.0 top-down TEXCOORD_0
+            vts.append([float(parts[1]), 1.0 - float(parts[2])])
             has_vt = True
         elif tag == "vn" and len(parts) >= 4:
             vns.append([float(parts[1]), float(parts[2]), float(parts[3])])
@@ -612,6 +613,15 @@ class GlbBuilder:
                         mdef[attr] = float(mat_el.attrib[attr])
                 mat_defs[mname] = mdef
 
+        class_groups: dict[str, str] = {}
+        default_el = root.find("default")
+        if default_el is not None:
+            for sub_def in default_el.findall("default"):
+                cname = sub_def.attrib.get("class")
+                g_def = sub_def.find("geom")
+                if cname and g_def is not None and "group" in g_def.attrib:
+                    class_groups[cname] = g_def.attrib["group"]
+
         worldbody = root.find("worldbody")
         assert worldbody is not None, "Missing <worldbody> in MJCF"
         airframe_el = None
@@ -641,9 +651,11 @@ class GlbBuilder:
 
             child_indices: list[int] = []
 
-            # Visual geoms (group == "0")
+            # Visual geoms only (group == "0", respecting inherited <default class="..."/> group="3")
             for g_el in body_el.findall("geom"):
-                if g_el.attrib.get("group", "0") != "0":
+                cls = g_el.attrib.get("class")
+                eff_group = g_el.attrib.get("group", class_groups.get(cls, "0"))
+                if eff_group != "0":
                     continue
                 gname = g_el.attrib.get("name", f"{bname}_geom")
                 gtype = g_el.attrib.get("type", "sphere")

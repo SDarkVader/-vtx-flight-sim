@@ -45,8 +45,14 @@ if (-not $SkipAssets) {
 Write-Host "[4/8] Compiling pure-MuJoCo MJCF model from engineering spec + mesh manifest..." -ForegroundColor Yellow
 & $Python (Join-Path $RepoRoot "tools/luna/build_luna_mjcf.py")
 
-Write-Host "[5/8] Exporting full-hierarchy PBR glTF 2.0 (.glb) -> assets/luna/vtx_js_luna.glb..." -ForegroundColor Yellow
-& $Python (Join-Path $RepoRoot "tools/luna/export_luna_glb.py")
+Write-Host "[5/8] Exporting editable .blend & PBR glTF 2.0 (.glb) -> assets/luna/vtx_js_luna.{blend,glb}..." -ForegroundColor Yellow
+$BlenderCmd = Get-Command blender -ErrorAction SilentlyContinue
+if ($BlenderCmd) {
+    & $BlenderCmd.Source --background --factory-startup --python (Join-Path $RepoRoot "tools/luna/build_luna_blender.py") -- --no-render
+} else {
+    Write-Host "  (Blender not on PATH; using pure-Python GLB exporter fallback)" -ForegroundColor DarkYellow
+    & $Python (Join-Path $RepoRoot "tools/luna/export_luna_glb.py")
+}
 
 if (-not $SkipCalibration) {
     Write-Host "[6/8] Running MuJoCo aero/Munk/solver calibration suite..." -ForegroundColor Yellow
