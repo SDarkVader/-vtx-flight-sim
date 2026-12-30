@@ -1,0 +1,614 @@
+<mujoco model="vtx_js_luna">
+  <compiler angle="radian" coordinate="local" inertiafromgeom="auto" meshdir="../assets/luna/meshes" />
+  <option timestep="0.0025" gravity="0 0 -9.81" density="1.225" viscosity="1.8e-5" wind="0 0 0" integrator="implicitfast" solver="Newton" iterations="50" tolerance="1e-8" />
+  <statistic extent="12.0" center="0 0 1.2" />
+  <visual>
+    <global offwidth="1920" offheight="1080" />
+    <quality shadowsize="8192" offsamples="8" />
+    <map znear="0.01" zfar="400" fogstart="120" fogend="340" />
+    <rgba haze="0.52 0.70 0.88 1" />
+    <headlight ambient="0.28 0.31 0.36" diffuse="0.42 0.44 0.48" specular="0.18 0.18 0.20" />
+  </visual>
+  <default>
+    <joint damping="0.35" armature="0.01" />
+    <geom condim="3" friction="0.85 0.005 0.0001" contype="1" conaffinity="1" />
+    <default class="aero_surface">
+      <geom type="ellipsoid" fluidshape="ellipsoid" fluidcoef="0.022 0.002 0.55 1.5 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+    </default>
+    <default class="control_surface">
+      <joint type="hinge" limited="true" damping="0.18" stiffness="0.0" />
+      <geom type="ellipsoid" fluidshape="ellipsoid" fluidcoef="0.024 0.002 0.3 1.45 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+    </default>
+    <default class="wheel">
+      <joint type="hinge" axis="0 1 0" damping="0.04" armature="0.005" />
+      <geom type="cylinder" fromto="0 -0.065 0 0 0.065 0" friction="0.9 0.005 0.0001" rgba="0.12 0.12 0.14 1" group="3" mass="0.05" />
+    </default>
+  </default>
+  <asset>
+    <texture name="sky_tex" type="skybox" builtin="gradient" rgb1="0.05 0.13 0.32" rgb2="0.60 0.72 0.85" width="512" height="512" />
+    <texture name="turf_tex" type="2d" file="../assets/luna/textures/vtx_airfield_turf.png" />
+    <material name="runway_mat" texture="turf_tex" texrepeat="60 60" reflectance="0.04" />
+    <texture name="asphalt_tex" type="2d" file="../assets/luna/textures/vtx_asphalt_runway.png" />
+    <material name="asphalt_mat" texture="asphalt_tex" texrepeat="24 2" reflectance="0.12" specular="0.45" shininess="0.55" />
+    <texture name="carbon_tex" type="2d" file="../assets/luna/textures/vtx_carbon_weave.png" />
+    <material name="vtx_obsidian" texture="carbon_tex" texrepeat="3 3" rgba="0.95 1.0 1.0 1" reflectance="0.16" specular="0.92" shininess="0.94" />
+    <material name="vtx_petrol_carbon" texture="carbon_tex" texrepeat="4 4" rgba="1 1 1 1" reflectance="0.18" specular="0.94" shininess="0.95" />
+    <material name="vtx_slate" rgba="0.16 0.24 0.32 1" specular="0.72" shininess="0.84" />
+    <texture name="titanium_tex" type="2d" file="../assets/luna/textures/vtx_titanium_skin.png" />
+    <material name="vtx_titanium" texture="titanium_tex" texrepeat="2 2" reflectance="0.16" specular="0.82" shininess="0.88" />
+    <texture name="luna_fuse_tex" type="2d" file="../assets/luna/textures/vtx_luna_fuselage.png" />
+    <material name="vtx_luna_fuselage" texture="luna_fuse_tex" reflectance="0.18" specular="0.92" shininess="0.94" />
+    <texture name="luna_wing_l_tex" type="2d" file="../assets/luna/textures/vtx_luna_wing_l.png" />
+    <material name="vtx_luna_wing_l" texture="luna_wing_l_tex" reflectance="0.14" specular="0.78" shininess="0.86" />
+    <texture name="luna_wing_r_tex" type="2d" file="../assets/luna/textures/vtx_luna_wing_r.png" />
+    <material name="vtx_luna_wing_r" texture="luna_wing_r_tex" reflectance="0.14" specular="0.78" shininess="0.86" />
+    <texture name="luna_hstab_tex" type="2d" file="../assets/luna/textures/vtx_luna_hstab.png" />
+    <material name="vtx_luna_hstab" texture="luna_hstab_tex" reflectance="0.14" specular="0.78" shininess="0.86" />
+    <texture name="luna_vstab_tex" type="2d" file="../assets/luna/textures/vtx_luna_vstab.png" />
+    <material name="vtx_luna_vstab" texture="luna_vstab_tex" reflectance="0.16" specular="0.90" shininess="0.92" />
+    <texture name="ctrl_amber_tex" type="2d" file="../assets/luna/textures/vtx_control_amber.png" />
+    <material name="vtx_ctrl_amber" texture="ctrl_amber_tex" specular="0.88" shininess="0.92" emission="0.10" />
+    <texture name="ctrl_carbon_tex" type="2d" file="../assets/luna/textures/vtx_control_carbon.png" />
+    <material name="vtx_ctrl_carbon" texture="ctrl_carbon_tex" specular="0.86" shininess="0.90" />
+    <texture name="tower_tex" type="2d" file="../assets/luna/textures/vtx_tower_facade.png" />
+    <material name="tower_mat" texture="tower_tex" texrepeat="2 6" specular="0.85" shininess="0.90" emission="0.22" />
+    <material name="vtx_gold" rgba="0.95 0.56 0.10 1" specular="0.88" shininess="0.92" emission="0.18" />
+    <material name="vtx_gold_glow" rgba="1.0 0.60 0.10 1" specular="0.92" shininess="0.95" emission="0.78" />
+    <material name="vtx_amber_led" rgba="1.0 0.54 0.08 1" specular="0.95" shininess="0.96" emission="0.94" />
+    <material name="vtx_cyan" rgba="0.18 0.94 0.92 1" specular="0.90" shininess="0.94" emission="0.60" />
+    <material name="vtx_cyan_led" rgba="0.14 0.98 0.96 1" specular="0.95" shininess="0.96" emission="0.94" />
+    <material name="vtx_lime" rgba="0.83 0.96 0.42 1" specular="0.55" shininess="0.75" emission="0.28" />
+    <material name="vtx_crimson" rgba="0.88 0.14 0.16 1" specular="0.75" shininess="0.88" />
+    <material name="silver_white" rgba="0.80 0.84 0.89 1" specular="0.65" shininess="0.80" />
+    <material name="crimson_red" rgba="0.88 0.14 0.16 1" specular="0.75" shininess="0.88" />
+    <material name="amber_orange" rgba="0.96 0.56 0.08 1" specular="0.78" shininess="0.86" />
+    <material name="matte_black" rgba="0.08 0.10 0.13 1" specular="0.38" shininess="0.48" />
+    <material name="canopy_glass" rgba="0.06 0.18 0.28 0.24" specular="0.96" shininess="0.96" />
+    <material name="dark_metal" rgba="0.26 0.32 0.38 1" specular="0.84" shininess="0.90" />
+    <material name="prop_blade_mat" texture="carbon_tex" texrepeat="2 2" rgba="0.55 0.65 0.72 1" specular="0.82" shininess="0.88" />
+    <texture name="unified_avionics_tex" type="2d" file="../assets/luna/textures/vtx_unified_avionics.png" />
+    <material name="unified_avionics_mat" texture="unified_avionics_tex" emission="0.72" specular="0.15" shininess="0.25" />
+    <texture name="pfd_disp_tex" type="2d" file="../assets/luna/textures/vtx_pfd_display.png" />
+    <material name="pfd_disp_mat" texture="pfd_disp_tex" emission="0.72" specular="0.15" shininess="0.25" />
+    <texture name="mfd_disp_tex" type="2d" file="../assets/luna/textures/vtx_mfd_display.png" />
+    <material name="mfd_disp_mat" texture="mfd_disp_tex" emission="0.72" specular="0.15" shininess="0.25" />
+    <texture name="center_disp_tex" type="2d" file="../assets/luna/textures/vtx_center_stack.png" />
+    <material name="center_disp_mat" texture="center_disp_tex" emission="0.72" specular="0.15" shininess="0.25" />
+    <mesh name="fuselage_body" file="fuselage_body.obj" inertia="shell" />
+    <mesh name="cowling_main" file="cowling_main.obj" inertia="shell" />
+    <mesh name="cowling_antiglare" file="cowling_antiglare.obj" inertia="shell" />
+    <mesh name="cowling_intake" file="cowling_intake.obj" inertia="shell" />
+    <mesh name="cowling_amber_leds" file="cowling_amber_leds.obj" inertia="shell" />
+    <mesh name="windshield_glass" file="windshield_glass.obj" inertia="shell" />
+    <mesh name="wing_left" file="wing_left.obj" inertia="shell" />
+    <mesh name="wingtip_left" file="wingtip_left.obj" inertia="shell" />
+    <mesh name="winglet_glow_l" file="winglet_glow_l.obj" inertia="shell" />
+    <mesh name="aileron_left" file="aileron_left.obj" inertia="shell" />
+    <mesh name="flap_left" file="flap_left.obj" inertia="shell" />
+    <mesh name="wing_hinges_l" file="wing_hinges_l.obj" inertia="shell" />
+    <mesh name="strut_left" file="strut_left.obj" inertia="shell" />
+    <mesh name="wing_right" file="wing_right.obj" inertia="shell" />
+    <mesh name="wingtip_right" file="wingtip_right.obj" inertia="shell" />
+    <mesh name="winglet_glow_r" file="winglet_glow_r.obj" inertia="shell" />
+    <mesh name="aileron_right" file="aileron_right.obj" inertia="shell" />
+    <mesh name="flap_right" file="flap_right.obj" inertia="shell" />
+    <mesh name="wing_hinges_r" file="wing_hinges_r.obj" inertia="shell" />
+    <mesh name="strut_right" file="strut_right.obj" inertia="shell" />
+    <mesh name="h_stab" file="h_stab.obj" inertia="shell" />
+    <mesh name="elevator" file="elevator.obj" inertia="shell" />
+    <mesh name="v_stab" file="v_stab.obj" inertia="shell" />
+    <mesh name="rudder" file="rudder.obj" inertia="shell" />
+    <mesh name="prop_spinner" file="prop_spinner.obj" inertia="shell" />
+    <mesh name="prop_spinner_ring" file="prop_spinner_ring.obj" inertia="shell" />
+    <mesh name="prop_blade_1" file="prop_blade_1.obj" inertia="shell" />
+    <mesh name="prop_blade_2" file="prop_blade_2.obj" inertia="shell" />
+    <mesh name="wheel_pant_nose" file="wheel_pant_nose.obj" inertia="shell" />
+    <mesh name="wheel_pant_stripe_nose" file="wheel_pant_stripe_nose.obj" inertia="shell" />
+    <mesh name="wheel_pant_l" file="wheel_pant_l.obj" inertia="shell" />
+    <mesh name="wheel_pant_stripe_l" file="wheel_pant_stripe_l.obj" inertia="shell" />
+    <mesh name="wheel_pant_r" file="wheel_pant_r.obj" inertia="shell" />
+    <mesh name="wheel_pant_stripe_r" file="wheel_pant_stripe_r.obj" inertia="shell" />
+    <mesh name="wheel_halo_nose" file="wheel_halo_nose.obj" inertia="shell" />
+    <mesh name="wheel_halo_main" file="wheel_halo_main.obj" inertia="shell" />
+    <mesh name="main_gear_leg_l" file="main_gear_leg_l.obj" inertia="shell" />
+    <mesh name="main_gear_leg_r" file="main_gear_leg_r.obj" inertia="shell" />
+    <mesh name="fuselage_stripe_l" file="fuselage_stripe_l.obj" inertia="shell" />
+    <mesh name="fuselage_stripe_r" file="fuselage_stripe_r.obj" inertia="shell" />
+    <mesh name="vtx_nose_chevron" file="vtx_nose_chevron.obj" inertia="shell" />
+    <mesh name="vstab_accent" file="vstab_accent.obj" inertia="shell" />
+    <mesh name="canopy_frame" file="canopy_frame.obj" inertia="shell" />
+    <mesh name="exhaust_pipes" file="exhaust_pipes.obj" inertia="shell" />
+    <mesh name="pitot_tube" file="pitot_tube.obj" inertia="shell" />
+    <mesh name="vhf_antenna" file="vhf_antenna.obj" inertia="shell" />
+    <mesh name="wing_root_fairing" file="wing_root_fairing.obj" inertia="shell" />
+    <mesh name="cockpit_floor_tub" file="cockpit_floor_tub.obj" inertia="shell" />
+    <mesh name="cockpit_sidewalls" file="cockpit_sidewalls.obj" inertia="shell" />
+    <mesh name="instrument_panel" file="instrument_panel.obj" inertia="shell" />
+    <mesh name="avionics_binnacle" file="avionics_binnacle.obj" inertia="shell" />
+    <mesh name="glare_shield" file="glare_shield.obj" inertia="shell" />
+    <mesh name="seat_pilot" file="seat_pilot.obj" inertia="shell" />
+    <mesh name="seat_copilot" file="seat_copilot.obj" inertia="shell" />
+    <mesh name="center_pedestal" file="center_pedestal.obj" inertia="shell" />
+    <mesh name="yoke_wheel" file="yoke_wheel.obj" inertia="shell" />
+    <mesh name="throttle_lever" file="throttle_lever.obj" inertia="shell" />
+    <mesh name="flap_lever" file="flap_lever.obj" inertia="shell" />
+    <mesh name="rudder_pedal" file="rudder_pedal.obj" inertia="shell" />
+  </asset>
+  <worldbody>
+    <light pos="140 -190 105" dir="-0.45 0.60 -0.42" directional="true" diffuse="0.96 0.86 0.72" specular="0.68 0.60 0.48" />
+    <light pos="-100 130 80" dir="0.45 -0.52 -0.48" directional="true" diffuse="0.34 0.56 0.78" specular="0.26 0.36 0.44" />
+    <light pos="0 0 -45" dir="0 0 1" directional="true" diffuse="0.18 0.24 0.30" specular="0.10 0.14 0.18" />
+    <geom name="ground" type="plane" size="4000 4000 0.1" material="runway_mat" condim="3" friction="0.85 0.005 0.0001" />
+    <geom name="runway_asphalt" type="box" pos="600 0 0.01" size="800 18 0.01" material="asphalt_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="taxiway" type="box" pos="350 -36 0.01" size="500 7 0.01" material="asphalt_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_-180_-18" type="sphere" pos="-180 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_-180_18" type="sphere" pos="-180 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_-100_-18" type="sphere" pos="-100 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_-100_18" type="sphere" pos="-100 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_-20_-18" type="sphere" pos="-20 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_-20_18" type="sphere" pos="-20 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_60_-18" type="sphere" pos="60 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_60_18" type="sphere" pos="60 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_140_-18" type="sphere" pos="140 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_140_18" type="sphere" pos="140 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_220_-18" type="sphere" pos="220 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_220_18" type="sphere" pos="220 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_300_-18" type="sphere" pos="300 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_300_18" type="sphere" pos="300 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_380_-18" type="sphere" pos="380 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_380_18" type="sphere" pos="380 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_460_-18" type="sphere" pos="460 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_460_18" type="sphere" pos="460 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_540_-18" type="sphere" pos="540 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_540_18" type="sphere" pos="540 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_620_-18" type="sphere" pos="620 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_620_18" type="sphere" pos="620 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_700_-18" type="sphere" pos="700 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_700_18" type="sphere" pos="700 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_780_-18" type="sphere" pos="780 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_780_18" type="sphere" pos="780 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_860_-18" type="sphere" pos="860 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_860_18" type="sphere" pos="860 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_940_-18" type="sphere" pos="940 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_940_18" type="sphere" pos="940 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1020_-18" type="sphere" pos="1020 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1020_18" type="sphere" pos="1020 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1100_-18" type="sphere" pos="1100 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1100_18" type="sphere" pos="1100 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1180_-18" type="sphere" pos="1180 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1180_18" type="sphere" pos="1180 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1260_-18" type="sphere" pos="1260 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1260_18" type="sphere" pos="1260 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1340_-18" type="sphere" pos="1340 -18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_edge_1340_18" type="sphere" pos="1340 18.5 0.20" size="0.22" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_-16" type="sphere" pos="-192 -16 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_-12" type="sphere" pos="-192 -12 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_-8" type="sphere" pos="-192 -8 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_-4" type="sphere" pos="-192 -4 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_0" type="sphere" pos="-192 0 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_4" type="sphere" pos="-192 4 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_8" type="sphere" pos="-192 8 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_12" type="sphere" pos="-192 12 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_green_16" type="sphere" pos="-192 16 0.22" size="0.24" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="papi_0" type="sphere" pos="-80 -23.0 0.45" size="0.32" material="vtx_titanium" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="papi_1" type="sphere" pos="-80 -25.5 0.45" size="0.32" material="vtx_titanium" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="papi_2" type="sphere" pos="-80 -28.0 0.45" size="0.32" material="vtx_crimson" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="papi_3" type="sphere" pos="-80 -30.5 0.45" size="0.32" material="vtx_crimson" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="meridian_river" type="box" pos="950 115 0.008" size="1600 38 0.008" rgba="0.10 0.26 0.44 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_0" type="box" pos="380 210 39.1" size="16 16 39.1" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_0" type="box" pos="380 210 96.6" size="11.5 11.5 18.4" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_0" type="box" pos="380 210 78.2" size="16.6 16.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_0" type="box" pos="380 210 115.6" size="12.0 12.0 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_0_-16" type="box" pos="364.0 194.0 39.1" size="0.65 0.65 39.1" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_0_16" type="box" pos="396.0 194.0 39.1" size="0.65 0.65 39.1" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_1" type="box" pos="465 250 56.1" size="15 15 56.1" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_1" type="box" pos="465 250 138.6" size="10.8 10.8 26.4" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_1" type="box" pos="465 250 112.2" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_1" type="box" pos="465 250 165.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_1_-15" type="box" pos="450.0 235.0 56.1" size="0.65 0.65 56.1" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_1_15" type="box" pos="480.0 235.0 56.1" size="0.65 0.65 56.1" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_1" type="capsule" fromto="465 250 166.0 465 250 193.0" size="0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_2" type="box" pos="540 195 31.3" size="17 17 31.3" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_2" type="box" pos="540 195 77.3" size="12.2 12.2 14.7" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_2" type="box" pos="540 195 62.6" size="17.6 17.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_2" type="box" pos="540 195 92.6" size="12.7 12.7 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_2_-17" type="box" pos="523.0 178.0 31.3" size="0.65 0.65 31.3" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_2_17" type="box" pos="557.0 178.0 31.3" size="0.65 0.65 31.3" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_3" type="box" pos="620 240 66.3" size="16 16 66.3" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_3" type="box" pos="620 240 163.8" size="11.5 11.5 31.2" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_3" type="box" pos="620 240 132.6" size="16.6 16.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_3" type="box" pos="620 240 195.6" size="12.0 12.0 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_3_-16" type="box" pos="604.0 224.0 66.3" size="0.65 0.65 66.3" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_3_16" type="box" pos="636.0 224.0 66.3" size="0.65 0.65 66.3" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_3" type="capsule" fromto="620 240 196.0 620 240 223.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_4" type="box" pos="710 200 44.2" size="15 15 44.2" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_4" type="box" pos="710 200 109.2" size="10.8 10.8 20.8" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_4" type="box" pos="710 200 88.4" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_4" type="box" pos="710 200 130.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_4_-15" type="box" pos="695.0 185.0 44.2" size="0.65 0.65 44.2" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_4_15" type="box" pos="725.0 185.0 44.2" size="0.65 0.65 44.2" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_5" type="box" pos="800 260 76.5" size="18 18 76.5" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_5" type="box" pos="800 260 189.0" size="13.0 13.0 36.0" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_5" type="box" pos="800 260 153.0" size="18.6 18.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_5" type="box" pos="800 260 225.6" size="13.5 13.5 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_5_-18" type="box" pos="782.0 242.0 76.5" size="0.65 0.65 76.5" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_5_18" type="box" pos="818.0 242.0 76.5" size="0.65 0.65 76.5" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_5" type="capsule" fromto="800 260 226.0 800 260 253.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_6" type="box" pos="900 205 49.3" size="16 16 49.3" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_6" type="box" pos="900 205 121.8" size="11.5 11.5 23.2" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_6" type="box" pos="900 205 98.6" size="16.6 16.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_6" type="box" pos="900 205 145.6" size="12.0 12.0 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_6_-16" type="box" pos="884.0 189.0 49.3" size="0.65 0.65 49.3" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_6_16" type="box" pos="916.0 189.0 49.3" size="0.65 0.65 49.3" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_7" type="box" pos="995 245 60.5" size="17 17 60.5" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_7" type="box" pos="995 245 149.5" size="12.2 12.2 28.5" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_7" type="box" pos="995 245 121.0" size="17.6 17.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_7" type="box" pos="995 245 178.6" size="12.7 12.7 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_7_-17" type="box" pos="978.0 228.0 60.5" size="0.65 0.65 60.5" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_7_17" type="box" pos="1012.0 228.0 60.5" size="0.65 0.65 60.5" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_7" type="capsule" fromto="995 245 179.0 995 245 206.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_8" type="box" pos="1100 215 40.8" size="15 15 40.8" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_8" type="box" pos="1100 215 100.8" size="10.8 10.8 19.2" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_8" type="box" pos="1100 215 81.6" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_8" type="box" pos="1100 215 120.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_8_-15" type="box" pos="1085.0 200.0 40.8" size="0.65 0.65 40.8" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_8_15" type="box" pos="1115.0 200.0 40.8" size="0.65 0.65 40.8" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_9" type="box" pos="1220 260 71.4" size="18 18 71.4" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_9" type="box" pos="1220 260 176.4" size="13.0 13.0 33.6" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_9" type="box" pos="1220 260 142.8" size="18.6 18.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_9" type="box" pos="1220 260 210.6" size="13.5 13.5 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_9_-18" type="box" pos="1202.0 242.0 71.4" size="0.65 0.65 71.4" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_9_18" type="box" pos="1238.0 242.0 71.4" size="0.65 0.65 71.4" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_9" type="capsule" fromto="1220 260 211.0 1220 260 238.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_10" type="box" pos="1350 220 47.6" size="16 16 47.6" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_10" type="box" pos="1350 220 117.6" size="11.5 11.5 22.4" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_10" type="box" pos="1350 220 95.2" size="16.6 16.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_10" type="box" pos="1350 220 140.6" size="12.0 12.0 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_10_-16" type="box" pos="1334.0 204.0 47.6" size="0.65 0.65 47.6" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_10_16" type="box" pos="1366.0 204.0 47.6" size="0.65 0.65 47.6" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_11" type="box" pos="410 -210 35.7" size="15 15 35.7" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_11" type="box" pos="410 -210 88.2" size="10.8 10.8 16.8" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_11" type="box" pos="410 -210 71.4" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_11" type="box" pos="410 -210 105.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_11_-15" type="box" pos="395.0 -195.0 35.7" size="0.65 0.65 35.7" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_11_15" type="box" pos="425.0 -195.0 35.7" size="0.65 0.65 35.7" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_12" type="box" pos="500 -250 59.5" size="16 16 59.5" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_12" type="box" pos="500 -250 147.0" size="11.5 11.5 28.0" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_12" type="box" pos="500 -250 119.0" size="16.6 16.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_12" type="box" pos="500 -250 175.6" size="12.0 12.0 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_12_-16" type="box" pos="484.0 -234.0 59.5" size="0.65 0.65 59.5" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_12_16" type="box" pos="516.0 -234.0 59.5" size="0.65 0.65 59.5" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_12" type="capsule" fromto="500 -250 176.0 500 -250 203.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_13" type="box" pos="590 -195 43.5" size="15 15 43.5" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_13" type="box" pos="590 -195 107.5" size="10.8 10.8 20.5" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_13" type="box" pos="590 -195 87.0" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_13" type="box" pos="590 -195 128.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_13_-15" type="box" pos="575.0 -180.0 43.5" size="0.65 0.65 43.5" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_13_15" type="box" pos="605.0 -180.0 43.5" size="0.65 0.65 43.5" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_14" type="box" pos="685 -245 69.7" size="17 17 69.7" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_14" type="box" pos="685 -245 172.2" size="12.2 12.2 32.8" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_14" type="box" pos="685 -245 139.4" size="17.6 17.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_14" type="box" pos="685 -245 205.6" size="12.7 12.7 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_14_-17" type="box" pos="668.0 -228.0 69.7" size="0.65 0.65 69.7" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_14_17" type="box" pos="702.0 -228.0 69.7" size="0.65 0.65 69.7" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_14" type="capsule" fromto="685 -245 206.0 685 -245 233.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_15" type="box" pos="780 -205 47.6" size="15 15 47.6" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_15" type="box" pos="780 -205 117.6" size="10.8 10.8 22.4" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_15" type="box" pos="780 -205 95.2" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_15" type="box" pos="780 -205 140.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_15_-15" type="box" pos="765.0 -190.0 47.6" size="0.65 0.65 47.6" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_15_15" type="box" pos="795.0 -190.0 47.6" size="0.65 0.65 47.6" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_16" type="box" pos="880 -255 62.9" size="16 16 62.9" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_16" type="box" pos="880 -255 155.4" size="11.5 11.5 29.6" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_16" type="box" pos="880 -255 125.8" size="16.6 16.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_16" type="box" pos="880 -255 185.6" size="12.0 12.0 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_16_-16" type="box" pos="864.0 -239.0 62.9" size="0.65 0.65 62.9" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_16_16" type="box" pos="896.0 -239.0 62.9" size="0.65 0.65 62.9" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_16" type="capsule" fromto="880 -255 186.0 880 -255 213.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_17" type="box" pos="985 -215 38.1" size="15 15 38.1" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_17" type="box" pos="985 -215 94.1" size="10.8 10.8 17.9" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_17" type="box" pos="985 -215 76.2" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_17" type="box" pos="985 -215 112.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_17_-15" type="box" pos="970.0 -200.0 38.1" size="0.65 0.65 38.1" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_17_15" type="box" pos="1000.0 -200.0 38.1" size="0.65 0.65 38.1" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_18" type="box" pos="1090 -250 54.4" size="16 16 54.4" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_18" type="box" pos="1090 -250 134.4" size="11.5 11.5 25.6" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_18" type="box" pos="1090 -250 108.8" size="16.6 16.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_18" type="box" pos="1090 -250 160.6" size="12.0 12.0 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_18_-16" type="box" pos="1074.0 -234.0 54.4" size="0.65 0.65 54.4" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_18_16" type="box" pos="1106.0 -234.0 54.4" size="0.65 0.65 54.4" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_19" type="box" pos="1210 -220 45.9" size="15 15 45.9" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_19" type="box" pos="1210 -220 113.4" size="10.8 10.8 21.6" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_19" type="box" pos="1210 -220 91.8" size="15.6 15.6 0.75" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_19" type="box" pos="1210 -220 135.6" size="11.3 11.3 0.85" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_19_-15" type="box" pos="1195.0 -205.0 45.9" size="0.65 0.65 45.9" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_19_15" type="box" pos="1225.0 -205.0 45.9" size="0.65 0.65 45.9" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t1_20" type="box" pos="1330 -255 64.6" size="17 17 64.6" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_t2_20" type="box" pos="1330 -255 159.6" size="12.2 12.2 30.4" material="tower_mat" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_band_20" type="box" pos="1330 -255 129.2" size="17.6 17.6 0.75" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_crown_20" type="box" pos="1330 -255 190.6" size="12.7 12.7 0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_20_-17" type="box" pos="1313.0 -238.0 64.6" size="0.65 0.65 64.6" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_rib_20_17" type="box" pos="1347.0 -238.0 64.6" size="0.65 0.65 64.6" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="sky_spire_20" type="capsule" fromto="1330 -255 191.0 1330 -255 218.0" size="0.85" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_0" type="box" pos="-150 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_1" type="box" pos="-95 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_2" type="box" pos="-40 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_3" type="box" pos="15 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_4" type="box" pos="70 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_5" type="box" pos="125 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_6" type="box" pos="180 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_7" type="box" pos="235 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_8" type="box" pos="290 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_9" type="box" pos="345 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_10" type="box" pos="400 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_11" type="box" pos="455 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_12" type="box" pos="510 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_13" type="box" pos="565 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_14" type="box" pos="620 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_15" type="box" pos="675 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_16" type="box" pos="730 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_17" type="box" pos="785 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_18" type="box" pos="840 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_19" type="box" pos="895 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_20" type="box" pos="950 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_21" type="box" pos="1005 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_22" type="box" pos="1060 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_cl_23" type="box" pos="1115 0 0.022" size="12 0.35 0.005" rgba="0.92 0.92 0.90 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_thresh_-12" type="box" pos="-180 -12 0.022" size="14 0.9 0.005" rgba="0.95 0.95 0.95 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_thresh_-8" type="box" pos="-180 -8 0.022" size="14 0.9 0.005" rgba="0.95 0.95 0.95 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_thresh_-4" type="box" pos="-180 -4 0.022" size="14 0.9 0.005" rgba="0.95 0.95 0.95 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_thresh_4" type="box" pos="-180 4 0.022" size="14 0.9 0.005" rgba="0.95 0.95 0.95 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_thresh_8" type="box" pos="-180 8 0.022" size="14 0.9 0.005" rgba="0.95 0.95 0.95 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="rwy_thresh_12" type="box" pos="-180 12 0.022" size="14 0.9 0.005" rgba="0.95 0.95 0.95 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="hangar_main" type="box" pos="120 -75 7" size="22 16 7" material="vtx_slate" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="hangar_accent" type="box" pos="120 -58.8 12.2" size="22 0.4 0.8" material="vtx_gold_glow" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="tower_shaft" type="box" pos="190 -75 11" size="4 4 11" material="vtx_slate" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="tower_cab" type="box" pos="190 -75 23.5" size="5.8 5.8 2.2" material="vtx_cyan" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="tower_beacon" type="sphere" pos="190 -75 27.5" size="0.85" material="vtx_crimson" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="hill_0" type="ellipsoid" pos="1800 750 -24" size="520 360 72" rgba="0.20 0.34 0.24 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="hill_1" type="ellipsoid" pos="2100 -780 -24" size="540 360 75" rgba="0.20 0.34 0.24 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <geom name="hill_2" type="ellipsoid" pos="-1200 800 -24" size="480 320 65" rgba="0.20 0.34 0.24 1" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+    <body name="luna_airframe" pos="0 0 1.22">
+      <freejoint name="root" />
+      <inertial pos="0.04 0 -0.04" mass="940.0000" diaginertia="1220 1480 2320" />
+      <geom name="fuse_aero" type="ellipsoid" pos="-0.75 0 0.05" size="3.10 0.62 0.66" fluidshape="ellipsoid" fluidcoef="0.04 0.005 0.35 0.04 0" group="3" contype="0" conaffinity="0" mass="0" />
+      <light name="cockpit_dome_light" pos="0.52 0.28 0.42" dir="0.62 -0.30 -0.52" directional="false" diffuse="0.92 0.95 1.0" specular="0.72 0.76 0.82" cutoff="80" />
+      <light name="cockpit_accent_light" pos="0.60 -0.32 0.26" dir="0.60 0.35 -0.35" directional="false" diffuse="0.45 0.62 0.72" specular="0.55 0.65 0.75" cutoff="75" />
+      <camera name="cockpit_pilot" pos="0.22 0.05 0.37" xyaxes="0 -1 0 0.14 0 0.990" fovy="68" />
+      <camera name="cockpit_avionics" pos="0.46 0.02 0.15" xyaxes="0 -1 0 0.10 0 0.995" fovy="58" />
+      <camera name="belly_cam" pos="-0.3 0 -0.62" xyaxes="0 -1 0 1 0 0" fovy="75" />
+      <geom name="vis_fuselage_body" type="mesh" mesh="fuselage_body" material="vtx_luna_fuselage" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_cowling_main" type="mesh" mesh="cowling_main" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_cowling_antiglare" type="mesh" mesh="cowling_antiglare" material="matte_black" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_cowling_intake" type="mesh" mesh="cowling_intake" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_cowling_amber_leds" type="mesh" mesh="cowling_amber_leds" material="vtx_amber_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_vtx_nose_chevron" type="mesh" mesh="vtx_nose_chevron" material="vtx_amber_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_windshield_glass" type="mesh" mesh="windshield_glass" material="canopy_glass" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_canopy_frame" type="mesh" mesh="canopy_frame" material="vtx_titanium" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_exhaust_pipes" type="mesh" mesh="exhaust_pipes" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_pitot_tube" type="mesh" mesh="pitot_tube" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_vhf_antenna" type="mesh" mesh="vhf_antenna" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_wing_root_fairing" type="mesh" mesh="wing_root_fairing" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_fuselage_stripe_l" type="mesh" mesh="fuselage_stripe_l" material="vtx_cyan_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_fuselage_stripe_r" type="mesh" mesh="fuselage_stripe_r" material="vtx_cyan_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_strut_left" type="mesh" mesh="strut_left" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_strut_right" type="mesh" mesh="strut_right" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_main_gear_leg_l" type="mesh" mesh="main_gear_leg_l" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_main_gear_leg_r" type="mesh" mesh="main_gear_leg_r" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_cockpit_floor_tub" type="mesh" mesh="cockpit_floor_tub" material="vtx_slate" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_cockpit_sidewalls" type="mesh" mesh="cockpit_sidewalls" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_instrument_panel" type="mesh" mesh="instrument_panel" material="matte_black" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_avionics_binnacle" type="mesh" mesh="avionics_binnacle" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_glare_shield" type="mesh" mesh="glare_shield" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_seat_pilot" type="mesh" mesh="seat_pilot" material="vtx_slate" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_seat_copilot" type="mesh" mesh="seat_copilot" material="vtx_slate" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_center_pedestal" type="mesh" mesh="center_pedestal" material="matte_black" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_unified_avionics_bezel" type="box" pos="1.072 0.0 0.110" xyaxes="0 -1 0 0.08 0 0.9968" size="0.286 0.068 0.003" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_unified_avionics" type="box" pos="1.068 0.0 0.110" xyaxes="0 -1 0 0.08 0 0.9968" size="0.280 0.064 0.004" material="unified_avionics_mat" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="nav_light_tail" type="sphere" pos="-5.18 0 0.28" size="0.04" rgba="1.0 1.0 1.0 1" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <body name="yoke_pilot_pitch_body" pos="0.8 0.25 0.04">
+        <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+        <joint name="yoke_pilot_pitch" type="slide" axis="1 0 0" limited="true" range="-0.08 0.08" damping="0.5" />
+        <geom name="fluid_optout_yp_pilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_yoke_shaft_pilot" type="capsule" fromto="0.0 0 -0.065 0.28 0 -0.065" size="0.012" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="yoke_pilot_roll_body" pos="0 0 0">
+          <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+          <joint name="yoke_pilot_roll" type="hinge" axis="1 0 0" limited="true" range="-0.75 0.75" damping="0.2" />
+          <geom name="fluid_optout_yr_pilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+          <geom name="vis_yoke_pilot" type="mesh" mesh="yoke_wheel" material="vtx_petrol_carbon" pos="0 0 -0.065" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+      <body name="yoke_copilot_pitch_body" pos="0.8 -0.25 0.04">
+        <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+        <joint name="yoke_copilot_pitch" type="slide" axis="1 0 0" limited="true" range="-0.08 0.08" damping="0.5" />
+        <geom name="fluid_optout_yp_copilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_yoke_shaft_copilot" type="capsule" fromto="0.0 0 -0.065 0.28 0 -0.065" size="0.012" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="yoke_copilot_roll_body" pos="0 0 0">
+          <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+          <joint name="yoke_copilot_roll" type="hinge" axis="1 0 0" limited="true" range="-0.75 0.75" damping="0.2" />
+          <geom name="fluid_optout_yr_copilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+          <geom name="vis_yoke_copilot" type="mesh" mesh="yoke_wheel" material="vtx_petrol_carbon" pos="0 0 -0.065" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+      <body name="rudder_pedal_l_body" pos="1.05 0.3 -0.26">
+        <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+        <joint name="rudder_pedal_l_jnt" type="slide" axis="1 0 0" limited="true" range="-0.06 0.06" damping="0.5" />
+        <geom name="fluid_optout_rp_l" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_rudder_pedal_l" type="mesh" mesh="rudder_pedal" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      </body>
+      <body name="rudder_pedal_r_body" pos="1.05 0.18 -0.26">
+        <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+        <joint name="rudder_pedal_r_jnt" type="slide" axis="1 0 0" limited="true" range="-0.06 0.06" damping="0.5" />
+        <geom name="fluid_optout_rp_r" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_rudder_pedal_r" type="mesh" mesh="rudder_pedal" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      </body>
+      <body name="throttle_lever_body" pos="0.86 0.024 -0.06">
+        <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+        <joint name="throttle_lever_jnt" type="hinge" axis="0 1 0" limited="true" range="-0.45 0.45" damping="0.2" />
+        <geom name="fluid_optout_thr" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_throttle_lever" type="mesh" mesh="throttle_lever" material="dark_metal" pos="0 0 -0.03" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      </body>
+      <body name="flap_lever_body" pos="0.86 -0.028 -0.075">
+        <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
+        <joint name="flap_lever_jnt" type="hinge" axis="0 1 0" limited="true" range="-0.55 0.55" damping="0.2" />
+        <geom name="fluid_optout_flp" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_flap_lever" type="mesh" mesh="flap_lever" material="dark_metal" pos="0 0 -0.02" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      </body>
+      <body name="wing_left" pos="0.05 2.75 0.68" euler="0.0523599 -0.0436332 0">
+        <geom name="wing_left_aero" class="aero_surface" size="0.745 2.65 0.089" />
+        <geom name="vis_wing_left" type="mesh" mesh="wing_left" material="vtx_luna_wing_l" pos="0 -2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_wingtip_left" type="mesh" mesh="wingtip_left" material="vtx_petrol_carbon" pos="0 -2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_winglet_glow_l" type="mesh" mesh="winglet_glow_l" material="vtx_amber_led" pos="0 -2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_wing_hinges_l" type="mesh" mesh="wing_hinges_l" material="dark_metal" pos="0 -2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="nav_light_left" type="sphere" pos="-0.21 2.88 0.49" size="0.036" rgba="1.0 0.12 0.12 1" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="aileron_l_body" pos="-0.76 1.15 0">
+          <inertial pos="-0.10 0 0" mass="1.8" diaginertia="0.05 0.05 0.05" />
+          <joint name="aileron_l" class="control_surface" axis="0 1 0" range="-0.384 0.384" armature="0.12" />
+          <geom name="aileron_l_aero" class="control_surface" pos="-0.17 0 0" size="0.17 1.08 0.03" />
+          <geom name="vis_aileron_l" type="mesh" mesh="aileron_left" material="vtx_ctrl_amber" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+        <body name="flap_l_body" pos="-0.76 -1.05 0">
+          <inertial pos="-0.10 0 0" mass="1.8" diaginertia="0.05 0.05 0.05" />
+          <joint name="flap_l" class="control_surface" axis="0 1 0" range="-0.5236 0" armature="0.12" />
+          <geom name="flap_l_aero" class="control_surface" pos="-0.19 0 0" size="0.19 0.98 0.03" />
+          <geom name="vis_flap_l" type="mesh" mesh="flap_left" material="vtx_ctrl_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+      <body name="wing_right" pos="0.05 -2.75 0.68" euler="-0.0523599 -0.0436332 0">
+        <geom name="wing_right_aero" class="aero_surface" size="0.745 2.65 0.089" />
+        <geom name="vis_wing_right" type="mesh" mesh="wing_right" material="vtx_luna_wing_r" pos="0 2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_wingtip_right" type="mesh" mesh="wingtip_right" material="vtx_petrol_carbon" pos="0 2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_winglet_glow_r" type="mesh" mesh="winglet_glow_r" material="vtx_amber_led" pos="0 2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_wing_hinges_r" type="mesh" mesh="wing_hinges_r" material="dark_metal" pos="0 2.75 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="nav_light_right" type="sphere" pos="-0.21 -2.88 0.49" size="0.036" rgba="0.12 1.0 0.35 1" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="aileron_r_body" pos="-0.76 -1.15 0">
+          <inertial pos="-0.10 0 0" mass="1.8" diaginertia="0.05 0.05 0.05" />
+          <joint name="aileron_r" class="control_surface" axis="0 1 0" range="-0.384 0.384" armature="0.12" />
+          <geom name="aileron_r_aero" class="control_surface" pos="-0.17 0 0" size="0.17 1.08 0.03" />
+          <geom name="vis_aileron_r" type="mesh" mesh="aileron_right" material="vtx_ctrl_amber" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+        <body name="flap_r_body" pos="-0.76 1.05 0">
+          <inertial pos="-0.10 0 0" mass="1.8" diaginertia="0.05 0.05 0.05" />
+          <joint name="flap_r" class="control_surface" axis="0 1 0" range="-0.5236 0" armature="0.12" />
+          <geom name="flap_r_aero" class="control_surface" pos="-0.19 0 0" size="0.19 0.98 0.03" />
+          <geom name="vis_flap_r" type="mesh" mesh="flap_right" material="vtx_ctrl_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+      <body name="h_stab" pos="-4.55 0 0.24" euler="0 0.0523599 0">
+        <geom name="h_stab_aero" class="aero_surface" size="0.46 1.70 0.055" fluidcoef="0.02 0.002 0.48 1.5 0" />
+        <geom name="vis_h_stab" type="mesh" mesh="h_stab" material="vtx_luna_hstab" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="elevator_body" pos="-0.46 0 0">
+          <inertial pos="-0.10 0 0" mass="2.2" diaginertia="0.08 0.08 0.08" />
+          <joint name="elevator" class="control_surface" axis="0 1 0" range="-0.4363 0.4363" armature="0.12" />
+          <geom name="elevator_aero" class="control_surface" pos="-0.20 0 0" size="0.20 1.64 0.03" fluidcoef="0.022 0.002 0.25 1.95 0" />
+          <geom name="vis_elevator" type="mesh" mesh="elevator" material="vtx_ctrl_amber" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+      <body name="v_stab" pos="-4.45 0 0.22">
+        <geom name="v_stab_aero" class="aero_surface" pos="-0.15 0 0.75" size="0.55 0.065 0.75" fluidcoef="0.02 0.002 0.48 1.5 0" />
+        <geom name="vis_v_stab" type="mesh" mesh="v_stab" material="vtx_luna_vstab" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_vstab_accent" type="mesh" mesh="vstab_accent" material="vtx_cyan_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="rudder_body" pos="-0.82 0 0.04">
+          <inertial pos="-0.10 0 0" mass="2.2" diaginertia="0.08 0.08 0.08" />
+          <joint name="rudder" class="control_surface" axis="0 0 1" range="-0.4363 0.4363" armature="0.12" />
+          <geom name="rudder_aero" class="control_surface" pos="-0.18 0 0.68" size="0.18 0.03 0.68" />
+          <geom name="vis_rudder" type="mesh" mesh="rudder" material="vtx_ctrl_amber" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+      <body name="propeller_hub" pos="2.52 0 -0.02">
+        <joint name="propeller" type="hinge" axis="1 0 0" damping="0.015" armature="0.06" />
+        <geom name="vis_prop_spinner" type="mesh" mesh="prop_spinner" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_prop_spinner_ring" type="mesh" mesh="prop_spinner_ring" material="vtx_amber_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_prop_blade_1" type="mesh" mesh="prop_blade_1" material="prop_blade_mat" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_prop_tip_1" type="box" pos="0 0 0.91" size="0.008 0.042 0.045" material="vtx_amber_led" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="prop_b1_s1" type="ellipsoid" pos="0 0 0.28" euler="0 0 0.5044" size="0.014 0.068 0.13" fluidshape="ellipsoid" fluidcoef="0.025 0.006 0.3 1.55 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+        <geom name="prop_b1_s2" type="ellipsoid" pos="0 0 0.56" euler="0 0 0.356047" size="0.014 0.074 0.13" fluidshape="ellipsoid" fluidcoef="0.025 0.006 0.3 1.55 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+        <geom name="prop_b1_s3" type="ellipsoid" pos="0 0 0.82" euler="0 0 0.2522" size="0.014 0.058 0.12" fluidshape="ellipsoid" fluidcoef="0.025 0.006 0.3 1.55 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+        <geom name="vis_prop_blade_2" type="mesh" mesh="prop_blade_2" material="prop_blade_mat" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_prop_tip_2" type="box" pos="0 0 -0.91" size="0.008 0.042 0.045" material="vtx_amber_led" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="prop_b2_s1" type="ellipsoid" pos="0 0 -0.28" euler="0 0 -0.5044" size="0.014 0.068 0.13" fluidshape="ellipsoid" fluidcoef="0.025 0.006 0.3 1.55 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+        <geom name="prop_b2_s2" type="ellipsoid" pos="0 0 -0.56" euler="0 0 -0.356047" size="0.014 0.074 0.13" fluidshape="ellipsoid" fluidcoef="0.025 0.006 0.3 1.55 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+        <geom name="prop_b2_s3" type="ellipsoid" pos="0 0 -0.82" euler="0 0 -0.2522" size="0.014 0.058 0.12" fluidshape="ellipsoid" fluidcoef="0.025 0.006 0.3 1.55 0" group="3" contype="0" conaffinity="0" mass="0.05" />
+      </body>
+      <body name="nose_gear" pos="1.78 0 -0.84">
+        <inertial pos="0 0 0" mass="10.0" diaginertia="0.2 0.2 0.2" />
+        <joint name="nose_steer" type="hinge" axis="0 0 1" limited="true" range="-0.4363 0.4363" damping="4.0" />
+        <geom name="fluid_optout_nose_gear" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_nose_strut" type="capsule" fromto="0 0 0.44 0 0 -0.18" size="0.032" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="nose_oleo" pos="0 0 -0.18">
+          <inertial pos="0 0 0" mass="8.0" diaginertia="0.15 0.15 0.15" />
+          <joint name="nose_oleo_slide" type="slide" axis="0 0 1" limited="true" range="-0.12 0.12" stiffness="36000.0" damping="4600.0" />
+          <geom name="nose_pant_aero" type="ellipsoid" size="0.28 0.09 0.11" fluidshape="ellipsoid" fluidcoef="0.04 0.005 0.1 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+          <geom name="vis_wheel_pant_nose" type="mesh" mesh="wheel_pant_nose" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+          <geom name="vis_wheel_pant_stripe_nose" type="mesh" mesh="wheel_pant_stripe_nose" material="vtx_cyan_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+          <body name="nose_wheel_body" pos="0 0 0">
+            <joint name="nose_wheel" class="wheel" />
+            <geom name="nose_wheel_geom" class="wheel" size="0.17" />
+            <geom name="fluid_optout_nose_wheel" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+            <geom name="vis_nose_tire" type="cylinder" fromto="0 -0.065 0 0 0.065 0" size="0.17" rgba="0.08 0.09 0.11 1" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+            <geom name="vis_nose_hub" type="cylinder" fromto="0 -0.068 0 0 0.068 0" size="0.082" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+            <geom name="vis_wheel_halo_nose" type="mesh" mesh="wheel_halo_nose" material="vtx_amber_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+          </body>
+        </body>
+      </body>
+      <body name="main_gear_l" pos="-0.38 1.52 -0.93">
+        <inertial pos="0 0 0" mass="12.0" diaginertia="0.25 0.25 0.25" />
+        <joint name="main_oleo_l" type="slide" axis="0 0 1" limited="true" range="-0.12 0.12" stiffness="36000.0" damping="4600.0" />
+        <geom name="main_pant_aero_l" type="ellipsoid" size="0.28 0.09 0.11" fluidshape="ellipsoid" fluidcoef="0.04 0.005 0.1 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_wheel_pant_l" type="mesh" mesh="wheel_pant_l" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_wheel_pant_stripe_l" type="mesh" mesh="wheel_pant_stripe_l" material="vtx_cyan_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="main_wheel_l_body" pos="0 0 0">
+          <joint name="main_wheel_l" class="wheel" />
+          <geom name="main_wheel_l_geom" class="wheel" size="0.20" />
+          <geom name="fluid_optout_main_wheel_l" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+          <geom name="vis_main_tire_l" type="cylinder" fromto="0 -0.065 0 0 0.065 0" size="0.20" rgba="0.08 0.09 0.11 1" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+          <geom name="vis_main_hub_l" type="cylinder" fromto="0 -0.068 0 0 0.068 0" size="0.088" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+          <geom name="vis_wheel_halo_l" type="mesh" mesh="wheel_halo_main" material="vtx_amber_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+      <body name="main_gear_r" pos="-0.38 -1.52 -0.93">
+        <inertial pos="0 0 0" mass="12.0" diaginertia="0.25 0.25 0.25" />
+        <joint name="main_oleo_r" type="slide" axis="0 0 1" limited="true" range="-0.12 0.12" stiffness="36000.0" damping="4600.0" />
+        <geom name="main_pant_aero_r" type="ellipsoid" size="0.28 0.09 0.11" fluidshape="ellipsoid" fluidcoef="0.04 0.005 0.1 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+        <geom name="vis_wheel_pant_r" type="mesh" mesh="wheel_pant_r" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_wheel_pant_stripe_r" type="mesh" mesh="wheel_pant_stripe_r" material="vtx_cyan_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <body name="main_wheel_r_body" pos="0 0 0">
+          <joint name="main_wheel_r" class="wheel" />
+          <geom name="main_wheel_r_geom" class="wheel" size="0.20" />
+          <geom name="fluid_optout_main_wheel_r" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
+          <geom name="vis_main_tire_r" type="cylinder" fromto="0 -0.065 0 0 0.065 0" size="0.20" rgba="0.08 0.09 0.11 1" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+          <geom name="vis_main_hub_r" type="cylinder" fromto="0 -0.068 0 0 0.068 0" size="0.088" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+          <geom name="vis_wheel_halo_r" type="mesh" mesh="wheel_halo_main" material="vtx_amber_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        </body>
+      </body>
+    </body>
+  </worldbody>
+  <equality>
+    <joint joint1="yoke_pilot_pitch" joint2="elevator" polycoef="0 -0.16 0 0 0" />
+    <joint joint1="yoke_pilot_roll" joint2="aileron_l" polycoef="0 -1.6 0 0 0" />
+    <joint joint1="yoke_copilot_pitch" joint2="elevator" polycoef="0 -0.16 0 0 0" />
+    <joint joint1="yoke_copilot_roll" joint2="aileron_l" polycoef="0 -1.6 0 0 0" />
+    <joint joint1="rudder_pedal_l_jnt" joint2="rudder" polycoef="0 -0.12 0 0 0" />
+    <joint joint1="rudder_pedal_r_jnt" joint2="rudder" polycoef="0 0.12 0 0 0" />
+    <joint joint1="flap_lever_jnt" joint2="flap_l" polycoef="0 -0.9 0 0 0" />
+  </equality>
+  <actuator>
+    <position name="aileron_l_act" joint="aileron_l" kp="4500.0" kv="140.0" ctrlrange="-0.384 0.384" />
+    <position name="aileron_r_act" joint="aileron_r" kp="4500.0" kv="140.0" ctrlrange="-0.384 0.384" />
+    <position name="flap_l_act" joint="flap_l" kp="4500.0" kv="140.0" ctrlrange="-0.5236 0" />
+    <position name="flap_r_act" joint="flap_r" kp="4500.0" kv="140.0" ctrlrange="-0.5236 0" />
+    <position name="elevator_act" joint="elevator" kp="4500.0" kv="140.0" ctrlrange="-0.4363 0.4363" />
+    <position name="rudder_act" joint="rudder" kp="4500.0" kv="140.0" ctrlrange="-0.4363 0.4363" />
+    <position name="nose_steer_act" joint="nose_steer" kp="600.0" kv="30.0" ctrlrange="-0.4363 0.4363" />
+    <velocity name="prop_act" joint="propeller" kv="45.0" ctrlrange="0 320" />
+    <position name="throttle_lever_act" joint="throttle_lever_jnt" kp="20.0" kv="2.0" ctrlrange="-0.45 0.45" />
+    <motor name="brake_l_act" joint="main_wheel_l" ctrlrange="-220 0" />
+    <motor name="brake_r_act" joint="main_wheel_r" ctrlrange="-220 0" />
+  </actuator>
+  <sensor>
+    <framepos name="airframe_pos" objtype="body" objname="luna_airframe" />
+    <framequat name="airframe_quat" objtype="body" objname="luna_airframe" />
+    <framelinvel name="airframe_vel" objtype="body" objname="luna_airframe" />
+    <frameangvel name="airframe_angvel" objtype="body" objname="luna_airframe" />
+  </sensor>
+</mujoco>

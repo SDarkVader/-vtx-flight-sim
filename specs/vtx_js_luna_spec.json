@@ -1,0 +1,74 @@
+{
+  "aircraft": "VTX JS - Luna",
+  "class": "High-wing strut-braced single-engine tractor light aircraft (Cessna 172S / 180hp class)",
+  "frame": {
+    "axes": "+X forward, +Y left (port), +Z up",
+    "units": "SI (m, kg, s, rad, N, N*m)"
+  },
+  "dimensions": {
+    "wingspan_m": 11.0,
+    "mac_m": 1.49,
+    "s_ref_m2": 16.2,
+    "aspect_ratio": 7.47,
+    "length_m": 8.28,
+    "wing": {
+      "airfoil": "NACA 2412",
+      "incidence_deg": 2.5,
+      "dihedral_deg": 3.0,
+      "z_above_datum_m": 0.68
+    },
+    "h_stab": {
+      "airfoil": "NACA 0012",
+      "span_m": 3.4,
+      "incidence_deg": -3.0
+    },
+    "v_stab": {
+      "airfoil": "NACA 0012",
+      "height_m": 1.55,
+      "le_sweep_deg": 31.0
+    },
+    "propeller": {
+      "blades": 2,
+      "diameter_m": 1.9
+    },
+    "landing_gear": "wide_track_aft_tricycle_3.04m_track_2.16m_wheelbase_with_disc_brakes"
+  },
+  "mass_properties": {
+    "flight_test_mass_kg": 940.0,
+    "empty_mass_kg": 745.0,
+    "pilot_mass_kg": 85.0,
+    "fuel_mass_kg": 110.0,
+    "cg_target_m": [0.04, 0.0, -0.04],
+    "cg_computed_m": [0.04, 0.0, -0.04],
+    "cg_mac_pct": 25.0,
+    "static_margin_mac_pct": 16.5,
+    "inertia_kg_m2": {
+      "Ixx": 1698.0,
+      "Iyy": 1782.6,
+      "Izz": 2965.5,
+      "Ixz": 85.8
+    }
+  },
+  "buoyancy": {
+    "displaced_air_volume_m3": 8.15,
+    "aerostatic_buoyancy_n": 97.9,
+    "cb_relative_to_cg_m": [-0.18, 0.0, 0.16]
+  },
+  "munk_moment": {
+    "fuselage_fineness": 6.37,
+    "k1": 0.045,
+    "k2": 0.915,
+    "mujoco_native_fn": "mj_addedMassForces"
+  },
+  "mujoco_solver": {
+    "timestep_s": 0.0025,
+    "rate_hz": 400,
+    "integrator": "implicitfast",
+    "solver": "Newton",
+    "fluid": {
+      "density_kg_m3": 1.225,
+      "viscosity_pa_s": 1.8e-5,
+      "fluidshape": "ellipsoid"
+    }
+  }
+}

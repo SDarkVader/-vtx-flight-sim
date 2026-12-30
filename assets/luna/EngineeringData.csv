@@ -1,0 +1,72 @@
+category,parameter,value,unit,notes
+Identity,model_id,vtx_js_luna,,VTX JS - Luna High-Wing Strut-Braced Single-Engine Tractor
+Identity,version,1.0.0,,Revision R1.0.0 (Pure 400 Hz MuJoCo certified baseline)
+Identity,revision,R1.0.0,,VTX release revision
+Identity,coordinate_frame,UP_POSZ_FORWARD_POSX_RIGHT_NEGY,,"MuJoCo SI (+X fwd, +Y left, +Z up)"
+Identity,physics_architecture,pure_native_mujoco_zero_scripted_forces,,"100% MuJoCo fluid ellipsoids, Munk added mass, blade-element prop & disc brakes"
+Dimensions,overall_length,8.55,m,Measured neutral AABB X=-5.670..2.880m
+Dimensions,wingspan_with_winglets,11.2738,m,Nominal span 11.00m + VTX-E blended winglets (Y=-5.637..5.637m)
+Dimensions,overall_height_neutral,2.994,m,Measured neutral AABB Z=-1.190..1.804m
+Dimensions,wing_area,16.2,m^2,Reference high-wing planform area
+Dimensions,aspect_ratio,7.47,-,b^2 / S_ref
+Dimensions,wing_mac,1.49,m,NACA 2412 cambered high wing
+Dimensions,wing_incidence,2.5,deg,Calibrated wing mounting incidence
+Dimensions,wing_dihedral,3.0,deg,Inherent lateral spiral stability dihedral
+Dimensions,wing_mount_z,0.68,m,High-wing strut-braced datum height above fuselage centerline
+Dimensions,h_tail_span,3.4,m,NACA 0012 horizontal stabilizer with straight TE hinge cove at x=-0.45m
+Dimensions,h_tail_incidence,-3.0,deg,Stabilizer decalage for positive pitch stability & gentle cruise trim
+Dimensions,h_tail_arm,4.59,m,CG (+0.04m) to H-stab aerodynamic center (-4.55m)
+Dimensions,v_fin_height,1.58,m,"NACA 0012 swept fin (31 deg LE sweep, vertical rudder cove at x=-0.805m)"
+Dimensions,prop_diameter,1.9,m,2-blade scimitar carbon propeller with 6 radial blade-element aero segments
+LandingGear,configuration,wide_aft_tricycle_oleo_disc_brakes,,Fixed streamlined wheel spats + glowing amber halos + independent L/R disc brakes
+LandingGear,main_gear_x,-0.38,m,0.42 m aft of CG (+0.04m) = 19.4% static nosewheel weight (Raymer optimal 15-20%)
+LandingGear,main_gear_track,3.04,m,y = ±1.52 m wide track -> >1.41 g lateral rollover margin
+LandingGear,wheelbase,2.16,m,Nose X=+1.78m to Mains X=-0.38m
+LandingGear,oleo_stiffness,36000.0,N/m,"All 3 oleo struts (nose_oleo_slide, main_oleo_l, main_oleo_r)"
+LandingGear,oleo_damping,4600.0,N*s/m,Critically damped touchdown absorption (zero bounce verified)
+LandingGear,oleo_stroke_limit,0.12,m,±120 mm compression/extension travel limit
+LandingGear,disc_brake_max_torque_each,220.0,N*m,"Independent L/R main wheel disc motors (-220..0 Nm, omega-gated)"
+LandingGear,static_ground_settle_z,1.0406,m,"Settled vz=0.0010 m/s, resting pitch=+3.33 deg"
+LandingGear,tail_strike_pitch_margin,13.7,deg,Geometric clearance at main axle before aft tailpost contact
+Mass,airframe_core_mass,940.0,kg,Empty 745 kg + Pilot 85 kg + Fuel 110 kg
+Mass,compiled_total_mass,994.41,kg,"Across 27 physical bodies including gear, wheels, control surfaces & cockpit linkages"
+Mass,gross_weight,9755.16,N,At g = 9.81 m/s^2
+Mass,cg_target_x,0.04,m,"Compiled assembled CoM = [0.0323, 0.0, -0.0711] m (~25.0% MAC, static margin ~16.5% MAC)"
+Mass,cg_target_y,0.0,m,Lateral centerline symmetry (|Y_com| < 0.001 m)
+Mass,cg_target_z,-0.04,m,High-wing pendulum stability below wing datum (+0.68 m)
+Mass,inertia_Ixx,1220.0,kg*m^2,Airframe roll moment of inertia (spec tensor diag calibrated)
+Mass,inertia_Iyy,1480.0,kg*m^2,Airframe pitch moment of inertia
+Mass,inertia_Izz,2320.0,kg*m^2,Airframe yaw moment of inertia
+Propulsion,layout,single_tractor_blade_element,,3 radial ellipsoid segments per blade (6 total) — zero thrust scripting
+Propulsion,max_prop_omega,320.0,rad/s,"Up to 3,055 RPM velocity actuator (takeoff nominal 2,710-2,742 RPM)"
+Propulsion,static_thrust_est,2750.0,N,Pure MuJoCo blade-element Kutta lift at v=0 (prop_kutta=1.55)
+Cameras,cockpit_eye_pos_m,"[0.22, 0.05, 0.37]",m,"Authored in both vtx_js_luna.glb and model.xml (+X forward, 68 deg FOV)"
+Aerodynamics,air_density_sl,1.225,kg/m^3,ISA sea level density in MuJoCo <option>
+Aerodynamics,air_viscosity_sl,1.8e-05,Pa*s,ISA sea level dynamic viscosity in MuJoCo <option>
+Aerodynamics,cd0_calibrated,0.0322,-,Zero-AoA parasitic drag (with inertia-box fluid opt-out on non-aero bodies)
+Aerodynamics,max_L_over_D,13.15,-,Calibrated clean aerodynamic glide efficiency (Cessna 172S class)
+Aerodynamics,cm_alpha,-2.131,1/rad,Strong static longitudinal stability overcoming native fuselage Munk moment
+Aerodynamics,cn_beta,0.1073,1/rad,Positive weathercock directional stability
+Aerodynamics,aileron_roll_authority_48ms,-1.267,rad/s,Docile smooth roll rate authority (ctrl_fluid Kutta=1.45)
+Aerodynamics,elevator_pitch_authority_48ms,-0.651,rad/s,Crisp rotation & flare authority (elev_fluid Kutta=1.95)
+Aerodynamics,rudder_yaw_authority_48ms,-0.139,rad/s,Coordinated turn & P-factor authority
+Aerodynamics,flap_lift_authority_48ms,0.337,m/s,Vertical velocity increment at 48 m/s
+Aerodynamics,rotation_speed_vr,54.4,kt,"Gentle rotation 54-58 kt, clean liftoff 60.7 kt with 10 deg flaps"
+Aerodynamics,approach_speed_vref,63.0,kt,Stabilized 22 deg flap approach & 63.2 kt greaser touchdown
+Aerodynamics,munk_moment_fineness,6.37,-,"Native MuJoCo mj_addedMassForces (k1=0.045, k2=0.915)"
+Buoyancy,displaced_air_volume,8.15,m^3,"Aerostatic buoyancy 97.9 N; CB rel CG [-0.18, 0.0, +0.16] m"
+Structures,primary_materials,Al2024-T3 / Al6061-T6 / CFRP-T700 / 4130-Steel / Al7075-T6 / Acrylic,,6 calibrated aerospace materials
+Structures,load_factor_limit_pos,4.4,g,CS-23 Utility category positive limit (+6.6g ultimate)
+Structures,load_factor_limit_neg,-1.76,g,CS-23 Utility category negative limit
+Tolerances,hinge_cove_gap_tol,0.0..2.0,mm,Zero-gap rounded LE overhang (+38..+48 mm) tucked inside straight TE coves
+Tolerances,glb_mujoco_pos_parity_tol,0.1,mm,Measured max body parity = 0.00030 mm
+Tolerances,glb_mujoco_rot_parity_tol,0.01,deg,Measured max rotation error = 0.00000 deg
+Tolerances,actuator_tracking_tol,1.5,deg,Under 48 m/s aero load (kp=4500 N*m/rad stiff servos)
+Tolerances,mass_budget_tol,0.5,%,Compiled total mass verified against BOM
+Tolerances,com_lateral_symmetry_tol,1.0,mm,Measured |Y_com| = 0.000 mm
+Tolerances,contact_penetration_tol,5.0,mm,"Newton solver tolerance=1e-8, iterations=50"
+Simulation,solver_rate_hz,400,Hz,"dt = 0.0025 s, implicitfast integrator, Newton solver"
+Simulation,solver_realtime_factor,8.81,x,Measured implicitfast+Newton throughput on CPU
+Simulation,mujoco_bodies_joints_actuators,28/23/11,count,"equalities=7, sensors=36, visual_meshes=64, total_geoms=343"
+Simulation,glb_animations,0,count,Static bind-pose GLB strictly 0 animations; cameras=['cockpit_eye']
+Simulation,autopilot_in_vtx_runtime,false,bool,"Pure manual/pilot control only (zero autopilot, zero scripted physics)"

@@ -1,0 +1,892 @@
+{
+  "aircraft": "VTX JS - Luna",
+  "coordinate_system": "+X forward, +Y left, +Z up (meters)",
+  "mesh_count": 59,
+  "meshes": [
+    {
+      "file": "fuselage_body.obj",
+      "vertices": 4162,
+      "faces": 8192,
+      "bbox_min": [
+        -5.2,
+        -0.6625,
+        -0.6
+      ],
+      "bbox_max": [
+        1.55,
+        0.6625,
+        0.76
+      ]
+    },
+    {
+      "file": "cowling_main.obj",
+      "vertices": 904,
+      "faces": 1760,
+      "bbox_min": [
+        1.5,
+        -0.5741,
+        -0.58
+      ],
+      "bbox_max": [
+        2.5,
+        0.5741,
+        0.54
+      ]
+    },
+    {
+      "file": "cowling_antiglare.obj",
+      "vertices": 530,
+      "faces": 1024,
+      "bbox_min": [
+        1.32,
+        -0.4284,
+        0.1014
+      ],
+      "bbox_max": [
+        2.45,
+        0.4284,
+        0.5474
+      ]
+    },
+    {
+      "file": "cowling_intake.obj",
+      "vertices": 112,
+      "faces": 200,
+      "bbox_min": [
+        2.05,
+        -0.248,
+        -0.408
+      ],
+      "bbox_max": [
+        2.5,
+        0.248,
+        0.022
+      ]
+    },
+    {
+      "file": "cowling_amber_leds.obj",
+      "vertices": 224,
+      "faces": 400,
+      "bbox_min": [
+        1.9,
+        -0.4973,
+        0.024
+      ],
+      "bbox_max": [
+        2.46,
+        0.4973,
+        0.236
+      ]
+    },
+    {
+      "file": "windshield_glass.obj",
+      "vertices": 740,
+      "faces": 1440,
+      "bbox_min": [
+        -0.8,
+        -0.6293,
+        0.1784
+      ],
+      "bbox_max": [
+        1.48,
+        0.6293,
+        0.7856
+      ]
+    },
+    {
+      "file": "wing_left.obj",
+      "vertices": 992,
+      "faces": 1944,
+      "bbox_min": [
+        -0.745,
+        0.0,
+        -0.0652
+      ],
+      "bbox_max": [
+        0.795,
+        5.15,
+        0.1218
+      ]
+    },
+    {
+      "file": "wingtip_left.obj",
+      "vertices": 662,
+      "faces": 1296,
+      "bbox_min": [
+        -0.745,
+        5.15,
+        -0.0516
+      ],
+      "bbox_max": [
+        0.475,
+        5.6453,
+        0.4923
+      ]
+    },
+    {
+      "file": "winglet_glow_l.obj",
+      "vertices": 134,
+      "faces": 240,
+      "bbox_min": [
+        -0.19,
+        5.129,
+        -0.022
+      ],
+      "bbox_max": [
+        0.49,
+        5.6489,
+        0.5112
+      ]
+    },
+    {
+      "file": "aileron_left.obj",
+      "vertices": 194,
+      "faces": 352,
+      "bbox_min": [
+        -0.34,
+        -1.13,
+        -0.042
+      ],
+      "bbox_max": [
+        0.048,
+        1.13,
+        0.042
+      ]
+    },
+    {
+      "file": "flap_left.obj",
+      "vertices": 194,
+      "faces": 352,
+      "bbox_min": [
+        -0.38,
+        -1.03,
+        -0.05
+      ],
+      "bbox_max": [
+        0.048,
+        1.03,
+        0.05
+      ]
+    },
+    {
+      "file": "wing_hinges_l.obj",
+      "vertices": 372,
+      "faces": 672,
+      "bbox_min": [
+        -0.9,
+        1.126,
+        -0.087
+      ],
+      "bbox_max": [
+        -0.46,
+        4.524,
+        -0.0262
+      ]
+    },
+    {
+      "file": "strut_left.obj",
+      "vertices": 154,
+      "faces": 288,
+      "bbox_min": [
+        0.098,
+        0.5927,
+        -0.4549
+      ],
+      "bbox_max": [
+        0.202,
+        2.8573,
+        0.6749
+      ]
+    },
+    {
+      "file": "wing_right.obj",
+      "vertices": 992,
+      "faces": 1944,
+      "bbox_min": [
+        -0.745,
+        -5.15,
+        -0.0652
+      ],
+      "bbox_max": [
+        0.795,
+        0.0,
+        0.1218
+      ]
+    },
+    {
+      "file": "wingtip_right.obj",
+      "vertices": 662,
+      "faces": 1296,
+      "bbox_min": [
+        -0.745,
+        -5.6453,
+        -0.0516
+      ],
+      "bbox_max": [
+        0.475,
+        -5.15,
+        0.4923
+      ]
+    },
+    {
+      "file": "winglet_glow_r.obj",
+      "vertices": 134,
+      "faces": 240,
+      "bbox_min": [
+        -0.19,
+        -5.6489,
+        -0.022
+      ],
+      "bbox_max": [
+        0.49,
+        -5.129,
+        0.5112
+      ]
+    },
+    {
+      "file": "aileron_right.obj",
+      "vertices": 194,
+      "faces": 352,
+      "bbox_min": [
+        -0.34,
+        -1.13,
+        -0.042
+      ],
+      "bbox_max": [
+        0.048,
+        1.13,
+        0.042
+      ]
+    },
+    {
+      "file": "flap_right.obj",
+      "vertices": 194,
+      "faces": 352,
+      "bbox_min": [
+        -0.38,
+        -1.03,
+        -0.05
+      ],
+      "bbox_max": [
+        0.048,
+        1.03,
+        0.05
+      ]
+    },
+    {
+      "file": "wing_hinges_r.obj",
+      "vertices": 372,
+      "faces": 672,
+      "bbox_min": [
+        -0.9,
+        -4.524,
+        -0.087
+      ],
+      "bbox_max": [
+        -0.46,
+        -1.126,
+        -0.0262
+      ]
+    },
+    {
+      "file": "strut_right.obj",
+      "vertices": 154,
+      "faces": 288,
+      "bbox_min": [
+        0.098,
+        -2.8573,
+        -0.4549
+      ],
+      "bbox_max": [
+        0.202,
+        -0.5927,
+        0.6749
+      ]
+    },
+    {
+      "file": "h_stab.obj",
+      "vertices": 660,
+      "faces": 1288,
+      "bbox_min": [
+        -0.45,
+        -1.7,
+        -0.0587
+      ],
+      "bbox_max": [
+        0.5323,
+        1.7,
+        0.0587
+      ]
+    },
+    {
+      "file": "elevator.obj",
+      "vertices": 242,
+      "faces": 440,
+      "bbox_min": [
+        -0.352,
+        -1.64,
+        -0.0369
+      ],
+      "bbox_max": [
+        0.038,
+        1.64,
+        0.0369
+      ]
+    },
+    {
+      "file": "v_stab.obj",
+      "vertices": 660,
+      "faces": 1288,
+      "bbox_min": [
+        -0.805,
+        -0.0888,
+        0.0
+      ],
+      "bbox_max": [
+        0.68,
+        0.0888,
+        1.58
+      ]
+    },
+    {
+      "file": "rudder.obj",
+      "vertices": 242,
+      "faces": 440,
+      "bbox_min": [
+        -0.4,
+        -0.036,
+        0.0
+      ],
+      "bbox_max": [
+        0.038,
+        0.036,
+        1.52
+      ]
+    },
+    {
+      "file": "prop_spinner.obj",
+      "vertices": 524,
+      "faces": 1008,
+      "bbox_min": [
+        0.0,
+        -0.18,
+        -0.18
+      ],
+      "bbox_max": [
+        0.36,
+        0.18,
+        0.18
+      ]
+    },
+    {
+      "file": "prop_spinner_ring.obj",
+      "vertices": 60,
+      "faces": 112,
+      "bbox_min": [
+        0.015,
+        -0.1823,
+        -0.1823
+      ],
+      "bbox_max": [
+        0.055,
+        0.1823,
+        0.1823
+      ]
+    },
+    {
+      "file": "prop_blade_1.obj",
+      "vertices": 626,
+      "faces": 1216,
+      "bbox_min": [
+        -0.0934,
+        -0.0529,
+        0.12
+      ],
+      "bbox_max": [
+        0.0934,
+        0.0671,
+        0.95
+      ]
+    },
+    {
+      "file": "prop_blade_2.obj",
+      "vertices": 626,
+      "faces": 1216,
+      "bbox_min": [
+        -0.0934,
+        -0.0631,
+        -0.95
+      ],
+      "bbox_max": [
+        0.0934,
+        0.0548,
+        -0.12
+      ]
+    },
+    {
+      "file": "wheel_pant_nose.obj",
+      "vertices": 370,
+      "faces": 704,
+      "bbox_min": [
+        -0.3364,
+        -0.1038,
+        -0.0259
+      ],
+      "bbox_max": [
+        0.2436,
+        0.1038,
+        0.1667
+      ]
+    },
+    {
+      "file": "wheel_pant_stripe_nose.obj",
+      "vertices": 182,
+      "faces": 336,
+      "bbox_min": [
+        -0.3016,
+        -0.1071,
+        0.0108
+      ],
+      "bbox_max": [
+        0.2088,
+        0.1071,
+        0.0692
+      ]
+    },
+    {
+      "file": "wheel_pant_l.obj",
+      "vertices": 370,
+      "faces": 704,
+      "bbox_min": [
+        -0.3944,
+        -0.1204,
+        -0.0353
+      ],
+      "bbox_max": [
+        0.2856,
+        0.1204,
+        0.1876
+      ]
+    },
+    {
+      "file": "wheel_pant_stripe_l.obj",
+      "vertices": 182,
+      "faces": 336,
+      "bbox_min": [
+        -0.3536,
+        -0.1242,
+        0.0108
+      ],
+      "bbox_max": [
+        0.2448,
+        0.1242,
+        0.0692
+      ]
+    },
+    {
+      "file": "wheel_pant_r.obj",
+      "vertices": 370,
+      "faces": 704,
+      "bbox_min": [
+        -0.3944,
+        -0.1204,
+        -0.0353
+      ],
+      "bbox_max": [
+        0.2856,
+        0.1204,
+        0.1876
+      ]
+    },
+    {
+      "file": "wheel_pant_stripe_r.obj",
+      "vertices": 182,
+      "faces": 336,
+      "bbox_min": [
+        -0.3536,
+        -0.1242,
+        0.0108
+      ],
+      "bbox_max": [
+        0.2448,
+        0.1242,
+        0.0692
+      ]
+    },
+    {
+      "file": "wheel_halo_nose.obj",
+      "vertices": 522,
+      "faces": 896,
+      "bbox_min": [
+        -0.136,
+        -0.081,
+        -0.136
+      ],
+      "bbox_max": [
+        0.136,
+        0.081,
+        0.136
+      ]
+    },
+    {
+      "file": "wheel_halo_main.obj",
+      "vertices": 522,
+      "faces": 896,
+      "bbox_min": [
+        -0.159,
+        -0.081,
+        -0.159
+      ],
+      "bbox_max": [
+        0.159,
+        0.081,
+        0.159
+      ]
+    },
+    {
+      "file": "main_gear_leg_l.obj",
+      "vertices": 152,
+      "faces": 280,
+      "bbox_min": [
+        -0.4303,
+        0.42,
+        -0.9421
+      ],
+      "bbox_max": [
+        -0.152,
+        1.52,
+        -0.4452
+      ]
+    },
+    {
+      "file": "main_gear_leg_r.obj",
+      "vertices": 152,
+      "faces": 280,
+      "bbox_min": [
+        -0.4303,
+        -1.52,
+        -0.9421
+      ],
+      "bbox_max": [
+        -0.152,
+        -0.42,
+        -0.4452
+      ]
+    },
+    {
+      "file": "fuselage_stripe_l.obj",
+      "vertices": 354,
+      "faces": 640,
+      "bbox_min": [
+        -4.7,
+        0.1119,
+        -0.3074
+      ],
+      "bbox_max": [
+        1.5,
+        0.6865,
+        0.1559
+      ]
+    },
+    {
+      "file": "fuselage_stripe_r.obj",
+      "vertices": 354,
+      "faces": 640,
+      "bbox_min": [
+        -4.7,
+        -0.6865,
+        -0.3074
+      ],
+      "bbox_max": [
+        1.5,
+        -0.1119,
+        0.1559
+      ]
+    },
+    {
+      "file": "vtx_nose_chevron.obj",
+      "vertices": 224,
+      "faces": 400,
+      "bbox_min": [
+        1.72,
+        -0.2612,
+        0.22
+      ],
+      "bbox_max": [
+        2.38,
+        0.2612,
+        0.522
+      ]
+    },
+    {
+      "file": "vstab_accent.obj",
+      "vertices": 158,
+      "faces": 288,
+      "bbox_min": [
+        -0.2523,
+        -0.022,
+        0.056
+      ],
+      "bbox_max": [
+        0.6369,
+        0.022,
+        1.584
+      ]
+    },
+    {
+      "file": "canopy_frame.obj",
+      "vertices": 120,
+      "faces": 200,
+      "bbox_min": [
+        -0.05,
+        -0.6353,
+        0.164
+      ],
+      "bbox_max": [
+        1.16,
+        0.6353,
+        0.734
+      ]
+    },
+    {
+      "file": "exhaust_pipes.obj",
+      "vertices": 56,
+      "faces": 96,
+      "bbox_min": [
+        1.26,
+        -0.2164,
+        -0.626
+      ],
+      "bbox_max": [
+        1.75,
+        0.2164,
+        -0.494
+      ]
+    },
+    {
+      "file": "pitot_tube.obj",
+      "vertices": 40,
+      "faces": 64,
+      "bbox_min": [
+        0.1,
+        2.192,
+        0.432
+      ],
+      "bbox_max": [
+        0.32,
+        2.208,
+        0.568
+      ]
+    },
+    {
+      "file": "vhf_antenna.obj",
+      "vertices": 24,
+      "faces": 40,
+      "bbox_min": [
+        -1.55,
+        -0.0115,
+        0.595
+      ],
+      "bbox_max": [
+        -1.25,
+        0.0115,
+        0.955
+      ]
+    },
+    {
+      "file": "wing_root_fairing.obj",
+      "vertices": 97,
+      "faces": 180,
+      "bbox_min": [
+        -1.15,
+        -0.6127,
+        0.59
+      ],
+      "bbox_max": [
+        0.95,
+        0.6127,
+        0.79
+      ]
+    },
+    {
+      "file": "cockpit_floor_tub.obj",
+      "vertices": 40,
+      "faces": 72,
+      "bbox_min": [
+        -0.3,
+        -0.5543,
+        -0.41
+      ],
+      "bbox_max": [
+        1.25,
+        0.5543,
+        -0.29
+      ]
+    },
+    {
+      "file": "cockpit_sidewalls.obj",
+      "vertices": 94,
+      "faces": 168,
+      "bbox_min": [
+        -0.1,
+        -0.614,
+        -0.32
+      ],
+      "bbox_max": [
+        1.26,
+        0.614,
+        0.19
+      ]
+    },
+    {
+      "file": "instrument_panel.obj",
+      "vertices": 96,
+      "faces": 176,
+      "bbox_min": [
+        0.995,
+        -0.51,
+        -0.16
+      ],
+      "bbox_max": [
+        1.145,
+        0.51,
+        0.215
+      ]
+    },
+    {
+      "file": "avionics_binnacle.obj",
+      "vertices": 112,
+      "faces": 192,
+      "bbox_min": [
+        1.018,
+        -0.308,
+        0.028
+      ],
+      "bbox_max": [
+        1.078,
+        0.308,
+        0.194
+      ]
+    },
+    {
+      "file": "glare_shield.obj",
+      "vertices": 149,
+      "faces": 288,
+      "bbox_min": [
+        0.965,
+        -0.515,
+        0.192
+      ],
+      "bbox_max": [
+        1.165,
+        0.515,
+        0.2553
+      ]
+    },
+    {
+      "file": "seat_pilot.obj",
+      "vertices": 64,
+      "faces": 112,
+      "bbox_min": [
+        0.04,
+        0.0634,
+        -0.23
+      ],
+      "bbox_max": [
+        0.46,
+        0.4366,
+        0.4
+      ]
+    },
+    {
+      "file": "seat_copilot.obj",
+      "vertices": 64,
+      "faces": 112,
+      "bbox_min": [
+        0.04,
+        -0.4366,
+        -0.23
+      ],
+      "bbox_max": [
+        0.46,
+        -0.0634,
+        0.4
+      ]
+    },
+    {
+      "file": "center_pedestal.obj",
+      "vertices": 53,
+      "faces": 96,
+      "bbox_min": [
+        0.66,
+        -0.098,
+        -0.325
+      ],
+      "bbox_max": [
+        1.08,
+        0.098,
+        -0.025
+      ]
+    },
+    {
+      "file": "yoke_wheel.obj",
+      "vertices": 124,
+      "faces": 216,
+      "bbox_min": [
+        -0.015,
+        -0.1287,
+        -0.044
+      ],
+      "bbox_max": [
+        0.2,
+        0.1287,
+        0.036
+      ]
+    },
+    {
+      "file": "throttle_lever.obj",
+      "vertices": 60,
+      "faces": 104,
+      "bbox_min": [
+        -0.0085,
+        -0.024,
+        -0.006
+      ],
+      "bbox_max": [
+        0.0085,
+        0.024,
+        0.0823
+      ]
+    },
+    {
+      "file": "flap_lever.obj",
+      "vertices": 56,
+      "faces": 96,
+      "bbox_min": [
+        -0.011,
+        -0.012,
+        -0.005
+      ],
+      "bbox_max": [
+        0.011,
+        0.012,
+        0.0705
+      ]
+    },
+    {
+      "file": "rudder_pedal.obj",
+      "vertices": 28,
+      "faces": 48,
+      "bbox_min": [
+        -0.012,
+        -0.042,
+        -0.01
+      ],
+      "bbox_max": [
+        0.012,
+        0.042,
+        0.058
+      ]
+    }
+  ]
+}

@@ -20,3 +20,11 @@ tools/pilot_controls.json.bak
 # Isolated integration runtime evidence stays local.
 integration-test-data-*/
 /inputs/vercel_frontend.zip
+
+# Luna local video frames, binary exports, and transient solver logs
+reports/*/frames/
+reports/*/state.npz
+reports/*/latest_frame.png
+reports/*.mp4
+MUJOCO_LOG.TXT
+dist/

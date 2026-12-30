@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "id": "vtx_js_luna",
+  "name": "VTX JS - Luna High-Wing Single-Engine Tractor",
+  "vehicle_type": "aircraft",
+  "aircraft_id": "vtx_js_luna",
+  "display_name": "VTX JS - Luna High-Wing Single-Engine Tractor",
+  "revision": "R1.0.0",
+  "generated_utc": "2026-12-30T11:53:44Z",
+  "spec_source": "specs/vtx_js_luna_spec.json",
+  "physics_architecture": "pure_native_mujoco_400hz_zero_scripted_forces",
+  "visual_glb": "vtx_js_luna.glb",
+  "visual_sha256": "0017a629a5b1b58db56af3a813c86c5af46dbba27986250ff6495e2c053497e6",
+  "visual_glb_metadata": {
+    "generator": "Khronos glTF Blender I/O v4.0.44",
+    "animations": 0,
+    "cameras": [
+      "cockpit_eye"
+    ],
+    "node_count": 106,
+    "mesh_count": 78,
+    "triangle_count": 45564
+  },
+  "measured_aabb_m": {
+    "min": [
+      -5.67,
+      -5.6369,
+      -1.19
+    ],
+    "max": [
+      2.88,
+      5.6369,
+      1.804
+    ],
+    "size": [
+      8.55,
+      11.2738,
+      2.994
+    ],
+    "visual_mesh_geoms": 78
+  },
+  "compiled_mass_kg": 994.41,
+  "assembled_com_m": [
+    0.0323,
+    0.0,
+    -0.0711
+  ],
+  "autopilot_removed_for_vtx": true,
+  "required_vtx_import_files": {
+    "aircraft_glb": "vtx_js_luna.glb",
+    "revision_manifest": "VTX_Revision_Manifest.json",
+    "independent_controls": "IndependentControls.csv",
+    "engineering_data": "EngineeringData.csv"
+  },
+  "companion_assets": {
+    "blender_source": "vtx_js_luna.blend",
+    "mujoco_model_xml": "model.xml",
+    "meshes_dir": "meshes/",
+    "textures_dir": "textures/",
+    "manual_vtx_bridge": "vtx_physics_bridge.py",
+    "binding_manifest": "vtx_binding_manifest.json",
+    "component_inventory_tolerances": "ComponentInventory_And_Tolerances.csv",
+    "tolerances_qa_contract": "Tolerances_And_QA_Contract.json",
+    "solver_telemetry_400hz_summary": "solver_telemetry_400hz_summary.json",
+    "verification_report": "verification_report.json",
+    "control_surface_map": "control_surface_map.png",
+    "preview_sheet": "preview_sheet.png",
+    "manual_flight_test_video": "vtx_js_luna_manual_flight_test.mp4",
+    "manual_flight_keyframes": "manual_flight_keyframes.png",
+    "manual_flight_test_summary": "manual_flight_test_summary.json",
+    "manual_flight_telemetry_dir": "manual_flight_telemetry/",
+    "full_engineering_doc": "ENGINEERING_SPEC_FULL.md",
+    "integration_readme": "README_VTX_INTEGRATION.md"
+  },
+  "sha256": {
+    "vtx_js_luna.glb": "0017a629a5b1b58db56af3a813c86c5af46dbba27986250ff6495e2c053497e6",
+    "vtx_js_luna.blend": "664045b9a0919ae2fa4928c40e7ea44ed34c25ee80c5778c0d4716e4a99bf1ee",
+    "IndependentControls.csv": "f9e2a58f0adbe62316c1352f59f58b674b0aaeda1a44e65f5751a22fa2359478",
+    "EngineeringData.csv": "0f64fa357669ce480590c4047f868580f00c463fe0e9cea699e92fade96e62d3",
+    "ComponentInventory_And_Tolerances.csv": "96a52eb8dc8299f5299495b90707953395aef5275f0f05be1f4af9d8036f029f",
+    "Tolerances_And_QA_Contract.json": "88f88c6d7c1e47410909cdedba7a7e52543aaad6713f3836f3b1b0ef6a70643e",
+    "model.xml": "b8a8cbbf43324cb5a58e8724c331cb392eeccfe6e329c81baf889fd6ce68e178",
+    "spec.json": "7799572d2998a1d0285672afe5ca55bd1e3c4baa953cd1dfc5181ae2783c7f2b",
+    "vtx_binding_manifest.json": "e116f37df29708856a8cd0472172f904f0e0004dfa56c8032f610693e97e5e5e",
+    "vtx_physics_bridge.py": "3775779c17514d8aeaf4ab47e351ce96f32b4644d2ce6da0d72c3e043187191d",
+    "verification_report.json": "84d8a454456a3e9fc56a10622bba95861185fb3154d85f670dd0a43f914c2a78",
+    "solver_telemetry_400hz_summary.json": "e6891b4045ad4c5427225e50489ed89bacb4ba782e42ebdc1455a20c3ece363b",
+    "control_surface_map.png": "c24307e5ad42ab8d32a34cbb46b370898681e2d00a4f58c47a6c630298d27979",
+    "preview_sheet.png": "fdba7d4afa4cee24cd7fadd77502a3928f36fe5ef5f8d2910b6d4461f32c5779",
+    "manual_flight_keyframes.png": "06dca9ca6984c3c6794ecb78a63705b3b920f1190ea8477b61597e6dcc26be7d",
+    "manual_flight_test_summary.json": "689c53b4b574052f6b967b7e835bbf5d197ee1c3f99e60937f5fd7b86add34ca",
+    "ENGINEERING_SPEC_FULL.md": "c34151ca968a3af827545f66e78f3576e3173a1b4b9c3d456011cce99629c91a",
+    "README_VTX_INTEGRATION.md": "347630162caf3f2002e2387c4f2d6d0053c9c209a764eb6ee967a97d53648717",
+    "manual_flight_telemetry/commands.csv": "4a4cc43fc352ea213df8eb0ce389a927dd920100e2a1aa68369765a0be1c549c",
+    "manual_flight_telemetry/telemetry.csv": "5facd408791f43faa8cfb9649d9f137afcffbd73185cc70bb9c581f3c5e0fde5",
+    "manual_flight_telemetry/events.csv": "b588e1fa9026be37497e99e93ec2ffff7bd0e268e0019c7ba8d8563bb1de38dc",
+    "manual_flight_telemetry/contacts.csv": "b9f123a30c2dfae469fd253100e4caeac71867806d9744e0170de28227284769",
+    "manual_flight_telemetry/SHA256SUMS.txt": "cecbf218676895ba8108922e8da912e46c989625574ecb3c95c5a8540a57fc8c",
+    "vtx_js_luna_manual_flight_test.mp4": "d907cb3c86446017e6a92e9a18b752fa686302b396a1e1fe3c5494fa51c10c1f"
+  },
+  "verification_status": {
+    "six_gate_audit_passed": true,
+    "all_tolerances_passed": true,
+    "solver_rate_hz": 400,
+    "max_solver_niter": 5,
+    "realtime_factor": 2.69,
+    "max_body_pos_parity_mm": 0.0003,
+    "manual_flight_test_passed": true,
+    "manual_flight_outcome": "PASS_FULL_STOP_UPRIGHT_ON_RWY_09",
+    "manual_liftoff_kt": 60.7,
+    "manual_touchdown_kt": 63.2,
+    "manual_final_stop_kt": 0.016
+  }
+}
