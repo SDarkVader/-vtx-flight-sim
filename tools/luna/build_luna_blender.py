@@ -565,6 +565,21 @@ def build_blender_scene(xml_path: Path = XML_PATH) -> dict[str, Any]:
     airframe_root["coordinate_frame"] = "+X forward, +Y left, +Z up (meters)"
     airframe_root["actuators"] = 11
 
+    # Authored VTX FPV cockpit_eye camera (parented to luna_airframe, facing +X forward, included in GLB!)
+    ce_data = bpy.data.cameras.new("cockpit_eye")
+    ce_data.lens_unit = "FOV"
+    ce_data.angle = math.radians(68.0)
+    ce_data.clip_start = 0.02
+    ce_data.clip_end = 2000.0
+    ce_obj = bpy.data.objects.new("cockpit_eye", ce_data)
+    cols["06_Cockpit_3D_Avionics"].objects.link(ce_obj)
+    ce_obj.parent = airframe_root
+    ce_obj.location = Vector((0.22, 0.05, 0.37))
+    ce_obj.rotation_euler = Vector((1.0, 0.0, -0.06)).to_track_quat("-Z", "Y").to_euler()
+    ce_obj["physical_body"] = "luna_airframe"
+    ce_obj["camera_role"] = "cockpit_fpv"
+    aircraft_objs.append(ce_obj)
+
     # Pack ALL textures into the .blend so it is 100% self-contained and portable
     bpy.ops.file.pack_all()
 
@@ -614,7 +629,7 @@ def build_blender_scene(xml_path: Path = XML_PATH) -> dict[str, Any]:
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT_BLEND), compress=True)
 
     # 2. Export clean, Blendstra/Three.js/Godot/Blender-native GLB using official Khronos glTF Blender I/O
-    # Select ONLY aircraft objects (exclude studio camera & lights!)
+    # Select ONLY aircraft objects + authored cockpit_eye camera (exclude studio camera & lights!)
     bpy.ops.object.select_all(action="DESELECT")
     for obj in aircraft_objs:
         obj.select_set(True)
@@ -632,7 +647,7 @@ def build_blender_scene(xml_path: Path = XML_PATH) -> dict[str, Any]:
         export_materials="EXPORT",
         export_image_format="AUTO",
         export_extras=True,
-        export_cameras=False,
+        export_cameras=True,
         export_lights=False,
         export_animations=False,
     )

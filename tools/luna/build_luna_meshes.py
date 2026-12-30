@@ -102,9 +102,43 @@ def write_obj_with_normals(
     cross = np.cross(v1 - v0, v2 - v0)
     areas = 0.5 * np.linalg.norm(cross, axis=1)
     valid = areas > 1e-10
-    tris = tris[valid]
-    cross = cross[valid]
+    tris = tris[valid].copy()
 
+    # Enforce outward winding on every closed connected component (prevents inside-out backface culling in Three.js/VTX)
+    q = np.round(verts, 5)
+    umap: dict[tuple[float, float, float], int] = {}
+    vid = np.empty(len(verts), dtype=np.int64)
+    for i, pt in enumerate(map(tuple, q)):
+        if pt not in umap:
+            umap[pt] = len(umap)
+        vid[i] = umap[pt]
+    v2f: dict[int, list[int]] = {}
+    for fi, (a, b, c) in enumerate(tris):
+        for u in (int(vid[a]), int(vid[b]), int(vid[c])):
+            v2f.setdefault(u, []).append(fi)
+    seen = np.zeros(len(tris), dtype=bool)
+    for fi in range(len(tris)):
+        if seen[fi]:
+            continue
+        stack = [fi]
+        seen[fi] = True
+        comp: list[int] = []
+        while stack:
+            cur = stack.pop()
+            comp.append(cur)
+            a, b, c = tris[cur]
+            for u in (int(vid[a]), int(vid[b]), int(vid[c])):
+                for nb in v2f[u]:
+                    if not seen[nb]:
+                        seen[nb] = True
+                        stack.append(nb)
+        comp_arr = np.array(comp, dtype=np.int64)
+        p0, p1, p2 = verts[tris[comp_arr, 0]], verts[tris[comp_arr, 1]], verts[tris[comp_arr, 2]]
+        sv = float(np.sum(np.einsum("ij,ij->i", p0, np.cross(p1, p2))) / 6.0)
+        if sv < -1e-9:
+            tris[comp_arr, 1], tris[comp_arr, 2] = tris[comp_arr, 2].copy(), tris[comp_arr, 1].copy()
+
+    cross = np.cross(verts[tris[:, 1]] - verts[tris[:, 0]], verts[tris[:, 2]] - verts[tris[:, 0]])
     v_norms = np.zeros_like(verts)
     for k in range(3):
         np.add.at(v_norms, tris[:, k], cross)
@@ -665,7 +699,7 @@ def build_propeller(out_dir: Path) -> list[dict]:
         t = x / 0.36
         r = 0.183 * math.sqrt(max(1e-4, 1.0 - t**1.55))
         sec_sr.append(superellipse_ring(x, 0.0, 0.0, r, r, r, 2.0, 2.0, 28))
-    v, f, uv = loft_sections_uv(sec_sr, cap_start=False, cap_end=False)
+    v, f, uv = loft_sections_uv(sec_sr, cap_start=True, cap_end=True)
     results.append(write_obj_with_normals(out_dir / "prop_spinner_ring.obj", v, f, "prop_spinner_ring", uvs=uv))
 
     # 3. 2 twisted scimitar-swept carbon blades

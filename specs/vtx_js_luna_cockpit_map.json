@@ -14,6 +14,7 @@
       0.58
     ]
   },
+  "design_policy": "functional_only_zero_unwired_decoration",
   "avionics_screens": [
     {
       "name": "unified_vtx_glass_avionics",
@@ -22,21 +23,15 @@
         "PFD (left)",
         "Engine EIS + Meridian Tactical Map (right)"
       ],
-      "physical_3d_hardware": [
-        "deep_carbon_binnacle_shroud (5.5 cm recess)",
-        "7_dual_concentric_rotary_encoders",
-        "3_machined_3d_cylindrical_standby_gauges",
-        "6_angled_3d_toggle_switches_with_led_indicators"
-      ],
       "texture": "assets/luna/textures/vtx_unified_avionics.png",
       "pos": [
-        1.066,
-        0.07,
+        1.068,
+        0.0,
         0.11
       ],
       "size": [
-        0.262,
-        0.066,
+        0.28,
+        0.064,
         0.004
       ]
     }
@@ -84,7 +79,7 @@
       "mesh": "throttle_lever.obj",
       "pos": [
         0.86,
-        0.035,
+        0.024,
         -0.09
       ],
       "actuator": "throttle_lever_act"
@@ -93,7 +88,7 @@
       "mesh": "flap_lever.obj",
       "pos": [
         0.86,
-        -0.055,
+        -0.028,
         -0.1
       ],
       "joint": "flap_l"

@@ -1,7 +1,7 @@
 {
   "aircraft": "VTX JS - Luna",
   "coordinate_system": "+X forward, +Y left, +Z up (meters)",
-  "mesh_count": 64,
+  "mesh_count": 59,
   "meshes": [
     {
       "file": "fuselage_body.obj",
@@ -380,8 +380,8 @@
     },
     {
       "file": "prop_spinner_ring.obj",
-      "vertices": 58,
-      "faces": 56,
+      "vertices": 60,
+      "faces": 112,
       "bbox_min": [
         0.015,
         -0.1823,
@@ -755,47 +755,17 @@
     },
     {
       "file": "avionics_binnacle.obj",
-      "vertices": 168,
-      "faces": 288,
+      "vertices": 112,
+      "faces": 192,
       "bbox_min": [
-        1.008,
-        -0.435,
-        0.026
+        1.018,
+        -0.308,
+        0.028
       ],
       "bbox_max": [
         1.078,
-        0.455,
-        0.196
-      ]
-    },
-    {
-      "file": "avionics_hardware_metal.obj",
-      "vertices": 1132,
-      "faces": 2008,
-      "bbox_min": [
-        0.972,
-        -0.402,
-        -0.009
-      ],
-      "bbox_max": [
-        1.032,
-        0.4197,
-        0.1737
-      ]
-    },
-    {
-      "file": "avionics_hardware_glow.obj",
-      "vertices": 252,
-      "faces": 432,
-      "bbox_min": [
-        0.994,
-        -0.143,
-        0.014
-      ],
-      "bbox_max": [
-        1.028,
-        0.44,
-        0.175
+        0.308,
+        0.194
       ]
     },
     {
@@ -849,103 +819,58 @@
       "faces": 96,
       "bbox_min": [
         0.66,
-        -0.11,
-        -0.33
+        -0.098,
+        -0.325
       ],
       "bbox_max": [
         1.08,
-        0.11,
-        -0.02
+        0.098,
+        -0.025
       ]
     },
     {
       "file": "yoke_wheel.obj",
-      "vertices": 108,
-      "faces": 184,
+      "vertices": 124,
+      "faces": 216,
       "bbox_min": [
-        -0.018,
-        -0.131,
-        -0.049
+        -0.015,
+        -0.1287,
+        -0.044
       ],
       "bbox_max": [
         0.2,
-        0.131,
+        0.1287,
         0.036
       ]
     },
     {
       "file": "throttle_lever.obj",
-      "vertices": 52,
-      "faces": 88,
+      "vertices": 60,
+      "faces": 104,
       "bbox_min": [
-        -0.012,
-        -0.022,
-        -0.008
+        -0.0085,
+        -0.024,
+        -0.006
       ],
       "bbox_max": [
-        0.012,
-        0.022,
-        0.087
-      ]
-    },
-    {
-      "file": "prop_lever.obj",
-      "vertices": 52,
-      "faces": 88,
-      "bbox_min": [
-        -0.012,
-        -0.016,
-        -0.008
-      ],
-      "bbox_max": [
-        0.012,
-        0.016,
-        0.084
-      ]
-    },
-    {
-      "file": "mixture_lever.obj",
-      "vertices": 52,
-      "faces": 88,
-      "bbox_min": [
-        -0.012,
-        -0.016,
-        -0.008
-      ],
-      "bbox_max": [
-        0.012,
-        0.016,
-        0.084
+        0.0085,
+        0.024,
+        0.0823
       ]
     },
     {
       "file": "flap_lever.obj",
-      "vertices": 52,
-      "faces": 88,
+      "vertices": 56,
+      "faces": 96,
       "bbox_min": [
+        -0.011,
         -0.012,
-        -0.018,
-        -0.008
+        -0.005
       ],
       "bbox_max": [
+        0.011,
         0.012,
-        0.018,
-        0.092
-      ]
-    },
-    {
-      "file": "trim_wheel.obj",
-      "vertices": 28,
-      "faces": 48,
-      "bbox_min": [
-        -0.042,
-        -0.012,
-        -0.01
-      ],
-      "bbox_max": [
-        0.042,
-        0.012,
-        0.042
+        0.0705
       ]
     },
     {
@@ -953,14 +878,14 @@
       "vertices": 28,
       "faces": 48,
       "bbox_min": [
-        -0.014,
-        -0.044,
+        -0.012,
+        -0.042,
         -0.01
       ],
       "bbox_max": [
-        0.014,
-        0.044,
-        0.062
+        0.012,
+        0.042,
+        0.058
       ]
     }
   ]

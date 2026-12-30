@@ -221,79 +221,25 @@ def build_cockpit_meshes(mesh_dir: Path) -> list[dict]:
     ip_v.append(vv); ip_f.append(ff + off); off += len(vv)
     entries.append(write_obj_with_normals(mesh_dir / "instrument_panel.obj", np.vstack(ip_v), np.vstack(ip_f), "instrument_panel"))
 
-    # 4. avionics_binnacle.obj (DEEP 3D sculpted recessed shroud housing around the compact glass display + angled right standby pod!)
-    # Glass screen sits deep at x = 1.068, y in [-0.20, +0.34] (pilot-biased panoramic), z in [0.042, 0.178]
-    # Binnacle walls protrude 5.5 cm aft to x = 1.012 with tapered chamfered walls for unmistakable 3D depth!
+    # 4. avionics_binnacle.obj (Clean, sleek, centered 3D recessed carbon shadow shroud around the single unified OLED display)
+    # Glass screen sits deep at x = 1.068, y in [-0.28, +0.28], z in [0.044, 0.176]
+    # Binnacle walls protrude 4.8 cm aft to x = 1.020 — zero fake switches, zero dummy knobs, zero neon clutter!
     bn_v, bn_f, off = [], [], 0
-    # Top overhang hood over glass display
-    vv, ff = _box_mesh(1.008, 1.078, -0.215, 0.355, 0.178, 0.196)
+    # Top overhang anti-glare hood
+    vv, ff = _box_mesh(1.018, 1.078, -0.305, 0.305, 0.176, 0.194)
     bn_v.append(vv); bn_f.append(ff + off); off += len(vv)
-    # Bottom recessed chin shelf beneath glass display (holds 3D rotary encoders)
-    vv, ff = _box_mesh(1.014, 1.078, -0.215, 0.355, 0.026, 0.044)
+    # Bottom recessed chin lip
+    vv, ff = _box_mesh(1.024, 1.078, -0.305, 0.305, 0.028, 0.044)
     bn_v.append(vv); bn_f.append(ff + off); off += len(vv)
-    # Left deep cheek wall (pilot outboard)
-    vv, ff = _box_mesh(1.012, 1.078, 0.338, 0.362, 0.026, 0.196)
+    # Left sculpted cheek wall
+    vv, ff = _box_mesh(1.020, 1.078, 0.284, 0.308, 0.028, 0.194)
     bn_v.append(vv); bn_f.append(ff + off); off += len(vv)
-    # Right deep divider wall separating glass display from 3D analog standby cluster
-    vv, ff = _box_mesh(1.012, 1.078, -0.220, -0.196, 0.026, 0.196)
-    bn_v.append(vv); bn_f.append(ff + off); off += len(vv)
-    # Right sculpted 3D standby instrument pod housing (y in [-0.43, -0.22], protruding forward to x = 1.028)
-    vv, ff = _box_mesh(1.028, 1.078, -0.435, -0.220, 0.032, 0.188)
-    bn_v.append(vv); bn_f.append(ff + off); off += len(vv)
-    # Far-left auxiliary vertical annunciator cheek pod (y in [0.362, 0.455])
-    vv, ff = _box_mesh(1.024, 1.078, 0.362, 0.455, 0.032, 0.184)
+    # Right sculpted cheek wall
+    vv, ff = _box_mesh(1.020, 1.078, -0.308, -0.284, 0.028, 0.194)
     bn_v.append(vv); bn_f.append(ff + off); off += len(vv)
     entries.append(write_obj_with_normals(mesh_dir / "avionics_binnacle.obj", np.vstack(bn_v), np.vstack(bn_f), "avionics_binnacle"))
 
-    # 5. avionics_hardware_metal.obj (Physical 3D dual-concentric rotary knobs, 3D cylindrical standby bezels, 3D toggle switch guards)
-    hm_v, hm_f, off = [], [], 0
-    # 6 physical 3D dual-concentric rotary encoder knobs along the bottom chin shelf & far-left cheek (protruding 2.4 cm!)
-    for ky, kz in (
-        (0.28, 0.034), (0.19, 0.034), (0.09, 0.034), (-0.01, 0.034), (-0.11, 0.034),
-        (0.408, 0.145), (0.408, 0.085),
-    ):
-        # Outer base collar
-        vv, ff = _cylinder_x(1.000, 1.022, ky, kz, 0.012, 14)
-        hm_v.append(vv); hm_f.append(ff + off); off += len(vv)
-        # Inner stepped fine-tune knob protruding further aft
-        vv, ff = _cylinder_x(0.988, 1.002, ky, kz, 0.0075, 14)
-        hm_v.append(vv); hm_f.append(ff + off); off += len(vv)
-    # 3 physical 3D machined cylindrical standby gauge bezels on right instrument pod (stacked/clustered with real recessed depth!)
-    for gy, gz in ((-0.28, 0.142), (-0.37, 0.142), (-0.325, 0.072)):
-        vv, ff = _hollow_ring_x(1.008, 1.032, gy, gz, 0.032, 0.025, 22)
-        hm_v.append(vv); hm_f.append(ff + off); off += len(vv)
-        # Center needle boss
-        vv, ff = _cylinder_x(1.022, 1.030, gy, gz, 0.0045, 10)
-        hm_v.append(vv); hm_f.append(ff + off); off += len(vv)
-        # Physical 3D instrument needle bar inside bezel
-        vv, ff = _box_mesh(1.022, 1.026, gy - 0.002, gy + 0.018, gz - 0.002, gz + 0.014)
-        hm_v.append(vv); hm_f.append(ff + off); off += len(vv)
-    # 6 physical 3D toggle switch levers + metallic guard brackets on the angled lower deck
-    for i in range(6):
-        sy = 0.24 - i * 0.075
-        # Guard base collar
-        vv, ff = _cylinder_x(0.988, 1.004, sy, -0.002, 0.007, 10)
-        hm_v.append(vv); hm_f.append(ff + off); off += len(vv)
-        # Angled metal toggle bat protruding upward/aft
-        t0 = superellipse_ring(0.992, sy, -0.002, 0.0032, 0.0032, 0.0032, 2.0, 2.0, 8)
-        t1 = superellipse_ring(0.972, sy, 0.010, 0.0042, 0.0042, 0.0042, 2.0, 2.0, 8)
-        vv, ff = loft_sections([t0, t1], True, True)
-        hm_v.append(vv); hm_f.append(ff + off); off += len(vv)
-    entries.append(write_obj_with_normals(mesh_dir / "avionics_hardware_metal.obj", np.vstack(hm_v), np.vstack(hm_f), "avionics_hardware_metal"))
-
-    # 6. avionics_hardware_glow.obj (Glowing 3D tactile LED switch status indicators & rotary knob accent rings)
-    hg_v, hg_f, off = [], [], 0
-    for i in range(6):
-        sy = 0.24 - i * 0.075
-        vv, ff = _box_mesh(0.994, 1.004, sy - 0.008, sy + 0.008, 0.014, 0.019)
-        hg_v.append(vv); hg_f.append(ff + off); off += len(vv)
-    # Illuminated warning / AP master bar on far-left cheek pod
-    for az in (0.168, 0.118, 0.056):
-        vv, ff = _box_mesh(1.018, 1.028, 0.376, 0.440, az - 0.007, az + 0.007)
-        hg_v.append(vv); hg_f.append(ff + off); off += len(vv)
-    entries.append(write_obj_with_normals(mesh_dir / "avionics_hardware_glow.obj", np.vstack(hg_v), np.vstack(hg_f), "avionics_hardware_glow"))
-
-    # 7. glare_shield.obj (LOWER sculpted dual-arch carbon aerospace coaming at z = 0.215 m — 9.5 cm lower than before!)
+    # 5. glare_shield.obj (LOWER sculpted dual-arch carbon aerospace coaming at z = 0.215 m)
     gs_sections = []
     for x_gs, hw_gs, z_base in ((0.965, 0.495, 0.210), (1.035, 0.515, 0.222), (1.165, 0.495, 0.218)):
         angs = np.linspace(0.0, 2.0 * math.pi, 48, endpoint=False)
@@ -301,7 +247,6 @@ def build_cockpit_meshes(mesh_dir: Path) -> list[dict]:
         for a in angs:
             ca, sa = math.cos(a), math.sin(a)
             y = hw_gs * math.copysign(abs(ca) ** (2.0 / 3.2), ca)
-            # Subtle sculpted twin eyebrow arch contour dipping slightly in the middle for center sightline!
             arch = 0.016 * math.exp(-((abs(y) - 0.24) / 0.16) ** 2) if sa > 0 else 0.0
             z = z_base + 0.018 * math.copysign(abs(sa) ** (2.0 / 2.8), sa) + arch
             ring.append([x_gs, y, z])
@@ -309,7 +254,7 @@ def build_cockpit_meshes(mesh_dir: Path) -> list[dict]:
     v, f = loft_sections(gs_sections, True, True)
     entries.append(write_obj_with_normals(mesh_dir / "glare_shield.obj", v, f, "glare_shield"))
 
-    # 8 & 9. seat_pilot.obj, seat_copilot.obj
+    # 6 & 7. seat_pilot.obj, seat_copilot.obj
     for name, ys in (("seat_pilot", 0.25), ("seat_copilot", -0.25)):
         b0 = superellipse_ring(0.10, ys, -0.18, 0.19, 0.05, 0.05, 2.8, 2.8, 14)
         b1 = superellipse_ring(0.46, ys, -0.18, 0.19, 0.05, 0.05, 2.8, 2.8, 14)
@@ -319,50 +264,62 @@ def build_cockpit_meshes(mesh_dir: Path) -> list[dict]:
         v2, f2 = loft_sections([k0, k1], True, True)
         entries.append(write_obj_with_normals(mesh_dir / f"{name}.obj", np.vstack([v1, v2]), np.vstack([f1, f2 + len(v1)]), name))
 
-    # 10. center_pedestal.obj (sculpted stepped VTX center throttle console)
-    cp0 = superellipse_ring(0.66, 0.0, -0.22, 0.095, 0.11, 0.11, 3.2, 3.2, 16)
-    cp1 = superellipse_ring(0.96, 0.0, -0.17, 0.105, 0.13, 0.13, 3.2, 3.2, 16)
-    cp2 = superellipse_ring(1.08, 0.0, -0.15, 0.110, 0.13, 0.13, 3.2, 3.2, 16)
+    # 8. center_pedestal.obj (clean matte-carbon center throttle & flap quadrant console — zero dummy sticks)
+    cp0 = superellipse_ring(0.66, 0.0, -0.22, 0.085, 0.105, 0.105, 3.2, 3.2, 16)
+    cp1 = superellipse_ring(0.96, 0.0, -0.17, 0.092, 0.125, 0.125, 3.2, 3.2, 16)
+    cp2 = superellipse_ring(1.08, 0.0, -0.15, 0.098, 0.125, 0.125, 3.2, 3.2, 16)
     v, f = loft_sections([cp0, cp1, cp2], True, True)
     entries.append(write_obj_with_normals(mesh_dir / "center_pedestal.obj", v, f, "center_pedestal"))
 
-    # 11. yoke_wheel.obj (ergonomic compact VTX butterfly yoke)
+    # 9. yoke_wheel.obj (clean ergonomic VTX carbon butterfly yoke — wired to elevator + aileron_l)
     parts_v, parts_f, off = [], [], 0
-    sh0 = superellipse_ring(0.0, 0.0, 0.0, 0.022, 0.022, 0.022, 2.0, 2.0, 12)
-    sh1 = superellipse_ring(0.20, 0.0, 0.0, 0.020, 0.020, 0.020, 2.0, 2.0, 12)
+    sh0 = superellipse_ring(0.0, 0.0, 0.0, 0.018, 0.018, 0.018, 2.0, 2.0, 14)
+    sh1 = superellipse_ring(0.20, 0.0, 0.0, 0.016, 0.016, 0.016, 2.0, 2.0, 14)
     vv, ff = loft_sections([sh0, sh1], True, True)
     parts_v.append(vv); parts_f.append(ff + off); off += len(vv)
     for y_pos in (-0.115, 0.115):
-        g0 = superellipse_ring(-0.018, y_pos, -0.032, 0.016, 0.068, 0.016, 2.2, 2.2, 12)
-        g1 = superellipse_ring(0.018, y_pos, -0.032, 0.016, 0.068, 0.016, 2.2, 2.2, 12)
+        g0 = superellipse_ring(-0.015, y_pos, -0.028, 0.014, 0.064, 0.014, 2.2, 2.2, 14)
+        g1 = superellipse_ring(0.015, y_pos, -0.028, 0.014, 0.064, 0.014, 2.2, 2.2, 14)
         vv, ff = loft_sections([g0, g1], True, True)
         parts_v.append(vv); parts_f.append(ff + off); off += len(vv)
-    bar0 = superellipse_ring(-0.014, -0.115, -0.035, 0.014, 0.014, 0.014, 2.0, 2.0, 10)
-    bar1 = superellipse_ring(-0.014, 0.115, -0.035, 0.014, 0.014, 0.014, 2.0, 2.0, 10)
+    bar0 = superellipse_ring(-0.012, -0.115, -0.032, 0.012, 0.012, 0.012, 2.0, 2.0, 12)
+    bar1 = superellipse_ring(-0.012, 0.115, -0.032, 0.012, 0.012, 0.012, 2.0, 2.0, 12)
     vv, ff = loft_sections([bar0, bar1], True, True)
     parts_v.append(vv); parts_f.append(ff + off); off += len(vv)
     entries.append(write_obj_with_normals(mesh_dir / "yoke_wheel.obj", np.vstack(parts_v), np.vstack(parts_f), "yoke_wheel"))
 
-    # 12-17. Sculpted throttle/prop/mixture/flap levers with T-handles/knobs, trim wheel, rudder pedal
-    for name, hx, hy, hz, knob_w in (
-        ("throttle_lever", 0.008, 0.008, 0.075, 0.022),
-        ("prop_lever", 0.007, 0.007, 0.072, 0.016),
-        ("mixture_lever", 0.007, 0.007, 0.072, 0.016),
-        ("flap_lever", 0.007, 0.010, 0.080, 0.018),
-    ):
-        s0 = superellipse_ring(-hx, 0.0, 0.0, hy, hz, 0.008, 2.4, 2.4, 10)
-        s1 = superellipse_ring(hx, 0.0, 0.0, hy, hz, 0.008, 2.4, 2.4, 10)
-        v1, f1 = loft_sections([s0, s1], True, True)
-        k0 = superellipse_ring(-0.012, 0.0, hz, knob_w, 0.012, 0.012, 2.2, 2.2, 12)
-        k1 = superellipse_ring(0.012, 0.0, hz, knob_w, 0.012, 0.012, 2.2, 2.2, 12)
-        v2, f2 = loft_sections([k0, k1], True, True)
-        entries.append(write_obj_with_normals(mesh_dir / f"{name}.obj", np.vstack([v1, v2]), np.vstack([f1, f2 + len(v1)]), name))
+    # 10 & 11. Sleek machined functional Throttle Lever (act #8 throttle_lever_act) & Flap Selector (equality -> flap_l)
+    # Slim aerospace blade shaft + contoured horizontal T-grip (zero chunky cartoon lollipops!)
+    # Throttle lever: slim machined blade + cylindrical ergonomic T-bar
+    s0 = superellipse_ring(-0.005, 0.0, 0.0, 0.004, 0.072, 0.006, 2.6, 2.6, 12)
+    s1 = superellipse_ring(0.005, 0.0, 0.0, 0.004, 0.072, 0.006, 2.6, 2.6, 12)
+    v1, f1 = loft_sections([s0, s1], True, True)
+    # Horizontal machined T-grip along Y
+    g_secs = [
+        superellipse_ring(0.0, -0.024, 0.074, 0.0085, 0.0085, 0.0085, 2.2, 2.2, 12),
+        superellipse_ring(0.0,  0.024, 0.074, 0.0085, 0.0085, 0.0085, 2.2, 2.2, 12),
+    ]
+    # Rotate ring to lie along Y axis: build manually as cylinder along Y
+    angs = np.linspace(0.0, 2.0 * math.pi, 14, endpoint=False)
+    gr0 = np.column_stack([0.0085 * np.cos(angs), np.full(14, -0.024), 0.074 + 0.0085 * np.sin(angs)])
+    gr1 = np.column_stack([0.0085 * np.cos(angs), np.full(14,  0.024), 0.074 + 0.0085 * np.sin(angs)])
+    v2, f2 = loft_sections([gr0, gr1], True, True)
+    entries.append(write_obj_with_normals(mesh_dir / "throttle_lever.obj", np.vstack([v1, v2]), np.vstack([f1, f2 + len(v1)]), "throttle_lever"))
 
-    for name, hx, hy, hz in (("trim_wheel", 0.042, 0.012, 0.042), ("rudder_pedal", 0.014, 0.044, 0.062)):
-        s0 = superellipse_ring(-hx, 0.0, 0.0, hy, hz, 0.01, 2.5, 2.5, 12)
-        s1 = superellipse_ring(hx, 0.0, 0.0, hy, hz, 0.01, 2.5, 2.5, 12)
-        v, f = loft_sections([s0, s1], True, True)
-        entries.append(write_obj_with_normals(mesh_dir / f"{name}.obj", v, f, name))
+    # Flap lever: slim machined blade + compact airfoil-shaped flap detent tab (real aerospace style!)
+    fs0 = superellipse_ring(-0.004, 0.0, 0.0, 0.0035, 0.064, 0.005, 2.6, 2.6, 12)
+    fs1 = superellipse_ring(0.004, 0.0, 0.0, 0.0035, 0.064, 0.005, 2.6, 2.6, 12)
+    fv1, ff1 = loft_sections([fs0, fs1], True, True)
+    ft0 = superellipse_ring(-0.011, 0.0, 0.066, 0.012, 0.0045, 0.0045, 3.0, 3.0, 12)
+    ft1 = superellipse_ring(0.011, 0.0, 0.066, 0.012, 0.0030, 0.0030, 3.0, 3.0, 12)
+    fv2, ff2 = loft_sections([ft0, ft1], True, True)
+    entries.append(write_obj_with_normals(mesh_dir / "flap_lever.obj", np.vstack([fv1, fv2]), np.vstack([ff1, ff2 + len(fv1)]), "flap_lever"))
+
+    # 12. Rudder pedal (wired via equality -> rudder)
+    rp0 = superellipse_ring(-0.012, 0.0, 0.0, 0.042, 0.058, 0.01, 2.5, 2.5, 12)
+    rp1 = superellipse_ring(0.012, 0.0, 0.0, 0.042, 0.058, 0.01, 2.5, 2.5, 12)
+    rv, rf = loft_sections([rp0, rp1], True, True)
+    entries.append(write_obj_with_normals(mesh_dir / "rudder_pedal.obj", rv, rf, "rudder_pedal"))
 
     return entries
 
@@ -376,11 +333,23 @@ def main() -> None:
     mesh_dir.mkdir(parents=True, exist_ok=True)
     spec_dir.mkdir(parents=True, exist_ok=True)
 
+    # Remove obsolete non-functional dummy cockpit meshes if present
+    for stale in (
+        "avionics_hardware_metal.obj",
+        "avionics_hardware_glow.obj",
+        "prop_lever.obj",
+        "mixture_lever.obj",
+        "trim_wheel.obj",
+    ):
+        sp = mesh_dir / stale
+        if sp.exists():
+            sp.unlink()
+
     generate_pfd_texture(tex_dir / "vtx_pfd_display.png")
     generate_mfd_texture(tex_dir / "vtx_mfd_display.png")
     generate_center_stack_texture(tex_dir / "vtx_center_stack.png")
 
-    # Composite ONE clean recessed OLED glass avionics screen (PFD + EIS/Map ONLY — standby dials & switches are real 3D!)
+    # Composite ONE clean recessed OLED glass avionics screen (PFD + EIS/Map ONLY — zero non-functional fake switches)
     pfd_i = Image.open(tex_dir / "vtx_pfd_display.png").resize((1008, 496), Image.Resampling.LANCZOS)
     mfd_i = Image.open(tex_dir / "vtx_mfd_display.png").resize((1008, 496), Image.Resampling.LANCZOS)
     uni = Image.new("RGB", (2048, 512), (8, 13, 20))
@@ -397,7 +366,14 @@ def main() -> None:
     manifest_path = mesh_dir / "manifest.json"
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        existing = {m["file"]: m for m in manifest.get("meshes", [])}
+        stale_names = {
+            "avionics_hardware_metal.obj",
+            "avionics_hardware_glow.obj",
+            "prop_lever.obj",
+            "mixture_lever.obj",
+            "trim_wheel.obj",
+        }
+        existing = {m["file"]: m for m in manifest.get("meshes", []) if m["file"] not in stale_names}
         for e in cockpit_entries:
             existing[e["file"]] = e
         merged = list(existing.values())
@@ -412,20 +388,15 @@ def main() -> None:
     cockpit_map = {
         "aircraft": "VTX JS - Luna",
         "cabin_bounds_m": {"x": [-0.30, 1.35], "y": [-0.55, 0.55], "z": [-0.42, 0.58]},
+        "design_policy": "functional_only_zero_unwired_decoration",
         "avionics_screens": [
             {
                 "name": "unified_vtx_glass_avionics",
                 "layout": "recessed_3d_binnacle_single_oled",
                 "zones": ["PFD (left)", "Engine EIS + Meridian Tactical Map (right)"],
-                "physical_3d_hardware": [
-                    "deep_carbon_binnacle_shroud (5.5 cm recess)",
-                    "7_dual_concentric_rotary_encoders",
-                    "3_machined_3d_cylindrical_standby_gauges",
-                    "6_angled_3d_toggle_switches_with_led_indicators",
-                ],
                 "texture": "assets/luna/textures/vtx_unified_avionics.png",
-                "pos": [1.066, 0.070, 0.110],
-                "size": [0.262, 0.066, 0.004],
+                "pos": [1.068, 0.0, 0.110],
+                "size": [0.280, 0.064, 0.004],
             }
         ],
         "animated_controls": {
@@ -433,12 +404,12 @@ def main() -> None:
             "yoke_copilot": {"mesh": "yoke_wheel.obj", "pos": [0.80, -0.25, -0.02], "pitch_joint": "elevator", "roll_joint": "aileron_l"},
             "rudder_pedal_l": {"mesh": "rudder_pedal.obj", "pos": [1.05, 0.30, -0.26], "joint": "rudder"},
             "rudder_pedal_r": {"mesh": "rudder_pedal.obj", "pos": [1.05, 0.18, -0.26], "joint": "rudder"},
-            "throttle_lever": {"mesh": "throttle_lever.obj", "pos": [0.86, 0.035, -0.09], "actuator": "throttle_lever_act"},
-            "flap_lever": {"mesh": "flap_lever.obj", "pos": [0.86, -0.055, -0.10], "joint": "flap_l"},
+            "throttle_lever": {"mesh": "throttle_lever.obj", "pos": [0.86, 0.024, -0.09], "actuator": "throttle_lever_act"},
+            "flap_lever": {"mesh": "flap_lever.obj", "pos": [0.86, -0.028, -0.10], "joint": "flap_l"},
         },
     }
     (spec_dir / "vtx_js_luna_cockpit_map.json").write_text(json.dumps(cockpit_map, indent=2) + "\n", encoding="utf-8")
-    print(f"Generated deep 3D VTX cockpit ({len(cockpit_entries)} meshes) and recessed single OLED display")
+    print(f"Generated clean functional-only 3D VTX cockpit ({len(cockpit_entries)} meshes) and recessed single OLED display")
 
 
 if __name__ == "__main__":

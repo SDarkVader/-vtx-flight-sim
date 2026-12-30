@@ -425,26 +425,24 @@ def build_mjcf(
         ("cockpit_sidewalls", "vtx_petrol_carbon"),
         ("instrument_panel", "matte_black"),
         ("avionics_binnacle", "vtx_petrol_carbon"),
-        ("avionics_hardware_metal", "vtx_titanium"),
-        ("avionics_hardware_glow", "vtx_amber_led"),
         ("glare_shield", "vtx_petrol_carbon"),
         ("seat_pilot", "vtx_slate"),
         ("seat_copilot", "vtx_slate"),
-        ("center_pedestal", "vtx_slate"),
+        ("center_pedestal", "matte_black"),
     ):
         if m_name in meshes_info:
             _add_visual_mesh(airframe, f"vis_{m_name}", m_name, mat)
 
-    # Compact Recessed Single OLED Glass Display (set 5.5 cm DEEP inside the sculpted 3D avionics_binnacle cavity!)
-    # Sits lower (z=0.110) and ~45% more compact (0.262 x 0.066) surrounded by 3D walls, 3D knobs, 3D dials & 3D switches
+    # Clean Recessed Single OLED Glass Display centered symmetrically inside the matte-carbon 3D binnacle
+    # Zero non-functional switches, zero dummy knobs, zero cartoon decorative sticks
     ET.SubElement(
         airframe,
         "geom",
         name="vis_unified_avionics_bezel",
         type="box",
-        pos="1.072 0.070 0.110",
+        pos="1.072 0.0 0.110",
         xyaxes="0 -1 0 0.08 0 0.9968",
-        size="0.270 0.070 0.003",
+        size="0.286 0.068 0.003",
         material="dark_metal",
         group="0",
         contype="0",
@@ -457,9 +455,9 @@ def build_mjcf(
         "geom",
         name="vis_unified_avionics",
         type="box",
-        pos="1.068 0.070 0.110",
+        pos="1.068 0.0 0.110",
         xyaxes="0 -1 0 0.08 0 0.9968",
-        size="0.262 0.064 0.004",
+        size="0.280 0.064 0.004",
         material="unified_avionics_mat",
         group="0",
         contype="0",
@@ -467,43 +465,23 @@ def build_mjcf(
         fluidshape="none",
         mass="0",
     )
-    # Recessed dark dial backing discs & glowing cyan tick rings inside the 3 physical 3D standby instrument bezels
-    for gi, (gy, gz) in enumerate(((-0.28, 0.142), (-0.37, 0.142), (-0.325, 0.072))):
-        ET.SubElement(airframe, "geom", name=f"vis_stby_face_{gi}", type="cylinder", pos=_fmt((1.028, gy, gz)), euler="0 1.5708 0", size="0.025 0.002", material="matte_black", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
-        ET.SubElement(airframe, "geom", name=f"vis_stby_ring_{gi}", type="cylinder", pos=_fmt((1.026, gy, gz)), euler="0 1.5708 0", size="0.021 0.001", material="vtx_cyan", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
-        ET.SubElement(airframe, "geom", name=f"vis_stby_inner_{gi}", type="cylinder", pos=_fmt((1.025, gy, gz)), euler="0 1.5708 0", size="0.018 0.001", material="matte_black", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
-
-    # Recessed Electric-Cyan ambient edge strip tucked cleanly beneath the lower contoured glare-shield lip
-    ET.SubElement(airframe, "geom", name="vis_glareshield_cyan", type="box", pos="1.005 0.0 0.197", size="0.006 0.44 0.003", material="vtx_cyan_led", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
-    # Recessed glowing cyan sill strips along left/right enclosed cockpit bolsters
-    for s_lbl, s_y in (("l", 0.505), ("r", -0.505)):
-        ET.SubElement(airframe, "geom", name=f"vis_cabin_sill_cyan_{s_lbl}", type="box", pos=_fmt((0.68, s_y, 0.12)), size="0.46 0.004 0.004", material="vtx_cyan_led", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
-
-    # Static prop/mixture levers & trim wheel on sculpted center pedestal
-    if "prop_lever" in meshes_info:
-        _add_visual_mesh(airframe, "vis_prop_lever", "prop_lever", "vtx_cyan", pos=(0.86, 0.0, -0.09))
-    if "mixture_lever" in meshes_info:
-        _add_visual_mesh(airframe, "vis_mixture_lever", "mixture_lever", "vtx_crimson", pos=(0.86, -0.028, -0.09))
-    if "trim_wheel" in meshes_info:
-        _add_visual_mesh(airframe, "vis_trim_wheel", "trim_wheel", "dark_metal", pos=(0.82, 0.055, -0.16))
 
     # Tail White Nav Light (winglet tip nav lights mounted directly on wing_left / wing_right)
     ET.SubElement(airframe, "geom", name="nav_light_tail", type="sphere", pos="-5.18 0 0.28", size="0.04", rgba="1.0 1.0 1.0 1", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
 
-    # Live Animated Cockpit Controls (Yokes, Rudder Pedals, Throttle & Flap Levers — physics bodies invariant, visuals ergonomically lowered)
+    # Live Animated Cockpit Controls (ONLY real kinematically wired controls: Yokes, Rudder Pedals, Throttle & Flap Levers)
     for y_side, y_pos in (("pilot", 0.25), ("copilot", -0.25)):
         yp_body = ET.SubElement(airframe, "body", name=f"yoke_{y_side}_pitch_body", pos=_fmt((0.80, y_pos, 0.04)))
         ET.SubElement(yp_body, "inertial", pos="0 0 0", mass="0.02", diaginertia="0.0005 0.0005 0.0005")
         ET.SubElement(yp_body, "joint", name=f"yoke_{y_side}_pitch", type="slide", axis="1 0 0", limited="true", range="-0.08 0.08", damping="0.5")
         _opt_out_inertia_fluid(yp_body, f"fluid_optout_yp_{y_side}")
-        ET.SubElement(yp_body, "geom", name=f"vis_yoke_shaft_{y_side}", type="capsule", fromto="0.0 0 -0.065 0.28 0 -0.065", size="0.013", material="dark_metal", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
+        ET.SubElement(yp_body, "geom", name=f"vis_yoke_shaft_{y_side}", type="capsule", fromto="0.0 0 -0.065 0.28 0 -0.065", size="0.012", material="dark_metal", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
         yr_body = ET.SubElement(yp_body, "body", name=f"yoke_{y_side}_roll_body", pos="0 0 0")
         ET.SubElement(yr_body, "inertial", pos="0 0 0", mass="0.02", diaginertia="0.0005 0.0005 0.0005")
         ET.SubElement(yr_body, "joint", name=f"yoke_{y_side}_roll", type="hinge", axis="1 0 0", limited="true", range="-0.75 0.75", damping="0.2")
         _opt_out_inertia_fluid(yr_body, f"fluid_optout_yr_{y_side}")
         if "yoke_wheel" in meshes_info:
             _add_visual_mesh(yr_body, f"vis_yoke_{y_side}", "yoke_wheel", "vtx_petrol_carbon", pos=(0.0, 0.0, -0.065))
-            ET.SubElement(yr_body, "geom", name=f"vis_yoke_badge_{y_side}", type="box", pos="-0.012 0 -0.065", size="0.004 0.020 0.010", material="vtx_amber_led", group="0", contype="0", conaffinity="0", fluidshape="none", mass="0")
 
     for r_side, r_y in (("l", 0.30), ("r", 0.18)):
         rp_body = ET.SubElement(airframe, "body", name=f"rudder_pedal_{r_side}_body", pos=_fmt((1.05, r_y, -0.26)))
@@ -511,21 +489,21 @@ def build_mjcf(
         ET.SubElement(rp_body, "joint", name=f"rudder_pedal_{r_side}_jnt", type="slide", axis="1 0 0", limited="true", range="-0.06 0.06", damping="0.5")
         _opt_out_inertia_fluid(rp_body, f"fluid_optout_rp_{r_side}")
         if "rudder_pedal" in meshes_info:
-            _add_visual_mesh(rp_body, f"vis_rudder_pedal_{r_side}", "rudder_pedal", "vtx_titanium")
+            _add_visual_mesh(rp_body, f"vis_rudder_pedal_{r_side}", "rudder_pedal", "dark_metal")
 
-    thr_body = ET.SubElement(airframe, "body", name="throttle_lever_body", pos="0.86 0.035 -0.06")
+    thr_body = ET.SubElement(airframe, "body", name="throttle_lever_body", pos="0.86 0.024 -0.06")
     ET.SubElement(thr_body, "inertial", pos="0 0 0", mass="0.02", diaginertia="0.0005 0.0005 0.0005")
     ET.SubElement(thr_body, "joint", name="throttle_lever_jnt", type="hinge", axis="0 1 0", limited="true", range="-0.45 0.45", damping="0.2")
     _opt_out_inertia_fluid(thr_body, "fluid_optout_thr")
     if "throttle_lever" in meshes_info:
-        _add_visual_mesh(thr_body, "vis_throttle_lever", "throttle_lever", "vtx_amber_led", pos=(0.0, 0.0, -0.03))
+        _add_visual_mesh(thr_body, "vis_throttle_lever", "throttle_lever", "dark_metal", pos=(0.0, 0.0, -0.03))
 
-    flp_body = ET.SubElement(airframe, "body", name="flap_lever_body", pos="0.86 -0.055 -0.08")
+    flp_body = ET.SubElement(airframe, "body", name="flap_lever_body", pos="0.86 -0.028 -0.075")
     ET.SubElement(flp_body, "inertial", pos="0 0 0", mass="0.02", diaginertia="0.0005 0.0005 0.0005")
     ET.SubElement(flp_body, "joint", name="flap_lever_jnt", type="hinge", axis="0 1 0", limited="true", range="-0.55 0.55", damping="0.2")
     _opt_out_inertia_fluid(flp_body, "fluid_optout_flp")
     if "flap_lever" in meshes_info:
-        _add_visual_mesh(flp_body, "vis_flap_lever", "flap_lever", "vtx_titanium", pos=(0.0, 0.0, -0.02))
+        _add_visual_mesh(flp_body, "vis_flap_lever", "flap_lever", "dark_metal", pos=(0.0, 0.0, -0.02))
 
     # Left & Right High Wings (group 3 aero + group 0 VTX-E UV livery, upturned winglets & hinge canoes)
     for side, y_sign, ail_name, flap_name in (

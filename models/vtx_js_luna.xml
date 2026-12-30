@@ -125,18 +125,13 @@
     <mesh name="cockpit_sidewalls" file="cockpit_sidewalls.obj" inertia="shell" />
     <mesh name="instrument_panel" file="instrument_panel.obj" inertia="shell" />
     <mesh name="avionics_binnacle" file="avionics_binnacle.obj" inertia="shell" />
-    <mesh name="avionics_hardware_metal" file="avionics_hardware_metal.obj" inertia="shell" />
-    <mesh name="avionics_hardware_glow" file="avionics_hardware_glow.obj" inertia="shell" />
     <mesh name="glare_shield" file="glare_shield.obj" inertia="shell" />
     <mesh name="seat_pilot" file="seat_pilot.obj" inertia="shell" />
     <mesh name="seat_copilot" file="seat_copilot.obj" inertia="shell" />
     <mesh name="center_pedestal" file="center_pedestal.obj" inertia="shell" />
     <mesh name="yoke_wheel" file="yoke_wheel.obj" inertia="shell" />
     <mesh name="throttle_lever" file="throttle_lever.obj" inertia="shell" />
-    <mesh name="prop_lever" file="prop_lever.obj" inertia="shell" />
-    <mesh name="mixture_lever" file="mixture_lever.obj" inertia="shell" />
     <mesh name="flap_lever" file="flap_lever.obj" inertia="shell" />
-    <mesh name="trim_wheel" file="trim_wheel.obj" inertia="shell" />
     <mesh name="rudder_pedal" file="rudder_pedal.obj" inertia="shell" />
   </asset>
   <worldbody>
@@ -404,79 +399,60 @@
       <geom name="vis_cockpit_sidewalls" type="mesh" mesh="cockpit_sidewalls" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       <geom name="vis_instrument_panel" type="mesh" mesh="instrument_panel" material="matte_black" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       <geom name="vis_avionics_binnacle" type="mesh" mesh="avionics_binnacle" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_avionics_hardware_metal" type="mesh" mesh="avionics_hardware_metal" material="vtx_titanium" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_avionics_hardware_glow" type="mesh" mesh="avionics_hardware_glow" material="vtx_amber_led" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       <geom name="vis_glare_shield" type="mesh" mesh="glare_shield" material="vtx_petrol_carbon" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       <geom name="vis_seat_pilot" type="mesh" mesh="seat_pilot" material="vtx_slate" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       <geom name="vis_seat_copilot" type="mesh" mesh="seat_copilot" material="vtx_slate" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_center_pedestal" type="mesh" mesh="center_pedestal" material="vtx_slate" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_unified_avionics_bezel" type="box" pos="1.072 0.070 0.110" xyaxes="0 -1 0 0.08 0 0.9968" size="0.270 0.070 0.003" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_unified_avionics" type="box" pos="1.068 0.070 0.110" xyaxes="0 -1 0 0.08 0 0.9968" size="0.262 0.064 0.004" material="unified_avionics_mat" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_face_0" type="cylinder" pos="1.028 -0.28 0.142" euler="0 1.5708 0" size="0.025 0.002" material="matte_black" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_ring_0" type="cylinder" pos="1.026 -0.28 0.142" euler="0 1.5708 0" size="0.021 0.001" material="vtx_cyan" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_inner_0" type="cylinder" pos="1.025 -0.28 0.142" euler="0 1.5708 0" size="0.018 0.001" material="matte_black" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_face_1" type="cylinder" pos="1.028 -0.37 0.142" euler="0 1.5708 0" size="0.025 0.002" material="matte_black" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_ring_1" type="cylinder" pos="1.026 -0.37 0.142" euler="0 1.5708 0" size="0.021 0.001" material="vtx_cyan" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_inner_1" type="cylinder" pos="1.025 -0.37 0.142" euler="0 1.5708 0" size="0.018 0.001" material="matte_black" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_face_2" type="cylinder" pos="1.028 -0.325 0.072" euler="0 1.5708 0" size="0.025 0.002" material="matte_black" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_ring_2" type="cylinder" pos="1.026 -0.325 0.072" euler="0 1.5708 0" size="0.021 0.001" material="vtx_cyan" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_stby_inner_2" type="cylinder" pos="1.025 -0.325 0.072" euler="0 1.5708 0" size="0.018 0.001" material="matte_black" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_glareshield_cyan" type="box" pos="1.005 0.0 0.197" size="0.006 0.44 0.003" material="vtx_cyan_led" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_cabin_sill_cyan_l" type="box" pos="0.68 0.505 0.12" size="0.46 0.004 0.004" material="vtx_cyan_led" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_cabin_sill_cyan_r" type="box" pos="0.68 -0.505 0.12" size="0.46 0.004 0.004" material="vtx_cyan_led" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_prop_lever" type="mesh" mesh="prop_lever" material="vtx_cyan" pos="0.86 0 -0.09" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_mixture_lever" type="mesh" mesh="mixture_lever" material="vtx_crimson" pos="0.86 -0.028 -0.09" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-      <geom name="vis_trim_wheel" type="mesh" mesh="trim_wheel" material="dark_metal" pos="0.82 0.055 -0.16" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_center_pedestal" type="mesh" mesh="center_pedestal" material="matte_black" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_unified_avionics_bezel" type="box" pos="1.072 0.0 0.110" xyaxes="0 -1 0 0.08 0 0.9968" size="0.286 0.068 0.003" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+      <geom name="vis_unified_avionics" type="box" pos="1.068 0.0 0.110" xyaxes="0 -1 0 0.08 0 0.9968" size="0.280 0.064 0.004" material="unified_avionics_mat" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       <geom name="nav_light_tail" type="sphere" pos="-5.18 0 0.28" size="0.04" rgba="1.0 1.0 1.0 1" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       <body name="yoke_pilot_pitch_body" pos="0.8 0.25 0.04">
         <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
         <joint name="yoke_pilot_pitch" type="slide" axis="1 0 0" limited="true" range="-0.08 0.08" damping="0.5" />
         <geom name="fluid_optout_yp_pilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
-        <geom name="vis_yoke_shaft_pilot" type="capsule" fromto="0.0 0 -0.065 0.28 0 -0.065" size="0.013" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_yoke_shaft_pilot" type="capsule" fromto="0.0 0 -0.065 0.28 0 -0.065" size="0.012" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
         <body name="yoke_pilot_roll_body" pos="0 0 0">
           <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
           <joint name="yoke_pilot_roll" type="hinge" axis="1 0 0" limited="true" range="-0.75 0.75" damping="0.2" />
           <geom name="fluid_optout_yr_pilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
           <geom name="vis_yoke_pilot" type="mesh" mesh="yoke_wheel" material="vtx_petrol_carbon" pos="0 0 -0.065" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-          <geom name="vis_yoke_badge_pilot" type="box" pos="-0.012 0 -0.065" size="0.004 0.020 0.010" material="vtx_amber_led" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
         </body>
       </body>
       <body name="yoke_copilot_pitch_body" pos="0.8 -0.25 0.04">
         <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
         <joint name="yoke_copilot_pitch" type="slide" axis="1 0 0" limited="true" range="-0.08 0.08" damping="0.5" />
         <geom name="fluid_optout_yp_copilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
-        <geom name="vis_yoke_shaft_copilot" type="capsule" fromto="0.0 0 -0.065 0.28 0 -0.065" size="0.013" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_yoke_shaft_copilot" type="capsule" fromto="0.0 0 -0.065 0.28 0 -0.065" size="0.012" material="dark_metal" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
         <body name="yoke_copilot_roll_body" pos="0 0 0">
           <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
           <joint name="yoke_copilot_roll" type="hinge" axis="1 0 0" limited="true" range="-0.75 0.75" damping="0.2" />
           <geom name="fluid_optout_yr_copilot" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
           <geom name="vis_yoke_copilot" type="mesh" mesh="yoke_wheel" material="vtx_petrol_carbon" pos="0 0 -0.065" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
-          <geom name="vis_yoke_badge_copilot" type="box" pos="-0.012 0 -0.065" size="0.004 0.020 0.010" material="vtx_amber_led" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
         </body>
       </body>
       <body name="rudder_pedal_l_body" pos="1.05 0.3 -0.26">
         <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
         <joint name="rudder_pedal_l_jnt" type="slide" axis="1 0 0" limited="true" range="-0.06 0.06" damping="0.5" />
         <geom name="fluid_optout_rp_l" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
-        <geom name="vis_rudder_pedal_l" type="mesh" mesh="rudder_pedal" material="vtx_titanium" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_rudder_pedal_l" type="mesh" mesh="rudder_pedal" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       </body>
       <body name="rudder_pedal_r_body" pos="1.05 0.18 -0.26">
         <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
         <joint name="rudder_pedal_r_jnt" type="slide" axis="1 0 0" limited="true" range="-0.06 0.06" damping="0.5" />
         <geom name="fluid_optout_rp_r" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
-        <geom name="vis_rudder_pedal_r" type="mesh" mesh="rudder_pedal" material="vtx_titanium" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_rudder_pedal_r" type="mesh" mesh="rudder_pedal" material="dark_metal" pos="0 0 0" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       </body>
-      <body name="throttle_lever_body" pos="0.86 0.035 -0.06">
+      <body name="throttle_lever_body" pos="0.86 0.024 -0.06">
         <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
         <joint name="throttle_lever_jnt" type="hinge" axis="0 1 0" limited="true" range="-0.45 0.45" damping="0.2" />
         <geom name="fluid_optout_thr" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
-        <geom name="vis_throttle_lever" type="mesh" mesh="throttle_lever" material="vtx_amber_led" pos="0 0 -0.03" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_throttle_lever" type="mesh" mesh="throttle_lever" material="dark_metal" pos="0 0 -0.03" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       </body>
-      <body name="flap_lever_body" pos="0.86 -0.055 -0.08">
+      <body name="flap_lever_body" pos="0.86 -0.028 -0.075">
         <inertial pos="0 0 0" mass="0.02" diaginertia="0.0005 0.0005 0.0005" />
         <joint name="flap_lever_jnt" type="hinge" axis="0 1 0" limited="true" range="-0.55 0.55" damping="0.2" />
         <geom name="fluid_optout_flp" type="ellipsoid" size="0.002 0.002 0.002" fluidshape="ellipsoid" fluidcoef="0 0 0 0 0" group="3" contype="0" conaffinity="0" mass="0" />
-        <geom name="vis_flap_lever" type="mesh" mesh="flap_lever" material="vtx_titanium" pos="0 0 -0.02" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
+        <geom name="vis_flap_lever" type="mesh" mesh="flap_lever" material="dark_metal" pos="0 0 -0.02" euler="0 0 0" group="0" contype="0" conaffinity="0" fluidshape="none" mass="0" />
       </body>
       <body name="wing_left" pos="0.05 2.75 0.68" euler="0.0523599 -0.0436332 0">
         <geom name="wing_left_aero" class="aero_surface" size="0.745 2.65 0.089" />

@@ -27,3 +27,4 @@ reports/*/state.npz
 reports/*/latest_frame.png
 reports/*.mp4
 MUJOCO_LOG.TXT
+dist/
