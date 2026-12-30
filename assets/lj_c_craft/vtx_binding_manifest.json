@@ -1,0 +1,874 @@
+{
+  "schema": 1,
+  "model_name": "lj_c_craft",
+  "revision": "R2.1.0",
+  "visual_glb": "lj_c_craft.glb",
+  "visual_sha256": "83f9e5c0599b2f503e769c0614e3d98afa3808ba61aff2f60fb8e88c4769cb32",
+  "coordinate_conversion": {
+    "mujoco_frame": "RIGHT_HANDED_Z_UP_X_FORWARD_Y_LEFT",
+    "gltf_frame": "RIGHT_HANDED_Y_UP",
+    "mujoco_to_gltf_pos": "[x, z, -y]",
+    "mujoco_to_gltf_quat_wxyz_to_xyzw": "[x, z, -y, w]",
+    "nested_nodes": "parent_relative_local_transforms_applied_once"
+  },
+  "cameras": {
+    "cockpit_eye": [
+      0.78,
+      0.0,
+      0.44
+    ]
+  },
+  "files": {
+    "mujoco_model_xml": "model.xml",
+    "bind_pose_glb": "lj_c_craft.glb",
+    "animated_showcase_glb": "lj_c_craft_animated.glb",
+    "blender_source": "lj_c_craft.blend",
+    "physics_module": "lj_c_craft_physics.py",
+    "manual_vtx_bridge": "vtx_physics_bridge.py"
+  },
+  "autopilot_included_in_vtx_runtime": false,
+  "bodies": [
+    {
+      "mujoco_body_id": 1,
+      "mujoco_body_name": "lj_c_craft",
+      "glb_node_name": "lj_c_craft",
+      "parent_body": "world",
+      "local_pos_m": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass_kg": 506.0
+    },
+    {
+      "mujoco_body_id": 2,
+      "mujoco_body_name": "prop_left",
+      "glb_node_name": "body_prop_left",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        1.18,
+        1.22,
+        0.38
+      ],
+      "mass_kg": 6.0
+    },
+    {
+      "mujoco_body_id": 3,
+      "mujoco_body_name": "prop_right",
+      "glb_node_name": "body_prop_right",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        1.18,
+        -1.22,
+        0.38
+      ],
+      "mass_kg": 6.0
+    },
+    {
+      "mujoco_body_id": 4,
+      "mujoco_body_name": "aileron_left",
+      "glb_node_name": "body_aileron_left",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.42,
+        2.79,
+        0.38
+      ],
+      "mass_kg": 2.5
+    },
+    {
+      "mujoco_body_id": 5,
+      "mujoco_body_name": "aileron_right",
+      "glb_node_name": "body_aileron_right",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.42,
+        -2.79,
+        0.38
+      ],
+      "mass_kg": 2.5
+    },
+    {
+      "mujoco_body_id": 6,
+      "mujoco_body_name": "flap_left",
+      "glb_node_name": "body_flap_left",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.49,
+        1.19,
+        0.37
+      ],
+      "mass_kg": 3.0
+    },
+    {
+      "mujoco_body_id": 7,
+      "mujoco_body_name": "flap_right",
+      "glb_node_name": "body_flap_right",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.49,
+        -1.19,
+        0.37
+      ],
+      "mass_kg": 3.0
+    },
+    {
+      "mujoco_body_id": 8,
+      "mujoco_body_name": "elevator",
+      "glb_node_name": "body_elevator",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -2.82,
+        0.0,
+        0.22
+      ],
+      "mass_kg": 4.5
+    },
+    {
+      "mujoco_body_id": 9,
+      "mujoco_body_name": "rudder",
+      "glb_node_name": "body_rudder",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -2.96,
+        0.0,
+        0.86
+      ],
+      "mass_kg": 3.5
+    },
+    {
+      "mujoco_body_id": 10,
+      "mujoco_body_name": "gear_nose",
+      "glb_node_name": "body_gear_nose",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        1.45,
+        0.0,
+        -0.26
+      ],
+      "mass_kg": 5.0
+    },
+    {
+      "mujoco_body_id": 11,
+      "mujoco_body_name": "gear_nose_wheel",
+      "glb_node_name": "body_gear_nose_wheel",
+      "parent_body": "gear_nose",
+      "local_pos_m": [
+        -0.49,
+        0.0,
+        0.0
+      ],
+      "mass_kg": 2.5
+    },
+    {
+      "mujoco_body_id": 12,
+      "mujoco_body_name": "gear_main_left",
+      "glb_node_name": "body_gear_main_left",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.15,
+        0.78,
+        -0.32
+      ],
+      "mass_kg": 6.0
+    },
+    {
+      "mujoco_body_id": 13,
+      "mujoco_body_name": "gear_main_left_wheel",
+      "glb_node_name": "body_gear_main_left_wheel",
+      "parent_body": "gear_main_left",
+      "local_pos_m": [
+        0.44,
+        0.0,
+        0.0
+      ],
+      "mass_kg": 3.0
+    },
+    {
+      "mujoco_body_id": 14,
+      "mujoco_body_name": "gear_main_right",
+      "glb_node_name": "body_gear_main_right",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.15,
+        -0.78,
+        -0.32
+      ],
+      "mass_kg": 6.0
+    },
+    {
+      "mujoco_body_id": 15,
+      "mujoco_body_name": "gear_main_right_wheel",
+      "glb_node_name": "body_gear_main_right_wheel",
+      "parent_body": "gear_main_right",
+      "local_pos_m": [
+        0.44,
+        0.0,
+        0.0
+      ],
+      "mass_kg": 3.0
+    },
+    {
+      "mujoco_body_id": 16,
+      "mujoco_body_name": "gear_door_left",
+      "glb_node_name": "body_gear_door_left",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.15,
+        0.96,
+        -0.36
+      ],
+      "mass_kg": 1.25
+    },
+    {
+      "mujoco_body_id": 17,
+      "mujoco_body_name": "gear_door_right",
+      "glb_node_name": "body_gear_door_right",
+      "parent_body": "lj_c_craft",
+      "local_pos_m": [
+        -0.15,
+        -0.96,
+        -0.36
+      ],
+      "mass_kg": 1.25
+    }
+  ],
+  "joints": [
+    {
+      "joint_id": 0,
+      "joint_name": "prop_left_hinge",
+      "body_name": "prop_left",
+      "glb_node_name": "body_prop_left",
+      "qpos_adr": 0,
+      "dof_adr": 0,
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limited": false,
+      "range_rad": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "joint_id": 1,
+      "joint_name": "prop_right_hinge",
+      "body_name": "prop_right",
+      "glb_node_name": "body_prop_right",
+      "qpos_adr": 1,
+      "dof_adr": 1,
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "limited": false,
+      "range_rad": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "joint_id": 2,
+      "joint_name": "aileron_left_hinge",
+      "body_name": "aileron_left",
+      "glb_node_name": "body_aileron_left",
+      "qpos_adr": 2,
+      "dof_adr": 2,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.44,
+        0.44
+      ]
+    },
+    {
+      "joint_id": 3,
+      "joint_name": "aileron_right_hinge",
+      "body_name": "aileron_right",
+      "glb_node_name": "body_aileron_right",
+      "qpos_adr": 3,
+      "dof_adr": 3,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.44,
+        0.44
+      ]
+    },
+    {
+      "joint_id": 4,
+      "joint_name": "flap_left_hinge",
+      "body_name": "flap_left",
+      "glb_node_name": "body_flap_left",
+      "qpos_adr": 4,
+      "dof_adr": 4,
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        0.0,
+        0.61
+      ]
+    },
+    {
+      "joint_id": 5,
+      "joint_name": "flap_right_hinge",
+      "body_name": "flap_right",
+      "glb_node_name": "body_flap_right",
+      "qpos_adr": 5,
+      "dof_adr": 5,
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        0.0,
+        0.61
+      ]
+    },
+    {
+      "joint_id": 6,
+      "joint_name": "elevator_hinge",
+      "body_name": "elevator",
+      "glb_node_name": "body_elevator",
+      "qpos_adr": 6,
+      "dof_adr": 6,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.44,
+        0.44
+      ]
+    },
+    {
+      "joint_id": 7,
+      "joint_name": "rudder_hinge",
+      "body_name": "rudder",
+      "glb_node_name": "body_rudder",
+      "qpos_adr": 7,
+      "dof_adr": 7,
+      "axis": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "limited": true,
+      "range_rad": [
+        -0.49,
+        0.49
+      ]
+    },
+    {
+      "joint_id": 8,
+      "joint_name": "gear_nose_hinge",
+      "body_name": "gear_nose",
+      "glb_node_name": "body_gear_nose",
+      "qpos_adr": 8,
+      "dof_adr": 8,
+      "axis": [
+        0.0,
+        -1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        0.0,
+        1.8
+      ]
+    },
+    {
+      "joint_id": 9,
+      "joint_name": "gear_nose_wheel_spin",
+      "body_name": "gear_nose_wheel",
+      "glb_node_name": "body_gear_nose_wheel",
+      "qpos_adr": 9,
+      "dof_adr": 9,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": false,
+      "range_rad": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "joint_id": 10,
+      "joint_name": "gear_main_left_hinge",
+      "body_name": "gear_main_left",
+      "glb_node_name": "body_gear_main_left",
+      "qpos_adr": 10,
+      "dof_adr": 10,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        0.0,
+        1.62
+      ]
+    },
+    {
+      "joint_id": 11,
+      "joint_name": "gear_main_left_wheel_spin",
+      "body_name": "gear_main_left_wheel",
+      "glb_node_name": "body_gear_main_left_wheel",
+      "qpos_adr": 11,
+      "dof_adr": 11,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": false,
+      "range_rad": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "joint_id": 12,
+      "joint_name": "gear_main_right_hinge",
+      "body_name": "gear_main_right",
+      "glb_node_name": "body_gear_main_right",
+      "qpos_adr": 12,
+      "dof_adr": 12,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        0.0,
+        1.62
+      ]
+    },
+    {
+      "joint_id": 13,
+      "joint_name": "gear_main_right_wheel_spin",
+      "body_name": "gear_main_right_wheel",
+      "glb_node_name": "body_gear_main_right_wheel",
+      "qpos_adr": 13,
+      "dof_adr": 13,
+      "axis": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "limited": false,
+      "range_rad": [
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "joint_id": 14,
+      "joint_name": "gear_door_left_hinge",
+      "body_name": "gear_door_left",
+      "glb_node_name": "body_gear_door_left",
+      "qpos_adr": 14,
+      "dof_adr": 14,
+      "axis": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        0.0,
+        1.48
+      ]
+    },
+    {
+      "joint_id": 15,
+      "joint_name": "gear_door_right_hinge",
+      "body_name": "gear_door_right",
+      "glb_node_name": "body_gear_door_right",
+      "qpos_adr": 15,
+      "dof_adr": 15,
+      "axis": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "limited": true,
+      "range_rad": [
+        0.0,
+        1.48
+      ]
+    }
+  ],
+  "actuators": [
+    {
+      "ctrl_index": 0,
+      "actuator_name": "prop_left_motor",
+      "ctrlrange": [
+        0.0,
+        1.0
+      ],
+      "forcerange": [
+        -250.0,
+        250.0
+      ]
+    },
+    {
+      "ctrl_index": 1,
+      "actuator_name": "prop_right_motor",
+      "ctrlrange": [
+        0.0,
+        1.0
+      ],
+      "forcerange": [
+        -250.0,
+        250.0
+      ]
+    },
+    {
+      "ctrl_index": 2,
+      "actuator_name": "aileron_left",
+      "ctrlrange": [
+        -0.44,
+        0.44
+      ],
+      "forcerange": [
+        -180.0,
+        180.0
+      ]
+    },
+    {
+      "ctrl_index": 3,
+      "actuator_name": "aileron_right",
+      "ctrlrange": [
+        -0.44,
+        0.44
+      ],
+      "forcerange": [
+        -180.0,
+        180.0
+      ]
+    },
+    {
+      "ctrl_index": 4,
+      "actuator_name": "flap_left",
+      "ctrlrange": [
+        0.0,
+        0.61
+      ],
+      "forcerange": [
+        -240.0,
+        240.0
+      ]
+    },
+    {
+      "ctrl_index": 5,
+      "actuator_name": "flap_right",
+      "ctrlrange": [
+        0.0,
+        0.61
+      ],
+      "forcerange": [
+        -240.0,
+        240.0
+      ]
+    },
+    {
+      "ctrl_index": 6,
+      "actuator_name": "elevator",
+      "ctrlrange": [
+        -0.44,
+        0.44
+      ],
+      "forcerange": [
+        -220.0,
+        220.0
+      ]
+    },
+    {
+      "ctrl_index": 7,
+      "actuator_name": "rudder",
+      "ctrlrange": [
+        -0.49,
+        0.49
+      ],
+      "forcerange": [
+        -220.0,
+        220.0
+      ]
+    },
+    {
+      "ctrl_index": 8,
+      "actuator_name": "gear_nose",
+      "ctrlrange": [
+        0.0,
+        1.8
+      ],
+      "forcerange": [
+        -14000.0,
+        14000.0
+      ]
+    },
+    {
+      "ctrl_index": 9,
+      "actuator_name": "gear_main_left",
+      "ctrlrange": [
+        0.0,
+        1.62
+      ],
+      "forcerange": [
+        -5500.0,
+        5500.0
+      ]
+    },
+    {
+      "ctrl_index": 10,
+      "actuator_name": "gear_main_right",
+      "ctrlrange": [
+        0.0,
+        1.62
+      ],
+      "forcerange": [
+        -5500.0,
+        5500.0
+      ]
+    },
+    {
+      "ctrl_index": 11,
+      "actuator_name": "gear_door_left",
+      "ctrlrange": [
+        0.0,
+        1.48
+      ],
+      "forcerange": [
+        -150.0,
+        150.0
+      ]
+    },
+    {
+      "ctrl_index": 12,
+      "actuator_name": "gear_door_right",
+      "ctrlrange": [
+        0.0,
+        1.48
+      ],
+      "forcerange": [
+        -150.0,
+        150.0
+      ]
+    }
+  ],
+  "sensors": [
+    {
+      "sensor_id": 0,
+      "sensor_name": "prop_left_pos",
+      "adr": 0,
+      "dim": 1
+    },
+    {
+      "sensor_id": 1,
+      "sensor_name": "prop_left_vel",
+      "adr": 1,
+      "dim": 1
+    },
+    {
+      "sensor_id": 2,
+      "sensor_name": "prop_right_pos",
+      "adr": 2,
+      "dim": 1
+    },
+    {
+      "sensor_id": 3,
+      "sensor_name": "prop_right_vel",
+      "adr": 3,
+      "dim": 1
+    },
+    {
+      "sensor_id": 4,
+      "sensor_name": "aileron_left_pos",
+      "adr": 4,
+      "dim": 1
+    },
+    {
+      "sensor_id": 5,
+      "sensor_name": "aileron_left_vel",
+      "adr": 5,
+      "dim": 1
+    },
+    {
+      "sensor_id": 6,
+      "sensor_name": "aileron_right_pos",
+      "adr": 6,
+      "dim": 1
+    },
+    {
+      "sensor_id": 7,
+      "sensor_name": "aileron_right_vel",
+      "adr": 7,
+      "dim": 1
+    },
+    {
+      "sensor_id": 8,
+      "sensor_name": "flap_left_pos",
+      "adr": 8,
+      "dim": 1
+    },
+    {
+      "sensor_id": 9,
+      "sensor_name": "flap_left_vel",
+      "adr": 9,
+      "dim": 1
+    },
+    {
+      "sensor_id": 10,
+      "sensor_name": "flap_right_pos",
+      "adr": 10,
+      "dim": 1
+    },
+    {
+      "sensor_id": 11,
+      "sensor_name": "flap_right_vel",
+      "adr": 11,
+      "dim": 1
+    },
+    {
+      "sensor_id": 12,
+      "sensor_name": "elevator_pos",
+      "adr": 12,
+      "dim": 1
+    },
+    {
+      "sensor_id": 13,
+      "sensor_name": "elevator_vel",
+      "adr": 13,
+      "dim": 1
+    },
+    {
+      "sensor_id": 14,
+      "sensor_name": "rudder_pos",
+      "adr": 14,
+      "dim": 1
+    },
+    {
+      "sensor_id": 15,
+      "sensor_name": "rudder_vel",
+      "adr": 15,
+      "dim": 1
+    },
+    {
+      "sensor_id": 16,
+      "sensor_name": "gear_nose_pos",
+      "adr": 16,
+      "dim": 1
+    },
+    {
+      "sensor_id": 17,
+      "sensor_name": "gear_nose_vel",
+      "adr": 17,
+      "dim": 1
+    },
+    {
+      "sensor_id": 18,
+      "sensor_name": "gear_main_left_pos",
+      "adr": 18,
+      "dim": 1
+    },
+    {
+      "sensor_id": 19,
+      "sensor_name": "gear_main_left_vel",
+      "adr": 19,
+      "dim": 1
+    },
+    {
+      "sensor_id": 20,
+      "sensor_name": "gear_main_right_pos",
+      "adr": 20,
+      "dim": 1
+    },
+    {
+      "sensor_id": 21,
+      "sensor_name": "gear_main_right_vel",
+      "adr": 21,
+      "dim": 1
+    },
+    {
+      "sensor_id": 22,
+      "sensor_name": "gear_door_left_pos",
+      "adr": 22,
+      "dim": 1
+    },
+    {
+      "sensor_id": 23,
+      "sensor_name": "gear_door_left_vel",
+      "adr": 23,
+      "dim": 1
+    },
+    {
+      "sensor_id": 24,
+      "sensor_name": "gear_door_right_pos",
+      "adr": 24,
+      "dim": 1
+    },
+    {
+      "sensor_id": 25,
+      "sensor_name": "gear_door_right_vel",
+      "adr": 25,
+      "dim": 1
+    },
+    {
+      "sensor_id": 26,
+      "sensor_name": "imu_gyro",
+      "adr": 26,
+      "dim": 3
+    },
+    {
+      "sensor_id": 27,
+      "sensor_name": "imu_accel",
+      "adr": 29,
+      "dim": 3
+    },
+    {
+      "sensor_id": 28,
+      "sensor_name": "airframe_pos",
+      "adr": 32,
+      "dim": 3
+    },
+    {
+      "sensor_id": 29,
+      "sensor_name": "airframe_quat",
+      "adr": 35,
+      "dim": 4
+    },
+    {
+      "sensor_id": 30,
+      "sensor_name": "airframe_linvel",
+      "adr": 39,
+      "dim": 3
+    }
+  ],
+  "physics_architecture": "mujoco_400hz_rk4_with_strip_aero_and_8station_buoyancy_module",
+  "watertight_geometry_verified": true
+}

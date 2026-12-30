@@ -1,0 +1,102 @@
+{
+  "revision": "R2.0.0",
+  "control_architecture": "LjcCraftVtxBridge.set_independent_controls() \u2014 13-CH PURE MANUAL (NO AUTOPILOT / NO SCRIPTED PATH)",
+  "physics_rate_hz": 400,
+  "pilot_update_hz": 20,
+  "unbroken_duration_s": 95.85,
+  "video_frames": 2876,
+  "video_fps": 30,
+  "video_resolution": "1920x1080",
+  "phase_timestamps_s": {
+    "WALKAROUND": 0.0,
+    "RUNWAY_TAKEOFF": 9.003,
+    "MANEUVER_AND_FPV": 25.453,
+    "WATER_LANDING": 36.903,
+    "WATER_TAKEOFF": 63.452,
+    "RUNWAY_LANDING": 75.902
+  },
+  "milestones": {
+    "runway_takeoff": {
+      "time_s": 15.05,
+      "x_m": 62.7,
+      "liftoff_speed_ms": 28.6,
+      "liftoff_speed_kt": 55.6,
+      "pitch_deg": 5.7
+    },
+    "gear_retracted": {
+      "time_s": 16.75,
+      "alt_m": 5.1
+    },
+    "water_landing": {
+      "time_s": 58.23,
+      "x_m": 1585.5,
+      "touchdown_speed_ms": 23.19,
+      "touchdown_speed_kt": 45.1,
+      "touchdown_vz_ms": -0.784,
+      "pitch_deg": 5.6,
+      "roll_deg": -0.1
+    },
+    "water_float_settled": {
+      "time_s": 63.45,
+      "speed_ms": 18.37,
+      "submerged_vol_m3": 0.148,
+      "pitch_deg": 2.4,
+      "roll_deg": -0.0
+    },
+    "water_takeoff": {
+      "time_s": 67.0,
+      "x_m": 1775.1,
+      "liftoff_speed_ms": 30.19,
+      "liftoff_speed_kt": 58.7,
+      "pitch_deg": 8.4
+    },
+    "gear_redeployed_locked": {
+      "time_s": 77.0,
+      "x_m": 2141.7,
+      "alt_m": 10.1
+    },
+    "runway_landing": {
+      "time_s": 88.33,
+      "x_m": 2517.4,
+      "y_m": 0.71,
+      "touchdown_speed_ms": 28.38,
+      "touchdown_speed_kt": 55.2,
+      "touchdown_vz_ms": -0.246,
+      "pitch_deg": 3.4,
+      "roll_deg": -0.0,
+      "downlocks_engaged": true
+    },
+    "rollout_complete": {
+      "time_s": 95.85,
+      "x_m": 2700.1,
+      "final_speed_ms": 21.15,
+      "pitch_deg": -1.4,
+      "roll_deg": -0.0
+    }
+  },
+  "envelope_metrics": {
+    "max_speed_ms": 41.32,
+    "max_speed_kt": 80.3,
+    "max_altitude_m": 15.68,
+    "peak_g_load": 4.917,
+    "max_nose_gear_pushback_deg": 0.0226,
+    "min_runway_keel_clearance_m": 0.33,
+    "max_propulsive_efficiency_eta_p": 0.7861,
+    "max_solver_niter": 7,
+    "flipped": false
+  },
+  "manual_flight_telemetry": {
+    "dir": "manual_flight_telemetry/",
+    "commands_count": 1918,
+    "telemetry_rows": 38341,
+    "events_count": 15,
+    "contacts_rows": 10292,
+    "sha256": {
+      "commands.csv": "1be62eb0ad9bebc6227b0b570f7eecf69f46b3dace10fc5fa911be21f877c418",
+      "telemetry.csv": "15b2d19e4358b8ee64250590ed90373cca6786a1c23da2f740610ee7769cd1cb",
+      "events.csv": "18610d493c12bf5f245831ca9abbea41b55511acbf7b8c872d1d0961c7e8fa72",
+      "contacts.csv": "a5d9554d028f6383f391de4cdeed27ada67d0a72730ad62349a98896dc81bb8c"
+    }
+  },
+  "all_capabilities_verified": true
+}

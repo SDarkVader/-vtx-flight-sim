@@ -1,0 +1,66 @@
+{
+  "run_id": "lj_c_craft_R2.0.0_400hz_full_mission",
+  "revision": "R2.0.0",
+  "visual_glb": "lj_c_craft.glb",
+  "visual_sha256": "986c01671e42655ee39bf95d5cb8620f8fada16f90acb4ecda270d9fba9dbb29",
+  "csv_sha256": "dbabf93a361c6801dc510751ddf757be2020a58bfbef7737d74eb088a4efc272",
+  "sample_rate_hz": 400,
+  "timestep_s": 0.0025,
+  "total_steps": 42000,
+  "duration_s": 105.0,
+  "csv_columns": 63,
+  "drive_configuration": "twin_counter_rotating_60kw_per_shaft_250nm_240rads_direct_drive",
+  "solver_diagnostics": {
+    "integrator": "RK4",
+    "max_solver_niter": 7,
+    "max_active_contacts_ncon": 3,
+    "max_active_constraints_nefc": 35,
+    "peak_imu_g_load": 5.202,
+    "max_nose_gear_pushback_deg": 0.0163,
+    "max_propulsive_efficiency": 0.7861,
+    "max_differential_throttle_delta": 0.24,
+    "power_balance_valid": true
+  },
+  "events": [
+    {
+      "t_s": 14.7875,
+      "event": "PHASE -> LAGOON_CRUISE",
+      "x_m": 430.19,
+      "alt_m": 17.5
+    },
+    {
+      "t_s": 21.2875,
+      "event": "PHASE -> WATER_LANDING",
+      "x_m": 724.94,
+      "alt_m": 15.86
+    },
+    {
+      "t_s": 50.0525,
+      "event": "TOUCHDOWN (WATER_LANDING)",
+      "x_m": 1725.83,
+      "y_m": -5.16,
+      "u_ms": 24.28,
+      "vz_ms": -0.656
+    },
+    {
+      "t_s": 53.255,
+      "event": "PHASE -> WATER_TAKEOFF",
+      "x_m": 1799.25,
+      "alt_m": 0.34
+    },
+    {
+      "t_s": 61.23,
+      "event": "PHASE -> RUNWAY_LANDING",
+      "x_m": 2050.11,
+      "alt_m": 17.15
+    },
+    {
+      "t_s": 81.09,
+      "event": "TOUCHDOWN (RUNWAY_LANDING)",
+      "x_m": 2677.76,
+      "y_m": -0.45,
+      "u_ms": 24.63,
+      "vz_ms": -0.628
+    }
+  ]
+}

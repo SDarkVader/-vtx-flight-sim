@@ -1,0 +1,2005 @@
+{
+  "texturedir": "textures",
+  "materials": {
+    "carbon_twill": {
+      "textured": true,
+      "basecolor": "carbon_twill_basecolor.png",
+      "normal": "carbon_twill_normal.png",
+      "roughness": "carbon_twill_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.78,
+      "shininess": 0.74,
+      "metallic": "carbon_twill_metallic.png"
+    },
+    "aerospace_teal": {
+      "textured": true,
+      "basecolor": "aerospace_teal_basecolor.png",
+      "normal": "aerospace_teal_normal.png",
+      "roughness": "aerospace_teal_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.84,
+      "shininess": 0.8,
+      "metallic": "aerospace_teal_metallic.png"
+    },
+    "fuselage_livery": {
+      "textured": true,
+      "basecolor": "fuselage_livery_basecolor.png",
+      "normal": "fuselage_livery_normal.png",
+      "roughness": "fuselage_livery_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.84,
+      "shininess": 0.8,
+      "metallic": "fuselage_livery_metallic.png",
+      "emissive": "fuselage_livery_emissive.png"
+    },
+    "wing_carbon": {
+      "textured": true,
+      "basecolor": "wing_carbon_basecolor.png",
+      "normal": "wing_carbon_normal.png",
+      "roughness": "wing_carbon_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.78,
+      "shininess": 0.74,
+      "metallic": "wing_carbon_metallic.png"
+    },
+    "ctrl_orange_accent": {
+      "textured": true,
+      "basecolor": "ctrl_orange_accent_basecolor.png",
+      "normal": "ctrl_orange_accent_normal.png",
+      "roughness": "ctrl_orange_accent_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.8,
+      "shininess": 0.78,
+      "metallic": "ctrl_orange_accent_metallic.png"
+    },
+    "ctrl_cyan_accent": {
+      "textured": true,
+      "basecolor": "ctrl_cyan_accent_basecolor.png",
+      "normal": "ctrl_cyan_accent_normal.png",
+      "roughness": "ctrl_cyan_accent_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.82,
+      "shininess": 0.78,
+      "metallic": "ctrl_cyan_accent_metallic.png"
+    },
+    "brushed_titanium": {
+      "textured": true,
+      "basecolor": "brushed_titanium_basecolor.png",
+      "normal": "brushed_titanium_normal.png",
+      "roughness": "brushed_titanium_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.92,
+      "shininess": 0.9,
+      "metallic": "brushed_titanium_metallic.png"
+    },
+    "anodized_orange": {
+      "textured": true,
+      "basecolor": "anodized_orange_basecolor.png",
+      "normal": "anodized_orange_normal.png",
+      "roughness": "anodized_orange_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.86,
+      "shininess": 0.84,
+      "metallic": "anodized_orange_metallic.png"
+    },
+    "tire_tread": {
+      "textured": true,
+      "basecolor": "tire_tread_basecolor.png",
+      "normal": "tire_tread_normal.png",
+      "roughness": "tire_tread_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.14,
+      "shininess": 0.12,
+      "metallic": "tire_tread_metallic.png"
+    },
+    "cockpit_avionics": {
+      "textured": true,
+      "basecolor": "cockpit_avionics_basecolor.png",
+      "normal": "cockpit_avionics_normal.png",
+      "roughness": "cockpit_avionics_roughness.png",
+      "alpha": 1.0,
+      "specular": 0.88,
+      "shininess": 0.88,
+      "emissive": "cockpit_avionics_emissive.png"
+    },
+    "canopy_glass": {
+      "textured": false,
+      "rgba": [
+        0.04,
+        0.155,
+        0.215,
+        0.42
+      ],
+      "metallic": 0.2,
+      "roughness": 0.04,
+      "specular": 0.96,
+      "shininess": 0.96,
+      "emission": 0.0,
+      "alpha": 0.42
+    },
+    "hud_glass": {
+      "textured": false,
+      "rgba": [
+        0.12,
+        0.92,
+        0.98,
+        0.34
+      ],
+      "metallic": 0.1,
+      "roughness": 0.05,
+      "specular": 0.9,
+      "shininess": 0.9,
+      "emission": 0.65,
+      "alpha": 0.34
+    },
+    "cyan_led": {
+      "textured": false,
+      "rgba": [
+        0.08,
+        0.9,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.15,
+      "roughness": 0.14,
+      "specular": 0.85,
+      "shininess": 0.85,
+      "emission": 1.35,
+      "alpha": 1.0
+    },
+    "nav_red": {
+      "textured": false,
+      "rgba": [
+        0.98,
+        0.08,
+        0.05,
+        1.0
+      ],
+      "metallic": 0.1,
+      "roughness": 0.12,
+      "specular": 0.85,
+      "shininess": 0.85,
+      "emission": 2.5,
+      "alpha": 1.0
+    },
+    "nav_green": {
+      "textured": false,
+      "rgba": [
+        0.05,
+        0.95,
+        0.26,
+        1.0
+      ],
+      "metallic": 0.1,
+      "roughness": 0.12,
+      "specular": 0.85,
+      "shininess": 0.85,
+      "emission": 2.5,
+      "alpha": 1.0
+    },
+    "nav_white": {
+      "textured": false,
+      "rgba": [
+        0.96,
+        0.98,
+        1.0,
+        1.0
+      ],
+      "metallic": 0.1,
+      "roughness": 0.12,
+      "specular": 0.85,
+      "shininess": 0.85,
+      "emission": 2.5,
+      "alpha": 1.0
+    },
+    "cockpit_dark": {
+      "textured": false,
+      "rgba": [
+        0.035,
+        0.042,
+        0.052,
+        1.0
+      ],
+      "metallic": 0.12,
+      "roughness": 0.78,
+      "specular": 0.18,
+      "shininess": 0.18,
+      "emission": 0.0,
+      "alpha": 1.0
+    }
+  },
+  "parts": [
+    {
+      "mesh_name": "fuselage_hull_lower",
+      "file": "fuselage_hull_lower.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "fuselage_nose_upper_left",
+      "file": "fuselage_nose_upper_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "fuselage_cabin_flank_left",
+      "file": "fuselage_cabin_flank_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "fuselage_livery"
+    },
+    {
+      "mesh_name": "fuselage_aft_upper_left",
+      "file": "fuselage_aft_upper_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "fuselage_nose_upper_right",
+      "file": "fuselage_nose_upper_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "fuselage_cabin_flank_right",
+      "file": "fuselage_cabin_flank_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "fuselage_livery"
+    },
+    {
+      "mesh_name": "fuselage_aft_upper_right",
+      "file": "fuselage_aft_upper_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "fuselage_chine_trim_left",
+      "file": "fuselage_chine_trim_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cyan_led"
+    },
+    {
+      "mesh_name": "fuselage_chine_trim_right",
+      "file": "fuselage_chine_trim_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cyan_led"
+    },
+    {
+      "mesh_name": "cockpit_canopy_glass",
+      "file": "cockpit_canopy_glass.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "canopy_glass"
+    },
+    {
+      "mesh_name": "cockpit_interior",
+      "file": "cockpit_interior.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "cockpit_seat_bolsters",
+      "file": "cockpit_seat_bolsters.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "cockpit_controls_metal",
+      "file": "cockpit_controls_metal.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "cockpit_avionics_mfd",
+      "file": "cockpit_avionics_mfd.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_avionics"
+    },
+    {
+      "mesh_name": "cockpit_hud_combiner",
+      "file": "cockpit_hud_combiner.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "hud_glass"
+    },
+    {
+      "mesh_name": "canopy_center_spine",
+      "file": "canopy_center_spine.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "canopy_frame",
+      "file": "canopy_frame.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "wing_dorsal_saddle",
+      "file": "wing_dorsal_saddle.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "keel_ski",
+      "file": "keel_ski.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "nose_gear_bay_recess",
+      "file": "nose_gear_bay_recess.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "sponson_left",
+      "file": "sponson_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "sponson_intake_shroud_left",
+      "file": "sponson_intake_shroud_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "sponson_orange_collar_left",
+      "file": "sponson_orange_collar_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "sponson_intake_bulkhead_left",
+      "file": "sponson_intake_bulkhead_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "sponson_intake_grille_left",
+      "file": "sponson_intake_grille_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "sponson_pylon_left",
+      "file": "sponson_pylon_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "sponson_ski_left",
+      "file": "sponson_ski_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "main_gear_bay_recess_left",
+      "file": "main_gear_bay_recess_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "sponson_right",
+      "file": "sponson_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "sponson_intake_shroud_right",
+      "file": "sponson_intake_shroud_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "sponson_orange_collar_right",
+      "file": "sponson_orange_collar_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "sponson_intake_bulkhead_right",
+      "file": "sponson_intake_bulkhead_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "sponson_intake_grille_right",
+      "file": "sponson_intake_grille_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "sponson_pylon_right",
+      "file": "sponson_pylon_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "sponson_ski_right",
+      "file": "sponson_ski_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "main_gear_bay_recess_right",
+      "file": "main_gear_bay_recess_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "wing_root_left",
+      "file": "wing_root_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "wing_inboard_fixed_left",
+      "file": "wing_inboard_fixed_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "wing_carbon"
+    },
+    {
+      "mesh_name": "wing_outboard_fixed_left",
+      "file": "wing_outboard_fixed_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "wing_carbon"
+    },
+    {
+      "mesh_name": "wing_le_cuff_left",
+      "file": "wing_le_cuff_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "winglet_left_carbon",
+      "file": "winglet_left_carbon.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "winglet_left_trim",
+      "file": "winglet_left_trim.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "flap_track_fairings_left",
+      "file": "flap_track_fairings_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "nav_light_left",
+      "file": "nav_light_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "nav_red"
+    },
+    {
+      "mesh_name": "nacelle_exhaust_left",
+      "file": "nacelle_exhaust_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "nacelle_left",
+      "file": "nacelle_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "nacelle_accent_left",
+      "file": "nacelle_accent_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "nacelle_intake_scoop_left",
+      "file": "nacelle_intake_scoop_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "nacelle_intake_grille_left",
+      "file": "nacelle_intake_grille_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "wing_root_right",
+      "file": "wing_root_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "wing_inboard_fixed_right",
+      "file": "wing_inboard_fixed_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "wing_carbon"
+    },
+    {
+      "mesh_name": "wing_outboard_fixed_right",
+      "file": "wing_outboard_fixed_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "wing_carbon"
+    },
+    {
+      "mesh_name": "wing_le_cuff_right",
+      "file": "wing_le_cuff_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "winglet_right_carbon",
+      "file": "winglet_right_carbon.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "winglet_right_trim",
+      "file": "winglet_right_trim.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "flap_track_fairings_right",
+      "file": "flap_track_fairings_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "nav_light_right",
+      "file": "nav_light_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "nav_green"
+    },
+    {
+      "mesh_name": "nacelle_exhaust_right",
+      "file": "nacelle_exhaust_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "nacelle_right",
+      "file": "nacelle_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "nacelle_accent_right",
+      "file": "nacelle_accent_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "nacelle_intake_scoop_right",
+      "file": "nacelle_intake_scoop_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "nacelle_intake_grille_right",
+      "file": "nacelle_intake_grille_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "cockpit_dark"
+    },
+    {
+      "mesh_name": "h_tail_fixed_left",
+      "file": "h_tail_fixed_left.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "h_tail_fixed_right",
+      "file": "h_tail_fixed_right.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "v_fin_fixed",
+      "file": "v_fin_fixed.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "aerospace_teal"
+    },
+    {
+      "mesh_name": "dorsal_fin_strake",
+      "file": "dorsal_fin_strake.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "tail_strobe",
+      "file": "tail_strobe.obj",
+      "body": "lj_c_craft",
+      "pivot": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "material": "nav_white"
+    },
+    {
+      "mesh_name": "prop_left_spinner_collar",
+      "file": "prop_left_spinner_collar.obj",
+      "body": "prop_left",
+      "pivot": [
+        1.18,
+        1.22,
+        0.38
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "prop_left_spinner_hub",
+      "file": "prop_left_spinner_hub.obj",
+      "body": "prop_left",
+      "pivot": [
+        1.18,
+        1.22,
+        0.38
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "prop_left_spinner",
+      "file": "prop_left_spinner.obj",
+      "body": "prop_left",
+      "pivot": [
+        1.18,
+        1.22,
+        0.38
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "prop_left_blades",
+      "file": "prop_left_blades.obj",
+      "body": "prop_left",
+      "pivot": [
+        1.18,
+        1.22,
+        0.38
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "prop_left_blade_tips",
+      "file": "prop_left_blade_tips.obj",
+      "body": "prop_left",
+      "pivot": [
+        1.18,
+        1.22,
+        0.38
+      ],
+      "material": "cyan_led"
+    },
+    {
+      "mesh_name": "prop_right_spinner_collar",
+      "file": "prop_right_spinner_collar.obj",
+      "body": "prop_right",
+      "pivot": [
+        1.18,
+        -1.22,
+        0.38
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "prop_right_spinner_hub",
+      "file": "prop_right_spinner_hub.obj",
+      "body": "prop_right",
+      "pivot": [
+        1.18,
+        -1.22,
+        0.38
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "prop_right_spinner",
+      "file": "prop_right_spinner.obj",
+      "body": "prop_right",
+      "pivot": [
+        1.18,
+        -1.22,
+        0.38
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "prop_right_blades",
+      "file": "prop_right_blades.obj",
+      "body": "prop_right",
+      "pivot": [
+        1.18,
+        -1.22,
+        0.38
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "prop_right_blade_tips",
+      "file": "prop_right_blade_tips.obj",
+      "body": "prop_right",
+      "pivot": [
+        1.18,
+        -1.22,
+        0.38
+      ],
+      "material": "cyan_led"
+    },
+    {
+      "mesh_name": "aileron_left",
+      "file": "aileron_left.obj",
+      "body": "aileron_left",
+      "pivot": [
+        -0.42,
+        2.79,
+        0.38
+      ],
+      "material": "ctrl_orange_accent"
+    },
+    {
+      "mesh_name": "aileron_left_horn",
+      "file": "aileron_left_horn.obj",
+      "body": "aileron_left",
+      "pivot": [
+        -0.42,
+        2.79,
+        0.38
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "aileron_right",
+      "file": "aileron_right.obj",
+      "body": "aileron_right",
+      "pivot": [
+        -0.42,
+        -2.79,
+        0.38
+      ],
+      "material": "ctrl_orange_accent"
+    },
+    {
+      "mesh_name": "aileron_right_horn",
+      "file": "aileron_right_horn.obj",
+      "body": "aileron_right",
+      "pivot": [
+        -0.42,
+        -2.79,
+        0.38
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "flap_left",
+      "file": "flap_left.obj",
+      "body": "flap_left",
+      "pivot": [
+        -0.49,
+        1.19,
+        0.37
+      ],
+      "material": "ctrl_cyan_accent"
+    },
+    {
+      "mesh_name": "flap_left_horns",
+      "file": "flap_left_horns.obj",
+      "body": "flap_left",
+      "pivot": [
+        -0.49,
+        1.19,
+        0.37
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "flap_right",
+      "file": "flap_right.obj",
+      "body": "flap_right",
+      "pivot": [
+        -0.49,
+        -1.19,
+        0.37
+      ],
+      "material": "ctrl_cyan_accent"
+    },
+    {
+      "mesh_name": "flap_right_horns",
+      "file": "flap_right_horns.obj",
+      "body": "flap_right",
+      "pivot": [
+        -0.49,
+        -1.19,
+        0.37
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "elevator",
+      "file": "elevator.obj",
+      "body": "elevator",
+      "pivot": [
+        -2.82,
+        0.0,
+        0.22
+      ],
+      "material": "ctrl_orange_accent"
+    },
+    {
+      "mesh_name": "elevator_horns",
+      "file": "elevator_horns.obj",
+      "body": "elevator",
+      "pivot": [
+        -2.82,
+        0.0,
+        0.22
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "rudder",
+      "file": "rudder.obj",
+      "body": "rudder",
+      "pivot": [
+        -2.96,
+        0.0,
+        0.86
+      ],
+      "material": "ctrl_orange_accent"
+    },
+    {
+      "mesh_name": "rudder_horn",
+      "file": "rudder_horn.obj",
+      "body": "rudder",
+      "pivot": [
+        -2.96,
+        0.0,
+        0.86
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "gear_nose_upper_barrel",
+      "file": "gear_nose_upper_barrel.obj",
+      "body": "gear_nose",
+      "pivot": [
+        1.45,
+        0.0,
+        -0.26
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "gear_nose_strut",
+      "file": "gear_nose_strut.obj",
+      "body": "gear_nose",
+      "pivot": [
+        1.45,
+        0.0,
+        -0.26
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "gear_nose_brake_caliper",
+      "file": "gear_nose_brake_caliper.obj",
+      "body": "gear_nose",
+      "pivot": [
+        1.45,
+        0.0,
+        -0.26
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "gear_nose_tire",
+      "file": "gear_nose_tire.obj",
+      "body": "gear_nose_wheel",
+      "pivot": [
+        -0.49,
+        0.0,
+        0.0
+      ],
+      "material": "tire_tread"
+    },
+    {
+      "mesh_name": "gear_nose_hub",
+      "file": "gear_nose_hub.obj",
+      "body": "gear_nose_wheel",
+      "pivot": [
+        -0.49,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "gear_main_left_upper_barrel",
+      "file": "gear_main_left_upper_barrel.obj",
+      "body": "gear_main_left",
+      "pivot": [
+        -0.15,
+        0.78,
+        -0.32
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "gear_main_left_strut",
+      "file": "gear_main_left_strut.obj",
+      "body": "gear_main_left",
+      "pivot": [
+        -0.15,
+        0.78,
+        -0.32
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "gear_main_left_brake_caliper",
+      "file": "gear_main_left_brake_caliper.obj",
+      "body": "gear_main_left",
+      "pivot": [
+        -0.15,
+        0.78,
+        -0.32
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "gear_main_left_tire",
+      "file": "gear_main_left_tire.obj",
+      "body": "gear_main_left_wheel",
+      "pivot": [
+        0.44,
+        0.0,
+        0.0
+      ],
+      "material": "tire_tread"
+    },
+    {
+      "mesh_name": "gear_main_left_hub",
+      "file": "gear_main_left_hub.obj",
+      "body": "gear_main_left_wheel",
+      "pivot": [
+        0.44,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "gear_door_left",
+      "file": "gear_door_left.obj",
+      "body": "gear_door_left",
+      "pivot": [
+        -0.15,
+        0.96,
+        -0.36
+      ],
+      "material": "ctrl_cyan_accent"
+    },
+    {
+      "mesh_name": "gear_main_right_upper_barrel",
+      "file": "gear_main_right_upper_barrel.obj",
+      "body": "gear_main_right",
+      "pivot": [
+        -0.15,
+        -0.78,
+        -0.32
+      ],
+      "material": "carbon_twill"
+    },
+    {
+      "mesh_name": "gear_main_right_strut",
+      "file": "gear_main_right_strut.obj",
+      "body": "gear_main_right",
+      "pivot": [
+        -0.15,
+        -0.78,
+        -0.32
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "gear_main_right_brake_caliper",
+      "file": "gear_main_right_brake_caliper.obj",
+      "body": "gear_main_right",
+      "pivot": [
+        -0.15,
+        -0.78,
+        -0.32
+      ],
+      "material": "anodized_orange"
+    },
+    {
+      "mesh_name": "gear_main_right_tire",
+      "file": "gear_main_right_tire.obj",
+      "body": "gear_main_right_wheel",
+      "pivot": [
+        0.44,
+        0.0,
+        0.0
+      ],
+      "material": "tire_tread"
+    },
+    {
+      "mesh_name": "gear_main_right_hub",
+      "file": "gear_main_right_hub.obj",
+      "body": "gear_main_right_wheel",
+      "pivot": [
+        0.44,
+        0.0,
+        0.0
+      ],
+      "material": "brushed_titanium"
+    },
+    {
+      "mesh_name": "gear_door_right",
+      "file": "gear_door_right.obj",
+      "body": "gear_door_right",
+      "pivot": [
+        -0.15,
+        -0.96,
+        -0.36
+      ],
+      "material": "ctrl_cyan_accent"
+    }
+  ],
+  "colliders": [
+    {
+      "mesh_name": "col_fuse_nose",
+      "file": "col_fuse_nose.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.2,
+        0.78,
+        0.38,
+        0.45
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_fuse_cabin",
+      "file": "col_fuse_cabin.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.2,
+        0.78,
+        0.38,
+        0.45
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_fuse_canopy",
+      "file": "col_fuse_canopy.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.15,
+        0.75,
+        0.8,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_fuse_aft",
+      "file": "col_fuse_aft.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.2,
+        0.78,
+        0.38,
+        0.45
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_fuse_tailboom",
+      "file": "col_fuse_tailboom.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.2,
+        0.78,
+        0.38,
+        0.45
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_dorsal_saddle",
+      "file": "col_dorsal_saddle.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.15,
+        0.75,
+        0.8,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_sponson_left",
+      "file": "col_sponson_left.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_sponson_pylon_left",
+      "file": "col_sponson_pylon_left.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_wing_in_left",
+      "file": "col_wing_in_left.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_wing_out_left",
+      "file": "col_wing_out_left.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_nacelle_left",
+      "file": "col_nacelle_left.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.15,
+        0.75,
+        0.8,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_h_tail_left",
+      "file": "col_h_tail_left.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_sponson_right",
+      "file": "col_sponson_right.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_sponson_pylon_right",
+      "file": "col_sponson_pylon_right.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_wing_in_right",
+      "file": "col_wing_in_right.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_wing_out_right",
+      "file": "col_wing_out_right.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_nacelle_right",
+      "file": "col_nacelle_right.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.15,
+        0.75,
+        0.8,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_h_tail_right",
+      "file": "col_h_tail_right.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_v_fin",
+      "file": "col_v_fin.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_dorsal_strake",
+      "file": "col_dorsal_strake.obj",
+      "body": "lj_c_craft",
+      "rgba": [
+        0.22,
+        0.56,
+        0.92,
+        0.42
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_left",
+      "file": "col_prop_left.obj",
+      "body": "prop_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_right",
+      "file": "col_prop_right.obj",
+      "body": "prop_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_aileron_left",
+      "file": "col_aileron_left.obj",
+      "body": "aileron_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_aileron_right",
+      "file": "col_aileron_right.obj",
+      "body": "aileron_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_flap_left",
+      "file": "col_flap_left.obj",
+      "body": "flap_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_flap_right",
+      "file": "col_flap_right.obj",
+      "body": "flap_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_elevator",
+      "file": "col_elevator.obj",
+      "body": "elevator",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_rudder",
+      "file": "col_rudder.obj",
+      "body": "rudder",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_gear_nose",
+      "file": "col_gear_nose.obj",
+      "body": "gear_nose",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_gear_main_left",
+      "file": "col_gear_main_left.obj",
+      "body": "gear_main_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_gear_door_left",
+      "file": "col_gear_door_left.obj",
+      "body": "gear_door_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_gear_main_right",
+      "file": "col_gear_main_right.obj",
+      "body": "gear_main_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_gear_door_right",
+      "file": "col_gear_door_right.obj",
+      "body": "gear_door_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.4,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_left_blade_0",
+      "file": "col_prop_left_blade_0.obj",
+      "body": "prop_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.35,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_left_blade_1",
+      "file": "col_prop_left_blade_1.obj",
+      "body": "prop_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.35,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_left_blade_2",
+      "file": "col_prop_left_blade_2.obj",
+      "body": "prop_left",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.35,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_right_blade_0",
+      "file": "col_prop_right_blade_0.obj",
+      "body": "prop_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.35,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_right_blade_1",
+      "file": "col_prop_right_blade_1.obj",
+      "body": "prop_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.35,
+        0.01,
+        0.005
+      ]
+    },
+    {
+      "mesh_name": "col_prop_right_blade_2",
+      "file": "col_prop_right_blade_2.obj",
+      "body": "prop_right",
+      "rgba": [
+        0.95,
+        0.58,
+        0.14,
+        0.48
+      ],
+      "friction": [
+        0.35,
+        0.01,
+        0.005
+      ]
+    }
+  ]
+}
