@@ -122,8 +122,9 @@ def _render_artificial_horizon(size: int, roll_rad: float, pitch_up_rad: float) 
     cx, cy = big // 2, big // 2
     px_per_deg = 1.6
     pitch_px = int(math.degrees(pitch_up_rad) * px_per_deg)
-    d.rectangle([0, cy + pitch_px, big, big], fill=(138, 84, 38, 255))
-    d.line([0, cy + pitch_px, big, cy + pitch_px], fill=(245, 250, 255, 255), width=2)
+    horizon_y = max(0, min(big, cy + pitch_px))
+    d.rectangle([0, horizon_y, big, big], fill=(138, 84, 38, 255))
+    d.line([0, horizon_y, big, horizon_y], fill=(245, 250, 255, 255), width=2)
     for deg in (-20, -10, 10, 20):
         ry = cy + pitch_px - int(deg * px_per_deg)
         d.line([cx - 14, ry, cx + 14, ry], fill=(235, 245, 255, 220), width=1)

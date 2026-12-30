@@ -192,33 +192,20 @@ def _enforce_outward_normals_all_components(obj: bpy.types.Object) -> dict:
             bmesh.ops.reverse_faces(bm, faces=comp_faces)
             flipped_comps += 1
 
-    # Double-check edge winding consistency (if UV seams split edges, fix any face whose directed edge opposes neighbor)
-    # Build directed half-edge map using spatial vertex IDs
-    dir_map: dict[tuple[int, int], list[int]] = defaultdict(list)
+    # Build spatial undirected edge map to detect any manifold edge (shared by 2 faces) with opposing winding across UV seams
+    edge_uses: dict[tuple[int, int], list[tuple[int, int, int]]] = defaultdict(list)
     for fi, f in enumerate(bm.faces):
         a, b, c = [vid_by_vidx[v.index] for v in f.verts]
         for u, w in ((a, b), (b, c), (c, a)):
-            dir_map[(u, w)].append(fi)
-    # Check remaining flipped edges
-    bad_faces = set()
-    for (u, w), flist in dir_map.items():
-        if len(flist) > 1:
-            # Find which face disagrees with component centroid outward direction
-            for fi in flist:
-                f = bm.faces[fi]
-                c_face = (f.verts[0].co + f.verts[1].co + f.verts[2].co) / 3.0
-                # If normal opposes radial vector from object bbox center, mark
-                bad_faces.add(fi)
-    # Note: for closed shells where bmesh.ops.recalc_face_normals didn't cross a UV-split seam,
-    # run a clean spatial-edge BFS winding propagation per component!
-    if bad_faces:
-        # Spatial edge -> list of (fi, u, w) where u->w is the face's directed edge
-        edge_uses: dict[tuple[int, int], list[tuple[int, int, int]]] = defaultdict(list)
-        for fi, f in enumerate(bm.faces):
-            a, b, c = [vid_by_vidx[v.index] for v in f.verts]
-            for u, w in ((a, b), (b, c), (c, a)):
-                key = (u, w) if u < w else (w, u)
-                edge_uses[key].append((fi, u, w))
+            key = (u, w) if u < w else (w, u)
+            edge_uses[key].append((fi, u, w))
+
+    has_manifold_conflict = any(
+        len(uses) == 2 and uses[0][1] == uses[1][1] and uses[0][2] == uses[1][2]
+        for uses in edge_uses.values()
+    )
+    # Only re-propagate consistent winding across UV-split seams when an actual manifold edge conflict exists
+    if has_manifold_conflict:
 
         # Re-propagate consistent orientation across UV seams using spatial edge adjacency
         visited = [False] * len(bm.faces)
@@ -621,10 +608,20 @@ def main() -> None:
     _append_geometry_to_mesh(objs["canopy_frame"], v, f, uv)
     modified_meshes.add("canopy_frame")
 
-    # 5. Slightly expand cockpit_canopy_glass ends (x=0.120 -> 0.108, x=1.920 -> 1.932) & bottom rim (-6mm)
+    # 5. Expand cockpit_canopy_glass ends (x=0.120 -> 0.108, x=1.920 -> 1.932) & lower bottom rim (-6mm)
     #    so glass seats deeply inside front cowl, rear arch collar, and sill gaskets with zero micro-slits!
     gl_obj = objs["cockpit_canopy_glass"]
+    sill_curve = [
+        (0.120, 0.258), (0.308, 0.261), (0.514, 0.262), (0.720, 0.258),
+        (0.920, 0.249), (1.120, 0.235), (1.320, 0.218), (1.525, 0.198),
+        (1.730, 0.175), (1.920, 0.148),
+    ]
+    sill_xs = [p[0] for p in sill_curve]
+    sill_zs = [p[1] for p in sill_curve]
     for vtx in gl_obj.data.vertices:
+        z_sill = float(np.interp(vtx.co.x, sill_xs, sill_zs))
+        if vtx.co.z <= z_sill + 0.008:
+            vtx.co.z -= 0.006
         if vtx.co.x <= 0.125:
             vtx.co.x -= 0.012
         elif vtx.co.x >= 1.915:
@@ -735,10 +732,27 @@ def main() -> None:
             c.objects.unlink(o)
         target_col.objects.link(o)
 
-    # Pack all 34 PBR textures directly into universal Blender 4.0.2+ .blend file
+    # Pack all PBR textures into universal Blender 4.0.2+ .blend with clean relative paths (zero host paths!)
     bpy.ops.file.pack_all()
+    for img in bpy.data.images:
+        if img.packed_files and img.packed_file is not None:
+            raw = bytes(img.packed_file.data)
+            fname = Path(img.filepath).name if img.filepath else f"{img.name}.png"
+            rel = f"//textures/{fname}"
+            img.unpack(method="REMOVE")
+            img.filepath = rel
+            img.filepath_raw = rel
+            img.pack(data=raw, data_len=len(raw))
+        elif img.filepath:
+            rel = f"//textures/{Path(img.filepath).name}"
+            img.filepath = rel
+            img.filepath_raw = rel
+    scene.render.filepath = "//renders/"
     blend_out = dst_pack / "lj_c_craft.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=str(blend_out), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(blend_out), compress=True, relative_remap=False)
+    blend1 = dst_pack / "lj_c_craft.blend1"
+    if blend1.exists():
+        blend1.unlink()
 
     # Export Khronos glTF 2.0 binary (.glb) with cockpit_eye camera and 0 animations (exact VTX bind-pose contract!)
     glb_out = dst_pack / "lj_c_craft.glb"
@@ -818,6 +832,10 @@ def main() -> None:
             cam_obj.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
             scene.render.filepath = str(diag_dir / f"{sname}.png")
             bpy.ops.render.render(write_still=True)
+
+        # Restore original material shaders before rendering the 4 clean studio preview shots!
+        for nt, out, orig_sock in saved_links:
+            nt.links.new(orig_sock, out.inputs["Surface"])
 
         # Now switch to clean VTX dark aerospace studio backdrop for the 4-panel R2.1.0 preview_sheet.png!
         bg.inputs[0].default_value = (0.025, 0.045, 0.075, 1.0)

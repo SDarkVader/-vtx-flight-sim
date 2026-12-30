@@ -166,8 +166,9 @@ def _load_obj_mesh(name: str, obj_path: Path) -> bpy.types.Mesh:
     mesh.validate(verbose=False)
     for p in mesh.polygons:
         p.use_smooth = True
-    mesh.use_auto_smooth = True
-    mesh.auto_smooth_angle = math.radians(42.0)
+    if hasattr(mesh, "use_auto_smooth"):
+        mesh.use_auto_smooth = True
+        mesh.auto_smooth_angle = math.radians(42.0)
     mesh.update()
     return mesh
 
@@ -221,8 +222,9 @@ def _make_cylinder_mesh(name: str, radius: float, half_len: float, segs: int = 3
     bm.free()
     for p in mesh.polygons:
         p.use_smooth = True
-    mesh.use_auto_smooth = True
-    mesh.auto_smooth_angle = math.radians(35.0)
+    if hasattr(mesh, "use_auto_smooth"):
+        mesh.use_auto_smooth = True
+        mesh.auto_smooth_angle = math.radians(35.0)
     mesh.update()
     return mesh
 
@@ -580,8 +582,21 @@ def build_blender_scene(xml_path: Path = XML_PATH) -> dict[str, Any]:
     ce_obj["camera_role"] = "cockpit_fpv"
     aircraft_objs.append(ce_obj)
 
-    # Pack ALL textures into the .blend so it is 100% self-contained and portable
-    bpy.ops.file.pack_all()
+    # Pack ALL textures into the .blend with clean relative //textures/ paths (zero host paths inside PackedFile!)
+    for img in bpy.data.images:
+        if img.filepath:
+            src_path = Path(bpy.path.abspath(img.filepath))
+            rel = f"//textures/{src_path.name}"
+            if src_path.is_file():
+                raw = src_path.read_bytes()
+                if img.packed_files:
+                    img.unpack(method="REMOVE")
+                img.filepath = rel
+                img.filepath_raw = rel
+                img.pack(data=raw, data_len=len(raw))
+            else:
+                img.filepath = rel
+                img.filepath_raw = rel
 
     # Add studio lighting & inspection camera in separate collection (NOT exported to GLB)
     world = bpy.data.worlds.new("VTX_Studio_World")
@@ -624,9 +639,13 @@ def build_blender_scene(xml_path: Path = XML_PATH) -> dict[str, Any]:
     scene.render.resolution_percentage = 100
     scene.view_settings.view_transform = "AgX"
 
-    # 1. Save self-contained editable .blend master
+    # 1. Save self-contained editable .blend master (zero absolute paths!)
+    scene.render.filepath = "//renders/"
     OUT_BLEND.parent.mkdir(parents=True, exist_ok=True)
-    bpy.ops.wm.save_as_mainfile(filepath=str(OUT_BLEND), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(OUT_BLEND), compress=True, relative_remap=False)
+    blend1 = OUT_BLEND.with_suffix(".blend1")
+    if blend1.exists():
+        blend1.unlink()
 
     # 2. Export clean, Blendstra/Three.js/Godot/Blender-native GLB using official Khronos glTF Blender I/O
     # Select ONLY aircraft objects + authored cockpit_eye camera (exclude studio camera & lights!)

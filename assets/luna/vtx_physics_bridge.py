@@ -95,6 +95,13 @@ class VtxJsLunaVtxBridge:
             int(self.model.jnt_dofadr[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "main_wheel_l")]),
             int(self.model.jnt_dofadr[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "main_wheel_r")]),
         )
+        self._base_wheel_frictionloss = (
+            float(self.model.dof_frictionloss[self._wheel_dofs[0]]),
+            float(self.model.dof_frictionloss[self._wheel_dofs[1]]),
+        )
+        for wd in self._wheel_dofs:
+            self.model.dof_solref[wd] = [0.0025, 1.0]
+            self.model.dof_solimp[wd] = [0.995, 0.999, 0.0001, 0.5, 2.0]
         self._brake_cmd_nm = [0.0, 0.0]
 
     def set_independent_controls(self, controls: dict[str, float] | None = None, **kwargs: float) -> None:
@@ -125,13 +132,15 @@ class VtxJsLunaVtxBridge:
 
     def step(self) -> dict:
         """Advance 1 pure native 400 Hz MuJoCo step and return parent-relative glTF poses + telemetry."""
-        # Gate physical disc brake torque by forward wheel angular velocity so brakes never spin wheels backward
+        # Apply physical disc brake caliper clamping torque via MuJoCo native dry frictionloss (N*m):
+        # resists forward and reverse motion down to true zero-velocity standstill (holds on slopes/run-up)
+        # without ever driving or spinning wheels backward.
         wl_idx, _ = self._act["brake_l_act"]
         wr_idx, _ = self._act["brake_r_act"]
-        wl_w = float(self.data.qvel[self._wheel_dofs[0]])
-        wr_w = float(self.data.qvel[self._wheel_dofs[1]])
-        self.data.ctrl[wl_idx] = self._brake_cmd_nm[0] * min(1.0, max(0.0, wl_w / 2.0)) if wl_w > 0.1 else 0.0
-        self.data.ctrl[wr_idx] = self._brake_cmd_nm[1] * min(1.0, max(0.0, wr_w / 2.0)) if wr_w > 0.1 else 0.0
+        self.data.ctrl[wl_idx] = 0.0
+        self.data.ctrl[wr_idx] = 0.0
+        self.model.dof_frictionloss[self._wheel_dofs[0]] = self._base_wheel_frictionloss[0] + abs(self._brake_cmd_nm[0])
+        self.model.dof_frictionloss[self._wheel_dofs[1]] = self._base_wheel_frictionloss[1] + abs(self._brake_cmd_nm[1])
 
         mujoco.mj_step(self.model, self.data)
 
@@ -154,7 +163,7 @@ class VtxJsLunaVtxBridge:
             "solver_niter": int(self.data.solver_niter[0]),
             "ncon": int(self.data.ncon),
             "nefc": int(self.data.nefc),
-            "ctrl_11": self.data.ctrl.tolist(),
+            "ctrl_11": [self.retained_ctrl[n] for n in self.ACTUATOR_NAMES],
             "airframe_pos_m": self.data.xpos[self.root_bid].tolist(),
             "airframe_vel_ms": self.data.qvel[:3].tolist(),
             "gltf_local_nodes": gltf_local_nodes,

@@ -5,9 +5,9 @@
   "solver": "Newton",
   "timestep_s": 0.0025,
   "rate_hz": 400,
-  "max_solver_niter": 2,
+  "max_solver_niter": 5,
   "mean_solver_niter": 1.0,
-  "realtime_factor": 3.13,
+  "realtime_factor": 2.69,
   "nan_or_inf_count": 0,
   "scripted_forces": false
 }

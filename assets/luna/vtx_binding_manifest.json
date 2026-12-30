@@ -3,7 +3,7 @@
   "model_name": "vtx_js_luna",
   "revision": "R1.0.0",
   "visual_glb": "vtx_js_luna.glb",
-  "visual_sha256": "09f902cdeca7bc6d835e95b23effb43eab75dae13223846562ecb5b14a020ecb",
+  "visual_sha256": "0017a629a5b1b58db56af3a813c86c5af46dbba27986250ff6495e2c053497e6",
   "coordinate_conversion": {
     "mujoco_frame": "RIGHT_HANDED_Z_UP_X_FORWARD_Y_LEFT",
     "gltf_frame": "RIGHT_HANDED_Y_UP",

@@ -218,8 +218,8 @@ def load_obj(path: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.
         if np.any(bad):
             fallback = _compute_vertex_normals(pos, idx_arr)
             nrm_arr[bad] = fallback[bad]
-        else:
-            nrm_arr = nrm_arr / np.maximum(lens, 1e-12)
+            lens = np.linalg.norm(nrm_arr, axis=1, keepdims=True)
+        nrm_arr = nrm_arr / np.maximum(lens, 1e-12)
     else:
         nrm_arr = _compute_vertex_normals(pos, idx_arr)
     return pos, nrm_arr.astype(np.float32), uv_arr, idx_arr

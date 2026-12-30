@@ -158,18 +158,31 @@ def audit_zip(zip_path: Path) -> dict:
             bridge_cls = next(getattr(mod, k) for k in dir(mod) if k.endswith("VtxBridge"))
             br = bridge_cls(root)
             st = None
-            for _ in range(40):
+            for _ in range(400):
                 st = br.step()
-            emitted_nodes = list((st.get("gltf_local_nodes") or {}).keys())
+            nodes_dict = st.get("gltf_local_nodes") or {}
+            emitted_nodes = list(nodes_dict.keys())
             missing_emitted = [n for n in exp_nodes if n not in emitted_nodes]
+            all_finite = all(
+                np.all(np.isfinite(np.asarray(v.get("pos_gltf", []) + v.get("quat_xyzw_gltf", []), dtype=float)))
+                for v in nodes_dict.values()
+            )
             report["checks"]["physics_bridge_runtime"] = {
-                "pass": len(missing_emitted) == 0,
+                "pass": len(missing_emitted) == 0 and all_finite,
                 "bridge_class": bridge_cls.__name__,
+                "steps_verified": 400,
                 "emitted_nodes": len(emitted_nodes),
                 "missing_emitted_nodes": missing_emitted,
+                "all_transforms_finite": all_finite,
             }
         finally:
             sys.path.pop(0)
+            root_prefix = str(root.resolve())
+            for mod_name in [
+                k for k, v in list(sys.modules.items())
+                if str(getattr(v, "__file__", "") or "").startswith(root_prefix)
+            ]:
+                del sys.modules[mod_name]
 
         # 7. GLB node, animation & camera validation
         glb_path = root / req["aircraft_glb"]

@@ -213,6 +213,13 @@ class VtxJsLunaVtxBridge:
             int(self.model.jnt_dofadr[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "main_wheel_l")]),
             int(self.model.jnt_dofadr[mujoco.mj_name2id(self.model, mujoco.mjtObj.mjOBJ_JOINT, "main_wheel_r")]),
         )
+        self._base_wheel_frictionloss = (
+            float(self.model.dof_frictionloss[self._wheel_dofs[0]]),
+            float(self.model.dof_frictionloss[self._wheel_dofs[1]]),
+        )
+        for wd in self._wheel_dofs:
+            self.model.dof_solref[wd] = [0.0025, 1.0]
+            self.model.dof_solimp[wd] = [0.995, 0.999, 0.0001, 0.5, 2.0]
         self._brake_cmd_nm = [0.0, 0.0]
 
     def set_independent_controls(self, controls: dict[str, float] | None = None, **kwargs: float) -> None:
@@ -243,13 +250,15 @@ class VtxJsLunaVtxBridge:
 
     def step(self) -> dict:
         """Advance 1 pure native 400 Hz MuJoCo step and return parent-relative glTF poses + telemetry."""
-        # Gate physical disc brake torque by forward wheel angular velocity so brakes never spin wheels backward
+        # Apply physical disc brake caliper clamping torque via MuJoCo native dry frictionloss (N*m):
+        # resists forward and reverse motion down to true zero-velocity standstill (holds on slopes/run-up)
+        # without ever driving or spinning wheels backward.
         wl_idx, _ = self._act["brake_l_act"]
         wr_idx, _ = self._act["brake_r_act"]
-        wl_w = float(self.data.qvel[self._wheel_dofs[0]])
-        wr_w = float(self.data.qvel[self._wheel_dofs[1]])
-        self.data.ctrl[wl_idx] = self._brake_cmd_nm[0] * min(1.0, max(0.0, wl_w / 2.0)) if wl_w > 0.1 else 0.0
-        self.data.ctrl[wr_idx] = self._brake_cmd_nm[1] * min(1.0, max(0.0, wr_w / 2.0)) if wr_w > 0.1 else 0.0
+        self.data.ctrl[wl_idx] = 0.0
+        self.data.ctrl[wr_idx] = 0.0
+        self.model.dof_frictionloss[self._wheel_dofs[0]] = self._base_wheel_frictionloss[0] + abs(self._brake_cmd_nm[0])
+        self.model.dof_frictionloss[self._wheel_dofs[1]] = self._base_wheel_frictionloss[1] + abs(self._brake_cmd_nm[1])
 
         mujoco.mj_step(self.model, self.data)
 
@@ -272,7 +281,7 @@ class VtxJsLunaVtxBridge:
             "solver_niter": int(self.data.solver_niter[0]),
             "ncon": int(self.data.ncon),
             "nefc": int(self.data.nefc),
-            "ctrl_11": self.data.ctrl.tolist(),
+            "ctrl_11": [self.retained_ctrl[n] for n in self.ACTUATOR_NAMES],
             "airframe_pos_m": self.data.xpos[self.root_bid].tolist(),
             "airframe_vel_ms": self.data.qvel[:3].tolist(),
             "gltf_local_nodes": gltf_local_nodes,
@@ -978,7 +987,7 @@ def build_luna_pack() -> dict[str, Any]:
             measured_art[jname + "_rad"] = round(val, 4)
             max_track_err_deg = max(max_track_err_deg, abs(math.degrees(val - tgt)))
 
-    # Gate 3: Physical wheel disc braking check (decelerate from 15 m/s -> slow smoothly without wheel reversal)
+    # Gate 3: Physical wheel disc braking check (rolling deceleration from 15 m/s AND static standstill hold)
     br_brk = VtxJsLunaVtxBridge(PACK_DIR, settle_on_init=True)
     br_brk.data.qvel[0] = 15.0
     br_brk.set_independent_controls(brake_l_act=-220.0, brake_r_act=-220.0)
@@ -987,6 +996,14 @@ def build_luna_pack() -> dict[str, Any]:
         max_niter = max(max_niter, st_b["solver_niter"])
     v_after_2s_brake = float(br_brk.data.qvel[0])
     brake_decel_ms2 = (15.0 - v_after_2s_brake) / 2.0
+
+    # Verify static standstill brake hold against run-up propeller thrust (zero creep / zero wheel reversal)
+    br_hold = VtxJsLunaVtxBridge(PACK_DIR, settle_on_init=True)
+    br_hold.set_independent_controls(prop_act=120.0, brake_l_act=-220.0, brake_r_act=-220.0)
+    for _ in range(400):
+        st_h = br_hold.step()
+        max_niter = max(max_niter, st_h["solver_niter"])
+    v_static_hold_ms = float(br_hold.data.qvel[0])
 
     # Gate 4: 400 Hz solver timing & convergence check (1.0 s = 400 steps)
     br_perf = VtxJsLunaVtxBridge(PACK_DIR, settle_on_init=True)
@@ -1029,10 +1046,11 @@ def build_luna_pack() -> dict[str, Any]:
             "measured": measured_art,
         },
         "gate_3_physical_disc_brakes": {
-            "pass": bool(brake_decel_ms2 >= 2.0 and v_after_2s_brake >= -0.05),
+            "pass": bool(brake_decel_ms2 >= 2.0 and v_after_2s_brake >= -0.05 and abs(v_static_hold_ms) <= 0.15),
             "v_start_ms": 15.0,
             "v_after_2s_ms": round(v_after_2s_brake, 3),
             "mean_decel_ms2": round(brake_decel_ms2, 3),
+            "v_static_runup_hold_ms": round(v_static_hold_ms, 4),
         },
         "gate_4_aero_stability_and_munk": {
             "pass": bool(gate_aero_pass),
@@ -1293,18 +1311,19 @@ frame = craft.step()
     }
     (PACK_DIR / "VTX_Revision_Manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
 
-    # 14. Top-level SHA256SUMS.txt covering EVERY file in the pack (excluding itself)
+    # 14. Top-level SHA256SUMS.txt covering EVERY file in the pack (excluding only top-level SHA256SUMS.txt)
+    top_sha = PACK_DIR / "SHA256SUMS.txt"
     all_sums = []
     for p in sorted(PACK_DIR.rglob("*")):
-        if p.is_file() and p.name != "SHA256SUMS.txt":
+        if p.is_file() and p != top_sha and "__pycache__" not in p.parts and not p.name.endswith(".blend1"):
             rel = p.relative_to(PACK_DIR).as_posix()
             all_sums.append(f"{_sha256(p)}  {rel}")
-    (PACK_DIR / "SHA256SUMS.txt").write_text("\n".join(all_sums) + "\n", encoding="utf-8")
+    top_sha.write_text("\n".join(all_sums) + "\n", encoding="utf-8")
 
     # 15. Package clean cross-platform POSIX ZIP (strictly forward slashes '/')
     with zipfile.ZipFile(PACK_ZIP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for p in sorted(PACK_DIR.rglob("*")):
-            if p.is_file():
+            if p.is_file() and "__pycache__" not in p.parts and not p.name.endswith(".blend1"):
                 zf.write(p, arcname=p.relative_to(PACK_DIR).as_posix())
 
     out = {

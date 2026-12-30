@@ -24,8 +24,9 @@
   "gate_3_physical_disc_brakes": {
     "pass": true,
     "v_start_ms": 15.0,
-    "v_after_2s_ms": 10.347,
-    "mean_decel_ms2": 2.327
+    "v_after_2s_ms": 10.342,
+    "mean_decel_ms2": 2.329,
+    "v_static_runup_hold_ms": 0.021
   },
   "gate_4_aero_stability_and_munk": {
     "pass": true,
@@ -40,8 +41,8 @@
     "pass": true,
     "timestep_s": 0.0025,
     "rate_hz": 400,
-    "max_solver_niter": 2,
-    "realtime_factor": 3.13
+    "max_solver_niter": 5,
+    "realtime_factor": 2.69
   },
   "gate_6_glb_mujoco_binding_parity": {
     "pass": true,

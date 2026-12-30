@@ -44,17 +44,17 @@
       "measured_max_tracking_error_deg": 0.145,
       "zero_hardcoded_coupling": true,
       "disc_brake_min_decel_ms2": 2.0,
-      "measured_disc_brake_decel_ms2": 2.327,
+      "measured_disc_brake_decel_ms2": 2.329,
       "pass": true
     },
     "solver_and_contact": {
       "required_timestep_s": 0.0025,
       "measured_timestep_s": 0.0025,
       "max_solver_iterations_budget": 25,
-      "measured_max_solver_niter": 2,
+      "measured_max_solver_niter": 5,
       "max_contact_penetration_mm": 5.0,
       "min_realtime_factor": 2.0,
-      "measured_realtime_factor": 3.13,
+      "measured_realtime_factor": 2.69,
       "nan_inf_allowed": 0,
       "pass": true
     },

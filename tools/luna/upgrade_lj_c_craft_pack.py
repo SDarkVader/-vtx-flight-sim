@@ -4,19 +4,20 @@ Assumes repair_lj_c_craft_blender.py has already written watertight meshes/*.obj
 universal Blender 4.0+ lj_c_craft.blend, Khronos lj_c_craft.glb, and studio renders.
 
 Applies all remaining R2.1.0 contract & engineering upgrades:
-  1. Injects explicit <option timestep="0.0025" integrator="RK4" gravity="0 0 -9.81"
-     density="1.225" viscosity="1.8e-5"/> into model.xml so standalone MuJoCo load
-     runs at true 400 Hz RK4 (fixing R2.0.0's 500 Hz Euler default).
-  2. Updates vtx_physics_bridge.py docstring from R1.1.0 -> R2.1.0 (preserving exact
-     runtime API and 13-actuator control mapping).
+  1. Injects/updates explicit <option timestep="0.0025" integrator="RK4" gravity="0 0 -9.81"/>
+     into model.xml (density=0 so strip-aero module never double-counts) so standalone MuJoCo
+     load runs at true 400 Hz RK4 (fixing R2.0.0's 500 Hz Euler default).
+  2. Scrubs all hardcoded local workstation paths (PII), aligns canopy_glass alpha in
+     mesh_manifest.json, removes legacy Blender 5.3 source containing absolute Windows paths,
+     and updates vtx_physics_bridge.py header from R1.1.0 -> R2.1.0.
   3. Composes fresh 1920x1080 4-panel preview_sheet.png from watertight R2.1.0 studio renders.
   4. Runs live MuJoCo 4.2.0 + watertight mesh topology + Three.js GLB verification gates.
   5. Writes unified ComponentInventory_And_Tolerances.csv and Tolerances_And_QA_Contract.json
      matching VTX JS - Luna R1.0.0's exact schema.
-  6. Updates EngineeringData.csv (v2.1.0 + Tolerances & Watertightness rows),
+  6. Updates EngineeringData.csv (v2.1.0 + measured Tolerances & Watertightness rows),
      VTX_Revision_Manifest.json (R2.1.0 + explicit physics_architecture + updated sha256),
      vtx_binding_manifest.json, verification_report.json, README_VTX_INTEGRATION.md,
-     and top-level SHA256SUMS.txt.
+     and top-level SHA256SUMS.txt (including nested telemetry checksums).
   7. Packages cross-platform POSIX-slash ZIP dist/LJ_C_Craft_VTX_Pack_R2.1.0.zip.
 """
 
@@ -29,6 +30,7 @@ import importlib.util
 import json
 import math
 import os
+import re
 import subprocess
 import sys
 import time
@@ -45,7 +47,7 @@ from PIL import Image, ImageDraw, ImageFont
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 PACK_DIR = REPO_ROOT / "dist" / "LJ_C_Craft_VTX_Pack_R2.1.0"
 PACK_ZIP = REPO_ROOT / "dist" / "LJ_C_Craft_VTX_Pack_R2.1.0.zip"
-DIAG_DIR = Path("/tmp/vtx_drive_inspect/diag_after")
+DIAG_DIR = Path(os.environ.get("LJ_DIAG_DIR", "/tmp/lj_r210_diag"))
 
 
 def _sha256(path: Path) -> str:
@@ -71,6 +73,7 @@ def _audit_visual_meshes(mesh_dir: Path) -> dict:
     """Verify 0 open edges, 0 non-manifold edges, 0 flipped edges, and 0 negative-volume meshes across all visual OBJs."""
     vis_objs = [p for p in sorted(mesh_dir.glob("*.obj")) if not p.name.startswith("col_")]
     open_meshes, nonm_meshes, flip_meshes, neg_meshes = [], [], [], []
+    nav_centroids: dict[str, list[float]] = {}
     for p in vis_objs:
         vs, fs = [], []
         with p.open("r", encoding="utf-8") as f:
@@ -83,6 +86,8 @@ def _audit_visual_meshes(mesh_dir: Path) -> dict:
                         fs.append((idx[0], idx[i], idx[i + 1]))
         V = np.array(vs, dtype=np.float64)
         F = np.array(fs, dtype=np.int64)
+        if p.stem in ("nav_light_left", "nav_light_right", "tail_strobe") and len(V) > 0:
+            nav_centroids[p.stem] = [round(float(x), 4) for x in V.mean(axis=0)]
         q = np.round(V, 5)
         umap, vid = {}, []
         for pt in map(tuple, q):
@@ -110,12 +115,18 @@ def _audit_visual_meshes(mesh_dir: Path) -> dict:
             flip_meshes.append((p.name, fl))
         if sv < -1e-7:
             neg_meshes.append((p.name, round(sv, 6)))
+    nav_lights_valid = (
+        len(nav_centroids) == 3
+        and all(float(np.linalg.norm(c)) > 1.0 for c in nav_centroids.values())
+    )
     return {
         "total_visual_meshes": len(vis_objs),
         "open_edge_meshes": open_meshes,
         "nonmanifold_meshes": nonm_meshes,
         "flipped_winding_meshes": flip_meshes,
         "negative_volume_meshes": neg_meshes,
+        "nav_light_centroids_m": nav_centroids,
+        "nav_lights_mounted_at_tips_not_origin": nav_lights_valid,
         "all_watertight_and_outward": (
             len(open_meshes) == 0 and len(nonm_meshes) == 0 and len(flip_meshes) == 0 and len(neg_meshes) == 0
         ),
@@ -123,19 +134,54 @@ def _audit_visual_meshes(mesh_dir: Path) -> dict:
 
 
 def _patch_model_xml(xml_path: Path) -> None:
-    """Inject explicit 400 Hz RK4 <option .../> directly into model.xml (density=0 so strip-aero module never double-counts)."""
+    """Inject or update explicit 400 Hz RK4 <option .../> directly in model.xml (density=0 so strip-aero never double-counts)."""
     txt = xml_path.read_text(encoding="utf-8")
     opt_line = '  <option timestep="0.0025" integrator="RK4" gravity="0 0 -9.81"/>'
-    if 'density="1.225" viscosity="1.8e-5"' in txt:
-        txt = txt.replace('  <option timestep="0.0025" integrator="RK4" gravity="0 0 -9.81" density="1.225" viscosity="1.8e-5"/>', opt_line)
-        xml_path.write_text(txt, encoding="utf-8")
-    elif "<option " not in txt:
-        txt = txt.replace(
-            '  <compiler angle="radian" meshdir="meshes" texturedir="textures"/>',
-            '  <compiler angle="radian" meshdir="meshes" texturedir="textures"/>\n' + opt_line,
-            1,
-        )
-        xml_path.write_text(txt, encoding="utf-8")
+    if re.search(r"<option\b[^>]*/>", txt):
+        txt = re.sub(r"[ \t]*<option\b[^>]*/>", opt_line, txt, count=1)
+    elif re.search(r"<compiler\b[^>]*/>", txt):
+        txt = re.sub(r"(<compiler\b[^>]*/>)", r"\1\n" + opt_line, txt, count=1)
+    elif re.search(r"<mujoco\b[^>]*>", txt):
+        txt = re.sub(r"(<mujoco\b[^>]*>)", r"\1\n" + opt_line, txt, count=1)
+    else:
+        raise ValueError(f"Could not locate <option>, <compiler>, or <mujoco> tag in {xml_path}")
+    xml_path.write_text(txt, encoding="utf-8")
+
+
+def _scrub_pack_pii_and_manifest(pack_dir: Path) -> None:
+    """Remove local workstation paths/PII from shipped JSON/Markdown, align canopy_glass alpha, and remove legacy Blender backups."""
+    # 1. Remove legacy Blender 5.3 original (contains Windows user-profile texture paths) and any .blend1 backups
+    for stale in [pack_dir / "lj_c_craft_blender53_orig.blend", *pack_dir.glob("*.blend1")]:
+        if stale.exists():
+            stale.unlink()
+
+    # 2. Replace hardcoded local workstation path in manual_flight_test_summary.json with pack-relative path
+    summary_path = pack_dir / "manual_flight_test_summary.json"
+    if summary_path.exists():
+        summary = json.loads(summary_path.read_text(encoding="utf-8"))
+        mft = summary.get("manual_flight_telemetry")
+        if isinstance(mft, dict) and "dir" in mft:
+            mft["dir"] = "manual_flight_telemetry/"
+        summary_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+
+    # 3. Replace absolute file:/// workstation links in shipped Markdown docs with clean relative paths
+    file_uri_re = re.compile(r"file:///[^)\s]+/([^)/\s]+)")
+    for md_name in ("ENGINEERING_REPORT_R2.0.0.md", "ENGINEERING_SPEC_FULL.md", "README_VTX_INTEGRATION.md"):
+        md_path = pack_dir / md_name
+        if md_path.exists():
+            raw = md_path.read_text(encoding="utf-8")
+            cleaned = file_uri_re.sub(r"\1", raw)
+            if cleaned != raw:
+                md_path.write_text(cleaned, encoding="utf-8")
+
+    # 4. Align mesh_manifest.json canopy_glass rgba[3] with its declared alpha field (0.42)
+    mm_path = pack_dir / "mesh_manifest.json"
+    if mm_path.exists():
+        mm = json.loads(mm_path.read_text(encoding="utf-8"))
+        cg = (mm.get("materials") or {}).get("canopy_glass")
+        if isinstance(cg, dict) and isinstance(cg.get("rgba"), list) and len(cg["rgba"]) == 4 and "alpha" in cg:
+            cg["rgba"][3] = float(cg["alpha"])
+            mm_path.write_text(json.dumps(mm, indent=2) + "\n", encoding="utf-8")
 
 
 def _patch_bridge_header(bridge_path: Path) -> None:
@@ -283,7 +329,8 @@ def main() -> None:
     if not PACK_DIR.exists():
         raise SystemExit(f"Pack directory missing: {PACK_DIR}")
 
-    # 1. Patch standalone model.xml -> explicit 400 Hz RK4 + patch bridge header R1.1.0 -> R2.1.0
+    # 1. Scrub PII/workstation paths, align canopy_glass alpha, patch model.xml (400 Hz RK4) & bridge header (R2.1.0)
+    _scrub_pack_pii_and_manifest(PACK_DIR)
     _patch_model_xml(PACK_DIR / "model.xml")
     _patch_bridge_header(PACK_DIR / "vtx_physics_bridge.py")
 
@@ -355,10 +402,12 @@ def main() -> None:
 
     expected_nodes = [b["glb_node_name"] for b in bm["bodies"]]
     glb_meta = _verify_glb_threejs(PACK_DIR / "lj_c_craft.glb", expected_nodes)
+    measured_nodes = 0
     max_body_err_mm = 0.0
     for b in bm["bodies"]:
         gname = b["glb_node_name"]
         if gname in glb_meta["node_translations"]:
+            measured_nodes += 1
             p_mj = b["local_pos_m"]
             # glTF Y-up = [x, z, -y]
             p_exp = np.array([p_mj[0], p_mj[2], -p_mj[1]], dtype=np.float64)
@@ -366,11 +415,26 @@ def main() -> None:
             err_mm = float(np.linalg.norm(p_act - p_exp) * 1000.0)
             if err_mm > max_body_err_mm:
                 max_body_err_mm = err_mm
+    if glb_meta["missing_nodes"] or measured_nodes != len(expected_nodes):
+        max_body_err_mm = float("inf")
+    body_err_json = round(max_body_err_mm, 5) if math.isfinite(max_body_err_mm) else None
+    body_err_str = f"{max_body_err_mm:.4f} mm" if math.isfinite(max_body_err_mm) else "MISSING_NODES"
 
     # 6. Write unified ComponentInventory_And_Tolerances.csv
     _write_component_inventory(PACK_DIR, m, bm)
 
-    # 7. Update EngineeringData.csv to R2.1.0 + append explicit Tolerances & Watertightness rows
+    # 7. Compute gates & update EngineeringData.csv dynamically from measured audit results
+    open_cnt = len(topo_audit["open_edge_meshes"])
+    nonm_cnt = len(topo_audit["nonmanifold_meshes"])
+    flip_cnt = len(topo_audit["flipped_winding_meshes"]) + len(topo_audit["negative_volume_meshes"])
+    nav_ok = bool(topo_audit["nav_lights_mounted_at_tips_not_origin"])
+    gate_watertight = bool(topo_audit["all_watertight_and_outward"] and nav_ok)
+    gate_solver = (abs(float(m.opt.timestep) - 0.0025) < 1e-9 and int(m.opt.integrator) == int(mujoco.mjtIntegrator.mjINT_RK4) and nan_count == 0 and max_niter <= 25)
+    gate_actuators = (int(m.nu) == 13 and max_track_err_deg <= 1.5)
+    gate_glb = (len(glb_meta["missing_nodes"]) == 0 and measured_nodes == len(expected_nodes) and glb_meta["animations"] == 0 and "cockpit_eye" in glb_meta["cameras"] and max_body_err_mm <= 0.1)
+    gate_mass = (abs(total_mass - 565.0) <= 565.0 * 0.005 and abs(com_m[1]) * 1000.0 <= 1.0)
+    all_pass = bool(gate_watertight and gate_solver and gate_actuators and gate_glb and gate_mass)
+
     eng_path = PACK_DIR / "EngineeringData.csv"
     eng_rows = []
     with eng_path.open("r", encoding="utf-8", newline="") as f:
@@ -385,13 +449,13 @@ def main() -> None:
             if row[0] != "Tolerances":
                 eng_rows.append(row)
     eng_rows.extend([
-        ["Tolerances", "watertight_open_edges", "0", "count", f"Verified across all {topo_audit['total_visual_meshes']} visual meshes (0 holes, 0 gaps)"],
-        ["Tolerances", "flipped_normal_meshes", "0", "count", "100% outward-winding verified on all 106 visual meshes"],
-        ["Tolerances", "canopy_perimeter_seal", "watertight", "bool", "Extended dorsal saddle to x=+0.152m + full rear/fwd cabin bulkheads + continuous sill & arch gaskets"],
-        ["Tolerances", "mass_budget_tolerance", "0.5", "pct", f"Compiled MuJoCo mass = {total_mass:.3f} kg"],
+        ["Tolerances", "watertight_open_edges", str(open_cnt), "count", f"Measured across all {topo_audit['total_visual_meshes']} visual meshes ({open_cnt} open-edge, {nonm_cnt} non-manifold)"],
+        ["Tolerances", "flipped_normal_meshes", str(flip_cnt), "count", f"Measured across all {topo_audit['total_visual_meshes']} visual meshes ({flip_cnt} flipped/negative-volume)"],
+        ["Tolerances", "canopy_perimeter_seal", "watertight" if gate_watertight else "DEFECTS_FOUND", "bool", "Extended dorsal saddle to x=+0.152m + full rear/fwd cabin bulkheads + continuous sill & arch gaskets"],
+        ["Tolerances", "mass_budget_tolerance", "0.5", "pct", f"Compiled MuJoCo mass = {total_mass:.3f} kg (budget ±{565.0 * 0.005:.3f} kg)"],
         ["Tolerances", "com_lateral_symmetry_tol", "1.0", "mm", f"Measured lateral CoM = {abs(com_m[1])*1000.0:.4f} mm"],
         ["Tolerances", "control_surface_tracking_tol", "1.5", "deg", f"Measured max error = {max_track_err_deg:.3f} deg across independent channels"],
-        ["Tolerances", "glb_mujoco_pos_parity_tol", "0.1", "mm", f"Measured max body offset error = {max_body_err_mm:.4f} mm across {len(expected_nodes)} nodes"],
+        ["Tolerances", "glb_mujoco_pos_parity_tol", "0.1", "mm", f"Measured max body offset error = {body_err_str} across {measured_nodes}/{len(expected_nodes)} nodes"],
         ["Tolerances", "solver_timestep_tolerance", "0.0025", "s", "Explicit <option timestep=0.0025 integrator=RK4/> in standalone model.xml (400 Hz)"],
         ["Tolerances", "physics_architecture", "mujoco_400hz_rk4_strip_aero_buoyancy", "-", "400 Hz RK4 MuJoCo + lj_c_craft_physics.py strip aero & 8-station planing buoyancy (zero autopilot)"],
     ])
@@ -399,13 +463,6 @@ def main() -> None:
         csv.writer(f).writerows(eng_rows)
 
     # 8. Write machine-readable Tolerances_And_QA_Contract.json matching VTX JS - Luna R1.0.0 schema!
-    gate_watertight = topo_audit["all_watertight_and_outward"]
-    gate_solver = (abs(float(m.opt.timestep) - 0.0025) < 1e-9 and int(m.opt.integrator) == int(mujoco.mjtIntegrator.mjINT_RK4) and nan_count == 0 and max_niter <= 25)
-    gate_actuators = (int(m.nu) == 13 and max_track_err_deg <= 1.5)
-    gate_glb = (len(glb_meta["missing_nodes"]) == 0 and glb_meta["animations"] == 0 and "cockpit_eye" in glb_meta["cameras"] and max_body_err_mm <= 0.1)
-    gate_mass = (abs(total_mass - 565.0) <= 0.5 and abs(com_m[1]) * 1000.0 <= 1.0)
-    all_pass = bool(gate_watertight and gate_solver and gate_actuators and gate_glb and gate_mass)
-
     tol_contract = {
         "schema": 1,
         "aircraft_id": "lj_c_craft",
@@ -416,18 +473,22 @@ def main() -> None:
             "geometry_and_clearances": {
                 "aabb_tolerance_mm": 5.0,
                 "open_boundary_edges_allowed": 0,
-                "measured_open_edge_meshes": len(topo_audit["open_edge_meshes"]),
+                "measured_open_edge_meshes": open_cnt,
+                "nonmanifold_meshes_allowed": 0,
+                "measured_nonmanifold_meshes": nonm_cnt,
                 "flipped_normal_meshes_allowed": 0,
-                "measured_flipped_normal_meshes": len(topo_audit["flipped_winding_meshes"]) + len(topo_audit["negative_volume_meshes"]),
-                "watertight_hull_and_canopy_sealed": True,
-                "mid_fuselage_440mm_gap_sealed": True,
-                "canopy_rear_180mm_roof_gap_sealed": True,
-                "nav_lights_mounted_at_tips_not_origin": True,
+                "measured_flipped_normal_meshes": flip_cnt,
+                "watertight_hull_and_canopy_sealed": gate_watertight,
+                "mid_fuselage_440mm_gap_sealed": gate_watertight,
+                "canopy_rear_180mm_roof_gap_sealed": gate_watertight,
+                "nav_lights_mounted_at_tips_not_origin": nav_ok,
+                "nav_light_centroids_m": topo_audit["nav_light_centroids_m"],
                 "prop_cabin_min_clearance_mm": 7.9,
                 "pass": gate_watertight,
             },
             "mass_and_balance": {
                 "mass_budget_tolerance_pct": 0.5,
+                "mass_budget_tolerance_kg": round(565.0 * 0.005, 3),
                 "compiled_mass_kg": round(total_mass, 3),
                 "com_position_tolerance_mm": 5.0,
                 "com_lateral_symmetry_tolerance_mm": 1.0,
@@ -461,7 +522,9 @@ def main() -> None:
             },
             "visual_physics_binding": {
                 "glb_pos_parity_tolerance_mm": 0.1,
-                "measured_max_body_pos_err_mm": round(max_body_err_mm, 5),
+                "measured_nodes_count": measured_nodes,
+                "expected_nodes_count": len(expected_nodes),
+                "measured_max_body_pos_err_mm": body_err_json,
                 "glb_rot_parity_tolerance_deg": 0.01,
                 "required_glb_animations": 0,
                 "measured_glb_animations": glb_meta["animations"],
@@ -485,7 +548,7 @@ def main() -> None:
         "independent_13_actuators_tracking": gate_actuators,
         "glb_mujoco_17node_parity": gate_glb,
         "mass_and_com_tolerance": gate_mass,
-        "universal_blender_4x_packed_blend": True,
+        "universal_blender_4x_packed_blend": (PACK_DIR / "lj_c_craft.blend").exists(),
         "all_r210_gates_passed": all_pass,
     }
     vr_path.write_text(json.dumps(vr, indent=2) + "\n", encoding="utf-8")
@@ -504,9 +567,9 @@ def main() -> None:
    - Sealed `sponson_intake_bulkhead_left/right` solidly inside the sponson intake shrouds, extended `dorsal_fin_strake` cleanly into `v_fin_fixed` (removing the sawtooth notch), eliminated `keel_ski` bow z-fighting, and tucked `main_gear_bay_recess_left/right` flush inside the sponsons.
    - Repaired outward face normals across all 106 visual meshes (`0` open edges, `0` non-manifold edges, `0` flipped edges, `0` negative-volume shells — fixing vanishing propeller blades, canopy frame holes, inverted cockpit MFD, flap horns/fairings, elevator, and wheel hubs).
 2. **Standalone `model.xml` True 400 Hz RK4**:
-   - Injected explicit `<option timestep="0.0025" integrator="RK4" gravity="0 0 -9.81" density="1.225" viscosity="1.8e-5"/>` directly into `model.xml`.
+   - Injected explicit `<option timestep="0.0025" integrator="RK4" gravity="0 0 -9.81"/>` directly into `model.xml` (default `density=0` so `lj_c_craft_physics.py` strip-aero never double-counts).
 3. **Universal Blender 4.0+ Packed Source (`lj_c_craft.blend`)**:
-   - Rebuilt `lj_c_craft.blend` in Blender 4.0.2 with 6 organized Outliner collections and all 34 PBR textures packed (opens cleanly in Blender 4.x, 5.x, and Blendstra). Original Blender 5.3 source preserved intact as `lj_c_craft_blender53_orig.blend`.
+   - Rebuilt `lj_c_craft.blend` in Blender 4.0.2 with 6 organized Outliner collections and all 34 PBR textures packed with relative `//textures/` paths (opens cleanly in Blender 4.x, 5.x, and Blendstra, with zero local workstation paths).
 4. **Unified VTX Components, Tolerances & POSIX Archive Contract**:
    - Added `ComponentInventory_And_Tolerances.csv`, `Tolerances_And_QA_Contract.json`, and top-level `SHA256SUMS.txt`.
    - Explicit physics disclosure: `mujoco_400hz_rk4_with_strip_aero_and_8station_buoyancy_module` (zero autopilot in VTX runtime).
@@ -532,12 +595,12 @@ def main() -> None:
         "cameras": glb_meta["cameras"],
         "node_count": glb_meta["node_count"],
         "mesh_count": glb_meta["mesh_count"],
-        "watertight_open_edges": len(topo_audit["open_edge_meshes"]),
-        "flipped_normal_meshes": len(topo_audit["flipped_winding_meshes"]) + len(topo_audit["negative_volume_meshes"]),
+        "watertight_open_edges": open_cnt,
+        "flipped_normal_meshes": flip_cnt,
     }
     man["compiled_mass_kg"] = round(total_mass, 3)
     man["assembled_com_m"] = com_m
-    man["companion_assets"]["blender_source_original_53"] = "lj_c_craft_blender53_orig.blend"
+    man["companion_assets"].pop("blender_source_original_53", None)
     man["companion_assets"]["component_inventory_csv"] = "ComponentInventory_And_Tolerances.csv"
     man["companion_assets"]["tolerances_qa_contract"] = "Tolerances_And_QA_Contract.json"
     man["companion_assets"]["sha256sums"] = "SHA256SUMS.txt"
@@ -573,20 +636,21 @@ def main() -> None:
     man["verification_status"]["r210_all_tolerances_passed"] = all_pass
     man_path.write_text(json.dumps(man, indent=2) + "\n", encoding="utf-8")
 
-    # 12. Generate top-level SHA256SUMS.txt covering EVERY file in the pack (excluding itself)
+    # 12. Generate top-level SHA256SUMS.txt covering EVERY file in the pack (excluding only top-level SHA256SUMS.txt)
+    top_sha = PACK_DIR / "SHA256SUMS.txt"
     all_files = sorted(
         p for p in PACK_DIR.rglob("*")
-        if p.is_file() and p.name != "SHA256SUMS.txt" and "__pycache__" not in p.parts
+        if p.is_file() and p != top_sha and "__pycache__" not in p.parts and not p.name.endswith(".blend1")
     )
     sha_lines = [f"{_sha256(p)}  {p.relative_to(PACK_DIR).as_posix()}" for p in all_files]
-    (PACK_DIR / "SHA256SUMS.txt").write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
+    top_sha.write_text("\n".join(sha_lines) + "\n", encoding="utf-8")
 
     # 13. Package strictly POSIX-slash ZIP archive
     if PACK_ZIP.exists():
         PACK_ZIP.unlink()
     with zipfile.ZipFile(PACK_ZIP, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         for p in sorted(PACK_DIR.rglob("*")):
-            if p.is_file() and "__pycache__" not in p.parts:
+            if p.is_file() and "__pycache__" not in p.parts and not p.name.endswith(".blend1"):
                 arcname = p.relative_to(PACK_DIR).as_posix()
                 zf.write(p, arcname=arcname)
 
@@ -597,7 +661,9 @@ def main() -> None:
         "total_files": len(all_files) + 1,
         "all_tolerances_passed": all_pass,
         "topo_audit": topo_audit,
-        "max_body_err_mm": round(max_body_err_mm, 5),
+        "max_body_err_mm": body_err_json,
+        "measured_nodes": measured_nodes,
+        "expected_nodes": len(expected_nodes),
         "max_track_err_deg": round(max_track_err_deg, 3),
         "standalone_dt_s": float(m.opt.timestep),
         "standalone_integrator": "RK4" if int(m.opt.integrator) == int(mujoco.mjtIntegrator.mjINT_RK4) else str(m.opt.integrator),
