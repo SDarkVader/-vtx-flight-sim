@@ -1,0 +1,53 @@
+{
+  "gate_1_static_float": {
+    "pass": true,
+    "z_m": 0.12,
+    "pitch_deg": -4.93,
+    "roll_deg": -0.0,
+    "displacement_m3": 0.563
+  },
+  "gate_2_articulation": {
+    "pass": true,
+    "measured": {
+      "aileron_left_hinge": 0.4,
+      "aileron_right_hinge": -0.4,
+      "flap_left_hinge": 0.55,
+      "flap_right_hinge": 0.55,
+      "elevator_hinge": 0.379,
+      "rudder_hinge": 0.42,
+      "gear_nose_hinge": 1.72,
+      "gear_main_left_hinge": 1.581,
+      "gear_main_right_hinge": 1.581,
+      "gear_door_left_hinge": 1.401,
+      "gear_door_right_hinge": 1.4,
+      "prop_left_hinge": 220.9,
+      "prop_right_hinge": 220.9
+    }
+  },
+  "gate_3_water_diff_thrust": {
+    "pass": true,
+    "u_ms": 3.93,
+    "diff_thrust_yaw_rads": -1.242
+  },
+  "gate_4_flight_authority": {
+    "pass": true,
+    "elevator_pitch_rads": -0.766,
+    "aileron_roll_rads": -0.637,
+    "rudder_yaw_rads": 0.545
+  },
+  "gate_5_runway_gear": {
+    "pass": true,
+    "z_cg_m": 0.894,
+    "keel_clearance_m": 0.314
+  },
+  "revision": "R2.1.0",
+  "r210_upgrade_gates": {
+    "watertight_106_meshes_zero_holes_zero_flipped": true,
+    "standalone_model_xml_400hz_rk4": true,
+    "independent_13_actuators_tracking": true,
+    "glb_mujoco_17node_parity": true,
+    "mass_and_com_tolerance": true,
+    "universal_blender_4x_packed_blend": true,
+    "all_r210_gates_passed": true
+  }
+}

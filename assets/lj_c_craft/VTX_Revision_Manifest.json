@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "id": "lj_c_craft",
+  "name": "LJ C-Craft Compact Acrobatic Amphibian",
+  "vehicle_type": "aircraft",
+  "aircraft_id": "lj_c_craft",
+  "display_name": "LJ C-Craft Compact Acrobatic Amphibian",
+  "revision": "R2.1.0",
+  "generated_utc": "2026-12-30T11:54:49Z",
+  "spec_source": "LJ-C-craft-Settled-Spec-and-Sanity-Check-20261216.md",
+  "visual_glb": "lj_c_craft.glb",
+  "visual_sha256": "83f9e5c0599b2f503e769c0614e3d98afa3808ba61aff2f60fb8e88c4769cb32",
+  "visual_glb_metadata": {
+    "generator": "Khronos glTF Blender I/O v4.0.44",
+    "animations": 0,
+    "cameras": [
+      "cockpit_eye"
+    ],
+    "node_count": 124,
+    "mesh_count": 106,
+    "watertight_open_edges": 0,
+    "flipped_normal_meshes": 0
+  },
+  "measured_aabb_m": {
+    "min": [
+      -3.2,
+      -3.9,
+      -0.58
+    ],
+    "max": [
+      2.7,
+      3.9,
+      1.48
+    ],
+    "size": [
+      5.9,
+      7.8,
+      2.06
+    ],
+    "visual_mesh_geoms": 106
+  },
+  "compiled_mass_kg": 565.0,
+  "assembled_com_m": [
+    0.04,
+    0.0,
+    -0.0199
+  ],
+  "autopilot_removed_for_vtx": true,
+  "required_vtx_import_files": {
+    "aircraft_glb": "lj_c_craft.glb",
+    "revision_manifest": "VTX_Revision_Manifest.json",
+    "independent_controls": "IndependentControls.csv",
+    "engineering_data": "EngineeringData.csv"
+  },
+  "companion_assets": {
+    "animated_showcase_glb": "lj_c_craft_animated.glb",
+    "blender_source": "lj_c_craft.blend",
+    "mujoco_model_xml": "model.xml",
+    "textures_dir": "textures/",
+    "physics_module": "lj_c_craft_physics.py",
+    "manual_vtx_bridge": "vtx_physics_bridge.py",
+    "binding_manifest": "vtx_binding_manifest.json",
+    "solver_telemetry_400hz_csv": "solver_telemetry_400hz.csv",
+    "solver_telemetry_400hz_summary": "solver_telemetry_400hz_summary.json",
+    "manual_flight_test_video": "lj_c_craft_manual_flight_test.mp4",
+    "turntable_360_video": "lj_c_craft_turntable_360.mp4",
+    "manual_flight_keyframes": "manual_flight_keyframes.png",
+    "manual_flight_test_summary": "manual_flight_test_summary.json",
+    "manual_flight_telemetry_dir": "manual_flight_telemetry/",
+    "control_surface_map": "control_surface_map.png",
+    "preview_sheet": "preview_sheet.png",
+    "engineering_flight_report_pdf": "LJ_C_Craft_R2.0.0_Engineering_and_Flight_Report.pdf",
+    "engineering_report": "ENGINEERING_REPORT_R2.0.0.md",
+    "full_engineering_doc": "ENGINEERING_SPEC_FULL.md",
+    "component_inventory_csv": "ComponentInventory_And_Tolerances.csv",
+    "tolerances_qa_contract": "Tolerances_And_QA_Contract.json",
+    "sha256sums": "SHA256SUMS.txt"
+  },
+  "sha256": {
+    "lj_c_craft.glb": "83f9e5c0599b2f503e769c0614e3d98afa3808ba61aff2f60fb8e88c4769cb32",
+    "lj_c_craft.blend": "6ff74332359d7d6c0420b131fe77beeb8aa665fe21cb5bef521138361ca4928a",
+    "IndependentControls.csv": "d7400cd0f081c48a71219711dd0a542a12fbe082552c2b908d4df2265394c252",
+    "EngineeringData.csv": "0de622cf803ff3487aa94b918e0a51ac215b4f367b1317d4fb4f3721d2a11d94",
+    "ComponentInventory_And_Tolerances.csv": "54da6954d4a29b4104f350eb472872a6d92dbbbea1a9d123f6cc58781563065e",
+    "Tolerances_And_QA_Contract.json": "63a2c31fbdf2d3e25da8affee7162a3d9eb8438e0b90dcd9fe5745884f2816fe",
+    "model.xml": "1beb990e344938bb924d5268bbb3453ea4d728d8bf135b852d018d2c33e686f3",
+    "vtx_binding_manifest.json": "a59e4ceebe5fd494818b672162cc4bcb8d08017f293e11a09696e814fdc4c28f",
+    "vtx_physics_bridge.py": "be09ec332a82f6a9949245422b7e61391bf2cb43cd753589b890b51f6184bde6",
+    "lj_c_craft_physics.py": "db39fbb3df313f70af0f390ba5231730f8259bc43325ff6acf09ae63d95c0eaa",
+    "verification_report.json": "1f20bb48a6f4be8f44a4526df0696efd93c5f42069fe7ee869f553348257439e",
+    "control_surface_map.png": "bbd99497ea47328a181b20e5b7d16f4844275a84dcac4abd579266a720761a74",
+    "preview_sheet.png": "145ff81497d5f252b5356fba5904b082665d091623ad584c0e38a2ff8c92b1b3",
+    "lj_c_craft_manual_flight_test.mp4": "4a93c1ab386afb49831f25b33ad5b41ee8b45b21787a5675e1540dafc01da049",
+    "lj_c_craft_turntable_360.mp4": "72a91ed9751696a5ab0c6caba9136dc0397d50898bbdbc1734e9fc905274e916",
+    "manual_flight_keyframes.png": "d0c0bd4ceb68e251b0ae8cc4319137a195373c6a9f57dd44048df9db19582842",
+    "manual_flight_test_summary.json": "0eb563cb4c6c1a10717cb76f54bada481cad4b11ea6aab51d60d010a66fc2282",
+    "LJ_C_Craft_R2.0.0_Engineering_and_Flight_Report.pdf": "b2c529c445745b1e126e4404396eafd63adc0fea2bc4c23b2a759527092048cb",
+    "manual_flight_telemetry/commands.csv": "1be62eb0ad9bebc6227b0b570f7eecf69f46b3dace10fc5fa911be21f877c418",
+    "manual_flight_telemetry/telemetry.csv": "15b2d19e4358b8ee64250590ed90373cca6786a1c23da2f740610ee7769cd1cb",
+    "manual_flight_telemetry/events.csv": "18610d493c12bf5f245831ca9abbea41b55511acbf7b8c872d1d0961c7e8fa72",
+    "manual_flight_telemetry/contacts.csv": "a5d9554d028f6383f391de4cdeed27ada67d0a72730ad62349a98896dc81bb8c",
+    "manual_flight_telemetry/SHA256SUMS.txt": "0fdeda758fd0b76fc66cfd7ce532d576591539debf10569de820438852ff734c"
+  },
+  "verification_status": {
+    "five_gate_audit_passed": true,
+    "four_phase_takeoff_landing_passed": true,
+    "solver_rate_hz": 400,
+    "max_solver_niter": 7,
+    "max_nose_gear_pushback_deg": 0.0163,
+    "max_propulsive_efficiency": 0.7861,
+    "manual_flight_test_passed": true,
+    "manual_runway_liftoff_ms": 28.6,
+    "manual_water_touchdown_vz_ms": -0.784,
+    "manual_water_liftoff_ms": 30.19,
+    "manual_runway_touchdown_vz_ms": -0.246,
+    "manual_max_nose_gear_pushback_deg": 0.0226,
+    "manual_max_propulsive_efficiency": 0.7861,
+    "r210_watertight_geometry_passed": true,
+    "r210_standalone_400hz_rk4_passed": true,
+    "r210_all_tolerances_passed": true
+  },
+  "physics_architecture": "mujoco_400hz_rk4_with_strip_aero_and_8station_buoyancy_module",
+  "watertight_geometry_verified": true
+}

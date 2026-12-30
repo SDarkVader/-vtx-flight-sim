@@ -1,0 +1,581 @@
+<mujoco model="lj_c_craft">
+  <compiler angle="radian" meshdir="meshes" texturedir="textures"/>
+  <option timestep="0.0025" integrator="RK4" gravity="0 0 -9.81"/>
+
+  <default>
+    <default class="visual">
+      <geom contype="0" conaffinity="0" group="2" density="0"/>
+    </default>
+    <default class="collision">
+      <geom condim="4" group="3" friction="0.45 0.01 0.005" solref="0.015" rgba="0.2 0.78 0.38 0.45" density="250"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture type="2d" colorspace="sRGB" name="tex_carbon_twill_rgb" file="carbon_twill_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_carbon_twill_normal" file="carbon_twill_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_carbon_twill_roughness" file="carbon_twill_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_carbon_twill_metallic" file="carbon_twill_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_aerospace_teal_rgb" file="aerospace_teal_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_aerospace_teal_normal" file="aerospace_teal_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_aerospace_teal_roughness" file="aerospace_teal_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_aerospace_teal_metallic" file="aerospace_teal_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_fuselage_livery_rgb" file="fuselage_livery_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_fuselage_livery_normal" file="fuselage_livery_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_fuselage_livery_roughness" file="fuselage_livery_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_fuselage_livery_metallic" file="fuselage_livery_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_fuselage_livery_emissive" file="fuselage_livery_emissive.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_wing_carbon_rgb" file="wing_carbon_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_wing_carbon_normal" file="wing_carbon_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_wing_carbon_roughness" file="wing_carbon_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_wing_carbon_metallic" file="wing_carbon_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_ctrl_orange_accent_rgb" file="ctrl_orange_accent_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_ctrl_orange_accent_normal" file="ctrl_orange_accent_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_ctrl_orange_accent_roughness" file="ctrl_orange_accent_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_ctrl_orange_accent_metallic" file="ctrl_orange_accent_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_ctrl_cyan_accent_rgb" file="ctrl_cyan_accent_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_ctrl_cyan_accent_normal" file="ctrl_cyan_accent_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_ctrl_cyan_accent_roughness" file="ctrl_cyan_accent_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_ctrl_cyan_accent_metallic" file="ctrl_cyan_accent_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_brushed_titanium_rgb" file="brushed_titanium_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_brushed_titanium_normal" file="brushed_titanium_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_brushed_titanium_roughness" file="brushed_titanium_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_brushed_titanium_metallic" file="brushed_titanium_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_anodized_orange_rgb" file="anodized_orange_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_anodized_orange_normal" file="anodized_orange_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_anodized_orange_roughness" file="anodized_orange_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_anodized_orange_metallic" file="anodized_orange_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_tire_tread_rgb" file="tire_tread_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_tire_tread_normal" file="tire_tread_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_tire_tread_roughness" file="tire_tread_roughness.png"/>
+    <texture type="2d" colorspace="linear" name="tex_tire_tread_metallic" file="tire_tread_metallic.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_cockpit_avionics_rgb" file="cockpit_avionics_basecolor.png"/>
+    <texture type="2d" colorspace="linear" name="tex_cockpit_avionics_normal" file="cockpit_avionics_normal.png"/>
+    <texture type="2d" colorspace="linear" name="tex_cockpit_avionics_roughness" file="cockpit_avionics_roughness.png"/>
+    <texture type="2d" colorspace="sRGB" name="tex_cockpit_avionics_emissive" file="cockpit_avionics_emissive.png"/>
+    <material name="mat_carbon_twill" specular="0.78" shininess="0.74" metallic="1" roughness="1">
+      <layer texture="tex_carbon_twill_rgb" role="rgb"/>
+      <layer texture="tex_carbon_twill_roughness" role="roughness"/>
+      <layer texture="tex_carbon_twill_metallic" role="metallic"/>
+      <layer texture="tex_carbon_twill_normal" role="normal"/>
+    </material>
+    <material name="mat_aerospace_teal" specular="0.84" shininess="0.8" metallic="1" roughness="1">
+      <layer texture="tex_aerospace_teal_rgb" role="rgb"/>
+      <layer texture="tex_aerospace_teal_roughness" role="roughness"/>
+      <layer texture="tex_aerospace_teal_metallic" role="metallic"/>
+      <layer texture="tex_aerospace_teal_normal" role="normal"/>
+    </material>
+    <material name="mat_fuselage_livery" specular="0.84" shininess="0.8" metallic="1" roughness="1">
+      <layer texture="tex_fuselage_livery_rgb" role="rgb"/>
+      <layer texture="tex_fuselage_livery_roughness" role="roughness"/>
+      <layer texture="tex_fuselage_livery_metallic" role="metallic"/>
+      <layer texture="tex_fuselage_livery_normal" role="normal"/>
+      <layer texture="tex_fuselage_livery_emissive" role="emissive"/>
+    </material>
+    <material name="mat_wing_carbon" specular="0.78" shininess="0.74" metallic="1" roughness="1">
+      <layer texture="tex_wing_carbon_rgb" role="rgb"/>
+      <layer texture="tex_wing_carbon_roughness" role="roughness"/>
+      <layer texture="tex_wing_carbon_metallic" role="metallic"/>
+      <layer texture="tex_wing_carbon_normal" role="normal"/>
+    </material>
+    <material name="mat_ctrl_orange_accent" specular="0.8" shininess="0.78" metallic="1" roughness="1">
+      <layer texture="tex_ctrl_orange_accent_rgb" role="rgb"/>
+      <layer texture="tex_ctrl_orange_accent_roughness" role="roughness"/>
+      <layer texture="tex_ctrl_orange_accent_metallic" role="metallic"/>
+      <layer texture="tex_ctrl_orange_accent_normal" role="normal"/>
+    </material>
+    <material name="mat_ctrl_cyan_accent" specular="0.82" shininess="0.78" metallic="1" roughness="1">
+      <layer texture="tex_ctrl_cyan_accent_rgb" role="rgb"/>
+      <layer texture="tex_ctrl_cyan_accent_roughness" role="roughness"/>
+      <layer texture="tex_ctrl_cyan_accent_metallic" role="metallic"/>
+      <layer texture="tex_ctrl_cyan_accent_normal" role="normal"/>
+    </material>
+    <material name="mat_brushed_titanium" specular="0.92" shininess="0.9" metallic="1" roughness="1">
+      <layer texture="tex_brushed_titanium_rgb" role="rgb"/>
+      <layer texture="tex_brushed_titanium_roughness" role="roughness"/>
+      <layer texture="tex_brushed_titanium_metallic" role="metallic"/>
+      <layer texture="tex_brushed_titanium_normal" role="normal"/>
+    </material>
+    <material name="mat_anodized_orange" specular="0.86" shininess="0.84" metallic="1" roughness="1">
+      <layer texture="tex_anodized_orange_rgb" role="rgb"/>
+      <layer texture="tex_anodized_orange_roughness" role="roughness"/>
+      <layer texture="tex_anodized_orange_metallic" role="metallic"/>
+      <layer texture="tex_anodized_orange_normal" role="normal"/>
+    </material>
+    <material name="mat_tire_tread" specular="0.14" shininess="0.12" metallic="1" roughness="1">
+      <layer texture="tex_tire_tread_rgb" role="rgb"/>
+      <layer texture="tex_tire_tread_roughness" role="roughness"/>
+      <layer texture="tex_tire_tread_metallic" role="metallic"/>
+      <layer texture="tex_tire_tread_normal" role="normal"/>
+    </material>
+    <material name="mat_cockpit_avionics" emission="0.55" specular="0.88" shininess="0.88" metallic="0.05" roughness="1">
+      <layer texture="tex_cockpit_avionics_rgb" role="rgb"/>
+      <layer texture="tex_cockpit_avionics_roughness" role="roughness"/>
+      <layer texture="tex_cockpit_avionics_normal" role="normal"/>
+      <layer texture="tex_cockpit_avionics_emissive" role="emissive"/>
+    </material>
+    <material name="mat_canopy_glass" specular="0.96" shininess="0.96" metallic="0.2" roughness="0.04" rgba="0.04 0.155 0.215 0.42"/>
+    <material name="mat_hud_glass" emission="0.65" specular="0.9" shininess="0.9" metallic="0.1" roughness="0.05" rgba="0.12 0.92 0.98 0.34"/>
+    <material name="mat_cyan_led" emission="1.35" specular="0.85" shininess="0.85" metallic="0.15" roughness="0.14" rgba="0.08 0.9 1 1"/>
+    <material name="mat_nav_red" emission="2.5" specular="0.85" shininess="0.85" metallic="0.1" roughness="0.12" rgba="0.98 0.08 0.05 1"/>
+    <material name="mat_nav_green" emission="2.5" specular="0.85" shininess="0.85" metallic="0.1" roughness="0.12" rgba="0.05 0.95 0.26 1"/>
+    <material name="mat_nav_white" emission="2.5" specular="0.85" shininess="0.85" metallic="0.1" roughness="0.12" rgba="0.96 0.98 1 1"/>
+    <material name="mat_cockpit_dark" specular="0.18" shininess="0.18" metallic="0.12" roughness="0.78" rgba="0.035 0.042 0.052 1"/>
+    <mesh name="fuselage_hull_lower" content_type="model/obj" file="fuselage_hull_lower.obj" inertia="shell"/>
+    <mesh name="fuselage_nose_upper_left" content_type="model/obj" file="fuselage_nose_upper_left.obj" inertia="shell"/>
+    <mesh name="fuselage_cabin_flank_left" content_type="model/obj" file="fuselage_cabin_flank_left.obj" inertia="shell"/>
+    <mesh name="fuselage_aft_upper_left" content_type="model/obj" file="fuselage_aft_upper_left.obj" inertia="shell"/>
+    <mesh name="fuselage_nose_upper_right" content_type="model/obj" file="fuselage_nose_upper_right.obj" inertia="shell"/>
+    <mesh name="fuselage_cabin_flank_right" content_type="model/obj" file="fuselage_cabin_flank_right.obj" inertia="shell"/>
+    <mesh name="fuselage_aft_upper_right" content_type="model/obj" file="fuselage_aft_upper_right.obj" inertia="shell"/>
+    <mesh name="fuselage_chine_trim_left" content_type="model/obj" file="fuselage_chine_trim_left.obj" inertia="shell"/>
+    <mesh name="fuselage_chine_trim_right" content_type="model/obj" file="fuselage_chine_trim_right.obj" inertia="shell"/>
+    <mesh name="cockpit_canopy_glass" content_type="model/obj" file="cockpit_canopy_glass.obj" inertia="shell"/>
+    <mesh name="cockpit_interior" content_type="model/obj" file="cockpit_interior.obj" inertia="shell"/>
+    <mesh name="cockpit_seat_bolsters" content_type="model/obj" file="cockpit_seat_bolsters.obj" inertia="shell"/>
+    <mesh name="cockpit_controls_metal" content_type="model/obj" file="cockpit_controls_metal.obj" inertia="shell"/>
+    <mesh name="cockpit_avionics_mfd" content_type="model/obj" file="cockpit_avionics_mfd.obj" inertia="shell"/>
+    <mesh name="cockpit_hud_combiner" content_type="model/obj" file="cockpit_hud_combiner.obj" inertia="shell"/>
+    <mesh name="canopy_center_spine" content_type="model/obj" file="canopy_center_spine.obj" inertia="shell"/>
+    <mesh name="canopy_frame" content_type="model/obj" file="canopy_frame.obj" inertia="shell"/>
+    <mesh name="wing_dorsal_saddle" content_type="model/obj" file="wing_dorsal_saddle.obj" inertia="shell"/>
+    <mesh name="keel_ski" content_type="model/obj" file="keel_ski.obj" inertia="shell"/>
+    <mesh name="nose_gear_bay_recess" content_type="model/obj" file="nose_gear_bay_recess.obj" inertia="shell"/>
+    <mesh name="sponson_left" content_type="model/obj" file="sponson_left.obj" inertia="shell"/>
+    <mesh name="sponson_intake_shroud_left" content_type="model/obj" file="sponson_intake_shroud_left.obj" inertia="shell"/>
+    <mesh name="sponson_orange_collar_left" content_type="model/obj" file="sponson_orange_collar_left.obj" inertia="shell"/>
+    <mesh name="sponson_intake_bulkhead_left" content_type="model/obj" file="sponson_intake_bulkhead_left.obj" inertia="shell"/>
+    <mesh name="sponson_intake_grille_left" content_type="model/obj" file="sponson_intake_grille_left.obj" inertia="shell"/>
+    <mesh name="sponson_pylon_left" content_type="model/obj" file="sponson_pylon_left.obj" inertia="shell"/>
+    <mesh name="sponson_ski_left" content_type="model/obj" file="sponson_ski_left.obj" inertia="shell"/>
+    <mesh name="main_gear_bay_recess_left" content_type="model/obj" file="main_gear_bay_recess_left.obj" inertia="shell"/>
+    <mesh name="sponson_right" content_type="model/obj" file="sponson_right.obj" inertia="shell"/>
+    <mesh name="sponson_intake_shroud_right" content_type="model/obj" file="sponson_intake_shroud_right.obj" inertia="shell"/>
+    <mesh name="sponson_orange_collar_right" content_type="model/obj" file="sponson_orange_collar_right.obj" inertia="shell"/>
+    <mesh name="sponson_intake_bulkhead_right" content_type="model/obj" file="sponson_intake_bulkhead_right.obj" inertia="shell"/>
+    <mesh name="sponson_intake_grille_right" content_type="model/obj" file="sponson_intake_grille_right.obj" inertia="shell"/>
+    <mesh name="sponson_pylon_right" content_type="model/obj" file="sponson_pylon_right.obj" inertia="shell"/>
+    <mesh name="sponson_ski_right" content_type="model/obj" file="sponson_ski_right.obj" inertia="shell"/>
+    <mesh name="main_gear_bay_recess_right" content_type="model/obj" file="main_gear_bay_recess_right.obj" inertia="shell"/>
+    <mesh name="wing_root_left" content_type="model/obj" file="wing_root_left.obj" inertia="shell"/>
+    <mesh name="wing_inboard_fixed_left" content_type="model/obj" file="wing_inboard_fixed_left.obj" inertia="shell"/>
+    <mesh name="wing_outboard_fixed_left" content_type="model/obj" file="wing_outboard_fixed_left.obj" inertia="shell"/>
+    <mesh name="wing_le_cuff_left" content_type="model/obj" file="wing_le_cuff_left.obj" inertia="shell"/>
+    <mesh name="winglet_left_carbon" content_type="model/obj" file="winglet_left_carbon.obj" inertia="shell"/>
+    <mesh name="winglet_left_trim" content_type="model/obj" file="winglet_left_trim.obj" inertia="shell"/>
+    <mesh name="flap_track_fairings_left" content_type="model/obj" file="flap_track_fairings_left.obj" inertia="shell"/>
+    <mesh name="nav_light_left" content_type="model/obj" file="nav_light_left.obj" inertia="shell"/>
+    <mesh name="nacelle_exhaust_left" content_type="model/obj" file="nacelle_exhaust_left.obj" inertia="shell"/>
+    <mesh name="nacelle_left" content_type="model/obj" file="nacelle_left.obj" inertia="shell"/>
+    <mesh name="nacelle_accent_left" content_type="model/obj" file="nacelle_accent_left.obj" inertia="shell"/>
+    <mesh name="nacelle_intake_scoop_left" content_type="model/obj" file="nacelle_intake_scoop_left.obj" inertia="shell"/>
+    <mesh name="nacelle_intake_grille_left" content_type="model/obj" file="nacelle_intake_grille_left.obj" inertia="shell"/>
+    <mesh name="wing_root_right" content_type="model/obj" file="wing_root_right.obj" inertia="shell"/>
+    <mesh name="wing_inboard_fixed_right" content_type="model/obj" file="wing_inboard_fixed_right.obj" inertia="shell"/>
+    <mesh name="wing_outboard_fixed_right" content_type="model/obj" file="wing_outboard_fixed_right.obj" inertia="shell"/>
+    <mesh name="wing_le_cuff_right" content_type="model/obj" file="wing_le_cuff_right.obj" inertia="shell"/>
+    <mesh name="winglet_right_carbon" content_type="model/obj" file="winglet_right_carbon.obj" inertia="shell"/>
+    <mesh name="winglet_right_trim" content_type="model/obj" file="winglet_right_trim.obj" inertia="shell"/>
+    <mesh name="flap_track_fairings_right" content_type="model/obj" file="flap_track_fairings_right.obj" inertia="shell"/>
+    <mesh name="nav_light_right" content_type="model/obj" file="nav_light_right.obj" inertia="shell"/>
+    <mesh name="nacelle_exhaust_right" content_type="model/obj" file="nacelle_exhaust_right.obj" inertia="shell"/>
+    <mesh name="nacelle_right" content_type="model/obj" file="nacelle_right.obj" inertia="shell"/>
+    <mesh name="nacelle_accent_right" content_type="model/obj" file="nacelle_accent_right.obj" inertia="shell"/>
+    <mesh name="nacelle_intake_scoop_right" content_type="model/obj" file="nacelle_intake_scoop_right.obj" inertia="shell"/>
+    <mesh name="nacelle_intake_grille_right" content_type="model/obj" file="nacelle_intake_grille_right.obj" inertia="shell"/>
+    <mesh name="h_tail_fixed_left" content_type="model/obj" file="h_tail_fixed_left.obj" inertia="shell"/>
+    <mesh name="h_tail_fixed_right" content_type="model/obj" file="h_tail_fixed_right.obj" inertia="shell"/>
+    <mesh name="v_fin_fixed" content_type="model/obj" file="v_fin_fixed.obj" inertia="shell"/>
+    <mesh name="dorsal_fin_strake" content_type="model/obj" file="dorsal_fin_strake.obj" inertia="shell"/>
+    <mesh name="tail_strobe" content_type="model/obj" file="tail_strobe.obj" inertia="shell"/>
+    <mesh name="prop_left_spinner_collar" content_type="model/obj" file="prop_left_spinner_collar.obj" inertia="shell"/>
+    <mesh name="prop_left_spinner_hub" content_type="model/obj" file="prop_left_spinner_hub.obj" inertia="shell"/>
+    <mesh name="prop_left_spinner" content_type="model/obj" file="prop_left_spinner.obj" inertia="shell"/>
+    <mesh name="prop_left_blades" content_type="model/obj" file="prop_left_blades.obj" inertia="shell"/>
+    <mesh name="prop_left_blade_tips" content_type="model/obj" file="prop_left_blade_tips.obj" inertia="shell"/>
+    <mesh name="prop_right_spinner_collar" content_type="model/obj" file="prop_right_spinner_collar.obj" inertia="shell"/>
+    <mesh name="prop_right_spinner_hub" content_type="model/obj" file="prop_right_spinner_hub.obj" inertia="shell"/>
+    <mesh name="prop_right_spinner" content_type="model/obj" file="prop_right_spinner.obj" inertia="shell"/>
+    <mesh name="prop_right_blades" content_type="model/obj" file="prop_right_blades.obj" inertia="shell"/>
+    <mesh name="prop_right_blade_tips" content_type="model/obj" file="prop_right_blade_tips.obj" inertia="shell"/>
+    <mesh name="aileron_left" content_type="model/obj" file="aileron_left.obj" inertia="shell"/>
+    <mesh name="aileron_left_horn" content_type="model/obj" file="aileron_left_horn.obj" inertia="shell"/>
+    <mesh name="aileron_right" content_type="model/obj" file="aileron_right.obj" inertia="shell"/>
+    <mesh name="aileron_right_horn" content_type="model/obj" file="aileron_right_horn.obj" inertia="shell"/>
+    <mesh name="flap_left" content_type="model/obj" file="flap_left.obj" inertia="shell"/>
+    <mesh name="flap_left_horns" content_type="model/obj" file="flap_left_horns.obj" inertia="shell"/>
+    <mesh name="flap_right" content_type="model/obj" file="flap_right.obj" inertia="shell"/>
+    <mesh name="flap_right_horns" content_type="model/obj" file="flap_right_horns.obj" inertia="shell"/>
+    <mesh name="elevator" content_type="model/obj" file="elevator.obj" inertia="shell"/>
+    <mesh name="elevator_horns" content_type="model/obj" file="elevator_horns.obj" inertia="shell"/>
+    <mesh name="rudder" content_type="model/obj" file="rudder.obj" inertia="shell"/>
+    <mesh name="rudder_horn" content_type="model/obj" file="rudder_horn.obj" inertia="shell"/>
+    <mesh name="gear_nose_upper_barrel" content_type="model/obj" file="gear_nose_upper_barrel.obj" inertia="shell"/>
+    <mesh name="gear_nose_strut" content_type="model/obj" file="gear_nose_strut.obj" inertia="shell"/>
+    <mesh name="gear_nose_brake_caliper" content_type="model/obj" file="gear_nose_brake_caliper.obj" inertia="shell"/>
+    <mesh name="gear_nose_tire" content_type="model/obj" file="gear_nose_tire.obj" inertia="shell"/>
+    <mesh name="gear_nose_hub" content_type="model/obj" file="gear_nose_hub.obj" inertia="shell"/>
+    <mesh name="gear_main_left_upper_barrel" content_type="model/obj" file="gear_main_left_upper_barrel.obj" inertia="shell"/>
+    <mesh name="gear_main_left_strut" content_type="model/obj" file="gear_main_left_strut.obj" inertia="shell"/>
+    <mesh name="gear_main_left_brake_caliper" content_type="model/obj" file="gear_main_left_brake_caliper.obj" inertia="shell"/>
+    <mesh name="gear_main_left_tire" content_type="model/obj" file="gear_main_left_tire.obj" inertia="shell"/>
+    <mesh name="gear_main_left_hub" content_type="model/obj" file="gear_main_left_hub.obj" inertia="shell"/>
+    <mesh name="gear_door_left" content_type="model/obj" file="gear_door_left.obj" inertia="shell"/>
+    <mesh name="gear_main_right_upper_barrel" content_type="model/obj" file="gear_main_right_upper_barrel.obj" inertia="shell"/>
+    <mesh name="gear_main_right_strut" content_type="model/obj" file="gear_main_right_strut.obj" inertia="shell"/>
+    <mesh name="gear_main_right_brake_caliper" content_type="model/obj" file="gear_main_right_brake_caliper.obj" inertia="shell"/>
+    <mesh name="gear_main_right_tire" content_type="model/obj" file="gear_main_right_tire.obj" inertia="shell"/>
+    <mesh name="gear_main_right_hub" content_type="model/obj" file="gear_main_right_hub.obj" inertia="shell"/>
+    <mesh name="gear_door_right" content_type="model/obj" file="gear_door_right.obj" inertia="shell"/>
+    <mesh name="col_fuse_nose" content_type="model/obj" file="col_fuse_nose.obj" maxhullvert="64"/>
+    <mesh name="col_fuse_cabin" content_type="model/obj" file="col_fuse_cabin.obj" maxhullvert="64"/>
+    <mesh name="col_fuse_canopy" content_type="model/obj" file="col_fuse_canopy.obj" maxhullvert="64"/>
+    <mesh name="col_fuse_aft" content_type="model/obj" file="col_fuse_aft.obj" maxhullvert="64"/>
+    <mesh name="col_fuse_tailboom" content_type="model/obj" file="col_fuse_tailboom.obj" maxhullvert="64"/>
+    <mesh name="col_dorsal_saddle" content_type="model/obj" file="col_dorsal_saddle.obj" maxhullvert="64"/>
+    <mesh name="col_sponson_left" content_type="model/obj" file="col_sponson_left.obj" maxhullvert="64"/>
+    <mesh name="col_sponson_pylon_left" content_type="model/obj" file="col_sponson_pylon_left.obj" maxhullvert="64"/>
+    <mesh name="col_wing_in_left" content_type="model/obj" file="col_wing_in_left.obj" maxhullvert="64"/>
+    <mesh name="col_wing_out_left" content_type="model/obj" file="col_wing_out_left.obj" maxhullvert="64"/>
+    <mesh name="col_nacelle_left" content_type="model/obj" file="col_nacelle_left.obj" maxhullvert="64"/>
+    <mesh name="col_h_tail_left" content_type="model/obj" file="col_h_tail_left.obj" maxhullvert="64"/>
+    <mesh name="col_sponson_right" content_type="model/obj" file="col_sponson_right.obj" maxhullvert="64"/>
+    <mesh name="col_sponson_pylon_right" content_type="model/obj" file="col_sponson_pylon_right.obj" maxhullvert="64"/>
+    <mesh name="col_wing_in_right" content_type="model/obj" file="col_wing_in_right.obj" maxhullvert="64"/>
+    <mesh name="col_wing_out_right" content_type="model/obj" file="col_wing_out_right.obj" maxhullvert="64"/>
+    <mesh name="col_nacelle_right" content_type="model/obj" file="col_nacelle_right.obj" maxhullvert="64"/>
+    <mesh name="col_h_tail_right" content_type="model/obj" file="col_h_tail_right.obj" maxhullvert="64"/>
+    <mesh name="col_v_fin" content_type="model/obj" file="col_v_fin.obj" maxhullvert="64"/>
+    <mesh name="col_dorsal_strake" content_type="model/obj" file="col_dorsal_strake.obj" maxhullvert="64"/>
+    <mesh name="col_prop_left" content_type="model/obj" file="col_prop_left.obj" maxhullvert="64"/>
+    <mesh name="col_prop_right" content_type="model/obj" file="col_prop_right.obj" maxhullvert="64"/>
+    <mesh name="col_aileron_left" content_type="model/obj" file="col_aileron_left.obj" maxhullvert="64"/>
+    <mesh name="col_aileron_right" content_type="model/obj" file="col_aileron_right.obj" maxhullvert="64"/>
+    <mesh name="col_flap_left" content_type="model/obj" file="col_flap_left.obj" maxhullvert="64"/>
+    <mesh name="col_flap_right" content_type="model/obj" file="col_flap_right.obj" maxhullvert="64"/>
+    <mesh name="col_elevator" content_type="model/obj" file="col_elevator.obj" maxhullvert="64"/>
+    <mesh name="col_rudder" content_type="model/obj" file="col_rudder.obj" maxhullvert="64"/>
+    <mesh name="col_gear_nose" content_type="model/obj" file="col_gear_nose.obj" maxhullvert="64"/>
+    <mesh name="col_gear_main_left" content_type="model/obj" file="col_gear_main_left.obj" maxhullvert="64"/>
+    <mesh name="col_gear_door_left" content_type="model/obj" file="col_gear_door_left.obj" maxhullvert="64"/>
+    <mesh name="col_gear_main_right" content_type="model/obj" file="col_gear_main_right.obj" maxhullvert="64"/>
+    <mesh name="col_gear_door_right" content_type="model/obj" file="col_gear_door_right.obj" maxhullvert="64"/>
+    <mesh name="col_prop_left_blade_0" content_type="model/obj" file="col_prop_left_blade_0.obj" maxhullvert="64"/>
+    <mesh name="col_prop_left_blade_1" content_type="model/obj" file="col_prop_left_blade_1.obj" maxhullvert="64"/>
+    <mesh name="col_prop_left_blade_2" content_type="model/obj" file="col_prop_left_blade_2.obj" maxhullvert="64"/>
+    <mesh name="col_prop_right_blade_0" content_type="model/obj" file="col_prop_right_blade_0.obj" maxhullvert="64"/>
+    <mesh name="col_prop_right_blade_1" content_type="model/obj" file="col_prop_right_blade_1.obj" maxhullvert="64"/>
+    <mesh name="col_prop_right_blade_2" content_type="model/obj" file="col_prop_right_blade_2.obj" maxhullvert="64"/>
+  </asset>
+
+  <worldbody>
+    <body name="lj_c_craft">
+      <inertial pos="0.054 0 -0.0303" mass="506" diaginertia="385 525 790"/>
+      <geom name="fuselage_hull_lower_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="fuselage_hull_lower"/>
+      <geom name="fuselage_nose_upper_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="fuselage_nose_upper_left"/>
+      <geom name="fuselage_cabin_flank_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_fuselage_livery" mesh="fuselage_cabin_flank_left"/>
+      <geom name="fuselage_aft_upper_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="fuselage_aft_upper_left"/>
+      <geom name="fuselage_nose_upper_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="fuselage_nose_upper_right"/>
+      <geom name="fuselage_cabin_flank_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_fuselage_livery" mesh="fuselage_cabin_flank_right"/>
+      <geom name="fuselage_aft_upper_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="fuselage_aft_upper_right"/>
+      <geom name="fuselage_chine_trim_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cyan_led" mesh="fuselage_chine_trim_left"/>
+      <geom name="fuselage_chine_trim_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cyan_led" mesh="fuselage_chine_trim_right"/>
+      <geom name="cockpit_canopy_glass_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_canopy_glass" mesh="cockpit_canopy_glass"/>
+      <geom name="cockpit_interior_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="cockpit_interior"/>
+      <geom name="cockpit_seat_bolsters_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="cockpit_seat_bolsters"/>
+      <geom name="cockpit_controls_metal_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="cockpit_controls_metal"/>
+      <geom name="cockpit_avionics_mfd_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_avionics" mesh="cockpit_avionics_mfd"/>
+      <geom name="cockpit_hud_combiner_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_hud_glass" mesh="cockpit_hud_combiner"/>
+      <geom name="canopy_center_spine_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="canopy_center_spine"/>
+      <geom name="canopy_frame_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="canopy_frame"/>
+      <geom name="wing_dorsal_saddle_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="wing_dorsal_saddle"/>
+      <geom name="keel_ski_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="keel_ski"/>
+      <geom name="nose_gear_bay_recess_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="nose_gear_bay_recess"/>
+      <geom name="sponson_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="sponson_left"/>
+      <geom name="sponson_intake_shroud_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="sponson_intake_shroud_left"/>
+      <geom name="sponson_orange_collar_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="sponson_orange_collar_left"/>
+      <geom name="sponson_intake_bulkhead_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="sponson_intake_bulkhead_left"/>
+      <geom name="sponson_intake_grille_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="sponson_intake_grille_left"/>
+      <geom name="sponson_pylon_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="sponson_pylon_left"/>
+      <geom name="sponson_ski_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="sponson_ski_left"/>
+      <geom name="main_gear_bay_recess_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="main_gear_bay_recess_left"/>
+      <geom name="sponson_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="sponson_right"/>
+      <geom name="sponson_intake_shroud_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="sponson_intake_shroud_right"/>
+      <geom name="sponson_orange_collar_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="sponson_orange_collar_right"/>
+      <geom name="sponson_intake_bulkhead_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="sponson_intake_bulkhead_right"/>
+      <geom name="sponson_intake_grille_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="sponson_intake_grille_right"/>
+      <geom name="sponson_pylon_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="sponson_pylon_right"/>
+      <geom name="sponson_ski_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="sponson_ski_right"/>
+      <geom name="main_gear_bay_recess_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="main_gear_bay_recess_right"/>
+      <geom name="wing_root_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="wing_root_left"/>
+      <geom name="wing_inboard_fixed_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_wing_carbon" mesh="wing_inboard_fixed_left"/>
+      <geom name="wing_outboard_fixed_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_wing_carbon" mesh="wing_outboard_fixed_left"/>
+      <geom name="wing_le_cuff_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="wing_le_cuff_left"/>
+      <geom name="winglet_left_carbon_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="winglet_left_carbon"/>
+      <geom name="winglet_left_trim_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="winglet_left_trim"/>
+      <geom name="flap_track_fairings_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="flap_track_fairings_left"/>
+      <geom name="nav_light_left_visual" class="visual" type="mesh" material="mat_nav_red" mesh="nav_light_left"/>
+      <geom name="nacelle_exhaust_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="nacelle_exhaust_left"/>
+      <geom name="nacelle_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="nacelle_left"/>
+      <geom name="nacelle_accent_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="nacelle_accent_left"/>
+      <geom name="nacelle_intake_scoop_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="nacelle_intake_scoop_left"/>
+      <geom name="nacelle_intake_grille_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="nacelle_intake_grille_left"/>
+      <geom name="wing_root_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="wing_root_right"/>
+      <geom name="wing_inboard_fixed_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_wing_carbon" mesh="wing_inboard_fixed_right"/>
+      <geom name="wing_outboard_fixed_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_wing_carbon" mesh="wing_outboard_fixed_right"/>
+      <geom name="wing_le_cuff_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="wing_le_cuff_right"/>
+      <geom name="winglet_right_carbon_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="winglet_right_carbon"/>
+      <geom name="winglet_right_trim_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="winglet_right_trim"/>
+      <geom name="flap_track_fairings_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="flap_track_fairings_right"/>
+      <geom name="nav_light_right_visual" class="visual" type="mesh" material="mat_nav_green" mesh="nav_light_right"/>
+      <geom name="nacelle_exhaust_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="nacelle_exhaust_right"/>
+      <geom name="nacelle_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="nacelle_right"/>
+      <geom name="nacelle_accent_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="nacelle_accent_right"/>
+      <geom name="nacelle_intake_scoop_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="nacelle_intake_scoop_right"/>
+      <geom name="nacelle_intake_grille_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_cockpit_dark" mesh="nacelle_intake_grille_right"/>
+      <geom name="h_tail_fixed_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="h_tail_fixed_left"/>
+      <geom name="h_tail_fixed_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="h_tail_fixed_right"/>
+      <geom name="v_fin_fixed_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_aerospace_teal" mesh="v_fin_fixed"/>
+      <geom name="dorsal_fin_strake_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="dorsal_fin_strake"/>
+      <geom name="tail_strobe_visual" class="visual" type="mesh" material="mat_nav_white" mesh="tail_strobe"/>
+      <geom name="col_fuse_nose_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" mesh="col_fuse_nose"/>
+      <geom name="col_fuse_cabin_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" mesh="col_fuse_cabin"/>
+      <geom name="col_fuse_canopy_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.15 0.75 0.8 0.42" mesh="col_fuse_canopy"/>
+      <geom name="col_fuse_aft_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" mesh="col_fuse_aft"/>
+      <geom name="col_fuse_tailboom_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" mesh="col_fuse_tailboom"/>
+      <geom name="col_dorsal_saddle_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.15 0.75 0.8 0.42" mesh="col_dorsal_saddle"/>
+      <geom name="col_sponson_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_sponson_left"/>
+      <geom name="col_sponson_pylon_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_sponson_pylon_left"/>
+      <geom name="col_wing_in_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_wing_in_left"/>
+      <geom name="col_wing_out_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_wing_out_left"/>
+      <geom name="col_nacelle_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.15 0.75 0.8 0.42" mesh="col_nacelle_left"/>
+      <geom name="col_h_tail_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_h_tail_left"/>
+      <geom name="col_sponson_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_sponson_right"/>
+      <geom name="col_sponson_pylon_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_sponson_pylon_right"/>
+      <geom name="col_wing_in_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_wing_in_right"/>
+      <geom name="col_wing_out_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_wing_out_right"/>
+      <geom name="col_nacelle_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.15 0.75 0.8 0.42" mesh="col_nacelle_right"/>
+      <geom name="col_h_tail_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_h_tail_right"/>
+      <geom name="col_v_fin_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_v_fin"/>
+      <geom name="col_dorsal_strake_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.22 0.56 0.92 0.42" mesh="col_dorsal_strake"/>
+      <geom name="col_keel_ski" class="collision" size="0.055 0.76" pos="0.46 0 -0.525" quat="0.707107 0 0.707107 0" type="capsule" friction="0.12 0.005 0.002" rgba="0.15 0.82 0.55 0.5"/>
+      <geom name="col_sponson_ski_left" class="collision" size="0.05 0.5" pos="-0.08 0.78 -0.42" quat="0.707107 0 0.707107 0" type="capsule" friction="0.12 0.005 0.002" rgba="0.15 0.82 0.55 0.5"/>
+      <geom name="col_sponson_ski_right" class="collision" size="0.05 0.5" pos="-0.08 -0.78 -0.42" quat="0.707107 0 0.707107 0" type="capsule" friction="0.12 0.005 0.002" rgba="0.15 0.82 0.55 0.5"/>
+      <site name="cockpit_eye_site" size="0.04" pos="0.78 0 0.44" group="4" rgba="0.2 0.9 1 0.45"/>
+      <site name="imu_site" size="0.05" pos="0.04 0 -0.02" group="4" rgba="1 0.9 0.1 0.45"/>
+      <site name="prop_left_site" size="0.04" pos="1.18 1.22 0.38" group="4" rgba="0.1 0.9 1 0.45"/>
+      <site name="prop_right_site" size="0.04" pos="1.18 -1.22 0.38" group="4" rgba="0.1 0.9 1 0.45"/>
+      <camera name="cockpit_eye" quat="0.5 0.5 -0.5 -0.5" pos="0.78 0 0.44" fovy="65"/>
+      <body name="prop_left" pos="1.18 1.22 0.38">
+        <inertial pos="0 0 0" mass="6" diaginertia="0.14 0.09 0.09"/>
+        <joint name="prop_left_hinge" armature="0.08" damping="0.04" axis="1 0 0" limited="false"/>
+        <geom name="prop_left_spinner_collar_visual" class="visual" type="mesh" material="mat_anodized_orange" mesh="prop_left_spinner_collar"/>
+        <geom name="prop_left_spinner_hub_visual" class="visual" type="mesh" material="mat_brushed_titanium" mesh="prop_left_spinner_hub"/>
+        <geom name="prop_left_spinner_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="prop_left_spinner"/>
+        <geom name="prop_left_blades_visual" class="visual" type="mesh" material="mat_carbon_twill" mesh="prop_left_blades"/>
+        <geom name="prop_left_blade_tips_visual" class="visual" type="mesh" material="mat_cyan_led" mesh="prop_left_blade_tips"/>
+        <geom name="col_prop_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_left"/>
+        <geom name="col_prop_left_blade_0_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.35" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_left_blade_0"/>
+        <geom name="col_prop_left_blade_1_geom" class="collision" quat="1 0 0 0" type="mesh" friction="0.35" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_left_blade_1"/>
+        <geom name="col_prop_left_blade_2_geom" class="collision" type="mesh" friction="0.35" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_left_blade_2"/>
+      </body>
+      <body name="prop_right" pos="1.18 -1.22 0.38">
+        <inertial pos="0 0 0" mass="6" diaginertia="0.14 0.09 0.09"/>
+        <joint name="prop_right_hinge" armature="0.08" damping="0.04" axis="-1 0 0" limited="false"/>
+        <geom name="prop_right_spinner_collar_visual" class="visual" type="mesh" material="mat_anodized_orange" mesh="prop_right_spinner_collar"/>
+        <geom name="prop_right_spinner_hub_visual" class="visual" type="mesh" material="mat_brushed_titanium" mesh="prop_right_spinner_hub"/>
+        <geom name="prop_right_spinner_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="prop_right_spinner"/>
+        <geom name="prop_right_blades_visual" class="visual" type="mesh" material="mat_carbon_twill" mesh="prop_right_blades"/>
+        <geom name="prop_right_blade_tips_visual" class="visual" type="mesh" material="mat_cyan_led" mesh="prop_right_blade_tips"/>
+        <geom name="col_prop_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_right"/>
+        <geom name="col_prop_right_blade_0_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.35" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_right_blade_0"/>
+        <geom name="col_prop_right_blade_1_geom" class="collision" type="mesh" friction="0.35" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_right_blade_1"/>
+        <geom name="col_prop_right_blade_2_geom" class="collision" quat="1 0 0 0" type="mesh" friction="0.35" rgba="0.95 0.58 0.14 0.48" mesh="col_prop_right_blade_2"/>
+      </body>
+      <body name="aileron_left" pos="-0.42 2.79 0.38">
+        <inertial pos="0 0 0" mass="2.5" diaginertia="0.2 0.2 0.2"/>
+        <joint name="aileron_left_hinge" range="-0.44 0.44" armature="0.05" damping="10.5" frictionloss="0.35" axis="0 1 0" limited="true"/>
+        <geom name="aileron_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_orange_accent" mesh="aileron_left"/>
+        <geom name="aileron_left_horn_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="aileron_left_horn"/>
+        <geom name="col_aileron_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_aileron_left"/>
+      </body>
+      <body name="aileron_right" pos="-0.42 -2.79 0.38">
+        <inertial pos="0 0 0" mass="2.5" diaginertia="0.2 0.2 0.2"/>
+        <joint name="aileron_right_hinge" range="-0.44 0.44" armature="0.05" damping="10.5" frictionloss="0.35" axis="0 1 0" limited="true"/>
+        <geom name="aileron_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_orange_accent" mesh="aileron_right"/>
+        <geom name="aileron_right_horn_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="aileron_right_horn"/>
+        <geom name="col_aileron_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_aileron_right"/>
+      </body>
+      <body name="flap_left" pos="-0.49 1.19 0.37">
+        <inertial pos="0 0 0" mass="3" diaginertia="0.24 0.24 0.24"/>
+        <joint name="flap_left_hinge" range="0 0.61" armature="0.06" damping="13" frictionloss="0.5" axis="0 -1 0" limited="true"/>
+        <geom name="flap_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_cyan_accent" mesh="flap_left"/>
+        <geom name="flap_left_horns_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="flap_left_horns"/>
+        <geom name="col_flap_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_flap_left"/>
+      </body>
+      <body name="flap_right" pos="-0.49 -1.19 0.37">
+        <inertial pos="0 0 0" mass="3" diaginertia="0.24 0.24 0.24"/>
+        <joint name="flap_right_hinge" range="0 0.61" armature="0.06" damping="13" frictionloss="0.5" axis="0 -1 0" limited="true"/>
+        <geom name="flap_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_cyan_accent" mesh="flap_right"/>
+        <geom name="flap_right_horns_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="flap_right_horns"/>
+        <geom name="col_flap_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_flap_right"/>
+      </body>
+      <body name="elevator" pos="-2.82 0 0.22">
+        <inertial pos="0 0 0" mass="4.5" diaginertia="0.36 0.36 0.36"/>
+        <joint name="elevator_hinge" range="-0.44 0.44" armature="0.06" damping="14.5" frictionloss="0.4" axis="0 1 0" limited="true"/>
+        <geom name="elevator_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_orange_accent" mesh="elevator"/>
+        <geom name="elevator_horns_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="elevator_horns"/>
+        <geom name="col_elevator_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_elevator"/>
+      </body>
+      <body name="rudder" pos="-2.96 0 0.86">
+        <inertial pos="0 0 0" mass="3.5" diaginertia="0.28 0.28 0.28"/>
+        <joint name="rudder_hinge" range="-0.49 0.49" armature="0.06" damping="13" frictionloss="0.4" limited="true"/>
+        <geom name="rudder_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_orange_accent" mesh="rudder"/>
+        <geom name="rudder_horn_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="rudder_horn"/>
+        <geom name="col_rudder_geom" class="collision" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_rudder"/>
+      </body>
+      <body name="gear_nose" pos="1.45 0 -0.26">
+        <inertial pos="0 0 0" mass="5" diaginertia="0.4 0.4 0.4"/>
+        <joint name="gear_nose_hinge" solreflimit="0.008" solimplimit="0.98 0.995" range="0 1.8" armature="0.65" damping="280" frictionloss="12" axis="0 -1 0" limited="true"/>
+        <geom name="gear_nose_upper_barrel_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="gear_nose_upper_barrel"/>
+        <geom name="gear_nose_strut_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="gear_nose_strut"/>
+        <geom name="gear_nose_brake_caliper_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="gear_nose_brake_caliper"/>
+        <geom name="col_gear_nose_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_gear_nose"/>
+        <body name="gear_nose_wheel" pos="-0.49 0 0">
+          <inertial pos="0 0 0" mass="2.5" diaginertia="0.025 0.045 0.025"/>
+          <joint name="gear_nose_wheel_spin" armature="0.01" damping="0.04" axis="0 1 0" limited="false"/>
+          <geom name="gear_nose_tire_visual" class="visual" quat="1 0 0 0" type="mesh" material="mat_tire_tread" mesh="gear_nose_tire"/>
+          <geom name="gear_nose_hub_visual" class="visual" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="gear_nose_hub"/>
+          <geom name="col_tire_gear_nose" class="collision" size="0.12" friction="0.85 0.015 0.004" solref="0.025" rgba="0.92 0.78 0.16 0.55"/>
+        </body>
+      </body>
+      <body name="gear_main_left" pos="-0.15 0.78 -0.32">
+        <inertial pos="0 0 0" mass="6" diaginertia="0.48 0.48 0.48"/>
+        <joint name="gear_main_left_hinge" solreflimit="0.008" solimplimit="0.98 0.995" range="0 1.62" armature="0.5" damping="180" frictionloss="12.5" axis="0 1 0" limited="true"/>
+        <geom name="gear_main_left_upper_barrel_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="gear_main_left_upper_barrel"/>
+        <geom name="gear_main_left_strut_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="gear_main_left_strut"/>
+        <geom name="gear_main_left_brake_caliper_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="gear_main_left_brake_caliper"/>
+        <geom name="col_gear_main_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_gear_main_left"/>
+        <body name="gear_main_left_wheel" pos="0.44 0 0">
+          <inertial pos="0 0 0" mass="3" diaginertia="0.025 0.045 0.025"/>
+          <joint name="gear_main_left_wheel_spin" armature="0.01" damping="0.04" axis="0 1 0" limited="false"/>
+          <geom name="gear_main_left_tire_visual" class="visual" quat="1 0 0 0" type="mesh" material="mat_tire_tread" mesh="gear_main_left_tire"/>
+          <geom name="gear_main_left_hub_visual" class="visual" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="gear_main_left_hub"/>
+          <geom name="col_tire_gear_main_left" class="collision" size="0.14" friction="0.85 0.015 0.004" solref="0.025" rgba="0.92 0.78 0.16 0.55"/>
+        </body>
+      </body>
+      <body name="gear_main_right" pos="-0.15 -0.78 -0.32">
+        <inertial pos="0 0 0" mass="6" diaginertia="0.48 0.48 0.48"/>
+        <joint name="gear_main_right_hinge" solreflimit="0.008" solimplimit="0.98 0.995" range="0 1.62" armature="0.5" damping="180" frictionloss="12.5" axis="0 1 0" limited="true"/>
+        <geom name="gear_main_right_upper_barrel_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_carbon_twill" mesh="gear_main_right_upper_barrel"/>
+        <geom name="gear_main_right_strut_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="gear_main_right_strut"/>
+        <geom name="gear_main_right_brake_caliper_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_anodized_orange" mesh="gear_main_right_brake_caliper"/>
+        <geom name="col_gear_main_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_gear_main_right"/>
+        <body name="gear_main_right_wheel" pos="0.44 0 0">
+          <inertial pos="0 0 0" mass="3" diaginertia="0.025 0.045 0.025"/>
+          <joint name="gear_main_right_wheel_spin" armature="0.01" damping="0.04" axis="0 1 0" limited="false"/>
+          <geom name="gear_main_right_tire_visual" class="visual" quat="1 0 0 0" type="mesh" material="mat_tire_tread" mesh="gear_main_right_tire"/>
+          <geom name="gear_main_right_hub_visual" class="visual" quat="1 0 0 0" type="mesh" material="mat_brushed_titanium" mesh="gear_main_right_hub"/>
+          <geom name="col_tire_gear_main_right" class="collision" size="0.14" friction="0.85 0.015 0.004" solref="0.025" rgba="0.92 0.78 0.16 0.55"/>
+        </body>
+      </body>
+      <body name="gear_door_left" pos="-0.15 0.96 -0.36">
+        <inertial pos="0 0 0" mass="1.25" diaginertia="0.1 0.1 0.1"/>
+        <joint name="gear_door_left_hinge" range="0 1.48" armature="0.04" damping="6" frictionloss="0.3" axis="1 0 0" limited="true"/>
+        <geom name="gear_door_left_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_cyan_accent" mesh="gear_door_left"/>
+        <geom name="col_gear_door_left_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_gear_door_left"/>
+      </body>
+      <body name="gear_door_right" pos="-0.15 -0.96 -0.36">
+        <inertial pos="0 0 0" mass="1.25" diaginertia="0.1 0.1 0.1"/>
+        <joint name="gear_door_right_hinge" range="0 1.48" armature="0.04" damping="6" frictionloss="0.3" axis="-1 0 0" limited="true"/>
+        <geom name="gear_door_right_visual" class="visual" pos="0 0 0" quat="1 0 0 0" type="mesh" material="mat_ctrl_cyan_accent" mesh="gear_door_right"/>
+        <geom name="col_gear_door_right_geom" class="collision" pos="0 0 0" quat="1 0 0 0" type="mesh" friction="0.4" rgba="0.95 0.58 0.14 0.48" mesh="col_gear_door_right"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <contact>
+    <exclude name="exclude_prop_left" body1="lj_c_craft" body2="prop_left"/>
+    <exclude name="exclude_prop_right" body1="lj_c_craft" body2="prop_right"/>
+    <exclude name="exclude_aileron_left" body1="lj_c_craft" body2="aileron_left"/>
+    <exclude name="exclude_aileron_right" body1="lj_c_craft" body2="aileron_right"/>
+    <exclude name="exclude_flap_left" body1="lj_c_craft" body2="flap_left"/>
+    <exclude name="exclude_flap_right" body1="lj_c_craft" body2="flap_right"/>
+    <exclude name="exclude_elevator" body1="lj_c_craft" body2="elevator"/>
+    <exclude name="exclude_rudder" body1="lj_c_craft" body2="rudder"/>
+    <exclude name="exclude_gear_nose_wheel_strut" body1="gear_nose" body2="gear_nose_wheel"/>
+    <exclude name="exclude_gear_nose_wheel_craft" body1="lj_c_craft" body2="gear_nose_wheel"/>
+    <exclude name="exclude_gear_nose" body1="lj_c_craft" body2="gear_nose"/>
+    <exclude name="exclude_gear_main_left_wheel_strut" body1="gear_main_left" body2="gear_main_left_wheel"/>
+    <exclude name="exclude_gear_main_left_wheel_craft" body1="lj_c_craft" body2="gear_main_left_wheel"/>
+    <exclude name="exclude_gear_main_left" body1="lj_c_craft" body2="gear_main_left"/>
+    <exclude name="exclude_gear_main_right_wheel_strut" body1="gear_main_right" body2="gear_main_right_wheel"/>
+    <exclude name="exclude_gear_main_right_wheel_craft" body1="lj_c_craft" body2="gear_main_right_wheel"/>
+    <exclude name="exclude_gear_main_right" body1="lj_c_craft" body2="gear_main_right"/>
+    <exclude name="exclude_gear_door_left" body1="lj_c_craft" body2="gear_door_left"/>
+    <exclude name="exclude_gear_door_right" body1="lj_c_craft" body2="gear_door_right"/>
+    <exclude name="exclude_flap_left_aileron_left" body1="aileron_left" body2="flap_left"/>
+    <exclude name="exclude_flap_right_aileron_right" body1="aileron_right" body2="flap_right"/>
+    <exclude name="exclude_elevator_rudder" body1="elevator" body2="rudder"/>
+    <exclude name="exclude_gear_main_left_gear_door_left" body1="gear_main_left" body2="gear_door_left"/>
+    <exclude name="exclude_gear_main_left_wheel_gear_door_left" body1="gear_main_left_wheel" body2="gear_door_left"/>
+    <exclude name="exclude_gear_main_right_gear_door_right" body1="gear_main_right" body2="gear_door_right"/>
+    <exclude name="exclude_gear_main_right_wheel_gear_door_right" body1="gear_main_right_wheel" body2="gear_door_right"/>
+  </contact>
+
+  <equality>
+    <joint name="gear_nose_downlock" joint1="gear_nose_hinge" polycoef="1.8 1 0 0 0" active="false" solref="0.005" solimp="0.98 0.995"/>
+    <joint name="gear_main_left_downlock" joint1="gear_main_left_hinge" polycoef="1.62 1 0 0 0" active="false" solref="0.005" solimp="0.98 0.995"/>
+    <joint name="gear_main_right_downlock" joint1="gear_main_right_hinge" polycoef="1.62 1 0 0 0" active="false" solref="0.005" solimp="0.98 0.995"/>
+  </equality>
+
+  <actuator>
+    <general name="prop_left_motor" joint="prop_left_hinge" ctrlrange="0 1" ctrllimited="true" forcelimited="true" forcerange="-250 250" gear="250"/>
+    <general name="prop_right_motor" joint="prop_right_hinge" ctrlrange="0 1" ctrllimited="true" forcelimited="true" forcerange="-250 250" gear="250"/>
+    <general name="aileron_left" joint="aileron_left_hinge" ctrlrange="-0.44 0.44" ctrllimited="true" forcelimited="true" forcerange="-180 180" biastype="affine" gainprm="140" biasprm="0 -140"/>
+    <general name="aileron_right" joint="aileron_right_hinge" ctrlrange="-0.44 0.44" ctrllimited="true" forcelimited="true" forcerange="-180 180" biastype="affine" gainprm="140" biasprm="0 -140"/>
+    <general name="flap_left" joint="flap_left_hinge" ctrlrange="0 0.61" ctrllimited="true" forcelimited="true" forcerange="-240 240" biastype="affine" gainprm="180" biasprm="0 -180"/>
+    <general name="flap_right" joint="flap_right_hinge" ctrlrange="0 0.61" ctrllimited="true" forcelimited="true" forcerange="-240 240" biastype="affine" gainprm="180" biasprm="0 -180"/>
+    <general name="elevator" joint="elevator_hinge" ctrlrange="-0.44 0.44" ctrllimited="true" forcelimited="true" forcerange="-220 220" biastype="affine" gainprm="160" biasprm="0 -160"/>
+    <general name="rudder" joint="rudder_hinge" ctrlrange="-0.49 0.49" ctrllimited="true" forcelimited="true" forcerange="-220 220" biastype="affine" gainprm="160" biasprm="0 -160"/>
+    <general name="gear_nose" joint="gear_nose_hinge" ctrlrange="0 1.8" ctrllimited="true" forcelimited="true" forcerange="-14000 14000" biastype="affine" gainprm="16000" biasprm="0 -16000"/>
+    <general name="gear_main_left" joint="gear_main_left_hinge" ctrlrange="0 1.62" ctrllimited="true" forcelimited="true" forcerange="-5500 5500" biastype="affine" gainprm="6000" biasprm="0 -6000"/>
+    <general name="gear_main_right" joint="gear_main_right_hinge" ctrlrange="0 1.62" ctrllimited="true" forcelimited="true" forcerange="-5500 5500" biastype="affine" gainprm="6000" biasprm="0 -6000"/>
+    <general name="gear_door_left" joint="gear_door_left_hinge" ctrlrange="0 1.48" ctrllimited="true" forcelimited="true" forcerange="-150 150" biastype="affine" gainprm="120" biasprm="0 -120"/>
+    <general name="gear_door_right" joint="gear_door_right_hinge" ctrlrange="0 1.48" ctrllimited="true" forcelimited="true" forcerange="-150 150" biastype="affine" gainprm="120" biasprm="0 -120"/>
+  </actuator>
+
+  <sensor>
+    <jointpos joint="prop_left_hinge" name="prop_left_pos"/>
+    <jointvel joint="prop_left_hinge" name="prop_left_vel"/>
+    <jointpos joint="prop_right_hinge" name="prop_right_pos"/>
+    <jointvel joint="prop_right_hinge" name="prop_right_vel"/>
+    <jointpos joint="aileron_left_hinge" name="aileron_left_pos"/>
+    <jointvel joint="aileron_left_hinge" name="aileron_left_vel"/>
+    <jointpos joint="aileron_right_hinge" name="aileron_right_pos"/>
+    <jointvel joint="aileron_right_hinge" name="aileron_right_vel"/>
+    <jointpos joint="flap_left_hinge" name="flap_left_pos"/>
+    <jointvel joint="flap_left_hinge" name="flap_left_vel"/>
+    <jointpos joint="flap_right_hinge" name="flap_right_pos"/>
+    <jointvel joint="flap_right_hinge" name="flap_right_vel"/>
+    <jointpos joint="elevator_hinge" name="elevator_pos"/>
+    <jointvel joint="elevator_hinge" name="elevator_vel"/>
+    <jointpos joint="rudder_hinge" name="rudder_pos"/>
+    <jointvel joint="rudder_hinge" name="rudder_vel"/>
+    <jointpos joint="gear_nose_hinge" name="gear_nose_pos"/>
+    <jointvel joint="gear_nose_hinge" name="gear_nose_vel"/>
+    <jointpos joint="gear_main_left_hinge" name="gear_main_left_pos"/>
+    <jointvel joint="gear_main_left_hinge" name="gear_main_left_vel"/>
+    <jointpos joint="gear_main_right_hinge" name="gear_main_right_pos"/>
+    <jointvel joint="gear_main_right_hinge" name="gear_main_right_vel"/>
+    <jointpos joint="gear_door_left_hinge" name="gear_door_left_pos"/>
+    <jointvel joint="gear_door_left_hinge" name="gear_door_left_vel"/>
+    <jointpos joint="gear_door_right_hinge" name="gear_door_right_pos"/>
+    <jointvel joint="gear_door_right_hinge" name="gear_door_right_vel"/>
+    <gyro site="imu_site" name="imu_gyro"/>
+    <accelerometer site="imu_site" name="imu_accel"/>
+    <framepos objtype="site" objname="imu_site" name="airframe_pos"/>
+    <framequat objtype="site" objname="imu_site" name="airframe_quat"/>
+    <framelinvel objtype="site" objname="imu_site" name="airframe_linvel"/>
+  </sensor>
+</mujoco>

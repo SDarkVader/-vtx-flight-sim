@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "aircraft_id": "lj_c_craft",
+  "revision": "R2.1.0",
+  "coordinate_frame": "UP_POSZ_FORWARD_POSX_RIGHT_NEGY",
+  "physics_architecture": "mujoco_400hz_rk4_with_strip_aero_and_8station_buoyancy_module",
+  "tolerances": {
+    "geometry_and_clearances": {
+      "aabb_tolerance_mm": 5.0,
+      "open_boundary_edges_allowed": 0,
+      "measured_open_edge_meshes": 0,
+      "nonmanifold_meshes_allowed": 0,
+      "measured_nonmanifold_meshes": 0,
+      "flipped_normal_meshes_allowed": 0,
+      "measured_flipped_normal_meshes": 0,
+      "watertight_hull_and_canopy_sealed": true,
+      "mid_fuselage_440mm_gap_sealed": true,
+      "canopy_rear_180mm_roof_gap_sealed": true,
+      "nav_lights_mounted_at_tips_not_origin": true,
+      "nav_light_centroids_m": {
+        "nav_light_left": [
+          -0.08,
+          3.885,
+          0.44
+        ],
+        "nav_light_right": [
+          -0.08,
+          -3.885,
+          0.44
+        ],
+        "tail_strobe": [
+          -2.87,
+          0.0,
+          1.482
+        ]
+      },
+      "prop_cabin_min_clearance_mm": 7.9,
+      "pass": true
+    },
+    "mass_and_balance": {
+      "mass_budget_tolerance_pct": 0.5,
+      "mass_budget_tolerance_kg": 2.825,
+      "compiled_mass_kg": 565.0,
+      "com_position_tolerance_mm": 5.0,
+      "com_lateral_symmetry_tolerance_mm": 1.0,
+      "measured_com_m": [
+        0.04,
+        0.0,
+        -0.0199
+      ],
+      "measured_lateral_offset_mm": 0.0,
+      "buoyancy_reserve_pct": 59.3,
+      "pass": true
+    },
+    "control_surfaces_and_actuators": {
+      "independent_actuator_count": 13,
+      "passive_wheel_joint_count": 3,
+      "mechanical_downlock_equalities": 3,
+      "position_tracking_tolerance_deg": 1.5,
+      "measured_max_tracking_error_deg": 0.101,
+      "zero_hardcoded_coupling": true,
+      "max_nose_gear_pushback_deg_budget": 0.05,
+      "measured_nose_gear_pushback_deg": 0.0163,
+      "pass": true
+    },
+    "solver_and_contact": {
+      "required_timestep_s": 0.0025,
+      "measured_timestep_s": 0.0025,
+      "required_integrator": "RK4",
+      "measured_integrator": "RK4",
+      "max_solver_iterations_budget": 25,
+      "measured_max_solver_niter": 3,
+      "measured_realtime_factor": 3.59,
+      "nan_inf_allowed": 0,
+      "measured_nan_inf": 0,
+      "pass": true
+    },
+    "visual_physics_binding": {
+      "glb_pos_parity_tolerance_mm": 0.1,
+      "measured_nodes_count": 17,
+      "expected_nodes_count": 17,
+      "measured_max_body_pos_err_mm": 7e-05,
+      "glb_rot_parity_tolerance_deg": 0.01,
+      "required_glb_animations": 0,
+      "measured_glb_animations": 0,
+      "required_camera": "cockpit_eye",
+      "measured_cameras": [
+        "cockpit_eye"
+      ],
+      "missing_binding_nodes": [],
+      "pass": true
+    }
+  },
+  "all_tolerances_passed": true
+}

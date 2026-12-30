@@ -1,0 +1,84 @@
+category,parameter,value,unit,notes
+Identity,model_id,lj_c_craft,,LJ C-Craft Compact Acrobatic Amphibian
+Identity,version,2.1.0,,"Revision R2.1.0 (watertight sealed hull & canopy, 400 Hz RK4 standalone XML, Blender 4.x+ packed .blend)"
+Identity,revision,R2.1.0,,VTX release revision
+Identity,coordinate_frame,UP_POSZ_FORWARD_POSX_RIGHT_NEGY,,"MuJoCo SI (+X fwd, +Y left, +Z up)"
+Dimensions,overall_length,5.9,m,Spec 5.90m; measured neutral AABB X=-3.200..2.700m (L=5.900m)
+Dimensions,wingspan,7.8,m,Spec 7.80m; measured neutral AABB Y=-3.900..3.900m (W=7.800m)
+Dimensions,overall_height_neutral,2.06,m,Measured neutral AABB Z=-0.580..1.480m
+Dimensions,wing_area,9.8,m^2,Reference wing planform area
+Dimensions,aspect_ratio,6.2,-,b^2 / S
+Dimensions,wing_root_chord,1.54,m,"NACA 2412 (12.5% thick, 2.2% camber)"
+Dimensions,wing_mean_chord,1.26,m,MAC
+Dimensions,wing_tip_chord,0.78,m,Taper ratio 0.506 with raked sharklet wingtips
+Dimensions,wing_mount_z,0.36,m,High shoulder mount with Karman dorsal saddle fairing
+Dimensions,wing_dihedral,0.5,deg,Near-flat acrobatic wing
+Dimensions,tail_arm,2.8,m,CG to decoupled tail aerodynamic center
+Dimensions,h_tail_area,2.0,m^2,Flat 0 deg dihedral decoupled tailplane in prop wash (Vh=0.453)
+Dimensions,h_tail_span,3.2,m,Wide tailplane in twin prop slipstream
+Dimensions,v_fin_area,1.2,m^2,Central swept NACA 0009/0012 fin + rudder (Vv=0.044)
+Dimensions,v_fin_height,1.24,m,Above dorsal boom with strake & tail strobe
+Dimensions,keel_bottom_z,-0.56,m,Central upswept planing keel ski
+Dimensions,hull_step_x,-0.35,m,Crisp planing step behind CG
+Dimensions,gear_extended_wheel_z,-0.88,m,+0.314m verified keel clearance on concrete runway
+Mass,gross_mass,565.0,kg,Compiled MuJoCo total=565.000 kg across 17 physical bodies
+Mass,gross_weight,5542.65,N,At g = 9.81 m/s^2
+Mass,wing_loading,57.65,kg/m^2,Acrobatic / Pitts S-2B class
+Mass,cg_x,0.04,m,Target CG X (compiled assembled CoM X=0.0400m)
+Mass,cg_y,0.0,m,Symmetric centerline (compiled assembled CoM Y=0.0000m)
+Mass,cg_z,-0.02,m,Below thrustline (compiled assembled CoM Z=-0.0199m)
+Mass,inertia_Ixx,385.0,kg*m^2,Core airframe roll inertia
+Mass,inertia_Iyy,525.0,kg*m^2,Core airframe pitch inertia
+Mass,inertia_Izz,790.0,kg*m^2,Core airframe yaw inertia
+Propulsion,layout,twin_counter_rotating,,Independent differential-thrust yaw
+Propulsion,prop_lateral_offset,1.22,m,Each side from centerline
+Propulsion,prop_radius,0.62,m,3-blade twisted carbon scimitar
+Propulsion,max_shaft_power_each,60.0,kW,60 kW/shaft = 120 kW (161 hp) twin total
+Propulsion,max_shaft_torque_each,250.0,N*m,250 N*m @ 240 rad/s (2292 RPM)
+Propulsion,prop_aero_load_kq,0.0041736,N*m/(rad/s)^2,Quadratic blade drag torque balances 250 N*m at 240 rad/s
+Propulsion,prop_figure_of_merit,0.72,-,Static actuator-disc FM
+Propulsion,prop_max_efficiency,0.82,-,In-flight propulsive efficiency bound eta_p <= 0.82
+Propulsion,max_thrust_each,1721.0,N,"1721 N static/unit (3442 N total, T/W=0.62)"
+Propulsion,thrust_cant_up,4.5,deg,Balances high-wing thrustline pitch moment
+Propulsion,max_prop_omega,240.0,rad/s,2292 RPM nominal max
+Propulsion,max_diff_thrust_yaw_moment,2093.1,N*m,Static single-engine differential yaw
+Propulsion,prop_wash_gain,0.65,-,Slipstream factor over decoupled tail
+Cameras,cockpit_eye_pos_m,"[0.78, 0.0, 0.44]",m,Authored in both lj_c_craft.glb and model.xml (+X forward)
+Aerodynamics,wing_airfoil,NACA 2412 (modified 12.5%),,High-resolution 24-pt smooth cambered section
+Aerodynamics,tail_airfoil,NACA 0009 / 0012 symmetric,,Decoupled horizontal tailplane (-3.0 deg decalage) & vertical fin
+Aerodynamics,h_tail_incidence_deg,-3.0,deg,Fixed stabilizer decalage trimming high-wing twin-prop pitch moment near neutral stick
+Aerodynamics,air_density_sl,1.225,kg/m^3,ISA sea level
+Aerodynamics,cl0,0.32,-,Zero-AoA lift coefficient
+Aerodynamics,cl_alpha,5.1,1/rad,Wing lift curve slope
+Aerodynamics,cl_max_clean,1.5,-,Clean configuration
+Aerodynamics,cl_max_flaps,1.85,-,Full +35 deg slotted flaps
+Aerodynamics,alpha_stall,15.5,deg,Smooth post-stall decay above stall
+Aerodynamics,cd0,0.034,-,Zero-lift parasitic drag
+Aerodynamics,oswald_efficiency,0.8,-,Induced drag factor
+Aerodynamics,max_L_over_D_clean,10.7,-,Peak clean glide ratio
+Aerodynamics,stall_speed_clean,24.81,m/s,48.2 kt
+Aerodynamics,stall_speed_full_flaps,22.34,m/s,43.4 kt
+Aerodynamics,v_fe_flap_limit,31.0,m/s,60.3 kt full-flap operational gate (36.0 m/s approach notch)
+Aerodynamics,v_a_maneuvering,45.0,m/s,87.5 kt design maneuvering speed
+Aerodynamics,v_ne_never_exceed,65.0,m/s,126.3 kt never-exceed speed
+Hydrodynamics,buoyancy_reserve_volume,0.9,m^3,8-station sealed hull + sponsons (+59.3% reserve)
+Hydrodynamics,static_water_displacement,0.563,m^3,Verified at 565 kg level float
+Hydrodynamics,total_planing_area,3.17,m^2,Central keel ski + 2 sponson ski shoes
+Structures,load_factor_limit_pos,6.0,g,CS-23 Acrobatic positive limit (+9.0g ultimate)
+Structures,load_factor_limit_neg,-3.0,g,CS-23 Acrobatic negative limit (-4.5g ultimate)
+Structures,wing_root_bending_6g_limit,27522.0,N*m,"Ultimate (+9g) = 41,283 N*m"
+Structures,nose_gear_downlock_angle,1.8,rad,103.1 deg (13 deg forward rake; 0.0163 deg max pushback verified)
+Structures,main_gear_downlock_angle,1.62,rad,92.8 deg (3 deg forward rake; mechanical equality down-lock)
+Simulation,solver_rate_hz,400,Hz,"dt = 0.0025 s, RK4 integrator"
+Simulation,mujoco_bodies_joints_actuators,18/16/13,count,"meshes=145 (106 visual + 39 convex colliders), materials=17, textures=41, sites=4, sensors=31, equalities=3"
+Simulation,glb_animations,0,count,Static bind-pose GLB strictly 0 animations
+Simulation,autopilot_in_vtx_runtime,false,bool,Pure manual/pilot control only (zero FBW autopilot in VTX pack)
+Tolerances,watertight_open_edges,0,count,"Measured across all 106 visual meshes (0 open-edge, 0 non-manifold)"
+Tolerances,flipped_normal_meshes,0,count,Measured across all 106 visual meshes (0 flipped/negative-volume)
+Tolerances,canopy_perimeter_seal,watertight,bool,Extended dorsal saddle to x=+0.152m + full rear/fwd cabin bulkheads + continuous sill & arch gaskets
+Tolerances,mass_budget_tolerance,0.5,pct,Compiled MuJoCo mass = 565.000 kg (budget ±2.825 kg)
+Tolerances,com_lateral_symmetry_tol,1.0,mm,Measured lateral CoM = 0.0000 mm
+Tolerances,control_surface_tracking_tol,1.5,deg,Measured max error = 0.101 deg across independent channels
+Tolerances,glb_mujoco_pos_parity_tol,0.1,mm,Measured max body offset error = 0.0001 mm across 17/17 nodes
+Tolerances,solver_timestep_tolerance,0.0025,s,Explicit <option timestep=0.0025 integrator=RK4/> in standalone model.xml (400 Hz)
+Tolerances,physics_architecture,mujoco_400hz_rk4_strip_aero_buoyancy,-,400 Hz RK4 MuJoCo + lj_c_craft_physics.py strip aero & 8-station planing buoyancy (zero autopilot)

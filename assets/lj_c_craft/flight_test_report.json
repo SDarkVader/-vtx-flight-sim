@@ -1,0 +1,76 @@
+{
+  "gross_mass_kg": 565.0,
+  "cg_offset_m": [
+    0.04,
+    0.0,
+    -0.02
+  ],
+  "water_takeoff": {
+    "max_speed_ms": 45.74,
+    "max_alt_m": 20.18,
+    "pitch_range_deg": [
+      0.0,
+      11.8
+    ],
+    "max_abs_roll_deg": 0.0,
+    "elevator_chatter_rms_rads": 0.147,
+    "flipped": false,
+    "liftoff_speed_ms": 30.27,
+    "liftoff_time_s": 6.32,
+    "pass": true
+  },
+  "water_landing": {
+    "max_speed_ms": 27.97,
+    "max_alt_m": 9.0,
+    "pitch_range_deg": [
+      0.0,
+      5.7
+    ],
+    "max_abs_roll_deg": 0.0,
+    "elevator_chatter_rms_rads": 0.092,
+    "flipped": false,
+    "touched": true,
+    "touchdown_u_ms": 23.53,
+    "touchdown_vz_ms": -0.79,
+    "final_pitch_deg": 2.9,
+    "final_roll_deg": -0.0,
+    "pass": true
+  },
+  "land_takeoff": {
+    "max_speed_ms": 46.22,
+    "max_alt_m": 21.14,
+    "pitch_range_deg": [
+      -1.5,
+      11.6
+    ],
+    "max_abs_roll_deg": 0.0,
+    "elevator_chatter_rms_rads": 0.193,
+    "flipped": false,
+    "liftoff_speed_ms": 31.5,
+    "liftoff_time_s": 6.37,
+    "min_keel_clearance_m": 0.31,
+    "max_nose_gear_pushback_deg": 0.0,
+    "gear_retracted_in_climb": true,
+    "pass": true
+  },
+  "land_landing": {
+    "max_speed_ms": 27.96,
+    "max_alt_m": 9.0,
+    "pitch_range_deg": [
+      -0.8,
+      5.3
+    ],
+    "max_abs_roll_deg": 0.0,
+    "elevator_chatter_rms_rads": 0.072,
+    "flipped": false,
+    "touched": true,
+    "touchdown_u_ms": 24.04,
+    "touchdown_vz_ms": -0.76,
+    "final_pitch_deg": -0.8,
+    "final_roll_deg": 0.0,
+    "min_keel_clearance_m": 0.316,
+    "max_nose_gear_pushback_deg": 0.0,
+    "pass": true
+  },
+  "all_passed": true
+}
