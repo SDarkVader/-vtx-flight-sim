@@ -1,0 +1,10 @@
+time_s,event,detail
+0.0,PREFLIGHT_10CH_CHECK_START,"Independent aileron L/R, flap L/R, elevator, rudder, nose steer, disc brakes held at x=-150.0m"
+1.6,TAKEOFF_ROLL_START,"Brakes released, flaps 10 deg, throttle ramp to 100%"
+17.8,ROTATION_LIFTOFF,"IAS=60.7 kt, pitch=+10.7 deg, bank=-0.2 deg, slip=0.0 deg, RWY offset=+1.8 m"
+25.9,COORDINATED_RIGHT_BANK,"IAS=68.7 kt, bank=+10.7 deg, slip=+0.2 deg, AGL=9.00 m"
+28.3,MAX_AGL_LEVEL_PASS,"AGL=9.32 m, IAS=69.3 kt, VS=-0.03 m/s, bank=+1.5 deg"
+30.7,COORDINATED_LEFT_INTERCEPT,"Bank=-10.5 deg, slip=-0.2 deg, flaps 16 deg, re-aligning RWY 09"
+34.7,MAIN_WHEEL_TOUCHDOWN,"IAS=63.2 kt, pitch=+5.8 deg, bank=-0.3 deg, VS=+0.07 m/s, flaps 22 deg, x=704.4 m, y=-7.9 m"
+35.7,NOSEWHEEL_SETDOWN_BRAKING,"All 3 wheels planted, flaps 0 deg, pitch=+2.9 deg, bank=0.0 deg, progressive disc braking"
+50.2,FULL_STOP_PASS,"IAS=0.0 kt, VS=0.00 m/s, bank=-0.0 deg, HDG=089.7 deg, x=956.5 m, y=-2.6 m (443.5 m RWY left)"

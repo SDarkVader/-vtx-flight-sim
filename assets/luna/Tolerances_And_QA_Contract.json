@@ -1,0 +1,77 @@
+{
+  "schema": 1,
+  "aircraft_id": "vtx_js_luna",
+  "revision": "R1.0.0",
+  "coordinate_frame": "UP_POSZ_FORWARD_POSX_RIGHT_NEGY",
+  "cockpit_hardware_policy": "functional_only_zero_unwired_decoration",
+  "tolerances": {
+    "geometry_and_clearances": {
+      "aabb_tolerance_mm": 5.0,
+      "control_surface_hinge_cove_gap_mm": [
+        0.0,
+        2.0
+      ],
+      "open_boundary_edges_allowed": 0,
+      "flipped_normal_components_allowed": 0,
+      "tail_strike_pitch_margin_deg_min": 12.0,
+      "measured_tail_strike_margin_deg": 13.7,
+      "prop_tip_ground_clearance_mm_min": 180.0,
+      "measured_prop_tip_ground_clearance_mm": 240.0,
+      "pass": true
+    },
+    "mass_and_balance": {
+      "mass_budget_tolerance_pct": 0.5,
+      "compiled_mass_kg": 994.41,
+      "com_position_tolerance_mm": 5.0,
+      "com_lateral_symmetry_tolerance_mm": 1.0,
+      "measured_com_m": [
+        0.0323,
+        0.0,
+        -0.0711
+      ],
+      "measured_lateral_offset_mm": 0.0,
+      "nosewheel_static_load_pct_range": [
+        15.0,
+        22.0
+      ],
+      "measured_nosewheel_static_load_pct": 19.4,
+      "pass": true
+    },
+    "control_surfaces_and_actuators": {
+      "independent_actuator_count": 11,
+      "passive_and_linked_joint_count": 11,
+      "position_tracking_tolerance_deg": 1.5,
+      "measured_max_tracking_error_deg": 0.145,
+      "zero_hardcoded_coupling": true,
+      "disc_brake_min_decel_ms2": 2.0,
+      "measured_disc_brake_decel_ms2": 2.327,
+      "pass": true
+    },
+    "solver_and_contact": {
+      "required_timestep_s": 0.0025,
+      "measured_timestep_s": 0.0025,
+      "max_solver_iterations_budget": 25,
+      "measured_max_solver_niter": 2,
+      "max_contact_penetration_mm": 5.0,
+      "min_realtime_factor": 2.0,
+      "measured_realtime_factor": 3.13,
+      "nan_inf_allowed": 0,
+      "pass": true
+    },
+    "visual_physics_binding": {
+      "glb_pos_parity_tolerance_mm": 0.1,
+      "measured_max_body_pos_err_mm": 0.0003,
+      "glb_rot_parity_tolerance_deg": 0.01,
+      "required_glb_animations": 0,
+      "measured_glb_animations": 0,
+      "required_camera": "cockpit_eye",
+      "measured_cameras": [
+        "cockpit_eye"
+      ],
+      "leaked_physics_geoms_allowed": 0,
+      "measured_leaked_physics_geoms": 0,
+      "pass": true
+    }
+  },
+  "all_tolerances_passed": true
+}

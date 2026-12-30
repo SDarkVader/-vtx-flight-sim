@@ -1,0 +1,55 @@
+{
+  "gate_1_static_ground_settle": {
+    "pass": true,
+    "z_m": 1.041,
+    "vz_mps": -0.00479,
+    "pitch_deg": 3.33
+  },
+  "gate_2_independent_11_actuators": {
+    "pass": true,
+    "max_tracking_error_deg": 0.145,
+    "tolerance_deg": 1.5,
+    "measured": {
+      "aileron_l_rad": 0.2998,
+      "aileron_r_rad": -0.2499,
+      "flap_l_rad": -0.3997,
+      "flap_r_rad": -0.2,
+      "elevator_rad": 0.3499,
+      "rudder_rad": 0.2999,
+      "nose_steer_rad": 0.25,
+      "propeller_rads": 258.28,
+      "throttle_lever_jnt_rad": 0.2975
+    }
+  },
+  "gate_3_physical_disc_brakes": {
+    "pass": true,
+    "v_start_ms": 15.0,
+    "v_after_2s_ms": 10.347,
+    "mean_decel_ms2": 2.327
+  },
+  "gate_4_aero_stability_and_munk": {
+    "pass": true,
+    "Cm_alpha_per_rad": -2.131,
+    "Cn_beta_per_rad": 0.1073,
+    "max_LD": 13.15,
+    "elevator_dq_radps": -0.651,
+    "aileron_dp_radps": -1.267,
+    "rudder_dr_radps": -0.139
+  },
+  "gate_5_solver_400hz_convergence": {
+    "pass": true,
+    "timestep_s": 0.0025,
+    "rate_hz": 400,
+    "max_solver_niter": 2,
+    "realtime_factor": 3.13
+  },
+  "gate_6_glb_mujoco_binding_parity": {
+    "pass": true,
+    "missing_glb_nodes": [],
+    "max_body_pos_err_mm": 0.0003,
+    "animations": 0,
+    "cameras": [
+      "cockpit_eye"
+    ]
+  }
+}

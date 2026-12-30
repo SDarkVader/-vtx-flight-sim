@@ -1,0 +1,13 @@
+{
+  "aircraft": "vtx_js_luna",
+  "revision": "R1.0.0",
+  "integrator": "implicitfast",
+  "solver": "Newton",
+  "timestep_s": 0.0025,
+  "rate_hz": 400,
+  "max_solver_niter": 2,
+  "mean_solver_niter": 1.0,
+  "realtime_factor": 3.13,
+  "nan_or_inf_count": 0,
+  "scripted_forces": false
+}
